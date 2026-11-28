@@ -156,8 +156,15 @@ try {
   assert.equal(await baseline.getByText('Manifest retail:', { exact: false }).count(), 0);
   const matched = await open({ reference: ref });
   await matched.locator('.manifest-receive-reference').filter({ hasText: 'Manifest retail: $49.99' }).first().waitFor();
-  assert.deepEqual(await fields(matched), baselineFields, 'manifest reference cannot change any receive fields, prices, or cost defaults');
-  assert.equal(await matched.locator('input[placeholder="0.00"]').inputValue(), '');
+  await matched.getByText('Ask auto-set at 10% off: $44.99', { exact: true }).first().waitFor();
+  assert.equal(await matched.locator('input[placeholder="0.00"]').inputValue(), '44.99', 'matched UPC auto-sets ask at 10% off Unit Retail');
+  // Brand/title/cost/qty stay catalog-driven; only ask is filled from manifest MSRP.
+  const matchedFields = await fields(matched);
+  assert.deepEqual(
+    matchedFields.map((f, i) => (f.value === '44.99' ? { ...f, value: '' } : f)),
+    baselineFields,
+    'manifest reference only auto-sets ask (10% off); other fields stay catalog-driven',
+  );
   await matched.locator('input[placeholder="0.00"]').fill('17.50');
   assert.equal(await matched.locator('input[placeholder="0.00"]').inputValue(), '17.50');
   assert.match(await matched.locator('.manifest-receive-reference').first().innerText(), /from Oct 28 B-Stock load/);
@@ -167,10 +174,11 @@ try {
   assert.match(await miss.locator('.manifest-receive-reference').first().innerText(), /Manifest warns an item with this UPC is defective \(SALVAGE\)/);
   const missBaseline = await open({ reference: null, miss: true });
   await missBaseline.getByRole('dialog').waitFor();
-  assert.deepEqual(await fields(miss), await fields(missBaseline), 'catalog miss remains a miss and no manifest item data is copied');
+  assert.equal(await miss.locator('input[placeholder="0.00"]').inputValue(), '44.99', 'catalog miss still gets 10% off when the UPC is on a manifest');
+  assert.equal(await missBaseline.locator('input[placeholder="0.00"]').inputValue(), '', 'catalog miss without a manifest leave ask blank');
   const mixed = await open({ reference: { ...ref, warnings: [{ manifest_name: ref.manifest_name, total_qty: 14, defective_qty: 2, conditions: ['SALVAGE'] }] } });
   await mixed.getByText('2 of 14 units of this UPC on the manifest are marked SALVAGE. Check this one.', { exact: true }).first().waitFor();
-  assert.deepEqual(await fields(mixed), baselineFields, 'warning does not select condition or alter price/cost');
+  assert.equal(await mixed.locator('input[placeholder="0.00"]').inputValue(), '44.99', 'SALVAGE warning still auto-sets ask at 10% off');
   const slow = await open({ reference: ref, delayed: true });
   assert.equal(await slow.locator('input[placeholder="0.00"]').inputValue(), '', 'receive form does not wait for manifest lookup');
   await slow.locator('input[placeholder="0.00"]').fill('29.95');
@@ -186,7 +194,7 @@ try {
   assert.equal(await staff.locator('input[placeholder="Leave blank if unknown"]').count(), 0, 'clerk cost control stays hidden');
   assert.equal(await staff.evaluate(() => window.__calls.filter(call => call.table === 'store_manifests').length), 0, 'clerk needs only the narrow reference RPC');
   await reachPrice(staff);
-  assert.equal(await staff.locator('input[placeholder="0.00"]').inputValue(), '');
+  assert.equal(await staff.locator('input[placeholder="0.00"]').inputValue(), '44.99', 'clerk Used path keeps the 10% off ask from the condition pick');
   await staff.getByLabel('Quantity').fill('11');
   assert.equal(await staff.getByLabel('Quantity').inputValue(), '11', 'clerk can set Qty 11 from the price step');
   const repeat = await open({ staff: true, reference: ref, stockMatches: [{ sku: '11500', title: 'Example Portable Radio', quantity: 8, condition: 'New', is_stocked: true, can_convert: false }] });
@@ -209,16 +217,16 @@ try {
   console.log('PASS: manifest retail, no-match, catalog miss → photo prompt, all fields isolated, SALVAGE/mixed warnings, manual price, slow/failing sidecar.');
   for (const isStaff of [false, true]) {
     for (const testCase of [
-      { upc: '199268613418', price: '$49.99' },
-      { upc: '096801681609', price: '$98.99' },
-      { upc: '810180401883', price: '$49.99', warning: 'SALVAGE' },
-      { upc: '493240033691', price: '$39.99', storeLabel: true },
+      { upc: '199268613418', price: '$49.99', ask: '44.99' },
+      { upc: '096801681609', price: '$98.99', ask: '89.09' },
+      { upc: '810180401883', price: '$49.99', ask: '44.99', warning: 'SALVAGE' },
+      { upc: '493240033691', price: '$39.99', ask: '35.99', storeLabel: true },
     ]) {
       const page = await scan(testCase.upc, { staff: isStaff, useFixtureReference: true, storeLabel: testCase.storeLabel });
       await page.locator('.manifest-receive-reference').filter({ hasText: `Manifest retail: ${testCase.price}` }).first().waitFor();
       if (testCase.storeLabel) await page.getByRole('dialog').waitFor();
-      if (isStaff) assert.equal(await page.locator('input[placeholder="0.00"]').count(), 0, `${testCase.upc} does not set the selling price`);
-      else assert.equal(await page.locator('input[placeholder="0.00"]').inputValue(), '', `${testCase.upc} does not set the selling price`);
+      if (isStaff) assert.equal(await page.locator('input[placeholder="0.00"]').count(), 0, `${testCase.upc} staff confirm step has no ask field yet`);
+      else assert.equal(await page.locator('input[placeholder="0.00"]').inputValue(), testCase.ask, `${testCase.upc} auto-sets ask at 10% off`);
       if (testCase.warning) assert.match(await page.locator('.manifest-receive-reference').first().innerText(), new RegExp(testCase.warning));
       if (isStaff) assert.equal(await page.locator('input[placeholder="Leave blank if unknown"]').count(), 0, 'clerk cost control stays hidden');
       await page.close();
