@@ -35,7 +35,7 @@ export type ReturnRow = {
   sale_id?: number | null;
   route_to?: string;
   in_person?: boolean | null;
-  raw?: { in_person?: boolean } | null;
+  raw?: { in_person?: boolean; raw_state?: string } | null;
   created_at: string;
   label_sent_at?: string | null;
   in_transit_at?: string | null;
