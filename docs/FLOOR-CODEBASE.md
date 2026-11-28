@@ -153,7 +153,7 @@ function (via `floorFunctionUrl`), "rpc" = Supabase RPC, "tbl" = direct table re
 | ↳ `returns` | `ReturnsReportPanel` | rpc `portal_return_report` |
 | `withdrawals` | `WithdrawalsPage` | rpc `portal_save_withdrawal`, `portal_void_withdrawal`, `portal_withdrawal_entries`, `portal_withdrawal_audit`, `portal_withdrawal_reconciliation`; tbl `staff` |
 | `manifests` | `ManifestsPage` | rpc `portal_create_manifest`, `portal_manifest_list`, `portal_set_manifest_count`, `portal_tag_manifest` |
-| `locations` | `LocationsPage` | rpc `portal_bay_list`, `portal_set_bay`, `portal_move_location_stock`; tbl `unit_location_stock` |
+| `locations` | `LocationsPage` | rpc `portal_bay_list`, `portal_set_bay`, `portal_move_location_stock`, `portal_reassign_location_stock`; tbl `unit_location_stock` |
 | `insights` | `InsightsPage` | rpc `portal_insights`, `portal_manifest_list`; tbl `census_ecommerce_quarters` |
 | `logs` | `LogsPage` (+ `clientLog.tsx` reports browser errors) | fn `portal-logs` |
 | `settings` | `SettingsPage` → `OnlineSellingPage`, `LedgerSettingsPanel`, `ReturnSettingsPanel`, `EligibilityPage`, `VideoScanBudget`; associates get `AssociateSettings` | rpc `portal_online_settings`, `portal_set_online_setting`, `portal_set_marketplace_packing_markup`, `portal_ship_carriers`, `portal_ledger_config` (+ fee-rate / cost-default / tax-remitted setters), `portal_return_settings`, `portal_suppliers`, eligibility/policy rpcs, `video_scan_budget`; fn `listing-check-background`, `web-order-admin` |
