@@ -95,6 +95,38 @@ export function clampOpenBoxAsk(askCents, retailCents) {
   return ask;
 }
 
+/** Collapse Costco shorthand so sale + MSRP rows for the same model share a key. */
+export function manifestProductFamilyKey(description, brand = "") {
+  let d = String(description || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+  d = d
+    .replace(/\b(BLACK|WHITE|BLUE|CREAM|BLK|CRM|GREY|GRAY|GRAPHITE|SNOW|PINK|SHADOW)\b/g, " ")
+    .replace(/\b(HEADPHONES?|SPEAKER|EARBUDS?|BT|WIRELESS|PORTABLE|BOOKSHELF)\b/g, " ")
+    .replace(/\bWH\s*1000\s*XM\s*5\b/g, "WH1000XM5")
+    .replace(/\bWH1000XM5\s*B\b/g, "WH1000XM5")
+    .replace(/\s+/g, " ")
+    .trim();
+  const b = String(brand || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "");
+  // Drop leading brand echo inside the description ("SONY WH1000XM5" under brand Sony).
+  if (b && d.startsWith(b + " ")) d = d.slice(b.length).trim();
+  return `${b}|${d}`;
+}
+
+/** Prefer the highest Unit Retail in the product family (MSRP over Costco sale / junk refund rows). */
+export function maxFamilyRetailCents(lines, line, { minRetailCents = 500 } = {}) {
+  const usable = (lines || []).filter((l) => Number(l.unit_retail_cents) >= minRetailCents);
+  const key = manifestProductFamilyKey(line.description, line.brand);
+  const family = usable.filter(
+    (l) => manifestProductFamilyKey(l.description, l.brand) === key,
+  );
+  const pool = family.length ? family : usable.filter((l) => l === line);
+  return Math.max(...pool.map((l) => Number(l.unit_retail_cents) || 0));
+}
+
 function brandTitle(brand, descTitle) {
   const b = String(brand || "").trim();
   const d = String(descTitle || "").trim();
@@ -209,10 +241,36 @@ async function main() {
   const { data: lines, error: lineErr } = await sb.from("manifest_lines").select("*");
   if (lineErr) throw lineErr;
 
-  const elecLines = (lines || []).filter((l) => l.manifest_id === ELEC_MANIFEST_ID);
+  const elecLines = (lines || []).filter(
+    (l) => l.manifest_id === ELEC_MANIFEST_ID && Number(l.unit_retail_cents) >= 500,
+  );
   const otherLines = (lines || []).filter((l) => l.manifest_id !== ELEC_MANIFEST_ID);
   const elecByUpc = indexLines(elecLines, { preferManifestId: ELEC_MANIFEST_ID });
   const otherByUpc = indexLines(otherLines);
+
+  function findElecByProduct(unit) {
+    const blob = `${unit.title || ""} ${unit.brand || ""} ${unit.model || ""} ${unit.listing_body || ""} ${unit.ebay_title || ""}`.toUpperCase();
+    const probes = [
+      { re: /WH[-\s]?1000\s*XM5|WH1000XM5/, needle: "WH1000XM5" },
+      { re: /SPACE ONE/, needle: "SPACE ONE" },
+      { re: /BOOM 3I/, needle: "BOOM 3I" },
+      { re: /LIVE 675/, needle: "LIVE 675NC" },
+      { re: /LIBERTY 5/, needle: "LIBERTY 5" },
+      { re: /STOCKWELL/, needle: "STOCKWELL 3" },
+      { re: /CHARGE 5/, needle: "CHARGE 5" },
+      { re: /SOUNDLINK FLEX/, needle: "SOUNDLINK FLEX" },
+      { re: /NEXTBASE 422/, needle: "NEXTBASE 422GW" },
+      { re: /PX7 S2/, needle: "PX7 S2" },
+    ];
+    for (const { re, needle } of probes) {
+      if (!re.test(blob)) continue;
+      const hit = elecLines.find((l) =>
+        manifestProductFamilyKey(l.description, l.brand).includes(needle.replace(/\s+/g, " ")),
+      );
+      if (hit) return hit;
+    }
+    return null;
+  }
 
   const units = await loadAllUnits(sb, storeId);
   const sellable = new Set(["available", "reserved", "listed", "delisted"]);
@@ -222,12 +280,18 @@ async function main() {
 
   for (const unit of units) {
     if (!sellable.has(unit.state)) continue;
-    const elec = findLine(elecByUpc, unit.upc);
+    if (/defective/i.test(String(unit.condition || ""))) continue;
+    const elec = findLine(elecByUpc, unit.upc) || findElecByProduct(unit);
     const other = !elec ? findLine(otherByUpc, unit.upc) : null;
     const line = elec || other;
     if (!line || !(line.unit_retail_cents > 0)) continue;
 
-    const retail = line.unit_retail_cents;
+    // Electronics: when the sheet has both a sale Unit Retail and a higher MSRP row
+    // for the same model (e.g. XM5 $229.99 vs $399.99), use the family max.
+    const retail = elec
+      ? maxFamilyRetailCents(elecLines, line)
+      : line.unit_retail_cents;
+    if (!(retail > 0)) continue;
     const isElec = Boolean(elec);
     const isOpenBox = /^open\s*box/i.test(String(unit.condition || ""));
 
@@ -307,7 +371,7 @@ async function main() {
       specs.manifest_name = manName.get(line.manifest_id) || null;
       specs.manifest_priced_at = new Date().toISOString();
       specs.manifest_price_rule = isElec
-        ? "electronics_10_off_msrp"
+        ? "electronics_10_off_msrp_max_family"
         : isOpenBox
           ? "open_box_10_to_30_off_msrp"
           : "manifest_copy_repair";

@@ -5,6 +5,8 @@ import {
   titleCaseManifestDescription,
   manifestAskCents,
   clampOpenBoxAsk,
+  manifestProductFamilyKey,
+  maxFamilyRetailCents,
 } from "./fix-manifest-msrp-pricing.mjs";
 
 test("normalizeUpc keeps Costco UPC-A and strips EAN wrapper zero", () => {
@@ -29,4 +31,18 @@ test("open box ask clamps into 10–30% off Unit Retail", () => {
   assert.equal(clampOpenBoxAsk(2999, 2999), 2699); // 0% off → 10% off
   assert.equal(clampOpenBoxAsk(4199, 3500), 3150); // above retail → 10% off
   assert.equal(clampOpenBoxAsk(2500, 2999), 2500); // already in range
+});
+
+test("XM5 sale + MSRP rows collapse to one family and keep the higher MSRP", () => {
+  assert.equal(
+    manifestProductFamilyKey("SONY WH1000XM5 HEADPHONES", "Sony"),
+    manifestProductFamilyKey("SONY WH1000XM5/B", "Sony"),
+  );
+  const lines = [
+    { description: "SONY WH1000XM5 HEADPHONES", brand: "Sony", unit_retail_cents: 22999 },
+    { description: "SONY WH1000XM5/B", brand: "Sony", unit_retail_cents: 39999 },
+    { description: "SOUNDCORE BOOM 2", brand: "Soundcore", unit_retail_cents: 100 }, // refund junk
+  ];
+  assert.equal(maxFamilyRetailCents(lines, lines[0]), 39999);
+  assert.equal(manifestAskCents(39999, { mode: "electronics" }), 35999);
 });
