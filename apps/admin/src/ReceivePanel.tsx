@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isKioskShell, scannerInputMode } from './kiosk';
 import { floorFunctionUrl } from './floorApi';
 import { reportClientError } from './clientLog';
-import { priceFloorCents } from './scanPricing';
+import { manifestAskDollars, priceFloorCents } from './scanPricing';
 import { errText } from './errText';
 import { locationMenuLabel, sortLocationChoices } from './locationPlace';
 import { ManifestReceiveReference, useManifestReceiveReference } from './ManifestReceiveReference';
@@ -795,14 +795,15 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }, [client, manual, formOpen, form.upc, form.noUpc, form.title, form.brand, form.model, form.ask, form.condition, doNotList, current?.upc]);
   const manifestReference = useManifestReceiveReference(client, manual ? form.upc : current?.upc || '');
 
-  /* Manifest is IDENTITY only. Prefill brand/title/category when catalog lookup is thin — never ask/cost. */
+  /* Manifest: prefill brand/title/category when catalog is thin; ask = 10% off Unit Retail (MSRP). Never cost. */
   useEffect(() => {
     const reference = manifestReference?.reference;
     if (!reference || !formOpen) return;
     const brand = String(reference.brand || '').trim();
     const description = String(reference.description || '').trim();
     const category = String(reference.category || '').trim();
-    if (!brand && !description && !category) return;
+    const askDollars = manifestAskDollars(reference.retail_cents);
+    if (!brand && !description && !category && !askDollars) return;
     setForm(prev => {
       const next = { ...prev };
       let changed = false;
@@ -820,6 +821,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       }
       if (category && !prev.category.trim() && !categoryTouched.current) {
         next.category = category;
+        changed = true;
+      }
+      if (askDollars && !askTouched.current && !prev.ask.trim()) {
+        next.ask = askDollars;
         changed = true;
       }
       return changed ? next : prev;
@@ -1254,9 +1259,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWidth: num(Number(m?.aspects?.product_width_in) || null),
       productDepth: num(Number(m?.aspects?.product_depth_in) || null),
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
-      ask: current.seed?.ask || '',
       cost: '',
       ...(current.seed || {}),
+      // After seed: manifest Unit Retail (MSRP) → ask at 10% off unless the clerk already seeded an ask.
+      ask: current.seed?.ask || manifestAskDollars(r?.receive?.manifest_retail_cents) || '',
       costEstimate: false,
     };
     if (r?.receive?.internal) {

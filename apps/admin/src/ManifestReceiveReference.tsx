@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizeManifestUpc } from './manifestLines';
 import { manifestDefectWarnings, manifestIdentityLine, type ManifestReference } from './manifestReference';
+import { manifestAskFromRetailCents } from './scanPricing';
 
 /**
  * Manifest identity may prefill brand/title/category on a thin catalog lookup.
- * Still never writes ask or cost from the manifest.
+ * Ask is set to 10% off Unit Retail (sheet MSRP). Cost is never written from the manifest.
  */
 export function useManifestReceiveReference(client: SupabaseClient, upc: string) {
   const code = normalizeManifestUpc(upc);
@@ -34,6 +35,11 @@ export function ManifestReceiveReference({ result, showMoney = true }: { result:
     {identity ? <span className="manifest-receive-identity" role="status">{identity}</span> : null}
     {showMoney && reference.retail_cents != null && <span style={{ display: 'block', fontWeight: 700 }} role="status">
       Manifest retail: {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(reference.retail_cents / 100)}
+      {manifestAskFromRetailCents(reference.retail_cents) != null && (
+        <small style={{ display: 'block', fontWeight: 400 }}>
+          Ask auto-set at 10% off: {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format((manifestAskFromRetailCents(reference.retail_cents) || 0) / 100)}
+        </small>
+      )}
       <small style={{ display: 'block', fontWeight: 400 }}>from {reference.manifest_name} · {reference.manifest_on}</small>
     </span>}
     {reference.expected != null && <small style={{display:'block'}}>{reference.received || 0} of {reference.expected} received for this UPC</small>}
