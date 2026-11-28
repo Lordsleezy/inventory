@@ -46,6 +46,15 @@ test('a used unit still asks for a price when the manifest has one', () => {
   }), ['confirm', 'photo', 'condition', 'price', 'location', 'review']);
 });
 
+test('manifest UPC scans auto-set ask at 10% off Unit Retail, not full MSRP', async () => {
+  const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.match(wizard, /manifestAskDollars/);
+  assert.match(wizard, /10% off/);
+  assert.doesNotMatch(wizard, /manifestRetailCents \/ 100\)\.toFixed\(2\)/);
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /manifestAskDollars/);
+});
+
 test('no barcode opens the Gemini camera, and Defective is the title-only save', async () => {
   const home = await readFile(new URL('./appMode/AppReceive.tsx', import.meta.url), 'utf8');
   assert.match(home, /setPendingUpc\(null\); setEntry\('identify'\); openForm\(false\); \}\}>No barcode<\/button>/);

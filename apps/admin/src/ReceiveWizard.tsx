@@ -4,6 +4,7 @@ import { ManifestReceiveReference, useManifestReceiveReference } from './Manifes
 import { locationMenuLabel, type LocationChoice } from './locationPlace';
 import { manifestDefectWarnings } from './manifestReference';
 import { adjacentReceiveStep, receiveStepPlan, type ReceiveStepId } from './receiveSteps';
+import { manifestAskDollars } from './scanPricing';
 
 const CONDITIONS: [string, string][] = [
   ['New', 'New'],
@@ -174,13 +175,19 @@ export function ReceiveWizard({
   const retail = manifestRetailCents != null
     ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(manifestRetailCents / 100)
     : '';
-  const retailAsk = manifestRetailCents != null && manifestRetailCents > 0 ? (manifestRetailCents / 100).toFixed(2) : '';
+  // Manifest Unit Retail = MSRP on the sheet → auto ask is 10% off (not full retail / sale / refund).
+  const retailAsk = manifestAskDollars(manifestRetailCents);
   function pickCondition(value: string) {
     update('condition', value);
-    const covered = value === 'New' || value === 'Open box';
-    if (covered && retailAsk) update('ask', retailAsk);
-    else if (retailAsk && form.ask === retailAsk) update('ask', '');
+    if (value !== 'Defective' && retailAsk) update('ask', retailAsk);
   }
+  // If the manifest reference loads after the scan, fill an empty ask at 10% off.
+  useEffect(() => {
+    if (!retailAsk || doNotList) return;
+    if (form.condition === 'Defective') return;
+    if (form.ask.trim()) return;
+    update('ask', retailAsk);
+  }, [retailAsk, doNotList, form.condition, form.ask]); // update is a stable field writer from the parent form
   const nav = (
     <div className="receive-step-nav">
       <button type="button" onClick={() => go(-1)}>Back</button>
@@ -320,7 +327,12 @@ export function ReceiveWizard({
       {step === 'price' && (
         <div className="receive-step">
           <h2>Your price <span className="receive-step-req">*</span></h2>
-          {retail && <p className="manifest-receive-reference"><strong>Manifest retail: {retail}</strong></p>}
+          {retail && (
+            <p className="manifest-receive-reference">
+              <strong>Manifest retail: {retail}</strong>
+              {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at 10% off: ${retailAsk}</small>}
+            </p>
+          )}
           <input inputMode="decimal" value={form.ask} placeholder="0.00" onChange={event => update('ask', event.target.value)} />
           <label>Quantity<input inputMode="numeric" value={form.quantity} onChange={event => update('quantity', event.target.value)} /></label>
           {stockMatches[0] && <p>You already have {stockMatches[0].quantity} in stock.</p>}

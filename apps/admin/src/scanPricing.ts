@@ -82,6 +82,7 @@ export function priceFloorCents(opts: {
 
 /**
  * ≈55% of retail, ending in .99, never at/over retail, never under the fee+ship+$5 floor.
+ * Used for Amazon/catalog retail suggestions — not for manifest Unit Retail.
  */
 export function suggestAskCents(retailCents: number | null, floor: PriceFloor): number | null {
   if (retailCents == null || !(retailCents > 0)) return null;
@@ -89,6 +90,22 @@ export function suggestAskCents(retailCents: number | null, floor: PriceFloor): 
   price = Math.max(price, floor.floorCents, 599);
   if (price >= retailCents) price = retailCents - 1;
   return price > 0 ? price : null;
+}
+
+/**
+ * Manifest Unit Retail is the sheet MSRP (not sale/refund). Receive auto-ask = 10% off.
+ */
+export function manifestAskFromRetailCents(retailCents: number | null | undefined): number | null {
+  const retail = Math.round(Number(retailCents) || 0);
+  if (!(retail > 0)) return null;
+  const ask = Math.round(retail * 0.9);
+  return ask > 0 ? ask : null;
+}
+
+/** Dollars string for the ask field (`71.99`), or '' when retail is missing. */
+export function manifestAskDollars(retailCents: number | null | undefined): string {
+  const ask = manifestAskFromRetailCents(retailCents);
+  return ask == null ? '' : (ask / 100).toFixed(2);
 }
 
 /** Rough eBay marketplace fee on an ask price (same rate/fixed cents as the listing floor). */
