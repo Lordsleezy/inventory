@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizeUpc,
+  titleCaseManifestDescription,
+  manifestAskCents,
+  clampOpenBoxAsk,
+} from "./fix-manifest-msrp-pricing.mjs";
+
+test("normalizeUpc keeps Costco UPC-A and strips EAN wrapper zero", () => {
+  assert.equal(normalizeUpc("194644388744,"), "194644388744");
+  assert.equal(normalizeUpc("0194644388744"), "194644388744");
+  assert.equal(normalizeUpc("00" + "194644388744"), "194644388744");
+});
+
+test("titleCaseManifestDescription cleans Costco shorthand", () => {
+  assert.equal(titleCaseManifestDescription("SOUNDCORE BOOM 3I BLACK"), "Soundcore Boom 3i Black");
+  assert.equal(titleCaseManifestDescription("BOSE QC EARBUDS"), "Bose QC Earbuds");
+  assert.equal(titleCaseManifestDescription("NETGEAR ORBI AX6000"), "Netgear Orbi AX6000");
+});
+
+test("electronics ask is exactly 10% off Unit Retail (MSRP)", () => {
+  assert.equal(manifestAskCents(9999, { mode: "electronics" }), 8999);
+  assert.equal(manifestAskCents(11899, { mode: "electronics" }), 10709);
+});
+
+test("open box ask clamps into 10–30% off Unit Retail", () => {
+  assert.equal(clampOpenBoxAsk(1799, 2999), 2099); // was >30% off → 30% off floor
+  assert.equal(clampOpenBoxAsk(2999, 2999), 2699); // 0% off → 10% off
+  assert.equal(clampOpenBoxAsk(4199, 3500), 3150); // above retail → 10% off
+  assert.equal(clampOpenBoxAsk(2500, 2999), 2500); // already in range
+});
