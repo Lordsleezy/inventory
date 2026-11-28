@@ -7,6 +7,7 @@ import {
   ebayRefundPlan,
   ebayReturnKind,
   mapEbayReturn,
+  rmaPreferenceNeedsUpdate,
 } from "./ebay-returns.mjs";
 import { ebayAccountFeedsFloorOrders } from "./ebay-accounts.mjs";
 import { assertEbaySellerWrite } from "./ebay-write-guard.mjs";
@@ -102,6 +103,12 @@ test("actual refund totals prefer eBay posted amounts", () => {
   );
   assert.equal(ebayReturnKind({ detail: { returnType: "REPLACEMENT" } }), "replacement");
   assert.equal(ebayReturnKind({ detail: { returnType: "MONEY_BACK" } }), "return");
+});
+
+test("RMA must be required so eBay cannot EBAY_RULE_AUTO_APPROVE returns", () => {
+  assert.equal(rmaPreferenceNeedsUpdate(null), true);
+  assert.equal(rmaPreferenceNeedsUpdate({ rmaRequired: false }), true);
+  assert.equal(rmaPreferenceNeedsUpdate({ rmaRequired: true }), false);
 });
 
 test("a listing or policy write aimed at [REDACTED] or any non-selling account is refused", () => {

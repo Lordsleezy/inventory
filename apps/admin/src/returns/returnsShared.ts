@@ -31,10 +31,11 @@ export type ReturnRow = {
   requested_qty?: number;
   replacement_sku?: string | null;
   replacement_id?: string | null;
+  approved_at?: string | null;
   sale_id?: number | null;
   route_to?: string;
   in_person?: boolean | null;
-  raw?: { in_person?: boolean } | null;
+  raw?: { in_person?: boolean; raw_state?: string } | null;
   created_at: string;
   label_sent_at?: string | null;
   in_transit_at?: string | null;

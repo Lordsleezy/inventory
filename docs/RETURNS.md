@@ -31,16 +31,19 @@ Full setup (redirect URL, Manage API scopes, env list): **[docs/TIKTOK_SHOP.md](
 
 Listings use the business policy **OBI Returns – 30 Day Buyer Pays**: returns accepted, 30 days, buyer pays return shipping. The desk follows the return reason.
 
+**No auto-approve.** When returns are offered and an eBay label is available, eBay often fires `EBAY_RULE_AUTO_APPROVE` (buyer gets a label in seconds) unless the seller requires an RMA. Floor keeps Post-Order preference `rmaRequired: true` on every **Check eBay** sync and whenever business policies are ensured. That forces a manual seller response before the buyer gets a label. Do not turn RMA off in Seller Hub → Return preferences.
+
 **Refunds done on eBay auto-register on Returns.** Full refunds, line refunds, and amount-only partial refunds open (or update) a Returns desk row with the refund amount already stamped. The row stays **Open** so you can **Mark received** when the package comes back, then **Back in stock** or **Defective**. Unshipped cancels still close and restock automatically.
 
 Not as described, damaged, or the wrong item (eBay reason type SNAD): the refund is the item price plus the original shipping the buyer paid. The return label is on us. There is no deduction. See eBay's Money Back Guarantee and the Post-Order `RefundFeeTypeEnum` (`PURCHASE_PRICE` and `ORIGINAL_SHIPPING`).
 
 Change of mind: the buyer pays return shipping. The refund is the item price, and original shipping stays out of it, which eBay allows when the seller offered returns and the buyer paid shipping. If the item comes back used or damaged, a deduction up to 50% is allowed after a condition note and a photo uploaded to eBay first.
 
-1. Admin → Returns → **Check eBay** (or wait for the 30-minute sync / 5-minute order poll). Post-Order cases and Seller Hub refunds land on the same desk.
-2. If the refund is not issued yet, open the return and tap **Confirm refund** (or **Submit deduction** on remorse). That sends the refund on eBay and stamps `refunded_at` without closing the row.
-3. When the item arrives, **Mark received**, then **Back in stock** or **Defective**.
-4. Money: every refund (full, partial, Confirm, or eBay sync) stays on the sale. Paul and Jacob lose their payout % of the refund; Steve absorbs the rest. Unshipped cancels still void and restock. A second Confirm tap is refused.
+1. Admin → Returns → **Check eBay** (or wait for the 30-minute sync / 5-minute order poll). That also re-asserts RMA required. Post-Order cases and Seller Hub refunds land on the same desk.
+2. When eBay is waiting on approval, open the return and tap **Approve return on eBay**. That releases the buyer’s label. Skip approve if you are contesting the claim.
+3. If the refund is not issued yet, open the return and tap **Confirm refund** (or **Submit deduction** on remorse). That sends the refund on eBay and stamps `refunded_at` without closing the row.
+4. When the item arrives, **Mark received**, then **Back in stock** or **Defective**.
+5. Money: every refund (full, partial, Confirm, or eBay sync) stays on the sale. Paul and Jacob lose their payout % of the refund; Steve absorbs the rest. Unshipped cancels still void and restock. A second Confirm tap is refused.
 
 ### Dropship bot branch
 

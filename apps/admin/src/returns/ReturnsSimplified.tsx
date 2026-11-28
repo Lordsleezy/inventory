@@ -637,6 +637,11 @@ export function ReturnsSimplified({ client, storeId: _storeId, money, stamp, var
       && selected.status !== 'closed'
       && selected.status !== 'canceled'
       && !selected.refunded_at;
+    const ebayNeedsApprove = selected.channel === 'ebay'
+      && !selected.refunded_at
+      && !selected.approved_at
+      && /return_requested/i.test(String(selected.raw?.raw_state || ''))
+      && !String(selected.tracking_number || '').trim();
     const trackingMissing = !keeps && !String(selected.tracking_number || '').trim();
     const href = trackHref(selected);
 
@@ -747,6 +752,23 @@ export function ReturnsSimplified({ client, storeId: _storeId, money, stamp, var
                 </button>
               )}
             </div>
+          </section>
+        )}
+
+        {ebayNeedsApprove && (
+          <section className="returns-action-block">
+            <h3>Approve return</h3>
+            <p className="returns-hint">
+              eBay is waiting on you (RMA required — returns are not auto-approved). Approve only when you accept the return; that releases the buyer&apos;s return label.
+            </p>
+            <button
+              type="button"
+              className="returns-btn returns-btn-primary"
+              disabled={!!busy}
+              onClick={() => void ebayAction('approve', { rma: `FLOOR-${selected.sku || selected.id}` })}
+            >
+              {busy === 'approve' ? 'Approving…' : 'Approve return on eBay'}
+            </button>
           </section>
         )}
 
