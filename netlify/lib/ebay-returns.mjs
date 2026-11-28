@@ -211,6 +211,47 @@ export async function searchEbayReturns(account) {
   return rows.map(mapEbayReturn).filter((row) => row.external_return_id);
 }
 
+/**
+ * eBay auto-approves many SNAD / in-policy returns (EBAY_RULE_AUTO_APPROVE) unless the
+ * seller requires an RMA. Requiring RMA forces a manual seller response before the buyer
+ * gets a return label. Advanced automation rules stay off — this only flips rmaRequired.
+ * https://developer.ebay.com/devzone/post-order/post-order_v2_return_preference__post.html
+ */
+export async function getSellerReturnPreference(account) {
+  return postOrder(account, "GET", "/post-order/v2/return/preference", null);
+}
+
+/** True when Floor must POST rmaRequired:true to stop EBAY_RULE_AUTO_APPROVE. */
+export function rmaPreferenceNeedsUpdate(pref) {
+  return !pref || pref.rmaRequired !== true;
+}
+
+export async function ensureNoAutoApproveReturns(account) {
+  assertEbaySellerWrite(account);
+  const current = await getSellerReturnPreference(account).catch(() => null);
+  if (!rmaPreferenceNeedsUpdate(current)) {
+    return { ok: true, rmaRequired: true, changed: false, advanceRulesEnabled: !!current.advanceRulesEnabled };
+  }
+  await postOrder(account, "POST", "/post-order/v2/return/preference", { rmaRequired: true });
+  const after = await getSellerReturnPreference(account).catch(() => ({ rmaRequired: true }));
+  return {
+    ok: true,
+    rmaRequired: after?.rmaRequired !== false,
+    changed: true,
+    advanceRulesEnabled: !!after?.advanceRulesEnabled,
+  };
+}
+
+/** Approve a return that is waiting on the seller (RMA required). eBay then issues the label. */
+export async function approveEbayReturn(account, returnId, { rmaNumber, note } = {}) {
+  const rma = String(rmaNumber || "").trim() || `FLOOR-${String(returnId).slice(-8)}`;
+  return postOrder(account, "POST", `/post-order/v2/return/${encodeURIComponent(returnId)}/decide`, {
+    decision: "APPROVE",
+    RMANumber: rma,
+    comments: note ? { content: String(note).slice(0, 1000) } : undefined,
+  });
+}
+
 async function skuForItem(storeId, itemId) {
   if (!itemId) return "";
   const sb = serviceClient();
@@ -219,6 +260,10 @@ async function skuForItem(storeId, itemId) {
 }
 
 export async function syncEbayReturns(storeId, account) {
+  const preference = await ensureNoAutoApproveReturns(account).catch((err) => ({
+    ok: false,
+    error: String(err?.message || err).slice(0, 200),
+  }));
   const rows = await searchEbayReturns(account);
   const saved = [];
   for (const row of rows) {
@@ -285,7 +330,7 @@ export async function syncEbayReturns(storeId, account) {
     }
     saved.push(ingested);
   }
-  return { ok: true, count: saved.length, username: account.username };
+  return { ok: true, count: saved.length, username: account.username, preference };
 }
 
 function dollars(cents) {

@@ -5,6 +5,7 @@
  */
 import { assertEbaySellerWrite, ebayFetchAccount, markAccountPolicies } from "./ebay-accounts.mjs";
 import { marketplaceIdFromEnv } from "./ebay-env.mjs";
+import { ensureNoAutoApproveReturns } from "./ebay-returns.mjs";
 
 const POLICY_NAMES = {
   payment: "OBI Payments",
@@ -179,7 +180,12 @@ export async function ensureBusinessPolicies(account) {
   if (!payment || !returnP || !fulfillment) {
     throw new Error("eBay did not return payment, return, and fulfillment policy IDs after create.");
   }
-  const policies = { payment, returnP, fulfillment, names: POLICY_NAMES };
+  // Keep RMA required so eBay does not EBAY_RULE_AUTO_APPROVE returns for the buyer.
+  const returnPreference = await ensureNoAutoApproveReturns(account).catch((err) => ({
+    ok: false,
+    error: String(err?.message || err).slice(0, 200),
+  }));
+  const policies = { payment, returnP, fulfillment, names: POLICY_NAMES, returnPreference };
   if (account.id) await markAccountPolicies(account.id, policies);
   return policies;
 }

@@ -31,6 +31,7 @@ export type ReturnRow = {
   requested_qty?: number;
   replacement_sku?: string | null;
   replacement_id?: string | null;
+  approved_at?: string | null;
   sale_id?: number | null;
   route_to?: string;
   in_person?: boolean | null;

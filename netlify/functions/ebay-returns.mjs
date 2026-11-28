@@ -4,6 +4,7 @@ import { wrapHandler, asNetlifyFunction } from "../lib/floor-log.mjs";
 import { portalAdminFromEvent } from "../lib/portal-auth.mjs";
 import { assertEbaySellerWrite, loadEbayAccount } from "../lib/ebay-accounts.mjs";
 import {
+  approveEbayReturn,
   deductionRefundCents,
   ebayRefundPlan,
   issueEbayReturnRefund,
@@ -84,6 +85,21 @@ async function handle(event) {
       max_deduction_percent: plan.deductionAllowed ? 50 : 0,
       suggested_refund_cents: plan.refundCents,
     });
+  }
+
+  if (body.action === "approve") {
+    // RMA-required accounts: seller must approve before eBay gives the buyer a label.
+    const rma = String(body.rma || "").trim() || `FLOOR-${row.sku || ebayId}`;
+    const sent = await approveEbayReturn(account, ebayId, { rmaNumber: rma, note: body.note });
+    const now = new Date().toISOString();
+    await sb.from("returns").update({
+      status: row.status === "requested" ? "approved" : row.status,
+      approved_at: now,
+      needs_decision: true,
+      updated_at: now,
+      raw: { ...(row.raw || {}), rma_number: rma },
+    }).eq("id", row.id);
+    return json(200, { ok: true, rma, ebay: sent || null });
   }
 
   if (row.refunded_at) return json(409, { error: "already_refunded" });
