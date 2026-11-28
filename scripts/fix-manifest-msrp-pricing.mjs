@@ -388,10 +388,20 @@ async function main() {
         rule: specs.manifest_price_rule,
       };
       floorPatches.push(patch);
-      // Price-only eBay sync — avoid re-PUTting inventory content (photo policy failures).
-      if ((unit.listed_on || []).includes("ebay") && patch.ask_cents != null) {
-        ebaySync.push({ sku: unit.sku, priceCents: patch.ask_cents });
-      }
+    }
+
+    // Electronics: always push Floor ask to eBay even when Floor is already correct —
+    // earlier runs left live offers at the old sale price (e.g. XM5 stuck at $99).
+    // Open-box / copy repairs only sync eBay when the Floor ask itself changed.
+    const askChanged = changed && patch.ask_cents != null;
+    const askForEbay = askChanged ? patch.ask_cents : isElec ? unit.ask_cents : null;
+    if (
+      askForEbay != null &&
+      (isElec || askChanged) &&
+      (unit.listed_on || []).includes("ebay") &&
+      !ebaySync.some((r) => r.sku === unit.sku)
+    ) {
+      ebaySync.push({ sku: unit.sku, priceCents: askForEbay });
     }
   }
 
