@@ -330,8 +330,13 @@ export function UnitEditDrawer({
         put('height', pkg.height_in != null ? String(pkg.height_in) : '', 'height');
         put('weight', pkg.weight_lb != null ? String(pkg.weight_lb) : '', 'weight');
         if (blank(prev.price) && m.retail_cents && m.retail_cents > 0) {
-          // Suggest under retail; user still confirms via Save.
-          const suggest = Math.ceil((Math.round(m.retail_cents * 0.55) + 1) / 100) * 100 - 1;
+          // Used under $100 MSRP → 30% off; otherwise ≈55% of retail. User still confirms via Save.
+          const usedUnder100 =
+            m.retail_cents < 10000 ? Math.round(m.retail_cents * 0.7) : null;
+          const suggest =
+            usedUnder100 != null
+              ? usedUnder100
+              : Math.ceil((Math.round(m.retail_cents * 0.55) + 1) / 100) * 100 - 1;
           if (suggest > 0 && suggest < m.retail_cents) {
             next.price = (suggest / 100).toFixed(2);
             filled.push('price');
