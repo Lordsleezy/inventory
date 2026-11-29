@@ -37,8 +37,17 @@ export function ManifestReceiveReference({ result, showMoney = true }: { result:
       Manifest retail: {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(reference.retail_cents / 100)}
       {manifestAskFromRetailCents(reference.retail_cents) != null && (
         <small style={{ display: 'block', fontWeight: 400 }}>
-          Ask auto-set (New/Open box 10% off; Used under $100 MSRP 30% off):{' '}
+          Ask auto-set at 10% off:{' '}
           {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format((manifestAskFromRetailCents(reference.retail_cents) || 0) / 100)}
+          {manifestAskFromRetailCents(reference.retail_cents, 'Used - Good') != null && (
+            <>
+              {' '}
+              · Used under $100 MSRP: 30% off →{' '}
+              {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
+                (manifestAskFromRetailCents(reference.retail_cents, 'Used - Good') || 0) / 100,
+              )}
+            </>
+          )}
         </small>
       )}
       <small style={{ display: 'block', fontWeight: 400 }}>from {reference.manifest_name} · {reference.manifest_on}</small>

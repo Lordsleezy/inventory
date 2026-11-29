@@ -194,7 +194,7 @@ try {
   assert.equal(await staff.locator('input[placeholder="Leave blank if unknown"]').count(), 0, 'clerk cost control stays hidden');
   assert.equal(await staff.evaluate(() => window.__calls.filter(call => call.table === 'store_manifests').length), 0, 'clerk needs only the narrow reference RPC');
   await reachPrice(staff);
-  assert.equal(await staff.locator('input[placeholder="0.00"]').inputValue(), '44.99', 'clerk Used path keeps the 10% off ask from the condition pick');
+  assert.equal(await staff.locator('input[placeholder="0.00"]').inputValue(), '34.99', 'clerk Used path sets ask at 30% off under-$100 MSRP');
   await staff.getByLabel('Quantity').fill('11');
   assert.equal(await staff.getByLabel('Quantity').inputValue(), '11', 'clerk can set Qty 11 from the price step');
   const repeat = await open({ staff: true, reference: ref, stockMatches: [{ sku: '11500', title: 'Example Portable Radio', quantity: 8, condition: 'New', is_stocked: true, can_convert: false }] });
