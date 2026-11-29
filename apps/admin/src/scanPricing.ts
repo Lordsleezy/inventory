@@ -80,32 +80,74 @@ export function priceFloorCents(opts: {
   };
 }
 
+/** Floor grades that sell as used (not New / Open box / Defective). */
+export function isUsedCondition(condition: string | null | undefined): boolean {
+  const s = String(condition || "").trim();
+  if (!s) return false;
+  if (/^new(\b|$)/i.test(s) || /^open\s*box/i.test(s) || /defective/i.test(s)) return false;
+  return /used|good|fair|excellent|scratch|pre-?owned|renewed/i.test(s);
+}
+
 /**
- * ≈55% of retail, ending in .99, never at/over retail, never under the fee+ship+$5 floor.
- * Used for Amazon/catalog retail suggestions — not for manifest Unit Retail.
+ * Used goods with MSRP under $100: ask = 30% off MSRP (70% of retail).
+ * Keeps a deal vs retail while leaving room for cost + free-ship + fees.
  */
-export function suggestAskCents(retailCents: number | null, floor: PriceFloor): number | null {
+export function usedAskFromMsrpCents(
+  retailCents: number | null | undefined,
+  condition?: string | null,
+): number | null {
+  const retail = Math.round(Number(retailCents) || 0);
+  if (!(retail > 0) || retail >= 10000) return null;
+  // Require an explicit used grade — blank condition keeps the New/Open-box 10% path.
+  if (!isUsedCondition(condition)) return null;
+  const ask = Math.round(retail * 0.7);
+  return ask > 0 ? ask : null;
+}
+
+/**
+ * Catalog retail suggestion.
+ * Used + MSRP under $100 → 30% off; otherwise ≈55% of retail (.99 endings).
+ * Never at/over retail, never under the fee+ship+$5 floor.
+ */
+export function suggestAskCents(
+  retailCents: number | null,
+  floor: PriceFloor,
+  condition?: string | null,
+): number | null {
   if (retailCents == null || !(retailCents > 0)) return null;
-  let price = Math.ceil((Math.round(retailCents * 0.55) + 1) / 100) * 100 - 1;
+  const usedUnder100 = usedAskFromMsrpCents(retailCents, condition);
+  let price =
+    usedUnder100 != null
+      ? usedUnder100
+      : Math.ceil((Math.round(retailCents * 0.55) + 1) / 100) * 100 - 1;
   price = Math.max(price, floor.floorCents, 599);
   if (price >= retailCents) price = retailCents - 1;
   return price > 0 ? price : null;
 }
 
 /**
- * Manifest Unit Retail is the sheet MSRP (not sale/refund). Receive auto-ask = 10% off.
+ * Manifest Unit Retail is the sheet MSRP (not sale/refund).
+ * Receive auto-ask = 10% off for New/Open box; Used under $100 MSRP = 30% off.
  */
-export function manifestAskFromRetailCents(retailCents: number | null | undefined): number | null {
+export function manifestAskFromRetailCents(
+  retailCents: number | null | undefined,
+  condition?: string | null,
+): number | null {
   const retail = Math.round(Number(retailCents) || 0);
   if (!(retail > 0)) return null;
+  const used = usedAskFromMsrpCents(retail, condition);
+  if (used != null) return used;
   const ask = Math.round(retail * 0.9);
   return ask > 0 ? ask : null;
 }
 
 /** Dollars string for the ask field (`71.99`), or '' when retail is missing. */
-export function manifestAskDollars(retailCents: number | null | undefined): string {
-  const ask = manifestAskFromRetailCents(retailCents);
-  return ask == null ? '' : (ask / 100).toFixed(2);
+export function manifestAskDollars(
+  retailCents: number | null | undefined,
+  condition?: string | null,
+): string {
+  const ask = manifestAskFromRetailCents(retailCents, condition);
+  return ask == null ? "" : (ask / 100).toFixed(2);
 }
 
 /** Rough eBay marketplace fee on an ask price (same rate/fixed cents as the listing floor). */

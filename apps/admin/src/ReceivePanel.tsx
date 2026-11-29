@@ -795,14 +795,14 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }, [client, manual, formOpen, form.upc, form.noUpc, form.title, form.brand, form.model, form.ask, form.condition, doNotList, current?.upc]);
   const manifestReference = useManifestReceiveReference(client, manual ? form.upc : current?.upc || '');
 
-  /* Manifest: prefill brand/title/category when catalog is thin; ask = 10% off Unit Retail (MSRP). Never cost. */
+  /* Manifest: prefill brand/title/category when catalog is thin; ask from Unit Retail (MSRP). Never cost. */
   useEffect(() => {
     const reference = manifestReference?.reference;
     if (!reference || !formOpen) return;
     const brand = String(reference.brand || '').trim();
     const description = String(reference.description || '').trim();
     const category = String(reference.category || '').trim();
-    const askDollars = manifestAskDollars(reference.retail_cents);
+    const askDollars = manifestAskDollars(reference.retail_cents, form.condition);
     if (!brand && !description && !category && !askDollars) return;
     setForm(prev => {
       const next = { ...prev };
@@ -829,7 +829,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       }
       return changed ? next : prev;
     });
-  }, [manifestReference, formOpen, loadedId]);
+  }, [manifestReference, formOpen, loadedId, form.condition]);
   const result = current?.result;
   const merged = result?.merged;
   const A = result?.amazon;

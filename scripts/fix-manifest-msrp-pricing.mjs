@@ -75,9 +75,18 @@ export function titleCaseManifestDescription(desc) {
     .trim();
 }
 
-export function manifestAskCents(retailCents, { mode }) {
+export function isUsedCondition(condition) {
+  const s = String(condition || "").trim();
+  if (!s) return false;
+  if (/^new(\b|$)/i.test(s) || /^open\s*box/i.test(s) || /defective/i.test(s)) return false;
+  return /used|good|fair|excellent|scratch|pre-?owned|renewed/i.test(s);
+}
+
+export function manifestAskCents(retailCents, { mode, condition } = {}) {
   const retail = Math.round(Number(retailCents) || 0);
   if (retail <= 0) return null;
+  // Used + MSRP under $100 → 30% off (deal that still clears cost/ship/fees).
+  if (isUsedCondition(condition) && retail < 10000) return Math.round(retail * 0.7);
   if (mode === "electronics") return Math.round(retail * 0.9);
   if (mode === "open_box_min_off") return Math.round(retail * 0.9); // 10% off
   if (mode === "open_box_max_off") return Math.round(retail * 0.7); // 30% off
@@ -88,9 +97,10 @@ export function clampOpenBoxAsk(askCents, retailCents) {
   const ask = Math.round(Number(askCents));
   const retail = Math.round(Number(retailCents) || 0);
   if (!Number.isFinite(ask) || retail <= 0) return null;
-  const minAsk = Math.round(retail * 0.7); // 30% off
-  const maxAsk = Math.round(retail * 0.9); // 10% off
-  if (ask > maxAsk) return maxAsk;
+  const minAsk = Math.round(retail * 0.7); // 30% off floor — raise only; never cut a stronger ask
+  const maxAsk = Math.round(retail * 0.9); // 10% off (legacy ceiling; kept for callers/tests)
+  void maxAsk;
+  if (!(ask > 0)) return minAsk;
   if (ask < minAsk) return minAsk;
   return ask;
 }
@@ -305,7 +315,14 @@ async function main() {
 
     let nextAsk = unit.ask_cents;
     if (isElec) {
-      nextAsk = manifestAskCents(retail, { mode: "electronics" });
+      const target = manifestAskCents(retail, { mode: "electronics", condition: unit.condition });
+      // Used under $100 targets 30% off as a floor (raise only). Open box / New keep exact 10% off.
+      if (isUsedCondition(unit.condition) && retail < 10000) {
+        const ask = Math.round(Number(unit.ask_cents) || 0);
+        nextAsk = target != null && ask < target ? target : unit.ask_cents;
+      } else {
+        nextAsk = target;
+      }
     } else if (isOpenBox) {
       nextAsk = clampOpenBoxAsk(unit.ask_cents, retail);
     }
@@ -371,7 +388,9 @@ async function main() {
       specs.manifest_name = manName.get(line.manifest_id) || null;
       specs.manifest_priced_at = new Date().toISOString();
       specs.manifest_price_rule = isElec
-        ? "electronics_10_off_msrp_max_family"
+        ? isUsedCondition(unit.condition) && retail < 10000
+          ? "electronics_used_30_off_msrp_under_100"
+          : "electronics_10_off_msrp_max_family"
         : isOpenBox
           ? "open_box_10_to_30_off_msrp"
           : "manifest_copy_repair";

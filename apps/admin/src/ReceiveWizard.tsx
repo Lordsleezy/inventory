@@ -175,13 +175,14 @@ export function ReceiveWizard({
   const retail = manifestRetailCents != null
     ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(manifestRetailCents / 100)
     : '';
-  // Manifest Unit Retail = MSRP on the sheet → auto ask is 10% off (not full retail / sale / refund).
-  const retailAsk = manifestAskDollars(manifestRetailCents);
+  // Manifest Unit Retail = MSRP on the sheet → New/Open box 10% off; Used under $100 MSRP → 30% off.
+  const retailAsk = manifestAskDollars(manifestRetailCents, form.condition);
   function pickCondition(value: string) {
     update('condition', value);
-    if (value !== 'Defective' && retailAsk) update('ask', retailAsk);
+    const askForGrade = manifestAskDollars(manifestRetailCents, value);
+    if (value !== 'Defective' && askForGrade) update('ask', askForGrade);
   }
-  // If the manifest reference loads after the scan, fill an empty ask at 10% off.
+  // If the manifest reference loads after the scan, fill an empty ask from the grade rule.
   useEffect(() => {
     if (!retailAsk || doNotList) return;
     if (form.condition === 'Defective') return;
