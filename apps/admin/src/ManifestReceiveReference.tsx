@@ -39,14 +39,13 @@ export function ManifestReceiveReference({ result, showMoney = true }: { result:
         <small style={{ display: 'block', fontWeight: 400 }}>
           Ask auto-set at 10% off:{' '}
           {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format((manifestAskFromRetailCents(reference.retail_cents) || 0) / 100)}
-          {manifestAskFromRetailCents(reference.retail_cents, 'Used - Good') != null && (
-            <>
-              {' '}
-              · Used under $100 MSRP: 30% off →{' '}
-              {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
-                (manifestAskFromRetailCents(reference.retail_cents, 'Used - Good') || 0) / 100,
-              )}
-            </>
+        </small>
+      )}
+      {manifestAskFromRetailCents(reference.retail_cents, 'Used - Good') != null && (
+        <small style={{ display: 'block', fontWeight: 400 }}>
+          Used under $100 MSRP: 30% off →{' '}
+          {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
+            (manifestAskFromRetailCents(reference.retail_cents, 'Used - Good') || 0) / 100,
           )}
         </small>
       )}
