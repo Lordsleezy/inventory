@@ -7,6 +7,9 @@ import {
   ebayOrderIsLocalPickup,
   ebayPriceCents,
   fallbackLabelCents,
+  freeShipAskCents,
+  freeShipCoverCents,
+  merchandiseAskCents,
   roundUpEnding,
   shippingModeForLabel,
 } from "./ebay-price.mjs";
@@ -50,6 +53,22 @@ test("eBay fee and order amounts use the item price, not buyer shipping", () => 
 test("fallback label is under $15 for a small box and over for a heavy one", () => {
   assert.equal(fallbackLabelCents({ length_in: 12, width_in: 8, height_in: 4, weight_lb: 2 }) <= 1500, true);
   assert.equal(fallbackLabelCents({ length_in: 24, width_in: 18, height_in: 12, weight_lb: 25 }) > 1500, true);
+});
+
+test("free-ship cover is max($5, label); asks above $20 bake that cover into the ask", () => {
+  assert.equal(freeShipCoverCents(300), 500);
+  assert.equal(freeShipCoverCents(2000), 2000);
+  assert.equal(freeShipCoverCents(null), 500);
+  assert.equal(merchandiseAskCents(3199, { ship_plus_5_above_20: true, ship_plus_5_from_cents: 2699 }), 2699);
+  assert.equal(merchandiseAskCents(3199, { ship_plus_5_above_20: true }), 2699);
+  // Organizer-sized box: label estimate >> $5, still free ship — raise the ask.
+  const label = fallbackLabelCents({ length_in: 12, width_in: 14, height_in: 18, weight_lb: 4 });
+  assert.ok(label >= 2000);
+  assert.equal(freeShipAskCents(2699, label), roundUpEnding(2699 + label, 99));
+  // Light item above $20: flat $5 cover.
+  assert.equal(freeShipAskCents(2499, 400), 2999);
+  // At/under $20: no ship cover.
+  assert.equal(freeShipAskCents(1999, 5500), 1999);
 });
 
 test("push stays blocked until required fields pass", () => {

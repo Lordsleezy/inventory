@@ -1,6 +1,7 @@
 /**
  * List recently inventoried units on ikonikdeals2026.
- * Free Priority shipping (verified flat $0), ask + $5, quantity = qty_on_hand.
+ * Always free Priority shipping. Ask above $20 bakes max($5, label estimate)
+ * into the price (keeps free ship — never switches to calculated).
  *
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs --days=2
@@ -19,8 +20,12 @@ import { liveSpecificsForUnit } from "../netlify/lib/ebay-live-specifics.mjs";
 import { ebayAspectFields } from "../netlify/functions/ebay-specifics.mjs";
 import { supabaseSpecificsDeps } from "../netlify/lib/ebay-specifics.mjs";
 import { autoFillUnit, supabaseAutoFillDeps } from "../netlify/lib/auto-fill.mjs";
+import {
+  fallbackLabelCents,
+  freeShipAskCents,
+  merchandiseAskCents,
+} from "../netlify/lib/ebay-price.mjs";
 
-const BUMP_CENTS = 500;
 const PACE_MS = 2000;
 const SELLING_USERNAME = "ikonikdeals2026";
 const MODEL_MAX = 65;
@@ -129,6 +134,23 @@ function packagePayload(unit) {
     },
     weight: { value: Number(unit.package_weight_lb) || 2, unit: "POUND" },
   };
+}
+
+function packageBox(unit) {
+  return {
+    length_in: Number(unit.package_length_in) || 0,
+    width_in: Number(unit.package_width_in) || 0,
+    height_in: Number(unit.package_height_in) || 0,
+    weight_lb: Number(unit.package_weight_lb) || 0,
+  };
+}
+
+/** Free-ship list price: merchandise + max($5, label) when ask > $20. */
+function listPriceCents(unit) {
+  const specs = parseListingSpecs(unit.listing_specs) || {};
+  const merch = merchandiseAskCents(unit.ask_cents, specs);
+  const label = fallbackLabelCents(packageBox(unit));
+  return freeShipAskCents(merch, label);
 }
 
 function inferTypeConnectivity(unit, categoryId) {
@@ -303,7 +325,8 @@ async function main() {
   for (const unit of candidates) {
     const sku = unit.sku;
     const qty = Math.max(1, Math.trunc(Number(unit.qty_on_hand) || 1));
-    const priceCents = Math.round(Number(unit.ask_cents) || 0) + BUMP_CENTS;
+    const labelCents = fallbackLabelCents(packageBox(unit));
+    const priceCents = listPriceCents(unit);
 
     try {
       await autoFillUnit(af, storeId, sku, { write: true });
@@ -329,12 +352,17 @@ async function main() {
         ok: true,
         qty,
         floor_cents: unit.ask_cents,
+        label_cents: labelCents,
         price_cents: priceCents,
+        shipping: "free",
         listingId: listedRes.listingId,
         url: listedRes.viewUrl || ebayItemViewUrl(listedRes.listingId),
         title: draft.title,
       });
-      console.log(`OK ${sku} qty=${qty} $${(priceCents / 100).toFixed(2)} free ship → ${listedRes.listingId}`);
+      console.log(
+        `OK ${sku} qty=${qty} $${(priceCents / 100).toFixed(2)} free ship` +
+          `${labelCents != null ? ` (label~$${(labelCents / 100).toFixed(2)})` : ""} → ${listedRes.listingId}`,
+      );
     } catch (err) {
       const message = String(err?.message || err);
       results.push({ sku, ok: false, qty, error: message.slice(0, 400) });

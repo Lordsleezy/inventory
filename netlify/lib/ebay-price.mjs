@@ -15,6 +15,49 @@ export function shippingModeForLabel(labelCents, cutoffCents) {
   return Number(labelCents) <= Number(cutoffCents) ? "free" : "calculated";
 }
 
+/** Merchandise ask before any free-ship +$5 / label bake-in. */
+export function merchandiseAskCents(askCents, listingSpecs) {
+  const ask = Math.max(0, Math.round(Number(askCents) || 0));
+  const specs = listingSpecs && typeof listingSpecs === "object" ? listingSpecs : {};
+  const from = Math.round(Number(specs.ship_plus_5_from_cents));
+  if (Number.isFinite(from) && from > 0) return from;
+  if (specs.ship_plus_5_above_20 || specs.free_ship_cover_baked) {
+    const priorCover = Math.round(Number(specs.free_ship_cover_cents));
+    if (Number.isFinite(priorCover) && priorCover > 0) return Math.max(0, ask - priorCover);
+    return Math.max(0, ask - 500);
+  }
+  return ask;
+}
+
+/**
+ * Free-ship cover for asks above $20: at least $5, or the estimated label when higher.
+ * Missing label → $5 minimum (same as the flat ship add-on).
+ */
+export function freeShipCoverCents(labelCents, { minCoverCents = 500 } = {}) {
+  const min = Math.max(0, Math.round(Number(minCoverCents) || 0));
+  const label = Number(labelCents);
+  if (Number.isFinite(label) && label >= 0) return Math.max(min, Math.round(label));
+  return min;
+}
+
+/**
+ * Floor/eBay ask under free shipping: merchandise + max($5, label) when ask > $20.
+ * Keeps free shipping; does not switch to calculated.
+ */
+export function freeShipAskCents(
+  merchandiseCents,
+  labelCents,
+  { minCoverCents = 500, thresholdCents = 2000, ending = 99 } = {},
+) {
+  const floor = Math.max(0, Math.round(Number(merchandiseCents) || 0));
+  if (!(floor > Number(thresholdCents))) {
+    return ending == null ? floor : roundUpEnding(floor, ending);
+  }
+  const cover = freeShipCoverCents(labelCents, { minCoverCents });
+  const raw = floor + cover;
+  return ending == null ? raw : roundUpEnding(raw, ending);
+}
+
 /**
  * Free shipping: (floor + label + buffer) / (1 - fee) + per-order fee, then round up to the ending.
  * Calculated: floor / (1 - fee) + per-order fee, same rounding. Label is not in the price.
