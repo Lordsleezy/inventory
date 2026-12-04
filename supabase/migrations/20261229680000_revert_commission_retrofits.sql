@@ -145,6 +145,113 @@ begin
   on conflict (store_id, ticket_key) do nothing;
 end $$;
 
+-- Jacob return commission hits only count from 2026-11-20 onward (last 2 weeks
+-- as of the Dec 4 cleanup). Older return undoes are wiped and stay wiped even
+-- if this rebuild runs again. Future returns still claw his frozen online cut
+-- (store setting online_jacob_pct = 5).
+create or replace function public.return_post_commission_undo(p_return_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.returns;
+  s public.sales;
+  v_price int;
+  v_refund int;
+  v_frac numeric;
+  v_emp uuid;
+  v_jacob uuid;
+  v_full int;
+  v_rev int;
+  v_ticket text;
+  v_rows jsonb := '[]'::jsonb;
+  v_jacob_undo_after timestamptz := '2026-11-20T00:00:00Z'::timestamptz;
+begin
+  select * into r from public.returns where id = p_return_id for update;
+  if not found or r.sale_id is null then
+    return jsonb_build_object('ok', (1=0), 'note', 'no_sale');
+  end if;
+  select * into s from public.sales where id = r.sale_id and store_id = r.store_id for update;
+  if not found then return jsonb_build_object('ok', (1=0), 'note', 'sale_missing'); end if;
+  if s.voided_at is not null then
+    return jsonb_build_object('ok', (1=0), 'note', 'sale_voided');
+  end if;
+
+  v_price := greatest(coalesce(s.price_cents, 0), 0);
+  -- The caller already stored how much of this sale was refunded.
+  v_refund := coalesce(nullif(s.buyer_keep_refund_cents, 0), coalesce(r.refund_cents, 0));
+  if v_price > 0 then v_refund := least(v_refund, v_price); end if;
+  if v_refund <= 0 then
+    delete from public.portal_payout_adjustments
+     where return_id = r.id
+       and reason like 'Refund SKU % · undoes the commission%';
+    return jsonb_build_object('ok', (1=1), 'note', 'no_refund');
+  end if;
+
+  update public.sales set buyer_keep_refund_cents = v_refund where id = s.id;
+  perform public.payout_refreeze_sale(s.id);
+  v_frac := case when v_price <= 0 then 1 else v_refund::numeric / v_price::numeric end;
+  v_ticket := coalesce(s.ticket_id::text, 'sale:' || s.id::text);
+  v_jacob := public.payout_slot_employee(r.store_id, 'jacob');
+
+  for v_emp in
+    select distinct x from (
+      select c.employee_id as x
+        from public.sale_commissions c
+       where c.sale_id = s.id and coalesce(c.amount_cents, 0) > 0
+      union
+      select public.payout_slot_employee(r.store_id, 'paul')
+      union
+      select v_jacob
+    ) people
+    where x is not null
+  loop
+    if v_emp is not distinct from v_jacob
+       and coalesce(r.created_at, '-infinity'::timestamptz) < v_jacob_undo_after
+    then
+      delete from public.portal_payout_adjustments
+       where store_id = r.store_id
+         and return_id = r.id
+         and employee_id = v_emp
+         and reason like 'Refund SKU % · undoes the commission%';
+      continue;
+    end if;
+
+    v_full := coalesce(
+      (select c.amount_cents from public.sale_commissions c
+        where c.sale_id = s.id and c.employee_id = v_emp),
+      public.sale_commission_cents(r.store_id, s.id, v_emp)
+    );
+    if v_full is null or v_full <= 0 then continue; end if;
+    v_rev := round(v_full * v_frac)::int;
+    if v_rev = 0 then continue; end if;
+    insert into public.portal_payout_adjustments (
+      store_id, employee_id, amount_cents, reason, return_id, sale_id, ticket_key,
+      sale_commission_cents, created_by
+    ) values (
+      r.store_id, v_emp, -v_rev,
+      format('Refund SKU %s · undoes the commission · %s cents refunded · return %s', r.sku, v_refund, r.id::text),
+      r.id, s.id, v_ticket, 0, auth.uid()
+    )
+    on conflict (store_id, return_id, employee_id) do update set
+      amount_cents = excluded.amount_cents,
+      reason = excluded.reason,
+      sale_id = excluded.sale_id,
+      ticket_key = excluded.ticket_key,
+      sale_commission_cents = 0,
+      created_at = now();
+    v_rows := v_rows || jsonb_build_array(jsonb_build_object(
+      'employee_id', v_emp, 'earned_cents', v_full, 'undo_cents', -v_rev
+    ));
+  end loop;
+  return jsonb_build_object('ok', (1=1), 'refund_cents', v_refund, 'adjustments', v_rows);
+end $$;
+
+revoke all on function public.return_post_commission_undo(uuid) from public, anon, authenticated;
+grant execute on function public.return_post_commission_undo(uuid) to service_role;
+
 do $$
 declare
   r record;
@@ -158,5 +265,16 @@ begin
     perform public.return_post_commission_undo(r.return_id);
   end loop;
 end $$;
+
+-- Belt-and-suspenders: wipe any Jacob return undoes still sitting on pre-cutoff returns.
+delete from public.portal_payout_adjustments a
+ using public.returns r, public.store_payout_people p
+ where a.return_id = r.id
+   and a.store_id = r.store_id
+   and p.store_id = a.store_id
+   and p.employee_id = a.employee_id
+   and p.slot = 'jacob'
+   and a.reason like 'Refund SKU % · undoes the commission%'
+   and coalesce(r.created_at, '-infinity'::timestamptz) < '2026-11-20T00:00:00Z'::timestamptz;
 
 commit;
