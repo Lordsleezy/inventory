@@ -85,7 +85,7 @@ type VoidedLine = {
   processing_fee_cents: number | null; profit_cents: number | null;
   shipping_cents: number | null; order_no: string | null; buyer_name: string | null;
 };
-type Ticket = { key: string; at: string; lines: Line[]; subtotal: number; tax: number; fee: number; total: number; cash: number; card: number; method: string; actorId: string | null; actor: string; cost: number | null; channel: string; ebayFeeCents: number; bakedShipCents: number; feeCents: number; shipCostCents: number; pendingLabelCreditCents: number; processingFeeCents: number; shippingCents: number; costEstimated: boolean; taxOwedCents: number; taxCollectedCents: number; varianceCents: number | null; profitCents: number | null; commissionOverride: CommissionOverride | null; frozenOnline?: { paulPct: number; jacobPct: number } | null; needsMatch?: boolean; webOrderId?: string; orderNo?: string | null; buyerName?: string | null };
+type Ticket = { key: string; at: string; lines: Line[]; subtotal: number; tax: number; fee: number; total: number; cash: number; card: number; method: string; actorId: string | null; actor: string; cost: number | null; channel: string; ebayFeeCents: number; bakedShipCents: number; feeCents: number; shipCostCents: number; pendingLabelCreditCents: number; processingFeeCents: number; shippingCents: number; costEstimated: boolean; taxOwedCents: number; taxCollectedCents: number; varianceCents: number | null; profitCents: number | null; commissionOverride: CommissionOverride | null; frozenOnline?: { paulPct: number; jacobPct: number; brookePct?: number } | null; needsMatch?: boolean; webOrderId?: string; orderNo?: string | null; buyerName?: string | null };
 type UnmatchedOrder = {
   id: string; ticket_key: string; order_no: string | null; sku: string; title: string;
   channel: string; at: string; price_cents: number; tax_cents: number; shipping_cents: number;
@@ -270,17 +270,17 @@ async function storedReports(storeId: string) {
     if (batch.length < 1000) return reports;
   }
 }
-async function frozenCommissions(): Promise<{ amounts: FrozenMap; onlineRates: Map<string, { paulPct: number; jacobPct: number }> }> {
+async function frozenCommissions(): Promise<{ amounts: FrozenMap; onlineRates: Map<string, { paulPct: number; jacobPct: number; brookePct?: number }> }> {
   const amounts: FrozenMap = new Map();
-  const onlineRates = new Map<string, { paulPct: number; jacobPct: number }>();
+  const onlineRates = new Map<string, { paulPct: number; jacobPct: number; brookePct?: number }>();
   for (let offset = 0;; offset += 1000) {
     const res = await sb.rpc('portal_payout_commissions').range(offset, offset + 999);
     // Before the payout migration is applied the RPC does not exist: fall back to browser math.
     if (res.error) { if (/portal_payout_commissions|PGRST202|404|does not exist/i.test(res.error.message)) return { amounts, onlineRates }; throw new Error(res.error.message); }
-    const batch = (res.data || []) as { ticket_key: string; employee_id: string; amount_cents: number | null; online?: boolean; online_pct?: number | null; online_jacob_pct?: number | null }[];
+    const batch = (res.data || []) as { ticket_key: string; employee_id: string; amount_cents: number | null; online?: boolean; online_pct?: number | null; online_jacob_pct?: number | null; online_brooke_pct?: number | null }[];
     for (const row of batch) {
       amounts.set(`${row.ticket_key}|${row.employee_id}`, row.amount_cents);
-      if (row.online) onlineRates.set(row.ticket_key, { paulPct: Number(row.online_pct) || 0, jacobPct: Number(row.online_jacob_pct) || 0 });
+      if (row.online) onlineRates.set(row.ticket_key, { paulPct: Number(row.online_pct) || 0, jacobPct: Number(row.online_jacob_pct) || 0, brookePct: Number(row.online_brooke_pct) || 0 });
     }
     if (batch.length < 1000) return { amounts, onlineRates };
   }
@@ -366,7 +366,7 @@ export function App() {
   const [onlineCfg, setOnlineCfg] = useState<OnlineCfg>(NO_ONLINE);
   const [commissionOverrides, setCommissionOverrides] = useState<OverrideMap>(new Map());
   const [frozen, setFrozen] = useState<FrozenMap>(new Map());
-  const [frozenOnlineRates, setFrozenOnlineRates] = useState<Map<string, { paulPct: number; jacobPct: number }>>(new Map());
+  const [frozenOnlineRates, setFrozenOnlineRates] = useState<Map<string, { paulPct: number; jacobPct: number; brookePct?: number }>>(new Map());
   const [editing, setEditing] = useState<Report | 'daily' | 'weekly' | null>(null);
   const [reportReadOnly, setReportReadOnly] = useState(false);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
@@ -551,11 +551,11 @@ export function App() {
         sb.from('store_payout_sku_rates').select('sku,employee_id,rate').eq('store_id', store),
       ]);
       setPeople(check<Person[]>(p)); setRules(check<Rule[]>(r)); setReports(a); setExpenses(x);
-      const cfg = check<{ online_channels: string[]; online_payout_pct: number; online_jacob_pct?: number; online_payout_employee_id: string | null; absorb_fees?: boolean }>(c);
+      const cfg = check<{ online_channels: string[]; online_payout_pct: number; online_jacob_pct?: number; online_brooke_pct?: number; online_payout_employee_id: string | null; absorb_fees?: boolean }>(c);
       const slots = Object.fromEntries(((sp.data || []) as { slot: string; employee_id: string }[]).map(x => [x.slot, x.employee_id]));
       const skuRates: Record<string, Record<string, number>> = {};
       for (const x of (sr.data || []) as { sku: string; employee_id: string; rate: number }[]) (skuRates[x.sku] ||= {})[x.employee_id] = Number(x.rate);
-      setOnlineCfg({ channels: (cfg.online_channels || []).map(s => String(s).toLowerCase()), pct: Number(cfg.online_payout_pct) || 0, jacobPct: Number(cfg.online_jacob_pct) || 0, employeeId: cfg.online_payout_employee_id, slots, skuRates, absorbFees: cfg.absorb_fees !== false });
+      setOnlineCfg({ channels: (cfg.online_channels || []).map(s => String(s).toLowerCase()), pct: Number(cfg.online_payout_pct) || 0, jacobPct: Number(cfg.online_jacob_pct) || 0, brookePct: Number(cfg.online_brooke_pct) || 0, employeeId: cfg.online_payout_employee_id, slots, skuRates, absorbFees: cfg.absorb_fees !== false }); // pragma: allowlist secret
       setError('');
       // Non-fatal: shows "Replacement sent" on the original sale rows.
       void Promise.resolve(sb.rpc('portal_dispositions_list', { p_kind: 'replacement' })).then(({ data, error: e }) => { if (!e && Array.isArray(data)) setReplacementRows(data as Disposition[]); });
@@ -1109,6 +1109,10 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
     const split = effectiveCommissionSplit(t, rules, cfg);
     if (emp === cfg.slots?.paul) return split.paulPct + '%';
     if (emp === cfg.slots?.jacob) return split.jacobPct + '%';
+    if (emp === cfg.slots?.brooke) {
+      const brookePct = t.frozenOnline ? Number(t.frozenOnline.brookePct) || 0 : Number(cfg.brookePct) || 0;
+      return brookePct + '%';
+    }
     return '';
   };
   const needsCost = allSales.filter(t => t.cost === null).length;
@@ -1127,8 +1131,10 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       // A missing cost stays on the card as Needs cost and is not added to the balance.
       if (online && !t.commissionOverride && person.user_id !== cfg.employeeId) {
         const jacobPct = t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0);
+        const brookePct = t.frozenOnline ? Number(t.frozenOnline.brookePct) || 0 : (cfg.brookePct || 0);
         const jacobShare = person.user_id === cfg.slots?.jacob && jacobPct > 0;
-        if (!jacobShare || amount === 0) return [];
+        const brookeShare = person.user_id === cfg.slots?.brooke && brookePct > 0;
+        if ((!jacobShare && !brookeShare) || amount === 0) return [];
       }
       if (online && t.commissionOverride && person.user_id !== cfg.employeeId) {
         const rate = person.user_id === cfg.slots?.paul ? t.commissionOverride.paulPct
@@ -1152,7 +1158,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
         detail: t.lines.map(l => l.sku).join(', '),
         ticketKey: t.key, ticket: t, overridden: !!t.commissionOverride,
         note: online
-          ? `${t.channel}${t.costEstimated ? ' · cost est.' : ''} · ${t.commissionOverride ? rateLabel : `Paul ${t.frozenOnline ? t.frozenOnline.paulPct : cfg.pct}% / Jacob ${t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0)}% of commission profit`}`
+          ? `${t.channel}${t.costEstimated ? ' · cost est.' : ''} · ${t.commissionOverride ? rateLabel : `Paul ${t.frozenOnline ? t.frozenOnline.paulPct : cfg.pct}% / Jacob ${t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0)}% / Brooke ${t.frozenOnline ? (t.frozenOnline.brookePct || 0) : (cfg.brookePct || 0)}% of commission profit`}`
           : `${t.channel || 'in-store'} · ${rateLabel} · Owner share ${rp === null ? 'pending' : money(rp)}`
       }];
     });

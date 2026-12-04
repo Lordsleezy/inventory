@@ -44,14 +44,16 @@ export type TicketLike = {
   /** Admin per-sale commission split override (Paul / Jacob). */
   commissionOverride?: CommissionOverride | null;
   /** Rates frozen on this online ticket. Absent on a sale that is not frozen yet. */
-  frozenOnline?: { paulPct: number; jacobPct: number } | null;
+  frozenOnline?: { paulPct: number; jacobPct: number; brookePct?: number } | null;
 };
 export type OnlineCfg = {
   channels: string[]; pct: number; employeeId: string | null;
   /** Jacob's share of online commission profit. Past tickets use frozenOnline instead. */
   jacobPct?: number;
-  /** Who fills the Paul / Jacob per-sale override columns (store_payout_people). */
-  slots?: { paul?: string | null; jacob?: string | null };
+  /** Brooke's share of online commission profit. Past tickets use frozenOnline instead. */
+  brookePct?: number;
+  /** Who fills the Paul / Jacob / Brooke per-sale override columns (store_payout_people). */
+  slots?: { paul?: string | null; jacob?: string | null; brooke?: string | null };
   /** Store absorbs channel + card fees: they are not subtracted from the profit commissions are paid on. Labels still are. */
   absorbFees?: boolean;
   /** sku → employee_id → in-store percent-of-profit rate (store_payout_sku_rates). */
@@ -158,7 +160,9 @@ export function lineCommissionProfit(l: TicketLineLike, absorbFees = false): num
  */
 export function defaultCommissionSplit(t: TicketLike, rules: Rule[], cfg: OnlineCfg): CommissionOverride {
   if (isOnline(t, cfg)) {
-    if (t.frozenOnline) return { paulPct: Number(t.frozenOnline.paulPct) || 0, jacobPct: Number(t.frozenOnline.jacobPct) || 0 };
+    if (t.frozenOnline) {
+      return { paulPct: Number(t.frozenOnline.paulPct) || 0, jacobPct: Number(t.frozenOnline.jacobPct) || 0 };
+    }
     return { paulPct: Number(cfg.pct) || 0, jacobPct: Number(cfg.jacobPct) || 0 };
   }
   const paul = rules.find(r => r.employee_id === cfg.slots?.paul);
@@ -167,6 +171,11 @@ export function defaultCommissionSplit(t: TicketLike, rules: Rule[], cfg: Online
     paulPct: paul && paul.method === 'percent_profit' ? Number(paul.rate) || 0 : Number(paul?.rate) || 0,
     jacobPct: jacob && jacob.method === 'percent_profit' ? Number(jacob.rate) || 0 : Number(jacob?.rate) || 0,
   };
+}
+
+function onlineBrookePct(t: TicketLike, cfg: OnlineCfg): number {
+  if (t.frozenOnline) return Number(t.frozenOnline.brookePct) || 0;
+  return Number(cfg.brookePct) || 0;
 }
 
 /** Effective Paul/Jacob % for display (override wins). */
@@ -200,8 +209,12 @@ export function payout(t: TicketLike, rule: Rule | undefined, cfg: OnlineCfg): n
     if (p === null) return null;
     const paulPct = t.frozenOnline ? Number(t.frozenOnline.paulPct) || 0 : Number(cfg.pct) || 0;
     const jacobPct = t.frozenOnline ? Number(t.frozenOnline.jacobPct) || 0 : Number(cfg.jacobPct) || 0;
+    const brookePct = onlineBrookePct(t, cfg);
     if (cfg.slots?.jacob && rule.employee_id === cfg.slots.jacob && rule.employee_id !== cfg.employeeId) {
       return Math.round(Math.max(0, p) * jacobPct / 100);
+    }
+    if (cfg.slots?.brooke && rule.employee_id === cfg.slots.brooke && rule.employee_id !== cfg.employeeId) {
+      return Math.round(Math.max(0, p) * brookePct / 100);
     }
     if (rule.employee_id !== cfg.employeeId) return 0;
     return Math.round(Math.max(0, p) * paulPct / 100);
