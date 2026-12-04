@@ -93,7 +93,7 @@ type Props = {
   rules: Rule[]; cfg: OnlineCfg; commissionOverrides: Map<string, CommissionOverride>;
   /** `${ticket_key}|${employee_id}` → frozen commission cents from sale_commissions. */
   frozen?: Map<string, number | null>;
-  /** Online rates frozen on the ticket. Past sales keep these instead of the live 25/5. */
+  /** Online rates frozen on the ticket. Fee/label refreeze keeps these instead of the live 30/5. */
   frozenOnlineRates?: Map<string, { paulPct: number; jacobPct: number }>;
   personName: (id: string) => string; busy: boolean;
   onCommissionChanged: (ticketKey: string, next: CommissionOverride | null) => void;

@@ -62,7 +62,7 @@ if (skuRows) for (const r of skuRows) (skuRates[r.sku] ||= {})[r.employee_id] = 
 else for (const [sku, m] of Object.entries(LEGACY_SKU)) for (const [slot, rate] of Object.entries(m)) (skuRates[sku] ||= {})[LEGACY_SLOTS[slot]] = rate;
 const cfg = {
   channels: (setting("online_channels", ["website"]) || []).map((c) => String(c).toLowerCase()),
-  pct: Number(setting("online_payout_pct", 25)) || 0,
+  pct: Number(setting("online_payout_pct", 30)) || 0,
   jacobPct: Number(setting("online_jacob_pct", 0)) || 0,
   employeeId: setting("online_payout_employee_id", null),
   slots, skuRates,
