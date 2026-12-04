@@ -264,7 +264,7 @@ and refunds. Buyer "shipped" email: `web-order-email` (Resend).
   defaults, tax remitted). `channel-fee-sync` (15 min) writes real eBay fees and eBay-bought label costs onto sales.
 * Payouts are computed **in the browser** (`apps/admin/src/payouts.ts`, used by `App.tsx`): profit = merchandise
   revenue (+ buyer-paid shipping for commission) − `acquisition_cost_cents × qty`, before tax and card fees.
-  Online Paul 30 % / Jacob 5 %, in-store Paul 20 % / Jacob 10 %, per-sale overrides in `portal_commission_overrides`
+  Online Paul 30 % / Jacob 5 %, in-store Paul 15 % / Jacob 20 %, per-sale overrides in `portal_commission_overrides`
   (`CommissionOverride.tsx`). Unknown cost blocks payout; cost is read from the *current* unit row.
 * Paid amounts: `portal_payout_payments`, `portal_paid_payouts`; rules `portal_payout_rules`.
 
