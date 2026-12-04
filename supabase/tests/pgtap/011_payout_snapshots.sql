@@ -14,6 +14,7 @@ begin
   perform public.pgtap_sync_owner_portal_admins(v_store);
   insert into public.store_settings (store_id, key, value) values
     (v_store, 'online_channels', '["website"]'), (v_store, 'online_payout_pct', '30'),
+    (v_store, 'online_jacob_pct', '5'),
     (v_store, 'online_payout_employee_id', to_jsonb(v_paul::text)), (v_store, 'cost_defaults', '{"other":900}')
   on conflict (store_id, key) do update set value = excluded.value;
   insert into public.store_payout_people (store_id, slot, employee_id) values (v_store, 'paul', v_paul), (v_store, 'jacob', v_jacob);
@@ -54,7 +55,7 @@ create temp view c as
 select is((select amount_cents from c where sku = '93001' and who = 'paul'), 1200, 'in-store: Paul 20% of sale − cost');
 select is((select amount_cents from c where sku = '93001' and who = 'jacob'), 600, 'in-store: Jacob 10% of sale − cost');
 select is((select amount_cents from c where sku = '93004' and who = 'paul'), 2400, 'online: Paul 30% of sale − cost');
-select is((select amount_cents from c where sku = '93004' and who = 'jacob'), 0, 'online: Jacob nothing');
+select is((select amount_cents from c where sku = '93004' and who = 'jacob'), 400, 'online: Jacob 5% of sale − cost');
 select is((select amount_cents from c where sku = '93003' and who = 'jacob'), 2000, 'per-SKU rate from store_payout_sku_rates');
 select ok((select cost_cents is null from public.sale_ledger where sku = '93002' and store_id = current_setting('test.store')::uuid),
   'category default is not a real cost');
