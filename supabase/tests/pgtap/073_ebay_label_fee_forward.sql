@@ -76,6 +76,13 @@ begin
   ) values (
     v_store, 'ebay', '18-15507-58964', v_new, '98002', 6000, 864, 'actual', null, null
   );
+  insert into public.web_orders (
+    store_id, channel, order_no, payment_id, sku, sale_id, status, fulfillment,
+    item_cents, shipping_cents, tax_cents, total_cents, pack_condition
+  ) values (
+    v_store, 'ebay', '18-15507-58964', 'ebay:18-15507-58964', '98002', v_new,
+    'paid', 'ship', 6000, 0, 0, 6000, 'ok'
+  );
   perform public.payout_refreeze_ticket(v_store, 'sale:' || v_new);
 
   perform set_config('test.store', v_store::text, (1=1));

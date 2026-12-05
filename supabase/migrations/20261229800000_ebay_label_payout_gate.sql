@@ -102,16 +102,14 @@ begin
    order by w.id desc
    limit 1;
   v_has_order := found;
-  -- Bare eBay sale rows without a ship order are not held (matches legacy fixtures).
-  if not v_has_order then
-    return (1=1);
-  end if;
-  if v_fulfillment is distinct from 'ship' then
+  -- Pickup / local fulfillment never waits on a shipping label.
+  if v_has_order and v_fulfillment is distinct from 'ship' then
     return (1=1);
   end if;
   if v_ship > 0 and v_source in ('ebay', 'marketplace', 'shippo', 'manual') then
     return (1=1);
   end if;
+  -- Post-gate eBay with no purchased label stays held (channel-only or ship web_order).
   return (1=0);
 end;
 $$;
