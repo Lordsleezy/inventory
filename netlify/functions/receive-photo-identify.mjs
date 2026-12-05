@@ -578,13 +578,21 @@ export async function invoke(event) {
     const { attachManifestAlternate, costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
     const { data: manifests } = await ctx.sb.from("store_manifests").select("id").eq("store_id", ctx.storeId);
     const ids = (manifests || []).map((row) => row.id);
-    const listed = ids.length
-      ? await ctx.sb.from("manifest_lines")
-        .select("item_number,tcin,brand,description,upc_normalized,lot_id")
-        .in("manifest_id", ids)
-        .eq("lot_id", "TRA-7096264")
-        .limit(500)
-      : { data: [] };
+    // Search every Floor manifest (Costco TRA-*, electronics MIR-7102319, etc.).
+    let listed = { data: [] };
+    if (ids.length) {
+      const rows = [];
+      for (let from = 0; ; from += 1000) {
+        const page = await ctx.sb.from("manifest_lines")
+          .select("item_number,tcin,brand,description,upc_normalized,lot_id,manifest_id")
+          .in("manifest_id", ids)
+          .range(from, from + 999);
+        if (page.error) throw page.error;
+        rows.push(...(page.data || []));
+        if (!page.data || page.data.length < 1000) break;
+      }
+      listed = { data: rows };
+    }
     let item = "";
     try {
       item = await pickManifestItem({ brand, title, model, upc, lines: listed.data || [] });

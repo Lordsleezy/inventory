@@ -443,7 +443,8 @@ export async function findManifestLine(sb, storeId, raw) {
     if (line) return { ids, line, many: [] };
     const alt = await sb.from("manifest_lines").select(LINE_COLS).in("manifest_id", ids).overlaps("alternate_upcs", keys).limit(8);
     if (!alt.error && alt.data?.length) {
-      const preferred = alt.data.find((row) => String(row.lot_id || "") === "TRA-7096264")
+      const preferred = alt.data.find((row) => String(row.lot_id || "").startsWith("MIR-"))
+        || alt.data.find((row) => String(row.lot_id || "") === "TRA-7096264")
         || alt.data.find((row) => String(row.lot_id || "").startsWith("TRA-"))
         || alt.data[0];
       return { ids, line: preferred, many: [] };
