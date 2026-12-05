@@ -689,7 +689,7 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
             </div>
           ))}
           <div className="native-report-row pending">
-            <span>Still owed (all-time, Paul + Jacob)</span>
+            <span>Still owed (all-time, Paul + Jacob + Brooke)</span>
             <b className="warning-text">{money(p.stillOwed_all_time_cents)}</b>
           </div>
         </>

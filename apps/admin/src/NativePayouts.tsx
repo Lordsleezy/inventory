@@ -4,6 +4,7 @@ import { CommissionOverrideControls } from './CommissionOverride';
 import {
   effectiveCommissionSplit,
   frozenCutsForTicket,
+  isOnline,
   payoutDay,
   remainingProfit,
   type OnlineCfg,
@@ -45,8 +46,25 @@ function personCutPct(ticket: TicketLike, personId: string, rules: Rule[], cfg: 
   const split = effectiveCommissionSplit(ticket, rules, cfg);
   if (cfg.slots?.paul && personId === cfg.slots.paul) return split.paulPct;
   if (cfg.slots?.jacob && personId === cfg.slots.jacob) return split.jacobPct;
+  if (cfg.slots?.brooke && personId === cfg.slots.brooke) {
+    if (isOnline(ticket, cfg)) return ticket.frozenOnline ? Number(ticket.frozenOnline.brookePct) || 0 : Number(cfg.brookePct) || 0;
+    const rule = rules.find(r => r.employee_id === personId);
+    return rule ? Number(rule.rate) || 0 : 0;
+  }
   const rule = rules.find(r => r.employee_id === personId);
   return rule ? Number(rule.rate) || 0 : 0;
+}
+
+function personRate(personId: string, displayName: string, rules: Rule[], cfg: OnlineCfg) {
+  const rule = rules.find(r => r.employee_id === personId);
+  const brooke = (cfg.slots?.brooke && personId === cfg.slots.brooke) || /\bbrooke\b/i.test(displayName);
+  if (brooke) return `${rule?.rate ?? 0}% in store · ${cfg.brookePct || 0}% online`;
+  if (rule && rule.method === 'percent_profit' && cfg.employeeId === personId) {
+    return `${rule.rate}% in store · ${cfg.pct}% online`;
+  }
+  if (rule && rule.method === 'percent_profit') return `${rule.rate}% of commission profit`;
+  if (rule) return `${rule.rate}${rule.method === 'flat_ticket' ? ' flat per sale' : '% of sale'}`;
+  return 'Reimbursements';
 }
 
 function saleSubtitleParts(entry: Entry, personId: string, rules: Rule[], cfg: OnlineCfg, personName: (id: string) => string) {
@@ -171,14 +189,7 @@ export function NativePayouts({
       const day = payoutDay(entry.at) || entry.at.slice(0, 10);
       groups.set(day, [...(groups.get(day) || []), entry]);
     }
-    const rule = rules.find(r => r.employee_id === open.person.user_id);
-    const rate = rule && rule.method === 'percent_profit' && cfg.employeeId === open.person.user_id
-      ? `${rule.rate}% in store · ${cfg.pct}% online`
-      : rule && rule.method === 'percent_profit'
-        ? `${rule.rate}% of commission profit`
-        : rule
-          ? `${rule.rate}${rule.method === 'flat_ticket' ? ' flat' : '% of sale'}`
-          : 'Reimbursements';
+    const rate = personRate(open.person.user_id, open.person.display_name, rules, cfg).replace(' flat per sale', ' flat');
     return (
       <div className="rpt-sheet" role="dialog" aria-label={`${open.person.display_name} payout breakdown`}>
         <div className="app-nav">
@@ -237,7 +248,7 @@ export function NativePayouts({
                   {expanded && isSale && entry.ticket && entry.ticketKey && (
                     <div className="rpt-open">
                       <p>
-                        Paul {split?.paulPct ?? 0}% · Jacob {split?.jacobPct ?? 0}%
+                        Paul {split?.paulPct ?? 0}% · Jacob {split?.jacobPct ?? 0}%{entry.ticket && isOnline(entry.ticket, cfg) ? ` · Brooke ${entry.ticket.frozenOnline ? Number(entry.ticket.frozenOnline.brookePct) || 0 : Number(cfg.brookePct) || 0}%` : ''}
                         {ownerShare == null ? '' : ` · owner share ${money(ownerShare)}`}
                       </p>
                       <div className="rpt-links">
@@ -285,12 +296,7 @@ export function NativePayouts({
       {!loading && cards.map(card => {
         const sales = card.entries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
         const needs = sales.filter(entry => entry.amount === null).length;
-        const rule = rules.find(r => r.employee_id === card.person.user_id);
-        const rate = rule && rule.method === 'percent_profit' && cfg.employeeId === card.person.user_id
-          ? `${rule.rate}% in store · ${cfg.pct}% online`
-          : rule && rule.method === 'percent_profit'
-            ? `${rule.rate}% of commission profit`
-            : rule ? `${rule.rate}${rule.method === 'flat_ticket' ? ' flat per sale' : '% of sale'}` : 'Reimbursements';
+        const rate = personRate(card.person.user_id, card.person.display_name, rules, cfg);
         const splitBits: string[] = [];
         if (card.commissionOwed) splitBits.push(`Commission ${money(card.commissionOwed)}`);
         if (card.reimburseOwed) splitBits.push(`Reimbursements ${money(card.reimburseOwed)}`);
