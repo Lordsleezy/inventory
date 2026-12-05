@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { commissionStaysInOwed, displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, paymentAllocation, payout, payoutCardIncludesSale, profit, refundCommissionUndo, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type Rule } from './payouts';
 import { CommissionOverrideControls, CommissionOverrideMark } from './CommissionOverride';
 import { ExpensesPage, type Expense as StoreExpense } from './ExpensesPage';
 import { ConnectionsPage } from './ConnectionsPage';
@@ -1134,7 +1134,9 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       const amount = cut(t.key, ticket, rule);
       if (!payoutCardIncludesSale(amount)) return [];
       if (amount === 0 && Number(rule.rate) === 0 && person.user_id !== cfg.employeeId) return [];
-      if (amount != null && amount > 0 && !commissionStaysInOwed(amount, refundCommissionUndo(personAdjs, t.key))) return [];
+      // Keep the sale commission line even when a refund undo exists. The clawback
+      // adjustment is a separate ledger line; skipping the sale here double-counts
+      // the undo on non-voided returns (voided sales are already absent from allSales).
       // Default online: only the online recipient. Override: anyone with a non-zero cut.
       // A missing cost stays on the card as Needs cost and is not added to the balance.
       if (online && !t.commissionOverride && person.user_id !== cfg.employeeId) {
@@ -1299,7 +1301,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
     : `Paid so far: ${money(paidSplit.commissionPaid)} commission`;
   if (native) return <NativePayouts money={money} loading={loading} owedLabel={money(commissionBalanceOwed + reimburseBalanceOwed)} paidLine={paidLine} cards={owedSplits} rules={rules} cfg={cfg} personName={personName} frozen={frozen} busy={busy} recordPayment={recordPayment} onCommissionChanged={onCommissionChanged} client={sb} onReload={onReload || (() => {})} />;
   return <>
-    <header><div><div className="eyebrow">TEAM EARNINGS</div><h1>Payouts</h1><p>Store profit is sale price + buyer-paid shipping − every fee − shipping label − cost. Commissions are paid on commission profit: {cfg.absorbFees ? 'the store absorbs channel and card fees, so only the shipping label and cost come off' : 'channel fees, card fees, label and cost all come off'}. Mercari out-of-pocket labels count on the sale like other shipping costs; reimbursement is separate on Expenses. Commissions are frozen per sale. Each payment covers reimbursements outstanding that day, then commission — check “Apply to commission” to skip reimbursements. Later reimbursements stay unpaid. Refunded commission is already taken out of the balance owed. Payment history is never rewritten.</p></div></header>
+    <header><div><div className="eyebrow">TEAM EARNINGS</div><h1>Payouts</h1><p>Store profit is sale price + buyer-paid shipping − every fee − shipping label − cost. Commissions are paid on commission profit: {cfg.absorbFees ? 'the store absorbs channel and card fees, so only the shipping label and cost come off' : 'channel fees, card fees, label and cost all come off'}. Mercari out-of-pocket labels count on the sale like other shipping costs; reimbursement is separate on Expenses. Commissions are frozen per sale. Each payment covers reimbursements outstanding that day, then commission — check “Apply to commission” to skip reimbursements. Later reimbursements stay unpaid. Refunded commission is already taken out of the balance owed. Payment history is never rewritten. {PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p></div></header>
     <div className="stats payout-stats">
       <Stat name="Owner share" value={ownerShare === null ? 'Pending cost' : money(ownerShare)} />
       <Stat name="Profit after costs" hint={hasEbaySale && ebayFees > 0 ? `includes ${money(ebayFees)} eBay insertion/subscription` : undefined} value={profitAfterCosts === null ? 'Pending cost' : money(profitAfterCosts)} />

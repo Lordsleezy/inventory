@@ -252,6 +252,10 @@ export function isBonusCategory(category: string | null | undefined): boolean {
 /** Payment note tag: count this payment against commission, not reimbursement. */
 export const COMMISSION_PAYMENT_TAG = '[commission]';
 
+/** Shown on Payouts / Books when Paul's November balance was assigned to Steve. */
+export const PAUL_NOV_COMMISSION_TO_STEVE_NOTE =
+  "Paul's November monthly commission (balance at Nov 30, 11:59 PM PT) was assigned to Steve. Paul's all-time owed after that date is December commission only.";
+
 export function paymentAppliesToCommission(note: string | null | undefined): boolean {
   return /\[[\s]*commission[\s]*\]/i.test(note || '');
 }

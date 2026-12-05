@@ -18,6 +18,7 @@ import type { CdtfaFrequency } from './cdtfaResolve';
 import { BooksIconExpenses, BooksIconInventory, BooksIconPayouts, BooksIconReceived, BooksIconSales, BooksIconTax } from './reportIcons';
 import { AppScrollTabs } from '../appMode/AppScrollTabs';
 import { BooksReview } from './BooksReviewPanel';
+import { PAUL_NOV_COMMISSION_TO_STEVE_NOTE } from '../payouts';
 
 export type Sheet = 'hub' | 'sales' | 'expenses' | 'payouts' | 'inventory' | 'received' | 'tax';
 
@@ -692,6 +693,7 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
             <span>Still owed (all-time, Paul + Jacob + Brooke)</span>
             <b className="warning-text">{money(p.stillOwed_all_time_cents)}</b>
           </div>
+          <p className="native-report-footnote">{PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p>
         </>
       ))}
       <div className="books-owner-card native-report-form">

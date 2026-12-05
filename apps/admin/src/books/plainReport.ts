@@ -107,4 +107,5 @@ export const COVERAGE = [
   'It includes sales that were not voided, the fees and labels on those sales, returns recorded in the period, expenses entered in books, inventory movement, items inventoried, manifest counts, recorded platform and safe balances, and commissions calculated from those sales.',
   'It does not include a bank statement, loans, or expenses that were never entered here. A reimbursement from an earlier month stays on the expenses until it is paid back. Profit and platform balances are not spendable cash. A recorded transfer is not a deposit that has been matched to the bank.',
   'Sales tax collected is money held for the state. The Sales tax return tab is a worksheet. Floor does not file it and does not validate it with CDTFA.',
+  "Paul's November monthly commission (balance at Nov 30, 11:59 PM PT) was assigned to Steve. Paul's all-time owed after that date is December commission only.",
 ].join(' ');

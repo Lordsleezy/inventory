@@ -1,4 +1,4 @@
-import { isBonusCategory, payout, payoutDay, ticketIsFrozen, type OnlineCfg, type Rule, type TicketLike } from './payouts';
+import { isBonusCategory, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, payout, payoutDay, ticketIsFrozen, type OnlineCfg, type Rule, type TicketLike } from './payouts';
 
 type Sale = TicketLike & { key: string; at: string };
 type Expense = { voided_at: string | null; category: string; employee_id: string | null; spent_on: string; amount_cents: number };
@@ -73,6 +73,7 @@ export function ProfitSplit({
       </div>
       {pending > 0 && <p className="rpt-note">{pending} sale{pending === 1 ? '' : 's'} need a cost, so {pending === 1 ? 'it is' : 'they are'} not in these shares.</p>}
       {otherBonus > 0 && <p className="rpt-note">Bonuses paid to someone else ({money(otherBonus)}) come out of Steve’s share.</p>}
+      <p className="rpt-note">{PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p>
     </>
   );
 }
