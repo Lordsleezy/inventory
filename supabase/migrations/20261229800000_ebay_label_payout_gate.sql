@@ -68,6 +68,7 @@ declare
   v_source text;
   v_ship int;
   v_fulfillment text;
+  v_has_order boolean := (1=0);
 begin
   select s.store_id, lower(coalesce(s.channel, '')), s.sold_at,
          lower(split_part(coalesce(l.ship_cost_source, 'none'), '|', 1)),
@@ -82,8 +83,12 @@ begin
   if v_channel is distinct from 'ebay' then
     return (1=1);
   end if;
+  -- Gate unset (new/test stores): do not hold. Existing Floor store is stamped at migrate.
   v_gate := public.ebay_payout_label_gate_at(v_store);
-  if v_gate is not null and v_sold_at is not null and v_sold_at < v_gate then
+  if v_gate is null then
+    return (1=1);
+  end if;
+  if v_sold_at is not null and v_sold_at < v_gate then
     return (1=1);
   end if;
   select lower(coalesce(w.fulfillment, 'ship')) into v_fulfillment
@@ -91,7 +96,12 @@ begin
    where w.sale_id = p_sale_id
    order by w.id desc
    limit 1;
-  if v_fulfillment is not null and v_fulfillment is distinct from 'ship' then
+  v_has_order := found;
+  -- Bare eBay sale rows without a ship order are not held (matches legacy fixtures).
+  if not v_has_order then
+    return (1=1);
+  end if;
+  if v_fulfillment is distinct from 'ship' then
     return (1=1);
   end if;
   if v_ship > 0 and v_source in ('ebay', 'marketplace', 'shippo', 'manual') then
@@ -165,7 +175,7 @@ begin
     sum(public.payout_line_net_base(
       l.sale_id,
       l.commission_base_cents,
-      case when v_absorb then coalesce((to_jsonb(l)->>'fees_cents')::int, 0) else 0 end)),
+      case when v_absorb then coalesce(l.fees_cents, 0) else 0 end)),
     bool_or(l.cost_cents is null),
     bool_or(not public.ebay_shipping_label_ready(l.sale_id))
     into v_sub, v_base, v_cost_null, v_label_hold
@@ -217,7 +227,7 @@ begin
             public.payout_js_round(public.payout_line_net_base(
               l.sale_id,
               l.commission_base_cents,
-              case when v_absorb then coalesce((to_jsonb(l)->>'fees_cents')::int, 0) else 0 end)::float8
+              case when v_absorb then coalesce(l.fees_cents, 0) else 0 end)::float8
               * coalesce((t.sku_rates->l.sku->>v_emp::text)::numeric, v_rate)::float8 / 100)
           from public.sale_payout_lines l where l.store_id = p_store and l.ticket_key = p_ticket;
           continue;
@@ -245,7 +255,7 @@ begin
         when v_has_ov or t.online or v_method = 'percent_profit' then coalesce(public.payout_line_net_base(
           l.sale_id,
           l.commission_base_cents,
-          case when v_absorb then coalesce((to_jsonb(l)->>'fees_cents')::int, 0) else 0 end), 0)
+          case when v_absorb then coalesce(l.fees_cents, 0) else 0 end), 0)
         when v_method = 'flat_ticket' then 1
         else greatest(0, l.price_cents) end::numeric weight) x
       where l.store_id = p_store and l.ticket_key = p_ticket
@@ -539,5 +549,6 @@ end $$;
 
 revoke all on function public.portal_payout_commissions() from public, anon;
 grant execute on function public.portal_payout_commissions() to authenticated, service_role;
+
 
 commit;

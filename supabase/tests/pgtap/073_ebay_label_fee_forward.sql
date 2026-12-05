@@ -1,7 +1,7 @@
 -- Forward-only: fees reduce new commissions; eBay label hold is post-gate only;
 -- buying a label refreezes payouts (including grandfathered Nest-era sales).
 begin;
-select plan(10);
+select plan(12);
 set constraints all immediate;
 
 do $$
@@ -49,10 +49,11 @@ begin
   ) values (
     v_store, 'ebay', '17-15470-72688', v_past, '98001', 14499, 1480, 'actual', null, null
   );
+  perform public.payout_refreeze_ticket(v_store, 'sale:' || v_past);
   update public.sale_payout_tickets
      set absorb_fees = (1=1)
    where store_id = v_store and ticket_key = 'sale:' || v_past;
-  perform public.payout_refreeze_ticket(v_store, 'sale:' || v_past);
+  perform public.payout_calc_ticket(v_store, 'sale:' || v_past);
 
   insert into public.web_orders (
     store_id, channel, order_no, payment_id, sku, sale_id, status, fulfillment,
@@ -87,6 +88,21 @@ end $$;
 select ok(
   public.ebay_shipping_label_ready(current_setting('test.past')::bigint),
   'past Nest-era eBay is label-ready without a purchased label'
+);
+
+select is(
+  (select absorb_fees from public.sale_payout_tickets
+    where store_id = current_setting('test.store')::uuid
+      and ticket_key = 'sale:' || current_setting('test.past')),
+  (1=1),
+  'past Nest ticket keeps absorb_fees on'
+);
+
+select is(
+  (select fees_cents from public.sale_payout_lines
+    where sale_id = current_setting('test.past')::bigint),
+  1480,
+  'past Nest payout line stores marketplace fees for absorb math'
 );
 
 select is(
