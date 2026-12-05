@@ -16,6 +16,7 @@ import { loadOwnerHome } from '../ownerHome';
 import { formatLabelWithPending } from '../shipCostSource';
 import { liveSalesBreakdown, type LiveSalesBreakdownLine } from '../liveSalesBreakdown';
 import { dayPart, firstName } from '../homeGreeting';
+import { liveSalesWindow } from './liveSalesRange';
 
 /** Needs attention moved to Inventory → Unfinished; it is not a More page. */
 export type MoreId =
@@ -362,14 +363,11 @@ export function AppLiveSales({ client, money, stamp, onBack }: {
     let alive = !!1; // pragma: allowlist secret
     void (async () => {
       try {
-        const end = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-        const d = new Date();
-        if (range === 'week') d.setDate(d.getDate() - 6);
-        if (range === 'month') d.setDate(1);
-        const start = range === 'today' ? end : d.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+        const { start, endExclusive } = liveSalesWindow(range, today);
         const { data, error: e } = await client.rpc('portal_sales', {
           p_from: laMidnight(start),
-          p_to: laMidnight(addDays(end, 1)),
+          p_to: laMidnight(endExclusive),
         });
         if (e) throw e;
         if (!alive) return;
