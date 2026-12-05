@@ -411,12 +411,12 @@ function catalogMissMessage(r?: Lookup): string | null {
   const fail = catalogLookupFailed(r);
   if (fail) return fail;
   if (isTrueCatalogMiss(r)) {
-    return "Can't find this item — take a photo";
+    return "Can't find this UPC — search the Floor manifest, or enter details by hand. Photo scan is only for items with no barcode.";
   }
   const m = r.merged;
   const hasCatalog = Boolean(text(m?.title) || text(m?.brand) || text(m?.model) || text(m?.asin));
   if (hasCatalog) return null;
-  return 'Lookup returned no title/brand — fill the fields by hand, or retry.';
+  return 'Lookup returned no title/brand — search the Floor manifest, or fill the fields by hand.';
 }
 
   type Form = {
@@ -1319,21 +1319,14 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoIdentity(priceIdentity);
       void findPhotoPrices(priceIdentity);
     }
-    const photoDismissed = (() => {
-      try { return sessionStorage.getItem(`floor:receive-photo-dismissed:${storeId}:${current.upc}`) === '1'; }
-      catch { return false; }
-    })();
-    if (!appChrome && !picking && !prewarmed && (isTrueCatalogMiss(r) || identityNeeds.length > 0) && missPromptedFor.current !== current.id && !photoDismissed) {
+    // Never auto-open picture scan after a UPC lookup. Photo identify is only the
+    // No barcode path (AppReceive entry=identify). Manifest search + hand fill cover misses.
+    // identityNeeds is already empty on a clean catalog miss.
+    if (identityNeeds.length > 0 && missPromptedFor.current !== current.id) {
       missPromptedFor.current = current.id;
-      setPhotoNeed(r?.store_label ? storeLabelWarning()
-        : isTrueCatalogMiss(r) ? "Can't find this item — take a photo"
-          : identityNeeds.length ? `Need: ${identityNeeds.join(', ')}. Take a photo of the product label.`
-          : "Can't find this item — take a photo");
-      setPhotoIdError('');
-      setDialog('miss-photo');
-    } else {
-      setDialog(null);
+      setWarning(`Need: ${identityNeeds.join(', ')}. Search the Floor manifest if the title looks wrong.`);
     }
+    setDialog(null);
     setDupAck(Boolean(current.again));
     setDups(null);
     if (!current.again) setLast(null);
@@ -2474,15 +2467,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
 
       {catalogMiss && current && !unifiedV2 && <div className="alert" role="alert">
         <span>{catalogMiss}</span>
-        {trueMiss && (
-          <button type="button" disabled={photoIdBusy} onClick={() => {
-            try { if (current) sessionStorage.removeItem(`floor:receive-photo-dismissed:${storeId}:${current.upc}`); } catch { /* manual reopen still works */ }
-            setDialog('miss-photo');
-          }}>
-            Scan with camera
-          </button>
-        )}
         <button type="button" onClick={() => retry(current)}>Retry lookup</button>
+        <ManifestSearchBox client={client} onPick={pickManifestLine} disabled={busy || photoIdBusy} />
       </div>}
       {photoIdBusy && <p className="hint" role="status">{photoIdStatus || 'Identifying from photo…'}</p>}
 
@@ -2646,12 +2632,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         </div>}
         {!manual && current && !titleOnlyReceive && (trueMiss ? <div className="rcv-miss">
           <strong>No match for this UPC</strong>
-          <small>Take one photo and we’ll fill in the rest</small>
+          <small>Search the Floor manifest for this barcode, or enter details by hand. Photo scan is only for items with no barcode.</small>
           <div className="rcv-miss-actions">
-            <button type="button" className="secondary" disabled={photoIdBusy} onClick={() => {
-              try { sessionStorage.removeItem(`floor:receive-photo-dismissed:${storeId}:${current.upc}`); } catch { /* reopen still works */ }
-              setDialog('miss-photo');
-            }}>Scan with photo</button>
+            <ManifestSearchBox client={client} onPick={pickManifestLine} disabled={busy || photoIdBusy} />
             <button type="button" className="secondary" onClick={toggleManual}>Enter manually</button>
           </div>
         </div> : <div className="rcv-found">
@@ -2942,7 +2925,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
 
     {dialog === 'miss-photo' && <div className="receive-modal" role="dialog" aria-modal="true" aria-labelledby="miss-photo-title">
       <div className="receive-modal-card">
-        <h3 id="miss-photo-title">{photoCandidate ? 'Confirm product from photo' : (photoNeed || "Can't find this item — take a photo")}</h3>
+        <h3 id="miss-photo-title">{photoCandidate ? 'Confirm product from photo' : (photoNeed || "Can't find this UPC — search the Floor manifest first")}</h3>
         <p>{photoCandidate ? photoConflictText : `${photoNeed || 'Take one clear photo of the box or label.'} We\'ll identify the product and show asking prices so you can set the price.`}</p>
         <ManifestReceiveReference result={manifestReference} />
         <ManifestSearchBox client={client} onPick={pickManifestLine} disabled={busy || photoIdBusy} />

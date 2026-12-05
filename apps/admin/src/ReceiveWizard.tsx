@@ -116,7 +116,9 @@ export function ReceiveWizard({
     if (lookupStatus === 'loading') { setStep('lookup'); return; }
     if (seen.current === lookupId) return;
     seen.current = lookupId;
-    setStep(miss && !title ? 'identify' : 'confirm');
+    // Photo identify is only for the No barcode entry. A scanned UPC stays on confirm
+    // and uses Floor manifests / catalog — never bounce into picture scan.
+    setStep('confirm');
   }, [lookupId, lookupStatus, miss, title, entry, holdForLookup, step]);
 
   function edit(next: ReceiveStepId) {
@@ -262,7 +264,7 @@ export function ReceiveWizard({
           </div>
           <div className="receive-step-nav">
             <button type="button" onClick={() => { void Promise.resolve(onAccept()).then(() => setStep('photo')); }}>Yes, that's it</button>
-            <button type="button" onClick={() => { onReject(); seen.current = lookupId; setStep('identify'); }}>No</button>
+            <button type="button" onClick={() => { onReject(); onClear(); }}>No — scan again</button>
           </div>
         </div>
       )}

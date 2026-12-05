@@ -55,6 +55,19 @@ test('manifest UPC scans auto-set ask at 10% off Unit Retail, not full MSRP', as
   assert.match(panel, /manifestAskDollars/);
 });
 
+test('scanned UPCs stay on confirm; picture scan is only the No barcode entry', async () => {
+  const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(wizard, /miss && !title \? 'identify'/);
+  assert.match(wizard, /Photo identify is only for the No barcode entry/);
+  assert.match(wizard, /No — scan again/);
+  assert.doesNotMatch(wizard, /setStep\('identify'\); \}>No</);
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /Never auto-open picture scan after a UPC lookup/);
+  assert.match(panel, /Photo scan is only for items with no barcode/);
+  assert.doesNotMatch(panel, /Scan with camera/);
+  assert.doesNotMatch(panel, /Scan with photo/);
+});
+
 test('no barcode opens the Gemini camera, and Defective is the title-only save', async () => {
   const home = await readFile(new URL('./appMode/AppReceive.tsx', import.meta.url), 'utf8');
   assert.match(home, /setPendingUpc\(null\); setEntry\('identify'\); openForm\(false\); \}\}>No barcode<\/button>/);
