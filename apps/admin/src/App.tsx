@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { commissionStaysInOwed, displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, profit, refundCommissionUndo, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type Rule } from './payouts';
 import { CommissionOverrideControls, CommissionOverrideMark } from './CommissionOverride';
 import { ExpensesPage, type Expense as StoreExpense } from './ExpensesPage';
 import { ConnectionsPage } from './ConnectionsPage';
@@ -1134,7 +1134,9 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       const amount = cut(t.key, ticket, rule);
       if (!payoutCardIncludesSale(amount)) return [];
       if (amount === 0 && Number(rule.rate) === 0 && person.user_id !== cfg.employeeId) return [];
-      if (amount != null && amount > 0 && !commissionStaysInOwed(amount, refundCommissionUndo(personAdjs, t.key))) return [];
+      // Keep the sale commission line even when a refund undo exists. The clawback
+      // adjustment is a separate ledger line; skipping the sale here double-counts
+      // the undo on non-voided returns (voided sales are already absent from allSales).
       // Default online: only the online recipient. Override: anyone with a non-zero cut.
       // A missing cost stays on the card as Needs cost and is not added to the balance.
       if (online && !t.commissionOverride && person.user_id !== cfg.employeeId) {

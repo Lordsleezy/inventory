@@ -2,10 +2,8 @@ import { replacementAddback } from '../dispositions';
 import {
   isBonusCategory,
   isOnline,
-  commissionStaysInOwed,
   payout,
   payoutCardIncludesSale,
-  refundCommissionUndo,
   reimbursementStillOwed,
   type CommissionOverride,
   type OnlineCfg,
@@ -218,7 +216,8 @@ export function computePayoutPersonBalances(input: {
         const ticket = { ...t, commissionOverride: t.commissionOverride ?? null };
         const amount = cutCommission(t.key, ticket, rule, frozen, cfg, frozenSet);
         if (!payoutCardIncludesSale(amount)) continue;
-        if (amount != null && amount > 0 && !commissionStaysInOwed(amount, refundCommissionUndo(personAdjs, t.key))) continue;
+        // Do not drop fully refunded sales from earned commission — the refund
+        // undo is already in adjustments. Skipping here double-counts the clawback.
         if (online && !t.commissionOverride && person.user_id !== cfg.employeeId) {
           const jacobPct = t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0);
           const brookePct = t.frozenOnline ? Number(t.frozenOnline.brookePct) || 0 : (cfg.brookePct || 0);
