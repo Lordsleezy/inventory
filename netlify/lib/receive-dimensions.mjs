@@ -63,10 +63,9 @@ export async function lookupReceiveDimensions(sb, storeId, rawUpc, identity, {
   source = 'all', searchCatalog = searchCatalogAsin, itemByIdentifier = catalogItemByIdentifier,
 } = {}) {
   const gtin = normalizeGtin(rawUpc);
-  if (!gtin.ok) return mergeDimensions(null, null, null);
-  if (isStoreLabelBarcode(rawUpc)) {
-    // Store labels are never dimension identifiers. Search by the confirmed
-    // photo identity instead, and don't consult UPCitemdb for the sticker.
+  if (!gtin.ok || isStoreLabelBarcode(rawUpc)) {
+    // A photo identify has no barcode. A store sticker is not a product code.
+    // Both use the confirmed name, the same way a real UPC uses its catalog record.
     if (source === 'upcitemdb' || !identity?.title || !identity?.brand) return mergeDimensions(null, null, null);
     try {
       const candidate = await searchCatalog(storeId, { upc: '', brand: identity.brand,

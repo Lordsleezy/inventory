@@ -104,6 +104,22 @@ test('adding to an existing SKU asks for a bay before it saves', async () => {
   assert.match(panel, /p_location: place/);
 });
 
+test('an AI photo identify fills the same product fields a UPC scan fills', async () => {
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /category: photoText\(json.fill\?\.category \|\| identity\.category\)/);
+  assert.match(panel, /description: photoText\(json.fill\?\.description \|\| identity\.description\)/);
+  assert.match(panel, /Size: photoText\(identity\.size\)/);
+});
+
+test('clerks keep the identified manifest, and stock photos are saved on the SKU', async () => {
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /if \(r\?\.receive\?\.manifest_id\) setManifestId/);
+  assert.doesNotMatch(panel, /!staffMode && r\?\.receive\?\.manifest_id/);
+  assert.match(panel, /manifest: titleOnlyReceive \? null : manifestId/);
+  assert.match(panel, /save_received_stock_photos/);
+  assert.doesNotMatch(panel, /!r\?\.receive\?\.internal && stockUrl/);
+});
+
 test('eBay category and specifics never get a Receive screen', () => {
   assert.deepEqual(receiveStepPlan({
     doNotList: false, brand: 'Infinity X1', title: 'Flashlight',

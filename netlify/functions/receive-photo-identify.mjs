@@ -24,7 +24,8 @@ import {
   saveFloorProduct,
 } from "../lib/floor-products.mjs";
 import { judgeStockPhoto, keepStockJudgment, sameProductPhotos } from "../lib/stock-photo-verify.mjs";
-import { manifestStockPhotoUrls, rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
+import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
+import { collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
 const receiveModel = () => process.env.GEMINI_RECEIVE_MODEL || 'gemini-3.5-flash-lite';
 const retailModel = () => process.env.GEMINI_RETAIL_MODEL || 'gemini-3.1-flash-lite-preview';
@@ -98,12 +99,49 @@ async function downloadStockImage(url) {
   }
 }
 
-function catalogPhotoUrls(product, payload) {
-  return [
-    ...(product?.images || []), ...(payload?.stock_photos || []).map(row => row?.url),
-    ...(payload?.merged?.images || []), ...(payload?.amazon?.images || []),
-    ...(payload?.upcitemdb?.images || []), ...(payload?.ebay_catalog?.imageUrls || []),
-  ].filter(Boolean);
+/** Download catalog or retailer stock photos onto a received SKU. Stock images stay ahead of the clerk's photo. */
+async function storeCollectedStockPhotos(ctx, sku, urls) {
+  const { data: existing } = await ctx.sb.from('photos').select('id,path,source,source_url,sort_order,is_primary')
+    .eq('store_id', ctx.storeId).eq('sku', sku).order('sort_order').order('id');
+  const stockRows = (existing || []).filter(row => row.source === 'stock');
+  const known = new Set(stockRows.map(row => row.source_url).filter(Boolean));
+  const fingerprints = [];
+  for (const row of stockRows) {
+    const { data: file } = await ctx.sb.storage.from('unit-photos').download(row.path);
+    if (file) try { fingerprints.push(await stockPhotoHash(Buffer.from(await file.arrayBuffer()))); } catch { /* Ignore an older unsupported file. */ }
+  }
+  let added = 0;
+  for (const url of urls) {
+    if (stockRows.length + added >= 6 || known.has(url)) continue;
+    try {
+      const image = await downloadStockImage(String(url));
+      if (fingerprints.some(hash => hashDistance(hash, image.hash) <= 5)) continue;
+      const path = `${ctx.storeId}/${sku}/stock-${randomUUID()}.${image.ext}`;
+      const uploaded = await ctx.sb.storage.from('unit-photos').upload(path, image.bytes,
+        { contentType: image.mime, upsert: false });
+      if (uploaded.error) throw uploaded.error;
+      const sortOrder = (existing || []).reduce((max, row) => Math.max(max, Number(row.sort_order || 0)), -1) + added + 1;
+      const inserted = await ctx.sb.from('photos').insert({ store_id: ctx.storeId, sku, path, original_path: path,
+        source: 'stock', source_url: String(url), sort_order: sortOrder, is_primary: false });
+      if (inserted.error) { await ctx.sb.storage.from('unit-photos').remove([path]); throw inserted.error; }
+      fingerprints.push(image.hash);
+      known.add(url);
+      added++;
+    } catch (error) {
+      await floorLog({ level: 'warn', event: 'receive_photo.stock_save_failed', storeId: ctx.storeId,
+        message: String(error?.message || error).slice(0, 160) });
+    }
+  }
+  if (!added) return 0;
+  const { data: allPhotos } = await ctx.sb.from('photos').select('id,source')
+    .eq('store_id', ctx.storeId).eq('sku', sku);
+  const reordered = [...(allPhotos || []).filter(row => row.source === 'stock'),
+    ...(allPhotos || []).filter(row => row.source !== 'stock')];
+  for (let i = 0; i < reordered.length; i++) {
+    await ctx.sb.from('photos').update({ sort_order: i, is_primary: i === 0 })
+      .eq('store_id', ctx.storeId).eq('id', reordered[i].id);
+  }
+  return added;
 }
 
 function sameCatalogPhoto(stored, photoUrl) {
@@ -211,9 +249,10 @@ export async function invoke(event) {
     }
   }
   if (body.action === 'stage_stock_photo') {
-    const gtin = normalizeGtin(String(body.upc || '').trim());
+    const code = String(body.upc || '').trim();
+    const itemNumber = String(body.item_number || '').trim();
     const requestId = String(body.request_id || '');
-    if (!gtin.ok || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId))
+    if ((!code && !itemNumber) || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId))
       return json(400, { ok: false, error: 'valid_upc_and_request_required' });
     let photoUrl;
     try {
@@ -221,17 +260,8 @@ export async function invoke(event) {
     } catch { return json(400, { ok: false, error: 'catalog_photo_required' }); }
     if (photoUrl.protocol !== 'https:' || photoUrl.username || photoUrl.password)
       return json(400, { ok: false, error: 'unsupported_catalog_photo' });
-    const [product, cached] = await Promise.all([
-      ctx.sb.from('floor_products').select('images').eq('gtin14', gtin.gtin14).maybeSingle(),
-      ctx.sb.from('upc_lookup_cache').select('payload').eq('gtin14', gtin.gtin14).maybeSingle(),
-    ]);
-    const payload = cached.data?.payload || {};
-    const itemNumber = String(body.item_number || '').trim();
-    const manifestUrls = [...new Set([
-      ...(await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => [])),
-      ...(itemNumber ? await manifestStockPhotoUrls(ctx.sb, ctx.storeId, itemNumber).catch(() => []) : []),
-    ])];
-    const storedUrl = [...catalogPhotoUrls(product.data, payload), ...manifestUrls].find(url => sameCatalogPhoto(url, photoUrl));
+    const permitted = await collectReceiveStockUrls(ctx.sb, ctx.storeId, { upc: code, itemNumber }, { live: false });
+    const storedUrl = permitted.find(url => sameCatalogPhoto(url, photoUrl));
     if (!storedUrl) {
       await floorLog({ level: 'warn', event: 'receive_photo.stock_stage_failed', storeId: ctx.storeId,
         message: 'catalog_photo_mismatch' });
@@ -254,18 +284,10 @@ export async function invoke(event) {
     const skus = Array.isArray(body.skus) ? [...new Set(body.skus.map(String).filter(Boolean))].slice(0, 20) : [];
     if (!skus.length || !await staffOwnsReceivedSkus(ctx, skus))
       return json(403, { ok: false, error: 'received_unit_access_required' });
-    const gtin = normalizeGtin(String(body.upc || '').trim());
-    if (!gtin.ok) return json(400, { ok: false, error: 'valid_upc_required' });
-    const [{ data: product }, { data: cached }] = await Promise.all([
-      ctx.sb.from('floor_products').select('images').eq('gtin14', gtin.gtin14).maybeSingle(),
-      ctx.sb.from('upc_lookup_cache').select('payload').eq('gtin14', gtin.gtin14).maybeSingle(),
-    ]);
+    const code = String(body.upc || '').trim();
     const itemNumber = String(body.item_number || '').trim();
-    const manifestUrls = [...new Set([
-      ...(await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => [])),
-      ...(itemNumber ? await manifestStockPhotoUrls(ctx.sb, ctx.storeId, itemNumber).catch(() => []) : []),
-    ])];
-    const permitted = [...catalogPhotoUrls(product, cached?.payload || {}), ...manifestUrls];
+    if (!code && !itemNumber) return json(400, { ok: false, error: 'valid_upc_required' });
+    const permitted = await collectReceiveStockUrls(ctx.sb, ctx.storeId, { upc: code, itemNumber }, { live: false });
     const requested = Array.isArray(body.photos) ? body.photos.slice(0, 6) : [];
     const listed = (url) => {
       try { return permitted.some((saved) => sameCatalogPhoto(saved, new URL(String(url || "")))); }
@@ -321,6 +343,18 @@ export async function invoke(event) {
         .eq('store_id', ctx.storeId).eq('id', reordered[i].id);
     }
     return json(200, { ok: true, attached: 1 + added });
+  }
+  if (body.action === 'save_received_stock_photos') {
+    const skus = Array.isArray(body.skus) ? [...new Set(body.skus.map(String).filter(Boolean))].slice(0, 20) : [];
+    if (!skus.length || !await staffOwnsReceivedSkus(ctx, skus))
+      return json(403, { ok: false, error: 'received_unit_access_required' });
+    const urls = await collectReceiveStockUrls(ctx.sb, ctx.storeId, {
+      upc: body.upc, itemNumber: body.item_number, title: body.title, brand: body.brand,
+    }, { live: true });
+    if (!urls.length) return json(200, { ok: true, attached: 0 });
+    let attached = 0;
+    for (const sku of skus) attached += await storeCollectedStockPhotos(ctx, sku, urls);
+    return json(200, { ok: true, attached });
   }
   if (body.action === 'find_more_stock_photos') {
     if (!ctx.isAdmin) return json(403, { ok: false, error: 'Admins only' });
