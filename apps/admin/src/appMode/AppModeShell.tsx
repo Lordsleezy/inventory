@@ -334,8 +334,7 @@ export function AppModeShell({
     });
   }
 
-  const tabs = phoneTabIds(deskKind, { safeCash: cashTab }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t)
-    .map((tabItem) => (cashTab && tabItem.id === 'more' ? { ...tabItem, label: 'Safe' } : tabItem));
+  const tabs = phoneTabIds(deskKind, { safeCash: cashTab }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
   const stackOpen = !!(itemSku || morePage || channel);
 
   return (
@@ -460,11 +459,37 @@ export function AppModeShell({
         )}
 
         {cashTab && (
-          <div className="app-tab-panel" data-tab="more" hidden={tab !== 'more'}>
-            {tab === 'more' && (
-              <MoneyPage client={client} storeId={storeId} accessToken={session.access_token} money={money} stamp={stamp} cashOnly />
+          <div className="app-tab-panel" data-tab="more" hidden={tab !== 'more' || !!morePage}>
+            {tab === 'more' && !morePage && (
+              <>
+                <div className="app-nav app-more-nav">
+                  <span style={{ width: 48 }} aria-hidden />
+                  <div className="app-nav-title">More</div>
+                  <span style={{ width: 48 }} aria-hidden />
+                </div>
+                <div className="app-group">
+                  <button type="button" className="app-more-link" onClick={() => { history.pushState({ floorApp: 1, more: 'withdrawals' }, ''); setMorePage('withdrawals'); }}>
+                    <span className="app-more-left">Safe</span>
+                    <span className="app-chevron">›</span>
+                  </button>
+                  <button type="button" className="app-more-link" onClick={() => { history.pushState({ floorApp: 1, more: 'receipts' }, ''); setMorePage('receipts'); }}>
+                    <span className="app-more-left">Receipts</span>
+                    <span className="app-chevron">›</span>
+                  </button>
+                </div>
+              </>
             )}
           </div>
+        )}
+        {cashTab && morePage === 'withdrawals' && (
+          <AppReportsNative onBack={() => setMorePage(null)} title="Safe">
+            <MoneyPage client={client} storeId={storeId} accessToken={session.access_token} money={money} stamp={stamp} cashOnly />
+          </AppReportsNative>
+        )}
+        {cashTab && morePage === 'receipts' && (
+          <AppReportsNative onBack={() => setMorePage(null)} title="Receipts">
+            <ReceiptsPage client={client} money={money} stamp={stamp} variant="app" canEdit={false} />
+          </AppReportsNative>
         )}
 
         {!fullAccess && !ownerAccess && (

@@ -54,8 +54,11 @@ test('Jacob and Brooke staff can open Safe, other staff cannot', () => {
   assert.equal(deskAllowedPages('staff')?.includes('withdrawals'), false);
   assert.equal(deskAllowedPages('staff', { safeCash: true })?.includes('reports'), false);
   assert.equal(deskAllowedPages('staff', { safeCash: true })?.includes('withdrawals'), true);
+  assert.equal(deskAllowedPages('staff')?.includes('receipts'), false);
+  assert.equal(deskAllowedPages('staff', { safeCash: true })?.includes('receipts'), true);
   const labels = deskNavGroups('staff', { safeCash: true }).flatMap((g) => g.links.map((l) => l.label));
   assert.ok(labels.includes('Safe'));
+  assert.ok(labels.includes('Receipts'));
   assert.equal(labels.includes('Numbers'), false);
   assert.deepEqual(deskNavGroups('staff').flatMap((g) => g.links.map((l) => l.label)), [
     'Register', 'Inventory', 'Receive', 'Orders', 'Locations', 'Settings',

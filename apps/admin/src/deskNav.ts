@@ -184,6 +184,7 @@ export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean })
   if (!opts?.safeCash) return [{ label: 'Your desk', links: ASSOCIATE_LINKS }];
   const links = ASSOCIATE_LINKS.filter((link) => link.page !== 'settings');
   links.push({ page: 'withdrawals', label: 'Safe', hint: 'Cash in the safe' });
+  links.push({ page: 'receipts', label: 'Receipts', hint: 'Sold & reprints' });
   const settings = ASSOCIATE_LINKS.find((link) => link.page === 'settings');
   if (settings) links.push(settings);
   return [{ label: 'Your desk', links }];
@@ -195,7 +196,7 @@ export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean
     return ['home', 'register', 'inventory', 'orders', 'locations', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];
   }
   const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'locations', 'settings'];
-  if (opts?.safeCash) pages.push('withdrawals');
+  if (opts?.safeCash) pages.push('withdrawals', 'receipts');
   return pages;
 }
 
