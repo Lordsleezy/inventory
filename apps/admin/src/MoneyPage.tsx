@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { floorFunctionUrl } from './floorApi';
 
@@ -54,6 +53,10 @@ async function startConnect(accessToken: string, account: 'ebay' | 'square') {
 
 export function MoneyPage({ client, storeId, accessToken, money, stamp, cashOnly = false }: Props) {
   const [cashCents, setCashCents] = useState<number | null>(null);
+  const [stevePays, setStevePays] = useState<{ amount_cents: number; paid_at: string; note: string }[]>([]);
+  const [steveAmount, setSteveAmount] = useState('');
+  const [steveNote, setSteveNote] = useState('');
+  const [steveBusy, setSteveBusy] = useState(false);
   const [overview, setOverview] = useState<Overview[]>([]);
   const [recent, setRecent] = useState<Record<string, Row[]>>({});
   const [people, setPeople] = useState<Person[]>([]);
@@ -89,9 +92,14 @@ export function MoneyPage({ client, storeId, accessToken, money, stamp, cashOnly
 
   const load = useCallback(async () => {
     if (cashOnly) {
-      const cash = await client.rpc('portal_safe_cash_cents');
+      const [cash, pays] = await Promise.all([
+        client.rpc('portal_safe_cash_cents'),
+        client.rpc('portal_safe_steve_payments'),
+      ]);
       if (cash.error) throw cash.error;
+      if (pays.error) throw pays.error;
       setCashCents(Number(cash.data ?? 0));
+      setStevePays((pays.data || []) as { amount_cents: number; paid_at: string; note: string }[]);
       setLoaded(true);
       return;
     }
@@ -188,13 +196,64 @@ export function MoneyPage({ client, storeId, accessToken, money, stamp, cashOnly
     return { line: 'Manual' };
   };
 
+  async function paySteve(event: FormEvent) {
+    event.preventDefault();
+    const raw = steveAmount.trim();
+    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(raw);
+    const cents = match ? Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0')) : 0;
+    if (!match || cents <= 0) {
+      setError('Enter an amount with no more than two decimals.');
+      return;
+    }
+    setSteveBusy(true); setError(''); setNotice('');
+    try {
+      const { error: saveError } = await client.rpc('portal_safe_pay_steve', {
+        p_amount_cents: cents,
+        p_note: steveNote.trim(),
+        p_at: new Date().toISOString(),
+      });
+      if (saveError) throw saveError;
+      setSteveAmount('');
+      setSteveNote('');
+      setNotice('Recorded. Cash paid to Steve.');
+      await load();
+    } catch (err) {
+      setError(String((err as Error).message || err));
+    } finally {
+      setSteveBusy(false);
+    }
+  }
+
   if (cashOnly) {
     return <div className="money-page safe-v2">
       <header className="money-head"><h1>Safe</h1><div className="money-total-label">Cash</div>
         <div className="money-total">{loaded && cashCents != null ? money(cashCents) : '—'}</div>
       </header>
       {error && <div className="alert" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
+      {notice && <div className="notice" role="status">{notice}</div>}
       {!loaded && !error && <p role="status">Loading…</p>}
+      {loaded && (
+        <form className="safe-pay-steve" onSubmit={(e) => void paySteve(e)}>
+          <h2>Paid Steve</h2>
+          <label className="money-amount-label">Amount
+            <div className="money-amount"><span>$</span>
+              <input inputMode="decimal" type="number" min="0.01" step="0.01" placeholder="0.00" value={steveAmount} disabled={steveBusy} onChange={(e) => setSteveAmount(e.target.value)} />
+            </div>
+          </label>
+          <label>Note (optional)<input value={steveNote} maxLength={500} disabled={steveBusy} placeholder="What was it for?" onChange={(e) => setSteveNote(e.target.value)} /></label>
+          <button className="money-go" disabled={steveBusy}>{steveBusy ? 'Saving…' : 'Record cash to Steve'}</button>
+        </form>
+      )}
+      {loaded && stevePays.length > 0 && (
+        <div className="money-activity">
+          {stevePays.map((pay, i) => (
+            <div className="money-line" key={`${pay.paid_at}-${i}`}>
+              <div><span className="money-line-title">Paid Steve</span><small>{stamp(pay.paid_at)}{pay.note ? ` · ${pay.note}` : ''}</small></div>
+              <b className="money-out">−{money(pay.amount_cents)}</b>
+            </div>
+          ))}
+        </div>
+      )}
     </div>;
   }
 
