@@ -1146,6 +1146,9 @@ html.app-mode .unit-edit-amber-dot{display:inline-block;width:7px;height:7px;mar
 .unit-edit-segmented button.is-active{border-color:#0a84ff;color:#0a84ff;background:#eef6ff}
 .unit-edit-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .unit-edit-photo-grid .unit-edit-photo-open,.unit-edit-photo-grid .unit-edit-photo-add{width:100%;height:auto;aspect-ratio:1}
+.app-order-pack-photos{margin-top:12px}
+.app-order-pack-photos .app-order-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.app-order-pack-photos .app-order-photo-grid-thumb{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#eee}
 .unit-edit-bottom-actions{display:grid;gap:10px;margin:16px 0}
 html.app-mode .aspect-suggested{color:#30d158;background:rgba(48,209,88,.18)}
 .returns-root-desktop{color:inherit}

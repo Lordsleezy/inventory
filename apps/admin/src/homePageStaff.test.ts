@@ -14,6 +14,7 @@ test('staff Home renders associate desk when not fullAccess', async () => {
   assert.match(src, /OWNER_JUMP_LINKS/);
   assert.match(src, /Current payout due/);
   assert.match(src, /viewerIsJacob/);
+  assert.match(src, /viewerIsBrooke/);
   assert.match(src, /desk-attention/);
   assert.match(src, /desk-grid is-associate/);
   assert.match(src, /formatPayoutDue/);

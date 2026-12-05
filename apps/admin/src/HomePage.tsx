@@ -4,7 +4,7 @@ import type { DeskPulse } from './deskPulse';
 import { dayPart, firstName } from './homeGreeting';
 import type { NavState } from './navigation';
 import { ASSOCIATE_LINKS, OWNER_JUMP_LINKS, type DeskAccess } from './deskNav';
-import { loadMyPayoutDue, viewerIsJacob } from './homeDesk';
+import { loadMyPayoutDue, viewerIsBrooke, viewerIsJacob } from './homeDesk';
 import { formatPayoutDue } from './homePayoutDue';
 import { loadOwnerHome, type OwnerHomePayload } from './ownerHome';
 
@@ -64,7 +64,7 @@ export function HomePage({ displayName, email, deskAccess, pulse, client, access
   const [payoutDue, setPayoutDue] = useState<number | null>(null);
   const fullAccess = deskAccess === 'admin';
   const isOwner = deskAccess === 'owner';
-  const isJacob = viewerIsJacob(displayName, email);
+  const showsOwnPayout = viewerIsJacob(displayName, email) || viewerIsBrooke(displayName, email);
   const deskLinks = ASSOCIATE_LINKS;
 
   useEffect(() => {
@@ -77,13 +77,13 @@ export function HomePage({ displayName, email, deskAccess, pulse, client, access
   }, [isOwner, storeId, client, accessToken]);
 
   useEffect(() => {
-    if (!isJacob) return;
+    if (!showsOwnPayout) return;
     let alive = true;
     void loadMyPayoutDue(client)
       .then((cents) => { if (alive) setPayoutDue(cents); })
       .catch(() => { if (alive) setPayoutDue(null); });
     return () => { alive = false; };
-  }, [isJacob, client]);
+  }, [showsOwnPayout, client]);
 
   const owedTotal = ownerHome?.owed.reduce((n, row) => n + row.cents, 0) ?? 0;
 
@@ -94,7 +94,7 @@ export function HomePage({ displayName, email, deskAccess, pulse, client, access
           <p className="desk-date">{date}</p>
           <h1 className="desk-hello">{hello}, {name}.</h1>
         </div>
-        {isJacob && (
+        {showsOwnPayout && (
           <div className={`desk-payout-due${payoutDue != null && payoutDue < 0 ? ' is-negative' : ''}`}>
             <span>Current payout due</span>
             <strong>{payoutDue == null ? '…' : formatPayoutDue(payoutDue, money)}</strong>

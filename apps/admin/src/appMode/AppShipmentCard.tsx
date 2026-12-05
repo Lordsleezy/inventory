@@ -37,6 +37,8 @@ type Props = {
   showPackaged?: boolean;
   onPackaged?: () => void;
   packagedBusy?: boolean;
+  showTakePhotos?: boolean;
+  onTakePhotos?: () => void;
   showMarkShipped?: boolean;
   onMarkShipped?: () => void;
   showUnbundle?: boolean;
@@ -51,7 +53,7 @@ type Props = {
 export function AppShipmentCard({
   shipment, client, photoMap, photoUrls, locations, money, channelName, trackingTail,
   onOpen, onOpenShipment, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
-  onPrint, showPackaged, onPackaged, packagedBusy,
+  onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotos,
   showMarkShipped, onMarkShipped, showUnbundle, onUnbundle, unbundleBusy,
   expanded, onToggleExpand, hideMoney = false,
 }: Props) {
@@ -75,6 +77,7 @@ export function AppShipmentCard({
     || (showAddWeight && onAddWeight)
     || (showUpload && onUpload)
     || (showPackaged && onPackaged)
+    || (showTakePhotos && onTakePhotos)
     || (showMarkShipped && onMarkShipped)
     || (showUnbundle && onUnbundle),
   );
@@ -169,6 +172,9 @@ export function AppShipmentCard({
             <button type="button" className="app-order-action-primary" disabled={packagedBusy} onClick={onPackaged}>
               {packagedBusy ? '…' : 'Packaged'}
             </button>
+          )}
+          {showTakePhotos && onTakePhotos && (
+            <button type="button" className="app-order-action-outline" onClick={onTakePhotos}>Take photos</button>
           )}
           {hasLabel(lead) && onPrint && (
             <button type="button" className="app-order-action-outline" onClick={onPrint}>Print</button>
