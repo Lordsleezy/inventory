@@ -1322,7 +1322,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     // Never auto-open picture scan after a UPC lookup. Photo identify is only the
     // No barcode path (AppReceive entry=identify). Manifest search + hand fill cover misses.
     // identityNeeds is already empty on a clean catalog miss.
-    if (identityNeeds.length > 0 && missPromptedFor.current !== current.id) {
+    if (r?.store_label) {
+      setWarning(storeLabelWarning());
+    } else if (identityNeeds.length > 0 && missPromptedFor.current !== current.id) {
       missPromptedFor.current = current.id;
       setWarning(`Need: ${identityNeeds.join(', ')}. Search the Floor manifest if the title looks wrong.`);
     }
@@ -2331,7 +2333,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         stockMatches={stockMatches}
         onAddToStock={(sku, locationCode) => { const match = stockMatches.find(item => item.sku === sku); if (match) void addToExistingStock(match, locationCode); }}
         addingToStock={busy}
-        busy={busy} error={error || photoIdError}
+                busy={busy} error={error || photoIdError || (result?.store_label ? storeLabelWarning() : '')}
         nextSku={options?.next_sku || ''}
         upc={form.noUpc ? 'No UPC' : (form.upc || current?.upc || '')}
         savedNotice={savedNotice}
@@ -2632,7 +2634,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         </div>}
         {!manual && current && !titleOnlyReceive && (trueMiss ? <div className="rcv-miss">
           <strong>No match for this UPC</strong>
-          <small>Search the Floor manifest for this barcode, or enter details by hand. Photo scan is only for items with no barcode.</small>
+          <small>{catalogMiss || 'Search the Floor manifest for this barcode, or enter details by hand. Photo scan is only for items with no barcode.'}</small>
           <div className="rcv-miss-actions">
             <ManifestSearchBox client={client} onPick={pickManifestLine} disabled={busy || photoIdBusy} />
             <button type="button" className="secondary" onClick={toggleManual}>Enter manually</button>
