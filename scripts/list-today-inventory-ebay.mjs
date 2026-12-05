@@ -21,6 +21,7 @@ import { ebayAspectFields } from "../netlify/functions/ebay-specifics.mjs";
 import { supabaseSpecificsDeps } from "../netlify/lib/ebay-specifics.mjs";
 import { autoFillUnit, supabaseAutoFillDeps } from "../netlify/lib/auto-fill.mjs";
 import { shipCoverBumpCents } from "../netlify/lib/ebay-price.mjs";
+import { BEST_OFFER_ENABLED } from "../netlify/lib/ebay-best-offer.mjs";
 
 const PACE_MS = 2000;
 const SELLING_USERNAME = "ikonikdeals2026";
@@ -323,7 +324,7 @@ async function main() {
         quantity: qty,
         policies: { payment: paymentId, returnP: returnId, fulfillment: freeId },
         package: packagePayload(unit),
-        bestOfferEnabled: true, // pragma: allowlist secret
+        bestOfferEnabled: BEST_OFFER_ENABLED, // pragma: allowlist secret
       };
       const listedRes = await listSku(storeId, sku, draft);
       results.push({

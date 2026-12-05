@@ -20,6 +20,7 @@ import { amazonImageLocatorPatches, stockFirstRows, tiktokMainImagePayload } fro
 import { ebayFetch, listEbayAccounts, loadEbayAccount, listSku, withdrawSku, photoUrls } from "./ebay.mjs";
 import { resolveEbayAccount, userTokenForAccount } from "./ebay-accounts.mjs";
 import { getMyEbaySellingActive, getSellerListActive, reviseTradingFixedPrice } from "./ebay-trading.mjs";
+import { BEST_OFFER_ENABLED, offerBodyWithBestOffer } from "./ebay-best-offer.mjs";
 import {
   tiktokApiFetch,
   tiktokConnectionStatus,
@@ -491,6 +492,7 @@ async function reviseTradingEraListing(storeId, { accountId, itemId, priceCents,
     conditionDescription,
     pictureUrls: imageUrls,
     aspects,
+    bestOfferEnabled: BEST_OFFER_ENABLED,
   }, account);
   return { ok: true, via: "trading", itemId: tradingId, ack: revised.ack };
 }
@@ -602,10 +604,7 @@ export async function patchEbayListing(
       offer = null;
     }
     if (offer) {
-      const body = { ...offer };
-      delete body.offerId;
-      delete body.listing;
-      delete body.status;
+      const body = offerBodyWithBestOffer(offer);
       if (priceCents != null) {
         body.pricingSummary = {
           ...(body.pricingSummary || {}),
@@ -1489,6 +1488,7 @@ export async function publishCreate(
         imageUrls: imageUrls?.length ? imageUrls : undefined,
         aspects: aspects || undefined,
         quantity: stockQty,
+        bestOfferEnabled: BEST_OFFER_ENABLED,
       });
       return {
         ok: true,
