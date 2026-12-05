@@ -60,7 +60,9 @@ export function ProfitSplit({
   const rows = [
     { name: personName(jacobId) || 'Jacob', note: jacobNote, cents: jacob },
     { name: personName(paulId) || 'Paul', note: paulNote, cents: paul },
-    { name: 'Steve', note: 'After commissions. Marketplace fees stay with the store.', cents: steve },
+    { name: 'Steve', note: cfg.absorbFees
+      ? 'After commissions. Marketplace fees stay with the store on absorbed sales.'
+      : 'After commissions. Marketplace fees already reduce commission profit on new sales.', cents: steve },
   ];
   return (
     <>

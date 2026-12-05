@@ -15,7 +15,8 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
+import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { CommissionOverrideControls, CommissionOverrideMark } from './CommissionOverride';
 import { ExpensesPage, type Expense as StoreExpense } from './ExpensesPage';
 import { ConnectionsPage } from './ConnectionsPage';
@@ -38,7 +39,6 @@ import { viewerCanSeeSafeCash } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
 const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'logs'];
-import { formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { errText } from './errText';
 import { isStandaloneApp, shouldShowInstallGate, usePhoneAppShell } from './appMode/isAppMode';
 import { InstallGate } from './appMode/InstallGate';
@@ -86,7 +86,7 @@ type VoidedLine = {
   processing_fee_cents: number | null; profit_cents: number | null;
   shipping_cents: number | null; order_no: string | null; buyer_name: string | null;
 };
-type Ticket = { key: string; at: string; lines: Line[]; subtotal: number; tax: number; fee: number; total: number; cash: number; card: number; method: string; actorId: string | null; actor: string; cost: number | null; channel: string; ebayFeeCents: number; bakedShipCents: number; feeCents: number; shipCostCents: number; pendingLabelCreditCents: number; processingFeeCents: number; shippingCents: number; costEstimated: boolean; taxOwedCents: number; taxCollectedCents: number; varianceCents: number | null; profitCents: number | null; commissionOverride: CommissionOverride | null; frozenOnline?: { paulPct: number; jacobPct: number; brookePct?: number } | null; needsMatch?: boolean; webOrderId?: string; orderNo?: string | null; buyerName?: string | null };
+type Ticket = { key: string; at: string; lines: Line[]; subtotal: number; tax: number; fee: number; total: number; cash: number; card: number; method: string; actorId: string | null; actor: string; cost: number | null; channel: string; ebayFeeCents: number; bakedShipCents: number; feeCents: number; shipCostCents: number; shipCostSource: string; pendingLabelCreditCents: number; processingFeeCents: number; shippingCents: number; costEstimated: boolean; taxOwedCents: number; taxCollectedCents: number; varianceCents: number | null; profitCents: number | null; commissionOverride: CommissionOverride | null; frozenOnline?: { paulPct: number; jacobPct: number; brookePct?: number } | null; absorbFees?: boolean | null; needsMatch?: boolean; webOrderId?: string; orderNo?: string | null; buyerName?: string | null };
 type UnmatchedOrder = {
   id: string; ticket_key: string; order_no: string | null; sku: string; title: string;
   channel: string; at: string; price_cents: number; tax_cents: number; shipping_cents: number;
@@ -127,11 +127,16 @@ function tickets(lines: Line[], overrides: OverrideMap = new Map()): Ticket[] {
   const map = new Map<string, Ticket>();
   for (const l of lines) {
     let t = map.get(l.ticket_key);
-    if (!t) { t = { key: l.ticket_key, at: l.sold_at, lines: [], subtotal: 0, tax: 0, fee: 0, total: 0, cash: 0, card: 0, method: l.payment_method || 'other', actorId: l.actor_id, actor: l.actor_name, cost: 0, channel: l.channel, ebayFeeCents: 0, bakedShipCents: 0, feeCents: 0, shipCostCents: 0, pendingLabelCreditCents: 0, processingFeeCents: 0, shippingCents: 0, costEstimated: false, taxOwedCents: 0, taxCollectedCents: 0, varianceCents: null, profitCents: 0, commissionOverride: overrides.get(l.ticket_key) || null }; map.set(l.ticket_key, t); }
+    if (!t) { t = { key: l.ticket_key, at: l.sold_at, lines: [], subtotal: 0, tax: 0, fee: 0, total: 0, cash: 0, card: 0, method: l.payment_method || 'other', actorId: l.actor_id, actor: l.actor_name, cost: 0, channel: l.channel, ebayFeeCents: 0, bakedShipCents: 0, feeCents: 0, shipCostCents: 0, shipCostSource: l.ship_cost_source || 'none', pendingLabelCreditCents: 0, processingFeeCents: 0, shippingCents: 0, costEstimated: false, taxOwedCents: 0, taxCollectedCents: 0, varianceCents: null, profitCents: 0, commissionOverride: overrides.get(l.ticket_key) || null }; map.set(l.ticket_key, t); } // pragma: allowlist secret
     t.lines.push(l); t.subtotal += l.price_cents; t.tax += l.tax_cents; t.fee += l.card_fee_cents;
     t.ebayFeeCents += l.ebay_fee_cents || 0; t.bakedShipCents += l.baked_ship_cents || 0;
     t.feeCents += l.channel_fee_cents ?? l.ebay_fee_cents ?? 0;
     t.shipCostCents += l.ship_cost_cents ?? l.baked_ship_cents ?? 0;
+    {
+      const cur = parseShipCostSource(t.shipCostSource).base.toLowerCase();
+      const next = parseShipCostSource(l.ship_cost_source).base.toLowerCase();
+      if (next !== 'none' && (cur === 'none' || cur === 'estimated' || cur === 'baked')) t.shipCostSource = l.ship_cost_source || next;
+    }
     t.pendingLabelCreditCents += parseShipCostSource(l.ship_cost_source).pendingCreditCents;
     t.processingFeeCents += l.processing_fee_cents || 0;
     t.shippingCents += l.shipping_cents || 0;
@@ -198,6 +203,7 @@ function unmatchedTickets(rows: UnmatchedOrder[]): Ticket[] {
     bakedShipCents: 0,
     feeCents: 0,
     shipCostCents: 0,
+    shipCostSource: 'none',
     pendingLabelCreditCents: 0,
     processingFeeCents: 0,
     shippingCents: o.shipping_cents || 0,
@@ -271,19 +277,21 @@ async function storedReports(storeId: string) {
     if (batch.length < 1000) return reports;
   }
 }
-async function frozenCommissions(): Promise<{ amounts: FrozenMap; onlineRates: Map<string, { paulPct: number; jacobPct: number; brookePct?: number }> }> {
+async function frozenCommissions(): Promise<{ amounts: FrozenMap; onlineRates: Map<string, { paulPct: number; jacobPct: number; brookePct?: number }>; absorbFees: Map<string, boolean> }> {
   const amounts: FrozenMap = new Map();
   const onlineRates = new Map<string, { paulPct: number; jacobPct: number; brookePct?: number }>();
+  const absorbFees = new Map<string, boolean>();
   for (let offset = 0;; offset += 1000) {
     const res = await sb.rpc('portal_payout_commissions').range(offset, offset + 999);
     // Before the payout migration is applied the RPC does not exist: fall back to browser math.
-    if (res.error) { if (/portal_payout_commissions|PGRST202|404|does not exist/i.test(res.error.message)) return { amounts, onlineRates }; throw new Error(res.error.message); }
-    const batch = (res.data || []) as { ticket_key: string; employee_id: string; amount_cents: number | null; online?: boolean; online_pct?: number | null; online_jacob_pct?: number | null; online_brooke_pct?: number | null }[];
+    if (res.error) { if (/portal_payout_commissions|PGRST202|404|does not exist/i.test(res.error.message)) return { amounts, onlineRates, absorbFees }; throw new Error(res.error.message); }
+    const batch = (res.data || []) as { ticket_key: string; employee_id: string; amount_cents: number | null; online?: boolean; online_pct?: number | null; online_jacob_pct?: number | null; online_brooke_pct?: number | null; absorb_fees?: boolean | null }[];
     for (const row of batch) {
       amounts.set(`${row.ticket_key}|${row.employee_id}`, row.amount_cents);
       if (row.online) onlineRates.set(row.ticket_key, { paulPct: Number(row.online_pct) || 0, jacobPct: Number(row.online_jacob_pct) || 0, brookePct: Number(row.online_brooke_pct) || 0 });
+      if (typeof row.absorb_fees === 'boolean') absorbFees.set(row.ticket_key, row.absorb_fees);
     }
-    if (batch.length < 1000) return { amounts, onlineRates };
+    if (batch.length < 1000) return { amounts, onlineRates, absorbFees };
   }
 }
 async function storedPayments(storeId: string) {
@@ -605,7 +613,12 @@ export function App() {
       const [salesRows, fees, frozenBundle] = await Promise.all([payoutSales(overrides), ebayInsertionFees(store), frozenCommissions()]);
       setAllSales(salesRows.map(t => {
         const rate = frozenBundle.onlineRates.get(t.key);
-        return rate ? { ...t, frozenOnline: rate } : t;
+        const absorb = frozenBundle.absorbFees.get(t.key);
+        return {
+          ...t,
+          ...(rate ? { frozenOnline: rate } : {}),
+          ...(typeof absorb === 'boolean' ? { absorbFees: absorb } : {}),
+        };
       }));
       setFrozen(frozenBundle.amounts);
       setFrozenOnlineRates(frozenBundle.onlineRates);
@@ -1064,7 +1077,7 @@ function ExpenseAmount({cents,onCommit,disabled}:{cents:number;onCommit:(cents:n
 }
 type LedgerEntry = {
   at: string; kind: 'sale' | 'online' | 'reimbursement' | 'bonus' | 'payment' | 'adjustment'; amount: number | null;
-  detail: string; note?: string; ticketKey?: string; ticket?: Ticket; overridden?: boolean;
+  detail: string; note?: string; ticketKey?: string; ticket?: Ticket; overridden?: boolean; hold?: PayoutHold | null;
 };
 function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expenses,cfg,personName,busy,recordPayment,onCommissionChanged,native,loading,frozen,onReload}:{allSales:Ticket[];ebayFees:number;staff:Person[];rules:Rule[];payments:Payment[];adjustments:PayoutAdjustment[];expenses:StoreExpense[];cfg:OnlineCfg;personName:(id:string)=>string;busy:boolean;recordPayment:(id:string,amount:number,paidAt:string,note:string,applyToCommission?:boolean)=>Promise<string | null>;onCommissionChanged:(ticketKey:string,next:CommissionOverride|null)=>void;native?:boolean;loading?:boolean;frozen?:FrozenMap;onReload?:()=>void}) {
   type CostFlag = { sale_id: number; ticket_key: string; sku: string; qty: number; unit_cost_cents: number; cost_source: string | null; confirmed_at: string | null };
@@ -1123,6 +1136,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
     return '';
   };
   const needsCost = allSales.filter(t => t.cost === null).length;
+  const needsLabel = allSales.filter(t => t.cost !== null && ebayNeedsShippingLabel(t.channel, t.shipCostSource, t.shipCostCents, t.at)).length;
   const cards = active.map(person => {
     const rule = rules.find(r => r.employee_id === person.user_id);
     const personAdjs = adjustments.filter(a => a.employee_id === person.user_id);
@@ -1130,8 +1144,12 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       const online = isOnline(t,cfg);
       const ticket = { ...t, lines: t.lines.map(l => ({ sku: l.sku, price_cents: l.price_cents, cost_cents: l.cost_cents,
         shipping_cents: l.shipping_cents, channel_fee_cents: l.channel_fee_cents, ship_cost_cents: l.ship_cost_cents,
-        processing_fee_cents: l.processing_fee_cents, tax_owed_cents: l.tax_owed_cents })), commissionOverride: t.commissionOverride };
+        processing_fee_cents: l.processing_fee_cents, tax_owed_cents: l.tax_owed_cents })), commissionOverride: t.commissionOverride,
+        shipCostSource: t.shipCostSource, shipCostCents: t.shipCostCents, absorbFees: t.absorbFees, at: t.at, channel: t.channel };
       const amount = cut(t.key, ticket, rule);
+      const hold = amount === null
+        ? payoutHoldForTicket(t, ebayNeedsShippingLabel(t.channel, t.shipCostSource, t.shipCostCents, t.at))
+        : null;
       if (!payoutCardIncludesSale(amount)) return [];
       if (amount === 0 && Number(rule.rate) === 0 && person.user_id !== cfg.employeeId) return [];
       // Keep the sale commission line even when a refund undo exists. The clawback
@@ -1164,7 +1182,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
             ? `SKU rates on commission profit (${overrideSkus.join(', ')})`
             : rule.rate + '% ' + (rule.method === 'percent_profit' ? 'of commission profit' : 'of sale');
       return [{
-        at: t.at, kind: online ? 'online' as const : 'sale' as const, amount,
+        at: t.at, kind: online ? 'online' as const : 'sale' as const, amount, hold,
         detail: t.lines.map(l => l.sku).join(', '),
         ticketKey: t.key, ticket: t, overridden: !!t.commissionOverride,
         note: online
@@ -1301,7 +1319,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
     : `Paid so far: ${money(paidSplit.commissionPaid)} commission`;
   if (native) return <NativePayouts money={money} loading={loading} owedLabel={money(commissionBalanceOwed + reimburseBalanceOwed)} paidLine={paidLine} cards={owedSplits} rules={rules} cfg={cfg} personName={personName} frozen={frozen} busy={busy} recordPayment={recordPayment} onCommissionChanged={onCommissionChanged} client={sb} onReload={onReload || (() => {})} />;
   return <>
-    <header><div><div className="eyebrow">TEAM EARNINGS</div><h1>Payouts</h1><p>Store profit is sale price + buyer-paid shipping − every fee − shipping label − cost. Commissions are paid on commission profit: {cfg.absorbFees ? 'the store absorbs channel and card fees, so only the shipping label and cost come off' : 'channel fees, card fees, label and cost all come off'}. Mercari out-of-pocket labels count on the sale like other shipping costs; reimbursement is separate on Expenses. Commissions are frozen per sale. Each payment covers reimbursements outstanding that day, then commission — check “Apply to commission” to skip reimbursements. Later reimbursements stay unpaid. Refunded commission is already taken out of the balance owed. Payment history is never rewritten. {PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p></div></header>
+    <header><div><div className="eyebrow">TEAM EARNINGS</div><h1>Payouts</h1><p>Store profit is sale price + buyer-paid shipping − every fee − shipping label − cost. Commissions are paid on commission profit: {cfg.absorbFees ? 'the store absorbs channel and card fees, so only the shipping label and cost come off' : 'channel fees, card fees, label and cost all come off on new sales (past frozen sales keep the absorb rule they were frozen with)'}. Mercari out-of-pocket labels count on the sale like other shipping costs; reimbursement is separate on Expenses. Commissions are frozen per sale. Each payment covers reimbursements outstanding that day, then commission — check “Apply to commission” to skip reimbursements. Later reimbursements stay unpaid. Refunded commission is already taken out of the balance owed. Payment history is never rewritten. {PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p></div></header>
     <div className="stats payout-stats">
       <Stat name="Owner share" value={ownerShare === null ? 'Pending cost' : money(ownerShare)} />
       <Stat name="Profit after costs" hint={hasEbaySale && ebayFees > 0 ? `includes ${money(ebayFees)} eBay insertion/subscription` : undefined} value={profitAfterCosts === null ? 'Pending cost' : money(profitAfterCosts)} />
@@ -1313,6 +1331,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       {needsCost > 0 && <Stat name="Sales needing cost" value={String(needsCost)} />}
     </div>
     {needsCost > 0 && <div className="alert" role="status">{needsCost} sale{needsCost === 1 ? '' : 's'} have cost missing. They stay on the payout card as Needs cost and are not added to the balance until you enter a real unit cost or mark the item collectible.</div>}
+    {needsLabel > 0 && <div className="alert" role="status">{needsLabel} eBay sale{needsLabel === 1 ? '' : 's'} need a purchased shipping label before commission is owed. Past unlabeled eBay sales stay payable; buying a label updates the payout.</div>}
     {costFlags.length > 0 && <section className="panel"><h2>Old default costs to confirm</h2><p>These sold items have a recorded cost equal to an old default. No cost was changed automatically. Check the real cost in Inventory before confirming it here.</p>{costFlagError && <p className="error" role="alert">{costFlagError}</p>}<div className="ledger-list">{costFlags.map(flag => <div className="ledger-row" key={flag.sale_id}><div><strong>SKU {flag.sku} · {flag.qty} unit{flag.qty === 1 ? '' : 's'}</strong><span>Sale {flag.ticket_key} · {money(flag.unit_cost_cents)} per unit · {flag.cost_source || 'previous default'}</span></div><button type="button" className="secondary" onClick={() => void confirmCostFlag(flag.sale_id)}>Confirm cost</button></div>)}</div></section>}
     {owedSplits.length === 0 && <section className="panel"><Empty>No employee payout rules set.</Empty></section>}
     {owedSplits.map(card => <PayoutCard key={card.person.user_id} {...card} frozen={frozen} frozenCut={frozenCut} pctFor={pctFor} busy={busy} recordPayment={recordPayment} rules={rules} cfg={cfg} personName={personName} onCommissionChanged={onCommissionChanged} />)}
@@ -1355,7 +1374,7 @@ function PayoutCard({person,balance,entries,commissionOwed,reimburseOwed,busy,re
       return frozenCommissionBase(cuts, split.paulPct, split.jacobPct);
     };
     const splitPeople = (e: LedgerEntry) => [{ name: personName(cfg.slots?.paul || ''), id: cfg.slots?.paul }, { name: personName(cfg.slots?.jacob || ''), id: cfg.slots?.jacob }, { name: personName(cfg.slots?.brooke || ''), id: cfg.slots?.brooke }].filter(x => x.id).map(x => ({ name: x.name, cents: frozenCut(e.ticketKey!, x.id!), pct: pctFor(e.ticket!, x.id!) }));
-    return <section className="native-payout-card"><div className="native-payout-head"><span className="native-payout-avatar">{person.display_name.charAt(0)}</span><span className="native-payout-name"><strong>{person.display_name}</strong><small>{rate}</small></span><span className="native-payout-balance"><strong>{money(balance)}</strong><small>OWED</small></span></div><form className="native-payout-form" onSubmit={e => void submit(e)}><input aria-label={`Payment amount for ${person.display_name}`} placeholder="$ Amount" inputMode="decimal" value={amount} onChange={e => { if (moneyEntry.test(e.target.value)) setAmount(e.target.value); }} required /><input aria-label={`Payment date for ${person.display_name}`} type="date" value={paidOn} onChange={e => setPaidOn(e.target.value)} required /><button disabled={busy || !amount}>Pay</button></form>{paymentError && <p className="error" role="alert">{paymentError}</p>}<details className="native-payout-breakdown"><summary>Balance breakdown · {entries.filter(e => e.kind === 'sale' || e.kind === 'online').length} sales <span>›</span></summary><p className="native-report-footnote">Commission {money(commissionOwed)} · Reimbursements {money(reimburseOwed)}{pending ? ` · ${pending} need cost` : ''}</p><label className="native-payout-note">Payment note<input value={note} onChange={e => setNote(e.target.value.slice(0,500))} placeholder="Optional note for next payment" /></label><div className="ledger-list">{entries.map((e,i) => <div className="ledger-row" key={i}><div><strong>{kindLabel(e.kind)} · {stamp(e.at)}</strong><span>{e.detail}</span>{e.note && <small>{e.note}</small>}{e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionMath ticket={e.ticket} absorbFees={!!cfg.absorbFees} money={money} frozenBase={frozenBaseFor(e)} people={splitPeople(e)} />}{e.ticketKey && e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionOverrideControls client={sb} ticketKey={e.ticketKey} ticket={e.ticket} rules={rules} cfg={cfg} override={e.ticket.commissionOverride} frozenCuts={frozenCutsForTicket(frozen, e.ticketKey!, cfg)} personName={personName} stamp={stamp} money={money} busy={busy} onChanged={next => onCommissionChanged(e.ticketKey!, next)} />}</div><b>{e.amount === null ? 'Needs cost' : (e.amount < 0 ? '−' : '+') + money(Math.abs(e.amount))}</b></div>)}</div></details></section>;
+    return <section className="native-payout-card"><div className="native-payout-head"><span className="native-payout-avatar">{person.display_name.charAt(0)}</span><span className="native-payout-name"><strong>{person.display_name}</strong><small>{rate}</small></span><span className="native-payout-balance"><strong>{money(balance)}</strong><small>OWED</small></span></div><form className="native-payout-form" onSubmit={e => void submit(e)}><input aria-label={`Payment amount for ${person.display_name}`} placeholder="$ Amount" inputMode="decimal" value={amount} onChange={e => { if (moneyEntry.test(e.target.value)) setAmount(e.target.value); }} required /><input aria-label={`Payment date for ${person.display_name}`} type="date" value={paidOn} onChange={e => setPaidOn(e.target.value)} required /><button disabled={busy || !amount}>Pay</button></form>{paymentError && <p className="error" role="alert">{paymentError}</p>}<details className="native-payout-breakdown"><summary>Balance breakdown · {entries.filter(e => e.kind === 'sale' || e.kind === 'online').length} sales <span>›</span></summary><p className="native-report-footnote">Commission {money(commissionOwed)} · Reimbursements {money(reimburseOwed)}{pending ? ` · ${pending} pending` : ''}</p><label className="native-payout-note">Payment note<input value={note} onChange={e => setNote(e.target.value.slice(0,500))} placeholder="Optional note for next payment" /></label><div className="ledger-list">{entries.map((e,i) => <div className="ledger-row" key={i}><div><strong>{kindLabel(e.kind)} · {stamp(e.at)}</strong><span>{e.detail}</span>{e.note && <small>{e.note}</small>}{e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionMath ticket={e.ticket} absorbFees={typeof e.ticket.absorbFees === 'boolean' ? e.ticket.absorbFees : !!cfg.absorbFees} money={money} frozenBase={frozenBaseFor(e)} people={splitPeople(e)} />}{e.ticketKey && e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionOverrideControls client={sb} ticketKey={e.ticketKey} ticket={e.ticket} rules={rules} cfg={cfg} override={e.ticket.commissionOverride} frozenCuts={frozenCutsForTicket(frozen, e.ticketKey!, cfg)} personName={personName} stamp={stamp} money={money} busy={busy} onChanged={next => onCommissionChanged(e.ticketKey!, next)} />}</div><b>{e.amount === null ? payoutHoldLabel(e.hold) : (e.amount < 0 ? '−' : '+') + money(Math.abs(e.amount))}</b></div>)}</div></details></section>;
   }
   const frozenBaseFor = (e: LedgerEntry) => {
     const cuts = frozenCutsForTicket(frozen, e.ticketKey!, cfg);
@@ -1365,5 +1384,5 @@ function PayoutCard({person,balance,entries,commissionOwed,reimburseOwed,busy,re
   };
   const splitPeople = (e: LedgerEntry) => [{ name: personName(cfg.slots?.paul || ''), id: cfg.slots?.paul }, { name: personName(cfg.slots?.jacob || ''), id: cfg.slots?.jacob }, { name: personName(cfg.slots?.brooke || ''), id: cfg.slots?.brooke }].filter(x => x.id).map(x => ({ name: x.name, cents: frozenCut(e.ticketKey!, x.id!), pct: pctFor(e.ticket!, x.id!) }));
   const refundUndo = entries.reduce((n, e) => n + (e.kind === 'adjustment' && String(e.detail || '').startsWith('Refund SKU') ? (e.amount || 0) : 0), 0);
-  return <section className="panel payout-card"><div className="payout-card-top"><div><h2>{person.display_name}</h2><strong>{money(balance)} owed</strong><small className="payout-owed-split">Commission {money(commissionOwed - refundUndo)}{refundUndo ? ` · Refunds ${money(refundUndo)}` : ''} · Reimbursements {money(reimburseOwed)}</small>{pending > 0 && <div className="hint">{pending} sale{pending === 1 ? '' : 's'} need cost</div>}</div><form className="payment-form" onSubmit={e=>void submit(e)}><label>Amount<input type="text" inputMode="decimal" value={amount} onChange={e=>{ if (moneyEntry.test(e.target.value)) setAmount(e.target.value); }} onBlur={() => { if (amount) setAmount(cleanMoney(amount)); }} required /></label><label>Date<input type="date" value={paidOn} onChange={e=>setPaidOn(e.target.value)} required /></label><label className="payment-note">Note<input type="text" value={note} onChange={e=>setNote(e.target.value.slice(0,500))} placeholder="Optional" /></label><label className="check" style={{display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={toCommission} onChange={e=>setToCommission(e.target.checked)} /><span>Apply to commission</span></label><button disabled={busy || !amount}>Paid</button></form></div>{paymentError && <p className="error" role="alert">{paymentError}</p>}<details><summary>Balance breakdown ({entries.length})</summary><div className="ledger-list">{entries.map((e,i)=><div className={`ledger-row${e.overridden ? ' ledger-override' : ''}${e.kind === 'adjustment' ? ' ledger-adjustment' : ''}`} key={i}><div><strong>{kindLabel(e.kind)} · {stamp(e.at)}{e.overridden ? ' · split overridden' : ''}</strong><span>{e.detail}</span>{e.note && <small>{e.note}</small>}{e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionMath ticket={e.ticket} absorbFees={!!cfg.absorbFees} money={money} frozenBase={frozenBaseFor(e)} people={splitPeople(e)} />}{e.ticketKey && e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionOverrideControls client={sb} ticketKey={e.ticketKey} ticket={e.ticket} rules={rules} cfg={cfg} override={e.ticket.commissionOverride} frozenCuts={frozenCutsForTicket(frozen, e.ticketKey!, cfg)} personName={personName} stamp={stamp} money={money} busy={busy} onChanged={next => onCommissionChanged(e.ticketKey!, next)} />}</div><b>{e.amount === null ? 'Needs cost' : (e.amount < 0 ? '−' : '+') + money(Math.abs(e.amount))}</b></div>)}</div></details></section>;
+  return <section className="panel payout-card"><div className="payout-card-top"><div><h2>{person.display_name}</h2><strong>{money(balance)} owed</strong><small className="payout-owed-split">Commission {money(commissionOwed - refundUndo)}{refundUndo ? ` · Refunds ${money(refundUndo)}` : ''} · Reimbursements {money(reimburseOwed)}</small>{pending > 0 && <div className="hint">{pending} sale{pending === 1 ? '' : 's'} pending</div>}</div><form className="payment-form" onSubmit={e=>void submit(e)}><label>Amount<input type="text" inputMode="decimal" value={amount} onChange={e=>{ if (moneyEntry.test(e.target.value)) setAmount(e.target.value); }} onBlur={() => { if (amount) setAmount(cleanMoney(amount)); }} required /></label><label>Date<input type="date" value={paidOn} onChange={e=>setPaidOn(e.target.value)} required /></label><label className="payment-note">Note<input type="text" value={note} onChange={e=>setNote(e.target.value.slice(0,500))} placeholder="Optional" /></label><label className="check" style={{display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={toCommission} onChange={e=>setToCommission(e.target.checked)} /><span>Apply to commission</span></label><button disabled={busy || !amount}>Paid</button></form></div>{paymentError && <p className="error" role="alert">{paymentError}</p>}<details><summary>Balance breakdown ({entries.length})</summary><div className="ledger-list">{entries.map((e,i)=><div className={`ledger-row${e.overridden ? ' ledger-override' : ''}${e.kind === 'adjustment' ? ' ledger-adjustment' : ''}`} key={i}><div><strong>{kindLabel(e.kind)} · {stamp(e.at)}{e.overridden ? ' · split overridden' : ''}</strong><span>{e.detail}</span>{e.note && <small>{e.note}</small>}{e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionMath ticket={e.ticket} absorbFees={typeof e.ticket.absorbFees === 'boolean' ? e.ticket.absorbFees : !!cfg.absorbFees} money={money} frozenBase={frozenBaseFor(e)} people={splitPeople(e)} />}{e.ticketKey && e.ticket && (e.kind === 'sale' || e.kind === 'online') && <CommissionOverrideControls client={sb} ticketKey={e.ticketKey} ticket={e.ticket} rules={rules} cfg={cfg} override={e.ticket.commissionOverride} frozenCuts={frozenCutsForTicket(frozen, e.ticketKey!, cfg)} personName={personName} stamp={stamp} money={money} busy={busy} onChanged={next => onCommissionChanged(e.ticketKey!, next)} />}</div><b>{e.amount === null ? payoutHoldLabel(e.hold) : (e.amount < 0 ? '−' : '+') + money(Math.abs(e.amount))}</b></div>)}</div></details></section>;
 }
