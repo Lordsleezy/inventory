@@ -5,6 +5,7 @@ import {
   effectiveCommissionSplit,
   frozenCutsForTicket,
   isOnline,
+  PAUL_NOV_COMMISSION_TO_STEVE_NOTE,
   payoutDay,
   remainingProfit,
   type OnlineCfg,
@@ -292,6 +293,7 @@ export function NativePayouts({
         <strong>{loading ? <span className="native-skeleton" /> : owedLabel}</strong>
         <span>{loading ? 'Loading payouts…' : paidLine}</span>
       </div>
+      <p className="rpt-note">{PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p>
       {loading && <p className="rpt-note">Loading balances…</p>}
       {!loading && cards.map(card => {
         const sales = card.entries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
