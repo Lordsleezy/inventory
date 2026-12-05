@@ -223,7 +223,7 @@ export function computePayoutPersonBalances(input: {
           const jacobPct = t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0);
           const brookePct = t.frozenOnline ? Number(t.frozenOnline.brookePct) || 0 : (cfg.brookePct || 0);
           const jacobShare = person.user_id === cfg.slots?.jacob && jacobPct > 0;
-          const brookeShare = person.user_id === cfg.slots?.brooke && brookePct > 0;
+          const brookeShare = brookePct > 0 && (person.user_id === cfg.slots?.brooke || /\bbrooke\b/i.test(person.display_name));
           if ((!jacobShare && !brookeShare) || amount === 0) continue;
         }
         if (online && t.commissionOverride && person.user_id !== cfg.employeeId) {

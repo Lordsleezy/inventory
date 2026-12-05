@@ -1095,7 +1095,8 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
   const active = staff.filter(p => {
     const rule = rules.find(r => r.employee_id === p.user_id);
     const slotPerson = p.user_id === cfg.slots?.paul || p.user_id === cfg.slots?.jacob || p.user_id === cfg.slots?.brooke;
-    return (rule != null && Number(rule.rate) > 0) || p.user_id === cfg.employeeId || slotPerson;
+    const brookeByName = /\bbrooke\b/i.test(p.display_name || '');
+    return (rule != null && Number(rule.rate) > 0) || p.user_id === cfg.employeeId || slotPerson || brookeByName;
   });
   // Frozen at sale time in the database (sale_commissions); browser math only for sales not yet frozen.
   const frozenTickets = new Set([...(frozen || new Map()).keys()].map(k => k.slice(0, k.lastIndexOf('|'))));
@@ -1140,7 +1141,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
         const jacobPct = t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0);
         const brookePct = t.frozenOnline ? Number(t.frozenOnline.brookePct) || 0 : (cfg.brookePct || 0);
         const jacobShare = person.user_id === cfg.slots?.jacob && jacobPct > 0;
-        const brookeShare = person.user_id === cfg.slots?.brooke && brookePct > 0;
+        const brookeShare = brookePct > 0 && (person.user_id === cfg.slots?.brooke || /\bbrooke\b/i.test(person.display_name));
         if ((!jacobShare && !brookeShare) || amount === 0) return [];
       }
       if (online && t.commissionOverride && person.user_id !== cfg.employeeId) {
@@ -1221,6 +1222,9 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
     // Unpaid voids: sale drops only. Paid voids: drop + addback + clawback net to −claw (already paid).
     const balance = commission + addbackTotal + adjTotal + reimburse - paidTotal;
     return {person,balance,commission,bonus,reimburse,paidTotal,adjTotal,addbackTotal,entries};
+  }).sort((a, b) => {
+    const rank = (name: string) => (/\bpaul\b/i.test(name) ? 0 : /\bjacob\b/i.test(name) ? 1 : /\bbrooke\b/i.test(name) ? 2 : 3);
+    return rank(a.person.display_name) - rank(b.person.display_name) || a.person.display_name.localeCompare(b.person.display_name);
   });
   const totalCommission = cards.reduce((n,c)=>n+c.commission,0);
   // Each payment covers reimbursements outstanding that day, then commission — unless tagged [commission].

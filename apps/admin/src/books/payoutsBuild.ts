@@ -95,17 +95,22 @@ export function buildPayouts(
   const earned = new Map<string, number>([
     ['paul', 0],
     ['jacob', 0],
+    ['brooke', 0],
   ]);
 
   const paulIds: string[] = [];
   const jacobIds: string[] = [];
+  const brookeIds: string[] = [];
   for (const s of ctx.staff) {
     const key = canonicalPersonKey(s.display_name, s.email);
     if (key === 'paul') paulIds.push(s.user_id);
     if (key === 'jacob') jacobIds.push(s.user_id);
+    if (/\bbrooke\b/i.test(`${s.display_name} ${s.email || ''}`)) brookeIds.push(s.user_id);
   }
   if (paulId && !paulIds.includes(paulId)) paulIds.push(paulId);
   if (jacobId && !jacobIds.includes(jacobId)) jacobIds.push(jacobId);
+  const brookeSlot = ctx.peopleSlots.find((p) => p.slot === 'brooke' && p.employee_id)?.employee_id;
+  if (brookeSlot && !brookeIds.includes(brookeSlot)) brookeIds.push(brookeSlot);
 
   for (const t of tickets) {
     for (const rule of ctx.rules) {
@@ -113,6 +118,7 @@ export function buildPayouts(
       if (amount == null) continue;
       if (paulIds.includes(rule.employee_id)) earned.set('paul', (earned.get('paul') || 0) + amount);
       if (jacobIds.includes(rule.employee_id)) earned.set('jacob', (earned.get('jacob') || 0) + amount);
+      if (brookeIds.includes(rule.employee_id)) earned.set('brooke', (earned.get('brooke') || 0) + amount);
     }
   }
 
@@ -152,6 +158,13 @@ export function buildPayouts(
       paid_cents: paidMonth(jacobIds),
       owed_all_time_cents: allTimeOwed(jacobIds),
     },
+    {
+      person: 'Brooke',
+      role: 'staff',
+      earned_cents: earned.get('brooke') || 0,
+      paid_cents: paidMonth(brookeIds),
+      owed_all_time_cents: allTimeOwed(brookeIds),
+    },
   ];
 
   const stores = buildMoneyMonths(period.period_start, period.period_end, money.overview, money.activityByAccount, money.snapshots);
@@ -161,7 +174,7 @@ export function buildPayouts(
     stores,
     bankPaidTotal_cents,
     commissions,
-    commission_total_cents: (earned.get('paul') || 0) + (earned.get('jacob') || 0),
+    commission_total_cents: (earned.get('paul') || 0) + (earned.get('jacob') || 0) + (earned.get('brooke') || 0),
     stillOwed_all_time_cents: commissions.filter((c) => c.role === 'staff').reduce((n, c) => n + c.owed_all_time_cents, 0),
     owner: {
       profit: totals.profit,
