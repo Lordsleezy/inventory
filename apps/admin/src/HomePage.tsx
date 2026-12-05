@@ -67,7 +67,7 @@ export function HomePage({ displayName, email, deskAccess, pulse, client, access
   const showsOwnPayout = viewerIsJacob(displayName, email) || viewerIsBrooke(displayName, email);
   const safeCash = deskAccess === 'staff' && viewerCanSeeSafeCash(displayName, email);
   const deskLinks = safeCash
-    ? [...ASSOCIATE_LINKS.filter((link) => link.page !== 'settings'), { page: 'withdrawals' as const, label: 'Safe', hint: 'Cash in the safe' }, ...ASSOCIATE_LINKS.filter((link) => link.page === 'settings')]
+    ? [...ASSOCIATE_LINKS.filter((link) => link.page !== 'settings'), { page: 'withdrawals' as const, label: 'Safe', hint: 'Cash in the safe' }, { page: 'receipts' as const, label: 'Receipts', hint: 'Sold & reprints' }, ...ASSOCIATE_LINKS.filter((link) => link.page === 'settings')]
     : ASSOCIATE_LINKS;
 
   useEffect(() => {

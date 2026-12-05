@@ -184,10 +184,12 @@ td{padding:6px 0;vertical-align:top}.box{border-top:1px solid #ccc;margin-top:14
   return true;
 }
 
-export function ReceiptsPage({ client, money, stamp, variant = 'desktop' }: {
+export function ReceiptsPage({ client, money, stamp, variant = 'desktop', canEdit = true }: {
   client: SupabaseClient; money: (n: number) => string; stamp: (s: string) => string;
   /** Phone More → Receipts: skip the desktop page chrome (nav already says Receipts). */
   variant?: 'desktop' | 'app';
+  /** Sale cost and fee edits stay with the admin desk. */
+  canEdit?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<Receipt[]>([]);
@@ -418,9 +420,13 @@ export function ReceiptsPage({ client, money, stamp, variant = 'desktop' }: {
           </div>
         </div>
         <ReceiptDoc r={viewing} money={money} stamp={stamp} />
-        <section className="receipt-edit-lines"><h3>Edit sale details</h3><p>Changes recalculate the sale ledger. Paid commission is preserved; increases are recorded as payout adjustments.</p>
-          {viewing.lines.filter(line => line.id > 0).map(line => <button type="button" className="secondary" key={line.id} onClick={() => void beginEdit(line)}>Edit SKU {line.sku} · {line.title}</button>)}
-        </section>
+        {canEdit && (
+          <section className="receipt-edit-lines">
+            <h3>Edit sale details</h3>
+            <p>Changes recalculate the sale ledger. Paid commission is preserved; increases are recorded as payout adjustments.</p>
+            {viewing.lines.filter(line => line.id > 0).map(line => <button type="button" className="secondary" key={line.id} onClick={() => void beginEdit(line)}>Edit SKU {line.sku} · {line.title}</button>)}
+          </section>
+        )}
       </section>
     </div>}
     {editLine && <div className="inventory-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setEditLine(null); }}>
