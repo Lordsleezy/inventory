@@ -22,6 +22,11 @@ export function viewerIsBrooke(displayName: string | null | undefined, email: st
   return /\bbrooke\b/i.test(`${displayName || ''} ${email || ''}`);
 }
 
+/** Jacob and Brooke can open Safe and see the cash amount only. */
+export function viewerCanSeeSafeCash(displayName: string | null | undefined, email: string | null | undefined): boolean {
+  return viewerIsJacob(displayName, email) || viewerIsBrooke(displayName, email);
+}
+
 export function canonicalPersonLabel(key: CanonicalPerson): string {
   return ({ paul: 'Paul', jacob: 'Jacob', steve: 'Steve' } as const)[key];
 }

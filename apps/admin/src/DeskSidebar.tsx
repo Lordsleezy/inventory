@@ -12,10 +12,11 @@ type Props = {
   role: string;
   onOpen: (link: Pick<DeskLink, 'page' | 'inventoryTab'>) => void;
   onSignOut: () => void;
+  safeCash?: boolean;
 };
 
-export function DeskSidebar({ page, inventoryTab, deskAccess, pulse, name, role, onOpen, onSignOut }: Props) {
-  const groups = deskNavGroups(deskAccess);
+export function DeskSidebar({ page, inventoryTab, deskAccess, pulse, name, role, onOpen, onSignOut, safeCash = false }: Props) {
+  const groups = deskNavGroups(deskAccess, { safeCash });
   return (
     <>
       <div className="aside-brand">
