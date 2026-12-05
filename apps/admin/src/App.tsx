@@ -1156,24 +1156,19 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       const overrideSkus = !t.commissionOverride
         ? t.lines.filter(l => inStoreOverrideRate(l.sku, person.user_id, cfg) != null).map(l => l.sku)
         : [];
-      const paulRule = cfg.slots?.paul ? rules.find(r => r.employee_id === cfg.slots?.paul) : null;
-      const jacobRule = cfg.slots?.jacob ? rules.find(r => r.employee_id === cfg.slots?.jacob) : null;
-      const brookeRule = cfg.slots?.brooke ? rules.find(r => r.employee_id === cfg.slots?.brooke) : null;
       const rateLabel = t.commissionOverride
         ? `override Paul ${t.commissionOverride.paulPct}% / Jacob ${t.commissionOverride.jacobPct}% of commission profit`
         : rule.method === 'flat_ticket'
           ? money(Math.round(Number(rule.rate)*100)) + ' flat'
           : overrideSkus.length > 0 && rule.method === 'percent_profit'
             ? `SKU rates on commission profit (${overrideSkus.join(', ')})`
-            : online
-              ? `Paul ${t.frozenOnline ? t.frozenOnline.paulPct : cfg.pct}% / Jacob ${t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0)}% / Brooke ${t.frozenOnline ? (t.frozenOnline.brookePct || 0) : (cfg.brookePct || 0)}% of commission profit`
-              : `Paul ${Number(paulRule?.rate) || 0}% / Jacob ${Number(jacobRule?.rate) || 0}% / Brooke ${Number(brookeRule?.rate) || 0}% of commission profit`;
+            : rule.rate + '% ' + (rule.method === 'percent_profit' ? 'of commission profit' : 'of sale');
       return [{
         at: t.at, kind: online ? 'online' as const : 'sale' as const, amount,
         detail: t.lines.map(l => l.sku).join(', '),
         ticketKey: t.key, ticket: t, overridden: !!t.commissionOverride,
         note: online
-          ? `${t.channel}${t.costEstimated ? ' · cost est.' : ''} · ${rateLabel}`
+          ? `${t.channel}${t.costEstimated ? ' · cost est.' : ''} · ${t.commissionOverride ? rateLabel : `Paul ${t.frozenOnline ? t.frozenOnline.paulPct : cfg.pct}% / Jacob ${t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0)}% / Brooke ${t.frozenOnline ? (t.frozenOnline.brookePct || 0) : (cfg.brookePct || 0)}% of commission profit`}`
           : `${t.channel || 'in-store'} · ${rateLabel} · Owner share ${rp === null ? 'pending' : money(rp)}`
       }];
     });

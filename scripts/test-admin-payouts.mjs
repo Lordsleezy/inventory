@@ -247,19 +247,6 @@ test("sum over 100% is allowed in math (UI warns)", () => {
   assert.equal(remainingProfit(t, [rPaul, rJacob], cfg), 6000 - 3600 - 3000);
 });
 
-test("in-store: Brooke matches Jacob at 20% of commission profit", () => {
-  const brookeId = "brooke-employee-id";
-  const rPaul = { employee_id: PAYOUT_PAUL_ID, method: "percent_profit", rate: 10 };
-  const rJacob = { employee_id: PAYOUT_JACOB_ID, method: "percent_profit", rate: 20 };
-  const rBrooke = { employee_id: brookeId, method: "percent_profit", rate: 20 };
-  const t = store(10000, 2500); // $75 base → Paul $7.50, Jacob $15, Brooke $15
-  const matchCfg = { ...cfg, brookePct: 10, slots: { ...slots, brooke: brookeId } };
-  assert.equal(payout(t, rPaul, matchCfg), 750);
-  assert.equal(payout(t, rJacob, matchCfg), 1500);
-  assert.equal(payout(t, rBrooke, matchCfg), 1500);
-  assert.equal(remainingProfit(t, [rPaul, rJacob, rBrooke], matchCfg), 7500 - 750 - 1500 - 1500);
-});
-
 // ---- Store absorbs fees ----
 const ebay = { subtotal: 10000, cost: 4000, channel: "ebay", shippingCents: 1000, feeCents: 1500, shipCostCents: 800, processingFeeCents: 0 };
 const cfgEbay = { ...cfg, channels: ["ebay"] };

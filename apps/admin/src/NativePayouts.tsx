@@ -253,9 +253,7 @@ export function NativePayouts({
                   {expanded && isSale && entry.ticket && entry.ticketKey && (
                     <div className="rpt-open">
                       <p>
-                        Paul {split?.paulPct ?? 0}% · Jacob {split?.jacobPct ?? 0}% · Brooke {cfg.slots?.brooke
-                          ? personCutPct(entry.ticket, cfg.slots.brooke, rules, cfg)
-                          : 0}%
+                        Paul {split?.paulPct ?? 0}% · Jacob {split?.jacobPct ?? 0}%{entry.ticket && isOnline(entry.ticket, cfg) ? ` · Brooke ${entry.ticket.frozenOnline ? Number(entry.ticket.frozenOnline.brookePct) || 0 : Number(cfg.brookePct) || 0}%` : ''}
                         {ownerShare == null ? '' : ` · owner share ${money(ownerShare)}`}
                       </p>
                       <div className="rpt-links">
