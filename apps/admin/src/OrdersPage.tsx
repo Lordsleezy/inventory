@@ -27,6 +27,7 @@ import { LabelTrackingPicker, LabelTrackingResult } from './LabelTrackingResult'
 import { LabelTrackingProblem } from './LabelTrackingProblem';
 import { BundleShipToForm, emptyShipTo, shipToReady, type ShipToDraft } from './BundleShipToForm';
 import { canManualBundle, canUnbundle, dedupeOrders, listShipments } from './orderShipments';
+import { PackOrderPhotos, saveOrderPhotos } from './packOrderPhotos';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -181,6 +182,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   const [labelHit, setLabelHit] = useState<{ orderId: string; number: string; carrier?: string | null } | null>(null);
   const [trackingPick, setTrackingPick] = useState<{ orderId: string; candidates: NonNullable<LabelUploadResponse['tracking_candidates']> } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [photoTick, setPhotoTick] = useState<Record<string, number>>({});
   const [now, setNow] = useState(Date.now());
   const [view, setView] = useState<OrderView>(packOnly ? 'verifyWeight' : 'all');
   const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
@@ -324,6 +326,20 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     const { error: e } = await client.rpc('portal_set_unit_pick_location', { p_sku: o.sku, p_location: code });
     if (e) setError(e.message);
     await load(); setBusy(null);
+  }
+
+  async function uploadOrderPhotos(o: WebOrder, files: FileList | File[]) {
+    const list = Array.from(files);
+    if (!list.length) return;
+    setBusy(o.id + 'photos'); setError('');
+    try {
+      await saveOrderPhotos(client, storeId, o, list);
+      setPhotoTick((prev) => ({ ...prev, [o.id]: (prev[o.id] || 0) + 1 }));
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function uploadPackProof(o: WebOrder, file: File) {
@@ -829,6 +845,8 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <div className="actions">
               {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
               <button className="primary" disabled={!!busy} onClick={() => void markPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-photos-${o.id}`)?.click()}>{busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}</button>
+              <input id={`order-photos-${o.id}`} type="file" accept="image/*" capture="environment" multiple hidden disabled={!!busy} onChange={(e) => { const files = e.target.files; e.target.value = ''; if (files?.length) void uploadOrderPhotos(o, files); }} />
             </div>
             <p className="hint">Print the label, then mark it packaged. Scan it out from Packaged when it is picked up.</p>
           </>
@@ -873,6 +891,8 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               {!labeled && !buy && <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>{busy === o.id + 'upload' ? 'Uploading…' : 'Add label'}</button>}
               {!labeled && !buy && <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />}
               <button className="primary" disabled={!!busy} onClick={() => void markPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-photos-${o.id}`)?.click()}>{busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}</button>
+              <input id={`order-photos-${o.id}`} type="file" accept="image/*" capture="environment" multiple hidden disabled={!!busy} onChange={(e) => { const files = e.target.files; e.target.value = ''; if (files?.length) void uploadOrderPhotos(o, files); }} />
               {orderCanStepBack(o) && (
                 <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>
                   {busy === o.id + 'step-back' ? 'Saving…' : orderStepBackActionLabel(o)}
@@ -890,6 +910,8 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}</small>
             <div className="actions">
               {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-photos-${o.id}`)?.click()}>{busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}</button>
+              <input id={`order-photos-${o.id}`} type="file" accept="image/*" capture="environment" multiple hidden disabled={!!busy} onChange={(e) => { const files = e.target.files; e.target.value = ''; if (files?.length) void uploadOrderPhotos(o, files); }} />
             </div>
             <p className="hint">Use Scan out pickup when someone picks the packages up.</p>
           </>
@@ -900,6 +922,8 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <div className="actions">
               {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
               <button type="button" className="primary" disabled={!!busy} onClick={() => void markShipped(o)}>{busy === o.id + 'shipped' ? 'Saving…' : 'Mark shipped'}</button>
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-photos-${o.id}`)?.click()}>{busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}</button>
+              <input id={`order-photos-${o.id}`} type="file" accept="image/*" capture="environment" multiple hidden disabled={!!busy} onChange={(e) => { const files = e.target.files; e.target.value = ''; if (files?.length) void uploadOrderPhotos(o, files); }} />
               <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>Move back one step</button>
             </div>
             <p className="hint">Mark shipped when it leaves the building. That records who tapped it.</p>
@@ -960,6 +984,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
           </div>
         )}
+        <PackOrderPhotos client={client} storeId={storeId} order={o} refreshKey={photoTick[o.id] || 0} showButton={false} />
       </div>
     );
   };

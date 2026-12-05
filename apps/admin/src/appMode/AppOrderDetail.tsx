@@ -17,6 +17,7 @@ import { LabelTrackingProblem } from '../LabelTrackingProblem';
 import { formatTrackingDisplay } from '../trackingNormalize';
 import { AppOrderStageLine } from './AppOrderStageLine';
 import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
+import { PackOrderPhotos } from '../packOrderPhotos';
 
 const CHANNEL: Record<string, string> = {
   website: 'Website', ebay: 'eBay', amazon: 'Amazon', tiktok: 'TikTok', depop: 'Depop', mercari: 'Mercari',
@@ -90,7 +91,7 @@ export type AppOrderDetailProps = {
 
 export function AppOrderDetail(props: AppOrderDetailProps) {
   const {
-    client, accessToken, order, isAdmin, showTracking = false, busy, error,
+    client, storeId, accessToken, order, isAdmin, showTracking = false, busy, error,
     locationCode, locationOptions, photos, photoUrls,
     trackingDraft, onTrackingDraft, onBack, onSetLocation,
     onPrintLabel, onMarkPackaged, onVerifyWeight, onMarkShipped, onMarkDelivered,
@@ -447,6 +448,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
             <button type="submit" className="secondary" disabled={!!busy || trackingDraft.trim().length < 8}>{busy === 'tracking' ? 'Saving…' : 'Save tracking'}</button>
           </form>
         )}
+
+        <PackOrderPhotos client={client} storeId={storeId} order={order} />
 
         {error && <p className="app-inline-error">{error}</p>}
 

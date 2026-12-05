@@ -35,6 +35,7 @@ import {
   suggestBundleGroups,
 } from '../orderShipments';
 import { AppOrdersReplacement } from './AppOrdersReplacement';
+import { saveOrderPhotos } from '../packOrderPhotos';
 
 type Seg = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
@@ -96,6 +97,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [replacementOpen, setReplacementOpen] = useState(false);
   const packProofInput = useRef<HTMLInputElement>(null);
+  const orderPhotoInput = useRef<HTMLInputElement>(null);
+  const orderPhotoTarget = useRef<WebOrder | null>(null);
   const labelInput = useRef<HTMLInputElement>(null);
   const tabRowRef = useRef<HTMLDivElement>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
@@ -516,6 +519,21 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     });
   }
 
+  function askOrderPhotos(o: WebOrder) {
+    orderPhotoTarget.current = o;
+    orderPhotoInput.current?.click();
+  }
+
+  async function onOrderPhotoFiles(list: FileList | null) {
+    const o = orderPhotoTarget.current;
+    orderPhotoTarget.current = null;
+    if (!o || !list?.length) return;
+    const files = Array.from(list);
+    await runAction('photos', async () => {
+      await saveOrderPhotos(client, storeId, o, files);
+    });
+  }
+
   async function uploadPackProof(o: WebOrder, file: File) {
     if (!file.type.startsWith('image/') && file.type !== '') {
       setError('Choose an image for pack proof.');
@@ -928,6 +946,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 showPackaged={rowPackaged && shipment.items.some((o) => orderCanMarkPackaged(o))}
                 onPackaged={() => void markShipmentPackaged(shipment)}
                 packagedBusy={busy === 'packaged'}
+                showTakePhotos={seg === 'toShip' || seg === 'packaged'}
+                onTakePhotos={() => askOrderPhotos(lead)}
                 showMarkShipped={seg === 'packaged'}
                 onMarkShipped={() => { setError(''); setShipTarget(lead); }}
                 showUnbundle={isAdmin && unbundleOk}
@@ -964,6 +984,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               showPackaged={seg === 'toShip' && orderCanMarkPackaged(o)}
               onPackaged={() => void markPackaged(o)}
               packagedBusy={busy === 'packaged'}
+              showTakePhotos={seg === 'toShip' || seg === 'packaged'}
+              onTakePhotos={() => askOrderPhotos(o)}
               showMarkShipped={seg === 'packaged'}
               onMarkShipped={() => { setError(''); setShipTarget(o); }}
               selectMode={selectMode}
@@ -1004,6 +1026,15 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           )}
         </div>
       )}
+      <input
+        ref={orderPhotoInput}
+        className="sr-only"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        multiple
+        onChange={(e) => { const files = e.target.files; e.target.value = ''; void onOrderPhotoFiles(files); }}
+      />
       {shipTarget && (
         <AppOrderShipVerifySheet
           order={shipTarget}
