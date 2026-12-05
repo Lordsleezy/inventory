@@ -17,6 +17,33 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+async function ensurePackageType(account, sku) {
+  try {
+    const inv = await ebayFetchAccount(
+      account,
+      "GET",
+      `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`,
+    );
+    const pkg = { ...(inv.packageWeightAndSize || {}) };
+    const bad = !pkg.packageType || pkg.packageType === "PARCEL_OR_PADDED_ENVELOPE" || pkg.packageType === "MAILING_BOX";
+    if (!bad) return;
+    pkg.packageType = "PACKAGE_THICK_ENVELOPE";
+    if ("shippingIrregular" in pkg) delete pkg.shippingIrregular;
+    if (!pkg.dimensions) pkg.dimensions = { width: 12, length: 12, height: 3, unit: "INCH" };
+    if (!pkg.weight) pkg.weight = { value: 5, unit: "POUND" };
+    const putInv = { ...inv, packageWeightAndSize: pkg };
+    delete putInv.sku;
+    await ebayFetchAccount(
+      account,
+      "PUT",
+      `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`,
+      putInv,
+    );
+  } catch {
+    /* best-effort; offer update may still succeed */
+  }
+}
+
 async function loadListings(sb, storeId) {
   const out = [];
   let from = 0;
@@ -76,6 +103,8 @@ async function enableOnOffer(account, offer) {
     bestOfferTerms: { bestOfferEnabled: true }, // pragma: allowlist secret
   };
 
+  await ensurePackageType(account, offer.sku);
+
   try {
     await ebayFetchAccount(account, "PUT", `/sell/inventory/v1/offer/${offer.offerId}`, body);
   } catch (err) {
@@ -102,7 +131,7 @@ async function enableOnTrading(account, itemId) {
     account,
   );
   const ack = String(revised?.ack || "");
-  const ok = /success/i.test(ack) || revised?.ok === true; // pragma: allowlist secret
+  const ok = /success|warning/i.test(ack) || revised?.ok === true; // pragma: allowlist secret
   return { ok, via: "trading", itemId, ack, error: ok ? undefined : revised?.error || ack };
 }
 
