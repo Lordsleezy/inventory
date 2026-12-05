@@ -1,6 +1,7 @@
 /**
  * List recently inventoried units on ikonikdeals2026.
- * Free Priority shipping (verified flat $0), ask + $5, quantity = qty_on_hand.
+ * Free Priority shipping (verified flat $0), Floor ask as listed price
+ * (asks above $20 already include +$5 ship via bump-ship-plus-5), quantity = qty_on_hand.
  *
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs --days=2
@@ -20,8 +21,16 @@ import { ebayAspectFields } from "../netlify/functions/ebay-specifics.mjs";
 import { supabaseSpecificsDeps } from "../netlify/lib/ebay-specifics.mjs";
 import { autoFillUnit, supabaseAutoFillDeps } from "../netlify/lib/auto-fill.mjs";
 
-const BUMP_CENTS = 500;
 const PACE_MS = 2000;
+
+/** Floor asks above $20 get +$5 for free ship unless already stamped by bump-ship-plus-5. */
+function listPriceCents(unit) {
+  const ask = Math.round(Number(unit.ask_cents) || 0);
+  const specs = unit.listing_specs && typeof unit.listing_specs === "object" ? unit.listing_specs : {};
+  if (specs.ship_plus_5_above_20) return ask;
+  if (ask > 2000) return ask + 500;
+  return ask;
+}
 const SELLING_USERNAME = "ikonikdeals2026";
 const MODEL_MAX = 65;
 
@@ -303,7 +312,7 @@ async function main() {
   for (const unit of candidates) {
     const sku = unit.sku;
     const qty = Math.max(1, Math.trunc(Number(unit.qty_on_hand) || 1));
-    const priceCents = Math.round(Number(unit.ask_cents) || 0) + BUMP_CENTS;
+    const priceCents = listPriceCents(unit);
 
     try {
       await autoFillUnit(af, storeId, sku, { write: true });
