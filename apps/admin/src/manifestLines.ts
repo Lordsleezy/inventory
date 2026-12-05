@@ -9,10 +9,11 @@ export type ManifestLine = {
 };
 
 /** Preserve the UPC-A zero; remove only the EAN/GTIN wrapper zeros. Target 49 codes are UPCs too.
- *  B-Stock sometimes quotes UPCs with a trailing comma inside the field (`041333051543,`). */
+ *  B-Stock sometimes quotes UPCs with a trailing comma inside the field (`041333051543,`).
+ *  Length is not restricted — Costco/B-Stock sheets include short and long digit codes. */
 export function normalizeManifestUpc(raw: string): string {
   const digits = raw.replace(/[\s,-]/g, '');
-  if (!/^\d{8,14}$/.test(digits)) return '';
+  if (!/^\d+$/.test(digits)) return '';
   if (digits.length === 14 && digits.startsWith('00')) return digits.slice(2);
   if (digits.length === 13 && digits.startsWith('0')) return digits.slice(1);
   return digits;
@@ -64,7 +65,7 @@ export function parseManifestLines(source: string): ManifestLine[] {
     const condition = firstCell(headers, cells, ['Condition', 'manifest_condition']);
     const fail = (why: string): never => { throw new Error(`Manifest row ${index + 2}: ${why}.`); };
     if (cells.length !== headers.length) fail('column count does not match header');
-    if (!upc_normalized) fail('UPC must be 8–14 digits (kept as text)');
+    if (!upc_normalized) fail('UPC must contain digits (kept as text)');
     if (!Number.isSafeInteger(qty) || qty <= 0 || qty > 2147483647) fail('Qty must be a positive whole number');
     if (!/^\d+(\.\d{1,2})?$/.test(price)) fail('Unit Retail must be a nonnegative amount with at most two decimals');
     const unit_retail_cents = Math.round(Number(price) * 100);
