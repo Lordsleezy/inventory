@@ -14,7 +14,7 @@ begin
   perform public.seed_store_settings(v_store, 'Mercari Store');
   perform public.pgtap_sync_owner_portal_admins(v_store);
   insert into public.store_settings (store_id, key, value) values
-    (v_store, 'commission_store_absorbs_fees', to_jsonb(true)),
+    (v_store, 'commission_store_absorbs_fees', to_jsonb((1=0))),
     (v_store, 'online_channels', '["website","ebay","mercari"]'),
     (v_store, 'online_payout_pct', '30'),
     (v_store, 'online_payout_employee_id', to_jsonb(v_paul::text))
