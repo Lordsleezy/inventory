@@ -9,6 +9,7 @@ import { serviceClient, requireEnv } from "./server.mjs";
 import { loadEbayAccount, userTokenForAccount, ebayFetchAccount } from "./ebay-accounts.mjs";
 import { marketplaceIdFromEnv } from "./ebay-env.mjs";
 import { reviseFixedPricePriceAndShipping } from "./ebay-trading.mjs";
+import { withBestOfferEnabled } from "./ebay-best-offer.mjs";
 
 export const BUMP_REQUEST_KEY = "ebay_free_ship_bump_request";
 export const BUMP_RESULT_KEY = "ebay_free_ship_bump_result";
@@ -218,10 +219,10 @@ export async function ensureFreeShippingPolicy(account) {
 }
 
 function offerUpdateBody(existing, { priceDollars, fulfillmentPolicyId, paymentPolicyId, returnPolicyId }) {
-  const listingPolicies = {
+  const listingPolicies = withBestOfferEnabled({
     ...(existing.listingPolicies || {}),
     fulfillmentPolicyId,
-  };
+  });
   if (paymentPolicyId) listingPolicies.paymentPolicyId = paymentPolicyId;
   if (returnPolicyId) listingPolicies.returnPolicyId = returnPolicyId;
   return {

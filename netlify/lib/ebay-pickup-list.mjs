@@ -26,6 +26,7 @@ import {
   suggestCategories,
 } from "./ebay-catalog.mjs";
 import { listingConditionPayload, mapFloorCondition } from "./ebay-conditions.mjs";
+import { BEST_OFFER_ENABLED } from "./ebay-best-offer.mjs";
 
 export const PICKUP_LIST_REQUEST_KEY = "ebay_pickup_list_request";
 
@@ -447,7 +448,7 @@ export async function runPickupListJob(storeId, { createdBy = "ebay-pickup-list-
         fulfillment: policies.fulfillment,
       },
       pickupOnly: true,
-        bestOfferEnabled: true, // pragma: allowlist secret
+        bestOfferEnabled: BEST_OFFER_ENABLED, // pragma: allowlist secret
       categoryId: meta.categoryId,
       aspects: meta.aspects,
       conditionPayload: meta.conditionPayload,

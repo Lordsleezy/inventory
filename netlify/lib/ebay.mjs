@@ -30,6 +30,7 @@ import { listingMeasures, prepareUnitAspects, prepareUnitCondition } from "./eba
 import { floorLog, redact, setTrace } from "./floor-log.mjs";
 import { sendResend } from "./receipt.mjs";
 import { ebayFeeCents, ebayOrderAmounts, ebayOrderIsLocalPickup, ebayShipTo } from "./ebay-price.mjs";
+import { BEST_OFFER_ENABLED } from "./ebay-best-offer.mjs";
 import { ebayLineRepair, orderRefundAmountCents, planEbayOrderLines, refundScope } from "../../shared/ebay-order-lines.mjs";
 import { fulfillmentPath, ordersWithShipment, trackingPatch } from "./ebay-shipment.mjs";
 import { compactTracking } from "./tracking-extract.mjs";
@@ -916,8 +917,8 @@ export async function listSku(storeId, sku, draft = null) {
       bestOfferTerms: {
         bestOfferEnabled:
           draft && Object.prototype.hasOwnProperty.call(draft, "bestOfferEnabled")
-            ? draft.bestOfferEnabled === true // pragma: allowlist secret
-            : true, // pragma: allowlist secret
+            ? draft.bestOfferEnabled === BEST_OFFER_ENABLED // pragma: allowlist secret
+            : BEST_OFFER_ENABLED, // pragma: allowlist secret
       },
     },
     merchantLocationKey: loc,

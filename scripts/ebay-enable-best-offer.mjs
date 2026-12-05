@@ -8,6 +8,7 @@ import { serviceClient } from "../netlify/lib/server.mjs";
 import { ebayFetchAccount, resolveEbayAccount, userTokenForAccount } from "../netlify/lib/ebay-accounts.mjs";
 import { reviseTradingFixedPrice } from "../netlify/lib/ebay-trading.mjs";
 import { marketplaceIdFromEnv } from "../netlify/lib/ebay-env.mjs";
+import { BEST_OFFER_ENABLED, offerBodyWithBestOffer } from "../netlify/lib/ebay-best-offer.mjs";
 
 const APPLY = process.argv.includes("--apply");
 const PACE_MS = 450;
@@ -83,25 +84,15 @@ async function getOffer(account, sku, offerId) {
 }
 
 async function enableOnOffer(account, offer) {
-  const alreadyOn = offer?.listingPolicies?.bestOfferTerms?.bestOfferEnabled === true // pragma: allowlist secret
-    || offer?.bestOfferTerms?.bestOfferEnabled === true; // pragma: allowlist secret
+  const alreadyOn = offer?.listingPolicies?.bestOfferTerms?.bestOfferEnabled === BEST_OFFER_ENABLED // pragma: allowlist secret
+    || offer?.bestOfferTerms?.bestOfferEnabled === BEST_OFFER_ENABLED; // pragma: allowlist secret
   if (alreadyOn) {
     return { ok: true, skipped: true, via: "inventory" }; // pragma: allowlist secret
   }
   if (!APPLY) return { ok: true, dryRun: true, via: "inventory", offerId: offer?.offerId }; // pragma: allowlist secret
   if (!offer?.offerId) return { ok: false, error: "missing_offer_id" }; // pragma: allowlist secret
 
-  const body = { ...offer };
-  delete body.offerId;
-  delete body.listing;
-  delete body.status;
-  delete body.warnings;
-  // Inventory API expects bestOfferTerms under listingPolicies (not top-level).
-  delete body.bestOfferTerms;
-  body.listingPolicies = {
-    ...(offer.listingPolicies || {}),
-    bestOfferTerms: { bestOfferEnabled: true }, // pragma: allowlist secret
-  };
+  const body = offerBodyWithBestOffer(offer);
 
   await ensurePackageType(account, offer.sku);
 
@@ -126,7 +117,7 @@ async function enableOnTrading(account, itemId) {
     token,
     {
       itemId,
-      bestOfferEnabled: true, // pragma: allowlist secret
+      bestOfferEnabled: BEST_OFFER_ENABLED, // pragma: allowlist secret
     },
     account,
   );

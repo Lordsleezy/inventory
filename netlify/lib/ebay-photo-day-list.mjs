@@ -29,6 +29,7 @@ import {
 } from "./ebay-catalog.mjs";
 import { fillAspects, pickCategorySuggestion } from "./ebay-aspects.mjs";
 import { listingConditionPayload } from "./ebay-conditions.mjs";
+import { BEST_OFFER_ENABLED } from "./ebay-best-offer.mjs";
 
 export const PHOTO_DAY_REQUEST_KEY = "ebay_photo_day_list_request";
 export const PHOTO_DAY_RESULT_KEY = "ebay_photo_day_list_result";
@@ -486,7 +487,7 @@ export async function runPhotoDayList(storeId = STORE_DEFAULT) {
       aspects: meta.aspects,
       conditionPayload: meta.conditionPayload,
       package: packagePayload(box),
-        bestOfferEnabled: true, // pragma: allowlist secret
+        bestOfferEnabled: BEST_OFFER_ENABLED, // pragma: allowlist secret
     };
 
     const tryList = async (d) => listSku(storeId, sku, d);

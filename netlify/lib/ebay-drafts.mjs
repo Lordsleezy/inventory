@@ -35,6 +35,7 @@ import {
   shippingModeForLabel,
 } from "./ebay-price.mjs";
 import { getShippingServiceDetails } from "./ebay-trading.mjs";
+import { BEST_OFFER_ENABLED } from "./ebay-best-offer.mjs";
 
 export const POLICY_SETUP = [
   "eBay business policies are not ready on this account.",
@@ -1105,6 +1106,7 @@ async function pushOne(storeId, sku, { revise = false, getPolicies = () => resol
       pickupOnly: true,
       priceCents: row.price_cents,
       policies: { payment: policies.payment, returnP: policies.returnP, fulfillment },
+      bestOfferEnabled: BEST_OFFER_ENABLED,
     });
     await sb.from("ebay_drafts").update({
       status: "live",

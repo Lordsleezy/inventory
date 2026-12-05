@@ -8,10 +8,21 @@ import {
   ebayPriceCents,
   fallbackLabelCents,
   roundUpEnding,
+  shipCoverBumpCents,
+  SHIP_COVER_BUMP_CENTS,
   shippingModeForLabel,
 } from "./ebay-price.mjs";
 
 const fee = { feePct: 13.25, perOrderCents: 40, ending: 99 };
+
+test("ship cover bump is +$10 only for asks from $20 through $55", () => {
+  assert.equal(shipCoverBumpCents(1999), 0);
+  assert.equal(shipCoverBumpCents(2000), SHIP_COVER_BUMP_CENTS);
+  assert.equal(shipCoverBumpCents(3500), 1000);
+  assert.equal(shipCoverBumpCents(5500), 1000);
+  assert.equal(shipCoverBumpCents(5501), 0);
+  assert.equal(shipCoverBumpCents(10000), 0);
+});
 
 test("rounds up to .99 and leaves an exact .99 alone", () => {
   assert.equal(roundUpEnding(4210, 99), 4299);

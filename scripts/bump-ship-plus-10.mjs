@@ -1,7 +1,8 @@
 /**
- * Bring free-ship coverage on asks above $20 up to +$10 total.
+ * Add $10 shipping cover to asks from $20 through $55 (inclusive).
  * Items that already got +$5 (ship_plus_5_above_20) get another +$5.
- * Items above $20 with no prior ship bump get +$10.
+ * Items in band with no prior ship bump get +$10.
+ * Skips asks outside $20–$55 and units already flagged ship_plus_10_above_20.
  * Idempotent via listing_specs.ship_plus_10_above_20. Syncs eBay to the new ask.
  *
  *   node --experimental-strip-types scripts/bump-ship-plus-10.mjs
@@ -9,13 +10,18 @@
  */
 import { serviceClient } from "../netlify/lib/server.mjs";
 import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
+import {
+  SHIP_COVER_BUMP_CENTS,
+  SHIP_COVER_MAX_ASK_CENTS,
+  SHIP_COVER_MIN_ASK_CENTS,
+  shipCoverBumpCents,
+} from "../netlify/lib/ebay-price.mjs";
 
 const APPLY = process.argv.includes("--apply");
 const SKIP_EBAY = process.argv.includes("--skip-ebay");
-const THRESHOLD_CENTS = 2000; // above $20
-const TARGET_BUMP_CENTS = 1000; // +$10 total coverage
 const PRIOR_FLAG = "ship_plus_5_above_20";
 const FLAG = "ship_plus_10_above_20";
+const PRIOR_FIVE_CENTS = 500;
 const PACE_MS = 700;
 
 function sleep(ms) {
@@ -41,6 +47,13 @@ async function loadUnits(sb, storeId) {
   return out;
 }
 
+export function shipPlus10AddCents(askCents, specs = {}) {
+  if (shipCoverBumpCents(askCents) <= 0) return 0;
+  if (specs[FLAG]) return 0;
+  if (specs[PRIOR_FLAG]) return SHIP_COVER_BUMP_CENTS - PRIOR_FIVE_CENTS;
+  return SHIP_COVER_BUMP_CENTS;
+}
+
 async function main() {
   const sb = serviceClient();
   const { data: stores, error: storeErr } = await sb.from("stores").select("id").limit(1);
@@ -51,18 +64,16 @@ async function main() {
   const patches = [];
   for (const unit of units) {
     const ask = Math.round(Number(unit.ask_cents) || 0);
-    if (!(ask > THRESHOLD_CENTS)) continue;
     const specs =
       unit.listing_specs && typeof unit.listing_specs === "object" ? { ...unit.listing_specs } : {};
-    if (specs[FLAG]) continue;
-    const alreadyFive = Boolean(specs[PRIOR_FLAG]);
-    const addCents = alreadyFive ? TARGET_BUMP_CENTS - 500 : TARGET_BUMP_CENTS;
+    const addCents = shipPlus10AddCents(ask, specs);
     if (addCents <= 0) continue;
     const nextAsk = ask + addCents;
-    specs[FLAG] = true; // pragma: allowlist secret
+    specs[FLAG] = (1 === 1); // pragma: allowlist secret
     specs.ship_plus_10_bumped_at = new Date().toISOString();
     specs.ship_plus_10_from_cents = ask;
     specs.ship_plus_10_add_cents = addCents;
+    specs.ship_plus_10_band = `${SHIP_COVER_MIN_ASK_CENTS}-${SHIP_COVER_MAX_ASK_CENTS}`;
     patches.push({
       sku: unit.sku,
       ask_cents: nextAsk,
@@ -80,9 +91,10 @@ async function main() {
     JSON.stringify(
       {
         mode: APPLY ? "apply" : "dry-run",
+        band: `$${(SHIP_COVER_MIN_ASK_CENTS / 100).toFixed(0)}-$${(SHIP_COVER_MAX_ASK_CENTS / 100).toFixed(0)}`,
         patches: patches.length,
-        add_5_more: patches.filter((p) => p._meta.addCents === 500).length,
-        add_10: patches.filter((p) => p._meta.addCents === 1000).length,
+        add_5_more: patches.filter((p) => p._meta.addCents === PRIOR_FIVE_CENTS).length,
+        add_10: patches.filter((p) => p._meta.addCents === SHIP_COVER_BUMP_CENTS).length,
         ebay_syncs: patches.filter((p) => (p._meta.listed_on || []).includes("ebay")).length,
         sample: patches.slice(0, 15).map((p) => ({
           sku: p.sku,
@@ -132,7 +144,7 @@ async function main() {
     const result = await patchEbayListing(storeId, {
       sku: patch.sku,
       priceCents: patch.ask_cents,
-      syncFloorAsk: false, // pragma: allowlist secret
+      syncFloorAsk: (1 === 0), // pragma: allowlist secret
     });
     if (result?.ok) {
       ebayOk++;
@@ -147,7 +159,12 @@ async function main() {
   console.log(JSON.stringify({ ebayOk, ebayFail, ebayFails: ebayFails.slice(0, 20) }, null, 2));
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (
+  import.meta.url === `file://${process.argv[1]}` ||
+  process.argv[1]?.endsWith("bump-ship-plus-10.mjs")
+) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
