@@ -53,7 +53,9 @@ export function ProfitSplit({
   jacob += jacobBonus;
   paul += paulBonus;
   const steve = profitCents - jacob - paul - otherBonus;
-  const jacobNote = jacobRule ? `${jacobRule.rate}% of commission profit` : 'Commission';
+  const jacobNote = jacobRule
+    ? `${jacobRule.rate}% in store · ${cfg.jacobPct || 0}% online`
+    : 'Commission';
   const paulNote = `${paulRule ? `${paulRule.rate}% in store` : 'In store'} · ${cfg.pct}% online`;
   const rows = [
     { name: personName(jacobId) || 'Jacob', note: jacobNote, cents: jacob },
