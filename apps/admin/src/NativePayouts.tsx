@@ -58,7 +58,11 @@ function personCutPct(ticket: TicketLike, personId: string, rules: Rule[], cfg: 
 function personRate(personId: string, displayName: string, rules: Rule[], cfg: OnlineCfg) {
   const rule = rules.find(r => r.employee_id === personId);
   const brooke = (cfg.slots?.brooke && personId === cfg.slots.brooke) || /\bbrooke\b/i.test(displayName);
+  const jacob = (cfg.slots?.jacob && personId === cfg.slots.jacob) || /\bjacob\b/i.test(displayName);
   if (brooke) return `${rule?.rate ?? 0}% in store · ${cfg.brookePct || 0}% online`;
+  if (jacob && rule && rule.method === 'percent_profit') {
+    return `${rule.rate}% in store · ${cfg.jacobPct || 0}% online`;
+  }
   if (rule && rule.method === 'percent_profit' && cfg.employeeId === personId) {
     return `${rule.rate}% in store · ${cfg.pct}% online`;
   }
