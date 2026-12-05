@@ -75,6 +75,21 @@ test('store-label dimensions use the confirmed identity, never the retailer barc
   assert.equal(result.values.package_weight_lb,1.01);
 });
 
+test('a photo identify with no barcode still fills dimensions from the confirmed name', async () => {
+  const identity = { brand: 'Soundcore', title: 'Soundcore Boom 2 Bluetooth Speaker', model: 'Boom 2', size: '' };
+  const detail = { found: true, item: { brand: 'Soundcore', title: identity.title,
+    item: { height_in: 4.1, width_in: 8.2, length_in: 8.2, weight_lb: 1.2 },
+    package: { length_in: 9.1, width_in: 8.6, height_in: 4.8, weight_lb: 1.7 } } };
+  const result = await lookupReceiveDimensions(null, 'store', '', identity, {
+    searchCatalog: async () => ({ asin: 'B0SPEAKER', brand: 'Soundcore', title: identity.title }),
+    itemByIdentifier: async () => detail,
+  });
+  assert.equal(result.values.package_length_in, 9.1);
+  assert.equal(result.values.package_weight_lb, 1.7);
+  assert.equal(result.values.product_height_in, 4.1);
+  assert.equal(result.sources.package_weight_lb, 'Amazon');
+});
+
 test('photo-confirmed curtain dimensions reject a same-pattern wrong length', () => {
   const identity = {brand:'ACHIM',title:'ACHIM Buffalo Check Window Curtain Panel 42 x 84 in Sage/Cream',
     variant:'Buffalo Check',size:'42 x 84 in'};

@@ -1289,7 +1289,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         .map(key => [key, m?.aspects?.[key] ? (r?.floor_product ? 'Floor' : 'Amazon') : '']),
     ].filter(([, source]) => source)));
     setForm(initial);
-    if (!staffMode && r?.receive?.manifest_id) setManifestId(String(r.receive.manifest_id));
+    if (r?.receive?.manifest_id) setManifestId(String(r.receive.manifest_id));
     const ebayCategory = String(r?.receive?.ebay_category_id || '');
     // Do not set categoryId until fields hydrate — a bare id used to skip the category step.
     setEbayAspects({ categoryId: null, path: null, fields: [], attributes: {}, na: {} });
@@ -1336,7 +1336,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     activeScan.current = current.id;
     const scanId = current.id;
     const stockUrl = String(r?.stock_photos?.find(photo => photo?.url)?.url || m?.images?.[0] || '');
-    if (!r?.store_label && !r?.receive?.internal && stockUrl) void stageStockPhoto(stockUrl, current.upc, scanId);
+    if (!r?.store_label && stockUrl && (current.upc || r?.receive?.item_number)) void stageStockPhoto(stockUrl, current.upc, scanId);
     const missingBox = [initial.length, initial.width, initial.height, initial.weight].some(v => !v);
     const missingProduct = [initial.productHeight, initial.productWidth, initial.productDepth, initial.productWeight].some(v => !v);
     if (!r?.store_label && !isTrueCatalogMiss(r) && (appChrome ? missingProduct : missingBox || (!prewarmed && missingProduct)))
@@ -1552,9 +1552,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     let acceptedStockPhotoPath = titleOnlyReceive ? '' : stockPhotoPath;
     let acceptedStockPhotoUrl = titleOnlyReceive ? '' : stockPhotoSourceUrl;
     const stockUrl = String(stockPhotoUrls[0]?.url || '');
-    if (!titleOnlyReceive && !acceptedStockPhotoPath && !manual && stockUrl && current?.upc) {
+    const stockCode = String(current?.upc || result?.receive?.item_number || '');
+    if (!titleOnlyReceive && !acceptedStockPhotoPath && !manual && stockUrl && stockCode) {
       acceptedStockPhotoUrl = stockUrl;
-      acceptedStockPhotoPath = await stageStockPhoto(stockUrl, current.upc, current.id) || '';
+      acceptedStockPhotoPath = await stageStockPhoto(stockUrl, current?.upc || '', current?.id || '') || '';
     }
     if (!titleOnlyReceive && photoBusy && files.length) { setError('Wait for the unit photo to finish uploading.'); return; }
     if (!titleOnlyReceive && files.some(file => (file.type && !file.type.startsWith('image/')) || file.size > PHOTO_MAX_BYTES)) {
@@ -1635,7 +1636,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         : withFloorBrandOnEbay(ebayAspects.attributes, ebayAspects.fields, brandValue);
       const data = await commitReceive(client, storeId, {
         p_request: receiveRequest.current, p_fields: fields, p_photos: unitPhotoPaths,
-        p_extras: { location: titleOnlyReceive ? null : (selectedLocation || null), manifest: staffMode || titleOnlyReceive ? null : manifestId || null,
+        p_extras: { location: titleOnlyReceive ? null : (selectedLocation || null), manifest: titleOnlyReceive ? null : manifestId || null,
           dns: !staffMode && doNotShip && !titleOnlyReceive, do_not_list: doNotList, defective: titleOnlyReceive,
           channels: staffMode || titleOnlyReceive ? [] : channels, enrichment,
           stock_photo_paths: titleOnlyReceive ? [] : (acceptedStockPhotoPath ? [acceptedStockPhotoPath] : []),
@@ -1664,6 +1665,20 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       if (acceptedStockPhotoPath && acceptedStockPhotoUrl) {
         void attachStockPhotoSources(skus, String(form.upc || current?.upc || ''), acceptedStockPhotoPath,
           acceptedStockPhotoUrl, stockPhotoUrls.filter(photo => photo.url !== acceptedStockPhotoUrl).slice(0, 5));
+      }
+      if (!titleOnlyReceive && skus.length) {
+        void fetch(floorFunctionUrl('receive-photo-identify'), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_received_stock_photos',
+            skus,
+            upc: form.noUpc ? '' : (form.upc || current?.upc || ''),
+            item_number: current?.result?.receive?.item_number || undefined,
+            title: titleValue,
+            brand: brandValue,
+          }),
+        }).catch(() => undefined);
       }
       console.info('receive_save_timing', { commit_roundtrip_ms: Math.round(performance.now()-receiveStarted),
         validation_ms: Math.round(receiveStarted-saveTappedAt.current), rpc_ms:data.client_rpc_ms, recovery_snapshot_ms:data.snapshot_ms,
@@ -2091,6 +2106,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       const brand = text(json.fill?.brand || json.identity?.brand);
       const model = text(json.fill?.model || json.identity?.model);
       const identity = (json.identity || {}) as Record<string, unknown>;
+      const photoText = (value: unknown) => text(typeof value === 'string' ? value : '');
       const title = text(json.fill?.title) || composeListingTitle(brand, model, false);
     if (identity.title_complete === false || !isCompleteReceiveTitle(title, brand)) {
       setPhotoIdError('Photo identification returned only a partial title. Enter the item type and visible details before saving.');
@@ -2129,7 +2145,22 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             result: {
               ...(active.result || {}),
               true_miss: false,
-              merged: { ...(active.result?.merged || {}), title, brand, not_found: false },
+              merged: {
+                ...(active.result?.merged || {}),
+                title,
+                brand,
+                model: model || null,
+                category: photoText(json.fill?.category || identity.category) || null,
+                description: photoText(json.fill?.description || identity.description) || null,
+                aspects: {
+                  ...(typeof identity.aspects === 'object' && identity.aspects ? identity.aspects as Record<string, string> : {}),
+                  ...(json.fill?.aspects || {}),
+                  ...(photoText(identity.size) ? { Size: photoText(identity.size) } : {}),
+                  ...(photoText(identity.color) ? { Color: photoText(identity.color) } : {}),
+                  ...(photoText(identity.variant) ? { Variant: photoText(identity.variant) } : {}),
+                },
+                not_found: false,
+              },
             },
           };
           return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
