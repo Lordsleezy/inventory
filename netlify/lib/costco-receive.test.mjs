@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCostcoReceive, candidateTitles, classifyCostcoLine, manifestItemFromText, nearestManifestLine, stockImagesForLine } from "./costco-receive.mjs";
+import { buildCostcoReceive, candidateTitles, classifyCostcoLine, manifestItemFromText, nearestManifestLine, preferManifestRows, stageableEnrichPhoto, stockImagesForLine } from "./costco-receive.mjs";
 import { chooseCatalogStockPhotos } from "./stock-photo-match.mjs";
 import { keepStockPhoto } from "./stock-photo.mjs";
 
@@ -237,15 +237,42 @@ test("a catalog title that only borrows the manifest words is not a stock photo"
   assert.deepEqual(images, []);
 });
 
-test("a fuzzy catalog photo is not the stock photo, and a stored match is", () => {
+test("a fuzzy catalog photo is not the stock photo, and a stored Amazon match is", () => {
   const images = stockImagesForLine({
     line,
-    enrich: { images: ["https://i.ebayimg.com/images/g/disney.jpg"] },
+    enrich: { images: ["https://m.media-amazon.com/images/I/disney.jpg"] },
     product: { title: "Moments in Time", images: ["https://m.media-amazon.com/images/I/wrong.jpg"] },
-    amazon: { found: true, identifier_match: false },
+    amazon: { found: !!0, identifier_match: !!0 },
     expandedTitle: "Disney Halloween Village",
   });
-  assert.deepEqual(images, ["https://i.ebayimg.com/images/g/disney.jpg"]);
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/disney.jpg"]);
+});
+
+test("a Walmart enrichment photo is not stageable stock for a costume line", () => {
+  assert.equal(stageableEnrichPhoto("https://i5.walmartimages.com/asr/skeleton-sleep-set.jpeg"), !!0);
+  assert.equal(stageableEnrichPhoto("https://m.media-amazon.com/images/I/costume.jpg"), !!1);
+  assert.equal(stageableEnrichPhoto("https://bfasset.costco-static.com/costume.jpg"), !!1);
+  const images = stockImagesForLine({
+    line: { description: "LICENSED GLOW IN THE DARK", brand: "Disguise" },
+    enrich: {
+      images: [
+        "https://i5.walmartimages.com/seo/Women-s-Skeleton-2-Piece-Jogger-Sleep-Set.jpeg",
+        "https://m.media-amazon.com/images/I/glow-costume.jpg",
+      ],
+    },
+    amazon: { found: !!0, identifier_match: !!0 },
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/glow-costume.jpg"]);
+});
+
+
+test("electronics MIR UPCs win over Costco TRA rows for the same barcode", () => {
+  const preferred = preferManifestRows([
+    { item_number: "1601306", upc_normalized: "194644388744", lot_id: "TRA-7096264", description: "LICENSED GLOW IN THE DARK" },
+    { item_number: "2027800", upc_normalized: "194644388744", lot_id: "MIR-7102319", description: "SOUNDCORE BOOM 3I BLACK" },
+  ]);
+  assert.equal(preferred.item_number, "2027800");
+  assert.equal(preferred.lot_id, "MIR-7102319");
 });
 
 test("a unique barcode within 3 digits suggests that line, and a tie does not", () => {

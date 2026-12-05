@@ -27,6 +27,29 @@ test('a truncated first Gemini identity response retries the same scan frames', 
   }
 });
 
+test('a clerk description is sent with the receive photo identify prompt', async () => {
+  const fetchBefore=globalThis.fetch, keyBefore=process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY='test-only';
+  let prompt='';
+  globalThis.fetch=async (_url,request) => {
+    const body=JSON.parse(request.body);
+    prompt=body.contents[0].parts[0].text;
+    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{
+      text:'{"title":"Soundcore Boom 3i","brand":"Soundcore","model":"speaker","color":"Black","confidence":0.9,"options":[]}'
+    }]}}],usageMetadata:{promptTokenCount:10,candidatesTokenCount:20}});
+  };
+  try {
+    const found=await identifyFrames([Buffer.from('speaker still')], {receivePhoto:!!1, clerkNote:'Black Soundcore Boom speaker from electronics pallet'});
+    assert.match(prompt, /Clerk note from the person receiving/);
+    assert.match(prompt, /Black Soundcore Boom speaker from electronics pallet/);
+    assert.equal(found.result.brand, 'Soundcore');
+  } finally {
+    globalThis.fetch=fetchBefore;
+    if(keyBefore===undefined)delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY=keyBefore;
+  }
+});
+
 test('a pack price remains visible and MSRP is per unit', () => {
   const prices=cleanPrices([{store:'Target',price_cents:1999,pack_size:12,
     approximate:true,product_name:'Truly Unruly variety pack',

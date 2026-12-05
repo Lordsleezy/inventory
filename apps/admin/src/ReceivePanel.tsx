@@ -411,12 +411,12 @@ function catalogMissMessage(r?: Lookup): string | null {
   const fail = catalogLookupFailed(r);
   if (fail) return fail;
   if (isTrueCatalogMiss(r)) {
-    return "Can't find this item — take a photo";
+    return "Can't find this UPC — search the Floor manifest, or enter details by hand. Photo scan is only for items with no barcode.";
   }
   const m = r.merged;
   const hasCatalog = Boolean(text(m?.title) || text(m?.brand) || text(m?.model) || text(m?.asin));
   if (hasCatalog) return null;
-  return 'Lookup returned no title/brand — fill the fields by hand, or retry.';
+  return 'Lookup returned no title/brand — search the Floor manifest, or fill the fields by hand.';
 }
 
   type Form = {
@@ -947,7 +947,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       const response = await fetch(floorFunctionUrl('receive-photo-identify'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'stage_stock_photo', upc, url, request_id: receiveRequest.current }),
+        body: JSON.stringify({ action: 'stage_stock_photo', upc, item_number: current?.result?.receive?.item_number || undefined, url, request_id: receiveRequest.current }),
         signal: AbortSignal.timeout(20000),
       });
       const data = await response.json().catch(() => ({}));
@@ -967,7 +967,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     try {
       const response = await fetch(floorFunctionUrl('receive-photo-identify'), {
         method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'attach_stock_photos', skus, upc, first_path: firstPath,
+        body: JSON.stringify({ action: 'attach_stock_photos', skus, upc, item_number: current?.result?.receive?.item_number || undefined, first_path: firstPath,
           photos: [{ url: firstUrl, source: 'catalog' }, ...rest].slice(0, 6) }),
         signal: AbortSignal.timeout(55000),
       });
@@ -1319,21 +1319,16 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoIdentity(priceIdentity);
       void findPhotoPrices(priceIdentity);
     }
-    const photoDismissed = (() => {
-      try { return sessionStorage.getItem(`floor:receive-photo-dismissed:${storeId}:${current.upc}`) === '1'; }
-      catch { return false; }
-    })();
-    if (!appChrome && !picking && !prewarmed && (isTrueCatalogMiss(r) || identityNeeds.length > 0) && missPromptedFor.current !== current.id && !photoDismissed) {
+    // Never auto-open picture scan after a UPC lookup. Photo identify is only the
+    // No barcode path (AppReceive entry=identify). Manifest search + hand fill cover misses.
+    // identityNeeds is already empty on a clean catalog miss.
+    if (r?.store_label) {
+      setWarning(storeLabelWarning());
+    } else if (identityNeeds.length > 0 && missPromptedFor.current !== current.id) {
       missPromptedFor.current = current.id;
-      setPhotoNeed(r?.store_label ? storeLabelWarning()
-        : isTrueCatalogMiss(r) ? "Can't find this item — take a photo"
-          : identityNeeds.length ? `Need: ${identityNeeds.join(', ')}. Take a photo of the product label.`
-          : "Can't find this item — take a photo");
-      setPhotoIdError('');
-      setDialog('miss-photo');
-    } else {
-      setDialog(null);
+      setWarning(`Need: ${identityNeeds.join(', ')}. Search the Floor manifest if the title looks wrong.`);
     }
+    setDialog(null);
     setDupAck(Boolean(current.again));
     setDups(null);
     if (!current.again) setLast(null);
@@ -2010,7 +2005,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }
 
   /** Verify barcode identity against the actual unit photo. A miss checks this lot before the open catalog. */
-  async function identifyMissPhoto(raw: File | null, alreadyStaged = false) {
+  async function identifyMissPhoto(raw: File | null, alreadyStaged = !!0, clerkNote = '') {
     const active = current ?? (appChrome ? {
       id: `photo-${Date.now()}`,
       upc: '',
@@ -2055,6 +2050,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         const lot = await postIdentifyPhoto(accessToken, {
           action: 'identify_manifest',
           upc: active.upc,
+          note: String(clerkNote || '').trim().slice(0, 400) || undefined,
           image_base64,
           mime_type: upload.type || 'image/jpeg',
         });
@@ -2079,6 +2075,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           persist: appChrome ? false : undefined,
           upc: active.upc,
           miss_id: active.result?.miss_id || null,
+          note: String(clerkNote || '').trim().slice(0, 400) || undefined,
           image_base64,
           mime_type: upload.type || 'image/jpeg',
       });
@@ -2285,7 +2282,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         lookupId={current?.id || null} lookupStatus={current?.status || null}
         miss={isTrueCatalogMiss(result)} title={foundTitle} brand={foundBrand}
         details={[result?.receive?.item_number, text(result?.merged?.category)].filter(Boolean).join(' · ')}
-        source={result?.receive?.suggested ? `Possible match · manifest ${lot || 'TRA-7096264'}` : (result?.receive?.item_number ? `Found by UPC · manifest ${lot || 'TRA-7096264'}` : 'Found by UPC')}
+        source={result?.receive?.suggested ? `Possible match · manifest ${lot || result?.receive?.lot_id || 'Floor'}` : (result?.receive?.item_number ? `Found by UPC · manifest ${lot || result?.receive?.lot_id || 'Floor'}` : 'Found by UPC')}
         entry={initialEntry === 'identify' ? 'identify' : initialEntry === 'defective' ? 'defective' : 'scan'}
         holdForLookup={Boolean(initialUpc) && initialEntry !== 'identify' && initialEntry !== 'defective'}
         stockUrl={stockPhotoUrls[0]?.url || ''}
@@ -2333,12 +2330,12 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           };
           reader.readAsDataURL(file);
         }}
-        onIdentify={file => identifyMissPhoto(file)}
+        onIdentify={(file, note) => identifyMissPhoto(file, !!0, note || '')}
         locations={receiveLocations} location={selectedLocation} setLocation={setSelectedLocation}
         stockMatches={stockMatches}
         onAddToStock={(sku, locationCode) => { const match = stockMatches.find(item => item.sku === sku); if (match) void addToExistingStock(match, locationCode); }}
         addingToStock={busy}
-        busy={busy} error={error || photoIdError}
+                busy={busy} error={error || photoIdError || (result?.store_label ? storeLabelWarning() : '')}
         nextSku={options?.next_sku || ''}
         upc={form.noUpc ? 'No UPC' : (form.upc || current?.upc || '')}
         savedNotice={savedNotice}
@@ -2474,15 +2471,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
 
       {catalogMiss && current && !unifiedV2 && <div className="alert" role="alert">
         <span>{catalogMiss}</span>
-        {trueMiss && (
-          <button type="button" disabled={photoIdBusy} onClick={() => {
-            try { if (current) sessionStorage.removeItem(`floor:receive-photo-dismissed:${storeId}:${current.upc}`); } catch { /* manual reopen still works */ }
-            setDialog('miss-photo');
-          }}>
-            Scan with camera
-          </button>
-        )}
         <button type="button" onClick={() => retry(current)}>Retry lookup</button>
+        <ManifestSearchBox client={client} onPick={pickManifestLine} disabled={busy || photoIdBusy} />
       </div>}
       {photoIdBusy && <p className="hint" role="status">{photoIdStatus || 'Identifying from photo…'}</p>}
 
@@ -2646,12 +2636,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         </div>}
         {!manual && current && !titleOnlyReceive && (trueMiss ? <div className="rcv-miss">
           <strong>No match for this UPC</strong>
-          <small>Take one photo and we’ll fill in the rest</small>
+          <small>{catalogMiss || 'Search the Floor manifest for this barcode, or enter details by hand. Photo scan is only for items with no barcode.'}</small>
           <div className="rcv-miss-actions">
-            <button type="button" className="secondary" disabled={photoIdBusy} onClick={() => {
-              try { sessionStorage.removeItem(`floor:receive-photo-dismissed:${storeId}:${current.upc}`); } catch { /* reopen still works */ }
-              setDialog('miss-photo');
-            }}>Scan with photo</button>
+            <ManifestSearchBox client={client} onPick={pickManifestLine} disabled={busy || photoIdBusy} />
             <button type="button" className="secondary" onClick={toggleManual}>Enter manually</button>
           </div>
         </div> : <div className="rcv-found">
@@ -2942,7 +2929,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
 
     {dialog === 'miss-photo' && <div className="receive-modal" role="dialog" aria-modal="true" aria-labelledby="miss-photo-title">
       <div className="receive-modal-card">
-        <h3 id="miss-photo-title">{photoCandidate ? 'Confirm product from photo' : (photoNeed || "Can't find this item — take a photo")}</h3>
+        <h3 id="miss-photo-title">{photoCandidate ? 'Confirm product from photo' : (photoNeed || "Can't find this UPC — search the Floor manifest first")}</h3>
         <p>{photoCandidate ? photoConflictText : `${photoNeed || 'Take one clear photo of the box or label.'} We\'ll identify the product and show asking prices so you can set the price.`}</p>
         <ManifestReceiveReference result={manifestReference} />
         <ManifestSearchBox client={client} onPick={pickManifestLine} disabled={busy || photoIdBusy} />

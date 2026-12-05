@@ -136,10 +136,18 @@ function photosOf(product, amazon) {
   return httpsImages([...(product?.images || []), ...(amazon?.images || [])]);
 }
 
+/** Enrichment URLs clerks can stage: Amazon / Costco / manufacturer only — not random marketplace hits. */
+export function stageableEnrichPhoto(url) {
+  if (!url || !/^https:\/\//i.test(String(url))) return !!0;
+  // Manufacturer source would allow any host; only keep Costco + Amazon for enrichment.
+  if (keepStockPhoto({ url, source: "costco" })) return !!1;
+  return !!(keepStockPhoto({ url, source: "amazon" }) || keepStockPhoto({ url, source: "catalog" }));
+}
+
 /** Stock photos for this manifest line. A fuzzy catalog picture is left out, even when its title repeats the manifest words. */
 export function stockImagesForLine({ enrich = {}, product = null, amazon = null, trusted = false }) {
   const rejected = new Set((enrich?.rejected_images || []).filter((url) => typeof url === "string"));
-  const stored = httpsImages(enrich?.images).filter((url) => !rejected.has(url));
+  const stored = httpsImages(enrich?.images).filter((url) => !rejected.has(url) && stageableEnrichPhoto(url));
   const catalog = (trusted || amazon?.identifier_match === true ? photosOf(product, amazon) : []).filter((url) => !rejected.has(url));
   return [...new Set([...stored, ...catalog])].slice(0, 6);
 }
@@ -399,11 +407,24 @@ async function lineBy(sb, ids, column, value) {
   return data?.[0] || null;
 }
 
+/** Prefer electronics MIR lots, then the active Costco TRA lot, over older TRA rows. */
+export function preferManifestRows(rows) {
+  const list = rows || [];
+  if (!list.length) return null;
+  return list.find((row) => String(row.lot_id || "").startsWith("MIR-"))
+    || list.find((row) => String(row.lot_id || "") === "TRA-7096264")
+    || list.find((row) => String(row.lot_id || "").startsWith("TRA-"))
+    || list[0];
+}
+
 function preferLine(rows, keys) {
   const want = new Set(keys);
-  return (rows || []).find((row) => want.has(row.upc_normalized) || want.has(row.upc_raw) || (row.alternate_upcs || []).some((code) => want.has(String(code))))
-    || (rows || []).find((row) => want.has(row.tcin) || want.has(row.item_number))
-    || null;
+  const upcHits = (rows || []).filter((row) => want.has(row.upc_normalized) || want.has(row.upc_raw)
+    || (row.alternate_upcs || []).some((code) => want.has(String(code))));
+  if (upcHits.length) return preferManifestRows(upcHits);
+  const itemHits = (rows || []).filter((row) => want.has(row.tcin) || want.has(row.item_number));
+  if (itemHits.length) return preferManifestRows(itemHits);
+  return null;
 }
 
 async function lineByStoredAlternate(sb, storeId, ids, keys) {
@@ -433,8 +454,10 @@ export async function findManifestLine(sb, storeId, raw) {
     if (error) throw new Error(error.message);
     const line = preferLine(data, keys);
     if (line) return { ids, line, many: [] };
-    const alt = await sb.from("manifest_lines").select(LINE_COLS).in("manifest_id", ids).overlaps("alternate_upcs", keys).limit(1);
-    if (!alt.error && alt.data?.[0]) return { ids, line: alt.data[0], many: [] };
+    const alt = await sb.from("manifest_lines").select(LINE_COLS).in("manifest_id", ids).overlaps("alternate_upcs", keys).limit(8);
+    if (!alt.error && alt.data?.length) {
+      return { ids, line: preferManifestRows(alt.data), many: [] };
+    }
     const stored = await lineByStoredAlternate(sb, storeId, ids, keys);
     if (stored) return { ids, line: stored, many: [] };
   }
@@ -455,13 +478,23 @@ export async function findManifestLine(sb, storeId, raw) {
 export async function manifestStockPhotoUrls(sb, storeId, raw) {
   const found = await findManifestLine(sb, storeId, raw);
   if (!found.line) return [];
+  const tcin = String(found.line.tcin || found.line.item_number || "");
   const key = String(found.line.lot_id || "").startsWith("TRA-")
     ? `manifest_line_enrichment_${found.line.lot_id}`
     : LOT_KEY;
   const setting = await sb.from("store_settings").select("value").eq("store_id", storeId).eq("key", key).maybeSingle();
   const book = setting.data?.value && typeof setting.data.value === "object" ? setting.data.value : {};
-  const entry = book[String(found.line.tcin || found.line.item_number || "")] || {};
-  return (entry.images || []).filter((url) => typeof url === "string" && /^https:\/\//i.test(url));
+  let images = (book[tcin]?.images || []).filter((url) => typeof url === "string" && /^https:\/\//i.test(url) && stageableEnrichPhoto(url));
+  // Older lots can share a tcin; if this lot has no photos, use any enrichment book that does.
+  if (!images.length && tcin) {
+    const all = await sb.from("store_settings").select("value").eq("store_id", storeId).like("key", "manifest_line_enrichment_%");
+    for (const row of all.data || []) {
+      const entry = row.value && typeof row.value === "object" ? row.value[tcin] : null;
+      const urls = (entry?.images || []).filter((url) => typeof url === "string" && /^https:\/\//i.test(url) && stageableEnrichPhoto(url));
+      if (urls.length) { images = urls; break; }
+    }
+  }
+  return images;
 }
 
 async function loadContext(sb, storeId, line) {
@@ -561,7 +594,10 @@ async function withCatalogStock(sb, storeId, ctx, line, card) {
   const owned = ownedCatalogImages(ctx?.product);
   const sameItem = measurementAgrees(ctx?.product, { title: card?.merged?.title, brand: card?.merged?.brand });
   if (!shown?.merged?.images?.length && sameItem && owned.length) shown = cardWithImages(shown, owned);
-  if (shown?.merged?.images?.length) {
+  // Only short-circuit when at least one shown URL can actually be staged/saved.
+  const stageable = (shown?.merged?.images || []).filter((url) => stageableEnrichPhoto(url) || keepStockPhoto(url));
+  if (stageable.length) {
+    shown = cardWithImages(shown, stageable);
     await persistShownPhotos(sb, ctx, shown.merged.images).catch(() => undefined);
     return shown;
   }

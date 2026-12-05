@@ -106,14 +106,14 @@ async function scan(upc, scenario) {
   const input = scenario.staff ? page.getByLabel('Type UPC') : page.getByPlaceholder('Scan or type · Enter');
   await input.fill(upc);
   await input.press('Enter');
-  if (scenario.staff) await page.getByText(/Is this it\?|Take picture of item for identification/).waitFor();
+  if (scenario.staff) await page.getByText(/Is this it\?/).waitFor();
   else await page.locator('input[placeholder="0.00"]').waitFor();
   await page.waitForFunction(code => window.__calls.some(call => call.name === 'portal_manifest_receive_reference' && call.args?.p_upc === code), upc);
   return page;
 }
 async function reachPrice(page) {
   const yes = await page.getByRole('button', { name: "Yes, that's it" }).boundingBox();
-  const no = await page.getByRole('button', { name: 'No', exact: true }).boundingBox();
+  const no = await page.getByRole('button', { name: 'No — scan again' }).boundingBox();
   assert.ok(yes && no && no.x >= yes.x + yes.width + 8, 'Yes and No have a gap');
   const header = await page.locator('.receive-step-top').boundingBox();
   assert.ok(header && header.y <= 20, 'the step header sits at the top');
@@ -169,11 +169,13 @@ try {
   assert.equal(await matched.locator('input[placeholder="0.00"]').inputValue(), '17.50');
   assert.match(await matched.locator('.manifest-receive-reference').first().innerText(), /from Oct 28 B-Stock load/);
   const miss = await open({ reference: { ...ref, warnings: [{ manifest_name: ref.manifest_name, total_qty: 2, defective_qty: 2, conditions: ['SALVAGE'] }] }, miss: true });
-  await miss.getByRole('dialog').waitFor();
-  await miss.getByRole('button', { name: 'Yes — take photo' }).waitFor();
+  await miss.getByText(/Photo scan is only for items with no barcode/).waitFor();
+  await miss.getByPlaceholder('Brand, title, UPC, item #').waitFor();
+  assert.equal(await miss.getByRole('dialog').count(), 0, 'catalog miss does not open picture scan');
   assert.match(await miss.locator('.manifest-receive-reference').first().innerText(), /Manifest warns an item with this UPC is defective \(SALVAGE\)/);
   const missBaseline = await open({ reference: null, miss: true });
-  await missBaseline.getByRole('dialog').waitFor();
+  await missBaseline.getByText(/Photo scan is only for items with no barcode/).waitFor();
+  assert.equal(await missBaseline.getByRole('dialog').count(), 0, 'catalog miss without manifest does not open picture scan');
   assert.equal(await miss.locator('input[placeholder="0.00"]').inputValue(), '44.99', 'catalog miss still gets 10% off when the UPC is on a manifest');
   assert.equal(await missBaseline.locator('input[placeholder="0.00"]').inputValue(), '', 'catalog miss without a manifest leave ask blank');
   const mixed = await open({ reference: { ...ref, warnings: [{ manifest_name: ref.manifest_name, total_qty: 14, defective_qty: 2, conditions: ['SALVAGE'] }] } });
@@ -214,7 +216,7 @@ try {
   await repeat.getByRole('button', { name: 'Add to stock' }).click();
   await repeat.waitForFunction(() => window.__calls.some(call => call.name === 'portal_stock_receive_add' && call.args?.p_sku === '11500' && call.args?.p_quantity === 1 && call.args?.p_location === '1-1'));
   assert.equal(await repeat.locator('input[placeholder="Leave blank if unknown"]').count(), 0, 'stock reuse cannot expose clerk cost');
-  console.log('PASS: manifest retail, no-match, catalog miss → photo prompt, all fields isolated, SALVAGE/mixed warnings, manual price, slow/failing sidecar.');
+  console.log('PASS: manifest retail, no-match, catalog miss → manifest search (no photo prompt), all fields isolated, SALVAGE/mixed warnings, manual price, slow/failing sidecar.');
   for (const isStaff of [false, true]) {
     for (const testCase of [
       { upc: '199268613418', price: '$49.99', ask: '44.99' },
@@ -224,7 +226,7 @@ try {
     ]) {
       const page = await scan(testCase.upc, { staff: isStaff, useFixtureReference: true, storeLabel: testCase.storeLabel });
       await page.locator('.manifest-receive-reference').filter({ hasText: `Manifest retail: ${testCase.price}` }).first().waitFor();
-      if (testCase.storeLabel) await page.getByRole('dialog').waitFor();
+      if (testCase.storeLabel) await page.getByText(/store sticker/i).first().waitFor();
       if (isStaff) assert.equal(await page.locator('input[placeholder="0.00"]').count(), 0, `${testCase.upc} staff confirm step has no ask field yet`);
       else assert.equal(await page.locator('input[placeholder="0.00"]').inputValue(), testCase.ask, `${testCase.upc} auto-sets ask at 10% off`);
       if (testCase.warning) assert.match(await page.locator('.manifest-receive-reference').first().innerText(), new RegExp(testCase.warning));
