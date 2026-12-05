@@ -221,8 +221,10 @@ export function computePayoutPersonBalances(input: {
         if (amount != null && amount > 0 && !commissionStaysInOwed(amount, refundCommissionUndo(personAdjs, t.key))) continue;
         if (online && !t.commissionOverride && person.user_id !== cfg.employeeId) {
           const jacobPct = t.frozenOnline ? t.frozenOnline.jacobPct : (cfg.jacobPct || 0);
+          const brookePct = t.frozenOnline ? Number(t.frozenOnline.brookePct) || 0 : (cfg.brookePct || 0);
           const jacobShare = person.user_id === cfg.slots?.jacob && jacobPct > 0;
-          if (!jacobShare || amount === 0) continue;
+          const brookeShare = person.user_id === cfg.slots?.brooke && brookePct > 0;
+          if ((!jacobShare && !brookeShare) || amount === 0) continue;
         }
         if (online && t.commissionOverride && person.user_id !== cfg.employeeId) {
           const rate = person.user_id === cfg.slots?.paul ? t.commissionOverride.paulPct
