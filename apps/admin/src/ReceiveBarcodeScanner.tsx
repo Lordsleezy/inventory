@@ -308,18 +308,19 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   }
 
   return createPortal(
-    <div className="receive-scanner" role="dialog" aria-modal="true" aria-label="Scan barcode">
+    <div className={`receive-scanner${mode === 'photo' ? ' receive-scanner-photo' : ''}`} role="dialog" aria-modal={!!1} aria-label={mode === 'photo' ? 'Take item photo' : 'Scan barcode'}>
       <video ref={video} playsInline muted autoPlay />
       <div className="receive-scanner-shade" />
-      <div className="receive-scanner-frame" aria-hidden="true">
-        {mode === 'photo' ? <span className="receive-scanner-caption">Take picture of item for identification</span> : <span className="receive-scanner-line" />}
-      </div>
+      {mode === 'barcode' && (
+        <div className="receive-scanner-frame" aria-hidden={!!1}>
+          <span className="receive-scanner-line" />
+        </div>
+      )}
       <div className="receive-scanner-bar">
         <button type="button" onClick={dismissScanner}>Close</button>
         {torchOk ? (
           <button type="button" onClick={() => void toggleTorch()}>{torchOn ? 'Light off' : 'Light'}</button>
         ) : null}
-        {mode === 'photo' && <button type="button" onClick={takePhoto}>OK</button>}
       </div>
       {banner}
       {starting && !err && !needsTap && <p className="receive-scanner-status" role="status">Starting camera…</p>}
@@ -329,9 +330,13 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
         </button>
       )}
       {err && <p className="receive-scanner-error" role="alert">{err}</p>}
-      {mode === 'photo' && onDefective && (
-        <div className="receive-scanner-type">
-          <button type="button" className="receive-scanner-defective" onClick={() => { stopCamera.current?.(false); onDefective(); }}>Defective</button>
+      {mode === 'photo' && (
+        <div className="receive-scanner-shutter-bar">
+          {onDefective ? (
+            <button type="button" className="receive-scanner-defective" onClick={() => { stopCamera.current?.(!!1); onDefective(); }}>Defective</button>
+          ) : <span />}
+          <button type="button" className="receive-scanner-shutter" aria-label="Take photo" onClick={takePhoto} />
+          <span />
         </div>
       )}
       {mode === 'barcode' && <form className="receive-scanner-type" onSubmit={event => { event.preventDefault(); submitTyped(); }}>
