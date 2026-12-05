@@ -3,6 +3,10 @@
 
 begin;
 
+-- Replay skips the migration that first added this flag. Live already has it.
+alter table public.portal_payout_adjustments
+  add column if not exists fee_rule_change boolean not null default false;
+
 create or replace function public.portal_my_payout_due()
 returns integer
 language plpgsql
