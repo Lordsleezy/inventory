@@ -226,7 +226,11 @@ export async function invoke(event) {
       ctx.sb.from('upc_lookup_cache').select('payload').eq('gtin14', gtin.gtin14).maybeSingle(),
     ]);
     const payload = cached.data?.payload || {};
-    const manifestUrls = await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => []);
+    const itemNumber = String(body.item_number || '').trim();
+    const manifestUrls = [...new Set([
+      ...(await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => [])),
+      ...(itemNumber ? await manifestStockPhotoUrls(ctx.sb, ctx.storeId, itemNumber).catch(() => []) : []),
+    ])];
     const storedUrl = [...catalogPhotoUrls(product.data, payload), ...manifestUrls].find(url => sameCatalogPhoto(url, photoUrl));
     if (!storedUrl) {
       await floorLog({ level: 'warn', event: 'receive_photo.stock_stage_failed', storeId: ctx.storeId,
@@ -256,7 +260,12 @@ export async function invoke(event) {
       ctx.sb.from('floor_products').select('images').eq('gtin14', gtin.gtin14).maybeSingle(),
       ctx.sb.from('upc_lookup_cache').select('payload').eq('gtin14', gtin.gtin14).maybeSingle(),
     ]);
-    const permitted = catalogPhotoUrls(product, cached?.payload || {});
+    const itemNumber = String(body.item_number || '').trim();
+    const manifestUrls = [...new Set([
+      ...(await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => [])),
+      ...(itemNumber ? await manifestStockPhotoUrls(ctx.sb, ctx.storeId, itemNumber).catch(() => []) : []),
+    ])];
+    const permitted = [...catalogPhotoUrls(product, cached?.payload || {}), ...manifestUrls];
     const requested = Array.isArray(body.photos) ? body.photos.slice(0, 6) : [];
     const listed = (url) => {
       try { return permitted.some((saved) => sameCatalogPhoto(saved, new URL(String(url || "")))); }
@@ -566,7 +575,7 @@ export async function invoke(event) {
     await logUsage(ctx, { ...identity, title, brand, model },
       { identify_input_tokens: identified.input || 0, identify_output_tokens: identified.output || 0, search_queries: 0 }, costUsd);
     const { pickManifestItem } = await import("../lib/manifest-pick.mjs");
-    const { costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
+    const { attachManifestAlternate, costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
     const { data: manifests } = await ctx.sb.from("store_manifests").select("id").eq("store_id", ctx.storeId);
     const ids = (manifests || []).map((row) => row.id);
     const listed = ids.length
@@ -586,6 +595,20 @@ export async function invoke(event) {
     const card = await costcoReceiveLookup(ctx.sb, ctx.storeId, item, { stripMoney: false });
     if (!card?.merged?.title) return json(200, { ok: true, card: null, identity: { brand, title, model } });
     card.receive = { ...(card.receive || {}), suggested: true, scanned_code: upc || null };
+    if (upc) {
+      try {
+        await attachManifestAlternate(ctx.sb, ctx.storeId, { scanned: upc, itemNumber: item });
+      } catch (error) {
+        await floorLog({
+          level: "warn",
+          event: "receive_photo.manifest_alternate_failed",
+          message: String(error?.message || error).slice(0, 200),
+          storeId: ctx.storeId,
+          detail: { upc, item },
+        });
+      }
+    }
+
     await floorLog({ level: "info", event: "receive_photo.manifest_pick", message: item, storeId: ctx.storeId, detail: { upc, title } });
     return json(200, { ok: true, card });
   }

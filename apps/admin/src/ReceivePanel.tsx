@@ -947,7 +947,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       const response = await fetch(floorFunctionUrl('receive-photo-identify'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'stage_stock_photo', upc, url, request_id: receiveRequest.current }),
+        body: JSON.stringify({ action: 'stage_stock_photo', upc, item_number: current?.result?.receive?.item_number || undefined, url, request_id: receiveRequest.current }),
         signal: AbortSignal.timeout(20000),
       });
       const data = await response.json().catch(() => ({}));
@@ -967,7 +967,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     try {
       const response = await fetch(floorFunctionUrl('receive-photo-identify'), {
         method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'attach_stock_photos', skus, upc, first_path: firstPath,
+        body: JSON.stringify({ action: 'attach_stock_photos', skus, upc, item_number: current?.result?.receive?.item_number || undefined, first_path: firstPath,
           photos: [{ url: firstUrl, source: 'catalog' }, ...rest].slice(0, 6) }),
         signal: AbortSignal.timeout(55000),
       });
