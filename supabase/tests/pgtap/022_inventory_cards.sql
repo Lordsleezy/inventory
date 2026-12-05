@@ -23,9 +23,10 @@ delete from public.photos where store_id=s and sku='95003';
 end $$;
 select set_config('request.jwt.claim.sub',current_setting('cards.owner'),true);
 select set_config('request.jwt.claim.role','authenticated',true);
-select is(public.inventory_totals() - 'not_listed_skus' - 'not_listed_pieces' - 'never_list' - 'listed_pieces',
+select is(public.inventory_totals() - 'not_listed_skus' - 'not_listed_pieces' - 'never_list' - 'listed_pieces' - 'total_skus',
   '{"total":21,"listed":1,"not_listed":3,"not_ready":4,"dns":5,"defective":6}'::jsonb,
   'listed is one eBay SKU; ready/not-ready stay physical quantities; website does not count as Listed');
+select is((public.inventory_totals()->>'total_skus')::int, 6, 'total_skus is in-stock SKU rows, not pieces');
 select is((public.inventory_totals()->>'listed_pieces')::int, 3, 'listed_pieces is the qty on that eBay SKU');
 select is((public.inventory_totals()->>'not_listed_pieces')::int, 3, 'not listed pieces match the card');
 select is((public.inventory_totals()->>'not_listed_skus')::int, 2, 'not listed counts SKUs separately from pieces');

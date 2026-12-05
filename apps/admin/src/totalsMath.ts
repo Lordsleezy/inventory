@@ -1,8 +1,10 @@
 // Inventory totals (inventory_totals()). Total / ready / not-ready / DNS / defective are
-// physical pieces (qty_on_hand). Listed is eBay listing count (one per in-stock SKU live
-// on the selling account). listed_pieces is the qty behind those listings for balance math.
+// physical pieces (qty_on_hand). total_skus is the in-stock SKU row count. Listed is eBay
+// listing count (one per in-stock SKU live on the selling account). listed_pieces is the
+// qty behind those listings for balance math.
 export type InventoryTotalsData = {
   total: number;
+  total_skus?: number;
   listed: number;
   listed_pieces?: number;
   not_listed: number;

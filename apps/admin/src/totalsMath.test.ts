@@ -4,14 +4,19 @@ import { totalsBalance, inventoryBucketStatus } from './totalsMath.ts';
 
 test('listed eBay SKUs can differ from listed pieces while physical stock still balances', () => {
   assert.equal(totalsBalance({
-    total: 946,
-    listed: 730,
-    listed_pieces: 946,
-    not_listed: 0,
-    defective: 0,
+    total: 1687,
+    total_skus: 1344,
+    listed: 796,
+    listed_pieces: 1128,
+    not_listed: 5,
+    not_ready: 3,
+    dns: 61,
+    defective: 489,
+    never_list: 1,
   }), true);
   assert.equal(totalsBalance({
     total: 712,
+    total_skus: 650,
     listed: 604,
     listed_pieces: 604,
     not_listed: 41,
@@ -19,6 +24,7 @@ test('listed eBay SKUs can differ from listed pieces while physical stock still 
   }), true);
   assert.equal(totalsBalance({
     total: 712,
+    total_skus: 650,
     listed: 604,
     listed_pieces: 603,
     not_listed: 41,

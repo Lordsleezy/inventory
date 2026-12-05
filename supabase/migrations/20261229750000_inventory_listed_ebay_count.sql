@@ -1,7 +1,7 @@
 -- "Listed" on Inventory is how many SKUs are live on the selling eBay account.
 -- Stocked multi-qty rows used to inflate that card (one eBay listing × qty on hand).
--- Total inventory and Ready to list stay physical pieces. listed_pieces keeps the
--- old qty sum so the buckets still add up.
+-- Total inventory stays physical pieces; total_skus is the SKU row count for fine print.
+-- listed_pieces keeps the old qty sum so the buckets still add up.
 
 begin;
 
@@ -35,6 +35,8 @@ begin
   )
   select jsonb_build_object(
     'total', coalesce(sum(qty), 0)::int,
+    -- In-stock SKU rows (one per barcode), so multi-qty stock is visible next to pieces.
+    'total_skus', coalesce(count(*), 0)::int,
     -- One count per in-stock SKU that is live on eBay (matches eBay's listing count).
     'listed', coalesce(count(*) filter (where bucket = 'listed'), 0)::int,
     'listed_pieces', coalesce(sum(qty) filter (where bucket = 'listed'), 0)::int,

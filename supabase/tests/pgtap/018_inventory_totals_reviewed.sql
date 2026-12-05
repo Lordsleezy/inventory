@@ -1,6 +1,6 @@
 -- pgTAP: inventory totals row and the reviewed-based "Needs to be checked" rule (20261031200000_inventory_totals_reviewed.sql).
 begin;
-select plan(15);
+select plan(16);
 do $$
 declare
   v_store uuid; v_owner uuid := gen_random_uuid(); v_clerk uuid := gen_random_uuid();
@@ -44,9 +44,10 @@ end $$;
 -- Totals are in units (a row of 12 counts 12), and clerks can read the counts.
 select set_config('request.jwt.claim.sub', current_setting('test.clerk_id'), true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
-select is(public.inventory_totals() - 'not_listed_skus' - 'not_listed_pieces' - 'never_list' - 'listed_pieces',
+select is(public.inventory_totals() - 'not_listed_skus' - 'not_listed_pieces' - 'never_list' - 'listed_pieces' - 'total_skus',
   '{"total": 18, "listed": 1, "not_listed": 4, "not_ready": 0, "defective": 2, "dns": 0}'::jsonb,
   'listed is eBay SKUs (qty-12 stocked row counts once); website/Depop/Whatnot do not count');
+select is((public.inventory_totals() ->> 'total_skus')::int, 7, 'total_skus is in-stock SKU rows, not pieces');
 select is((public.inventory_totals() ->> 'listed_pieces')::int, 12, 'listed_pieces keeps the physical qty behind those eBay listings');
 select is((public.inventory_totals() ->> 'listed_pieces')::int + (public.inventory_totals() ->> 'not_listed')::int + (public.inventory_totals() ->> 'defective')::int,
   (public.inventory_totals() ->> 'total')::int, 'listed pieces + not listed + defective = total');
