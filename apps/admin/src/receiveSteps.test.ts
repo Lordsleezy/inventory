@@ -55,13 +55,38 @@ test('manifest UPC scans auto-set ask at 10% off Unit Retail, not full MSRP', as
   assert.match(panel, /manifestAskDollars/);
 });
 
+test('scanned UPCs stay on confirm; picture scan is only the No barcode entry', async () => {
+  const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(wizard, /miss && !title \? 'identify'/);
+  assert.match(wizard, /Photo identify is only for the No barcode entry/);
+  assert.match(wizard, /No — scan again/);
+  assert.doesNotMatch(wizard, /setStep\('identify'\); \}>No</);
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /Never auto-open picture scan after a UPC lookup/);
+  assert.match(panel, /Photo scan is only for items with no barcode/);
+  assert.doesNotMatch(panel, /Scan with camera/);
+  assert.doesNotMatch(panel, /Scan with photo/);
+});
+
 test('no barcode opens the Gemini camera, and Defective is the title-only save', async () => {
   const home = await readFile(new URL('./appMode/AppReceive.tsx', import.meta.url), 'utf8');
   assert.match(home, /setPendingUpc\(null\); setEntry\('identify'\); openForm\(false\); \}\}>No barcode<\/button>/);
   assert.match(home, /setEntry\('defective'\); openForm\(false\); \}\}>Defective<\/button>/);
   const scanner = await readFile(new URL('./ReceiveBarcodeScanner.tsx', import.meta.url), 'utf8');
-  assert.match(scanner, /mode === 'photo' && onDefective/);
+  assert.match(scanner, /receive-scanner-shutter/);
+  assert.match(scanner, /aria-label="Take photo"/);
+  assert.doesNotMatch(scanner, />OK</);
+  assert.doesNotMatch(scanner, /Take picture of item for identification/);
+  assert.match(scanner, /Description · added' : 'Description'/);
+  assert.match(scanner, /clerkNote/);
   assert.match(scanner, />Defective</);
+  const identifyPanel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(identifyPanel, /note: String\(clerkNote/);
+  const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
+  assert.match(css, /button\.receive-scanner-shutter/);
+  assert.match(css, /border-radius:999px/);
+  assert.match(css, /background:#e10600/);
+  assert.match(css, /receive-scanner-note/);
   const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
   assert.match(wizard, /onSaveDefective\?\.\(defectiveTitle\.trim\(\)\)/);
   const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');

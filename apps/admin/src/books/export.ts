@@ -24,6 +24,7 @@ import type { BooksWorkbook, Period, ReceivedItem, SalesLine } from './types';
 import { receivedSheetMetrics } from './receivedSummary';
 import { profitStatement, returnSheetRows, type ProfitLine } from './profitSheet';
 import { COVERAGE, commissionTie, expenseTie, giveawayOverlap, inventoryFlow, missingCostPicture, moneyReasonLabel, reportTiming } from './plainReport';
+import { PAUL_NOV_COMMISSION_TO_STEVE_NOTE } from '../payouts';
 
 type SpanSlice = { label: string; workbook: BooksWorkbook };
 type ExportOptions = { title?: string; slices?: SpanSlice[]; word?: string };
@@ -427,9 +428,9 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   mergeLabelRow(wsP, payNote.number, 1, 5, String(payNote.getCell(1).value || ''));
   payNote.height = 32;
   wsP.addRow(['Commissions (Paul & Jacob)']).font = { bold: true, size: 12 };
-  const commExplain = wsP.addRow(['Earned is this period only. Still owed is the all-time balance, not the opening balance. Opening owed and adjustment reasons are not on this export. A voided sale is off this period, so its commission is not in earned. An open return does not change commission yet.']);
+  const commExplain = wsP.addRow([`Earned is this period only. Still owed is the all-time balance, not the opening balance. Opening owed and adjustment reasons are not on this export. A voided sale is off this period, so its commission is not in earned. An open return does not change commission yet. ${PAUL_NOV_COMMISSION_TO_STEVE_NOTE}`]);
   mergeLabelRow(wsP, commExplain.number, 1, 5, String(commExplain.getCell(1).value || ''));
-  commExplain.height = 36;
+  commExplain.height = 48;
   wsP.addRow(['Person', 'Earned this period', 'Paid this period', 'Still owed (all time)', 'Opening owed']);
   styleHeaderRow(wsP, wsP.rowCount, 5);
   const commStart = wsP.rowCount + 1;
@@ -574,7 +575,7 @@ function writeStartSheet(
   }
   line('Pending platform funds', 'Not tracked', '');
   line('Spendable cash', 'Not available', 'This report does not include a bank balance.');
-  line('Commissions still owed', show(wb.payouts?.stillOwed_all_time_cents), 'All-time balance. The amount owed at the start of the period is not on this export.');
+  line('Commissions still owed', show(wb.payouts?.stillOwed_all_time_cents), `All-time balance. The amount owed at the start of the period is not on this export. ${PAUL_NOV_COMMISSION_TO_STEVE_NOTE}`);
   line('Marked to reimburse', show(exp.reimburse), 'Paybacks are not tracked separately.');
   const open = find('Open returns');
   section('Inventory and missing cost');

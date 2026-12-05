@@ -74,6 +74,15 @@ test("open box is preferred and new other is the fallback", () => {
   );
   assert.equal(tagged.conditionId, "1500");
   assert.equal(tagged.reason, "new");
+  const withBox = clearanceCondition(
+    [
+      { conditionId: "1000", name: "New with box" },
+      { conditionId: "1500", name: "New without box" },
+    ],
+    "New",
+  );
+  assert.equal(withBox.conditionId, "1000");
+  assert.equal(withBox.reason, "new");
 });
 
 test("catalog pick requires the same UPC or the same brand and model", () => {

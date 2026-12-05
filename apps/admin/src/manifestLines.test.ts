@@ -44,6 +44,15 @@ test('normalization preserves significant leading zeros and Target 49 stickers',
   assert.equal(normalizeManifestUpc('1.99268613418e11'), '');
 });
 
+test('short and long digit UPCs are accepted (no 8–14 length gate)', () => {
+  assert.equal(normalizeManifestUpc('1234567'), '1234567');
+  assert.equal(normalizeManifestUpc('123456789012345'), '123456789012345');
+  assert.equal(normalizeManifestUpc('0049'), '0049');
+  const lines = parseManifestLines('UPC,Qty,Unit Retail,Condition\n1234567,1,9.99,NEW\n123456789012345,2,1.00,USED_GOOD');
+  assert.equal(lines[0].upc_normalized, '1234567');
+  assert.equal(lines[1].upc_normalized, '123456789012345');
+});
+
 test('trailing-comma UPC cells normalize to digits (B-Stock quote quirk)', () => {
   assert.equal(normalizeManifestUpc('041333051543,'), '041333051543');
   assert.equal(normalizeManifestUpc('"041333051543,"'.replaceAll('"', '')), '041333051543');

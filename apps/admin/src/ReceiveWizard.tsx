@@ -52,7 +52,7 @@ export function ReceiveWizard({
   hasPhoto: boolean;
   photoPreviews?: string[];
   onPhoto: (file: File) => void;
-  onIdentify: (file: File) => void;
+  onIdentify: (file: File, note?: string) => void;
   locations: LocationChoice[];
   location: string;
   setLocation: (code: string) => void;
@@ -116,7 +116,9 @@ export function ReceiveWizard({
     if (lookupStatus === 'loading') { setStep('lookup'); return; }
     if (seen.current === lookupId) return;
     seen.current = lookupId;
-    setStep(miss && !title ? 'identify' : 'confirm');
+    // Photo identify is only for the No barcode entry. A scanned UPC stays on confirm
+    // and uses Floor manifests / catalog — never bounce into picture scan.
+    setStep('confirm');
   }, [lookupId, lookupStatus, miss, title, entry, holdForLookup, step]);
 
   function edit(next: ReceiveStepId) {
@@ -199,8 +201,8 @@ export function ReceiveWizard({
   const reference = <ManifestReceiveReference result={manifestReference} />;
   if (step === 'scan') return <ReceiveBarcodeScanner onClose={onCancel} onDetect={onScan} />;
   if (step === 'identify') {
-    return <ReceiveBarcodeScanner mode="photo" banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>} onClose={onCancel} onDetect={() => undefined} onDefective={() => setStep('defective')} onPhoto={file => {
-      void Promise.resolve(onIdentify(file)).then(() => setStep('confirm')).catch(() => undefined);
+    return <ReceiveBarcodeScanner mode="photo" banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>} onClose={onCancel} onDetect={() => undefined} onDefective={() => setStep('defective')} onPhoto={(file, note) => {
+      void Promise.resolve(onIdentify(file, note)).then(() => setStep('confirm')).catch(() => undefined);
     }} />;
   }
   if (step === 'defective') {
@@ -262,7 +264,7 @@ export function ReceiveWizard({
           </div>
           <div className="receive-step-nav">
             <button type="button" onClick={() => { void Promise.resolve(onAccept()).then(() => setStep('photo')); }}>Yes, that's it</button>
-            <button type="button" onClick={() => { onReject(); seen.current = lookupId; setStep('identify'); }}>No</button>
+            <button type="button" onClick={() => { onReject(); onClear(); }}>No — scan again</button>
           </div>
         </div>
       )}

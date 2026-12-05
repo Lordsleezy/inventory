@@ -226,7 +226,11 @@ export async function invoke(event) {
       ctx.sb.from('upc_lookup_cache').select('payload').eq('gtin14', gtin.gtin14).maybeSingle(),
     ]);
     const payload = cached.data?.payload || {};
-    const manifestUrls = await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => []);
+    const itemNumber = String(body.item_number || '').trim();
+    const manifestUrls = [...new Set([
+      ...(await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => [])),
+      ...(itemNumber ? await manifestStockPhotoUrls(ctx.sb, ctx.storeId, itemNumber).catch(() => []) : []),
+    ])];
     const storedUrl = [...catalogPhotoUrls(product.data, payload), ...manifestUrls].find(url => sameCatalogPhoto(url, photoUrl));
     if (!storedUrl) {
       await floorLog({ level: 'warn', event: 'receive_photo.stock_stage_failed', storeId: ctx.storeId,
@@ -256,7 +260,12 @@ export async function invoke(event) {
       ctx.sb.from('floor_products').select('images').eq('gtin14', gtin.gtin14).maybeSingle(),
       ctx.sb.from('upc_lookup_cache').select('payload').eq('gtin14', gtin.gtin14).maybeSingle(),
     ]);
-    const permitted = catalogPhotoUrls(product, cached?.payload || {});
+    const itemNumber = String(body.item_number || '').trim();
+    const manifestUrls = [...new Set([
+      ...(await manifestStockPhotoUrls(ctx.sb, ctx.storeId, body.upc).catch(() => [])),
+      ...(itemNumber ? await manifestStockPhotoUrls(ctx.sb, ctx.storeId, itemNumber).catch(() => []) : []),
+    ])];
+    const permitted = [...catalogPhotoUrls(product, cached?.payload || {}), ...manifestUrls];
     const requested = Array.isArray(body.photos) ? body.photos.slice(0, 6) : [];
     const listed = (url) => {
       try { return permitted.some((saved) => sameCatalogPhoto(saved, new URL(String(url || "")))); }
@@ -542,7 +551,8 @@ export async function invoke(event) {
 
   let identified;
   try {
-    identified = await identifyFrames([bytes], { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: true });
+    const clerkNote = String(body.note || body.clerk_note || "").trim().slice(0, 400);
+    identified = await identifyFrames([bytes], { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: !!1, clerkNote });
   } catch (e) {
     const upstream = String(e?.message || e).slice(0, 400);
     await floorLog({ level: 'error', event: 'receive_photo.identify_failed', message: upstream, storeId: ctx.storeId,
@@ -566,19 +576,27 @@ export async function invoke(event) {
     await logUsage(ctx, { ...identity, title, brand, model },
       { identify_input_tokens: identified.input || 0, identify_output_tokens: identified.output || 0, search_queries: 0 }, costUsd);
     const { pickManifestItem } = await import("../lib/manifest-pick.mjs");
-    const { costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
+    const { attachManifestAlternate, costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
     const { data: manifests } = await ctx.sb.from("store_manifests").select("id").eq("store_id", ctx.storeId);
     const ids = (manifests || []).map((row) => row.id);
-    const listed = ids.length
-      ? await ctx.sb.from("manifest_lines")
-        .select("item_number,tcin,brand,description,upc_normalized,lot_id")
-        .in("manifest_id", ids)
-        .eq("lot_id", "TRA-7096264")
-        .limit(500)
-      : { data: [] };
+    // Search every Floor manifest (Costco TRA-*, electronics MIR-7102319, etc.).
+    let listed = { data: [] };
+    if (ids.length) {
+      const rows = [];
+      for (let from = 0; ; from += 1000) {
+        const page = await ctx.sb.from("manifest_lines")
+          .select("item_number,tcin,brand,description,upc_normalized,lot_id,manifest_id")
+          .in("manifest_id", ids)
+          .range(from, from + 999);
+        if (page.error) throw page.error;
+        rows.push(...(page.data || []));
+        if (!page.data || page.data.length < 1000) break;
+      }
+      listed = { data: rows };
+    }
     let item = "";
     try {
-      item = await pickManifestItem({ brand, title, model, upc, lines: listed.data || [] });
+      item = await pickManifestItem({ brand, title, model, upc, note: clerkNote, lines: listed.data || [] });
     } catch (error) {
       await floorLog({ level: "warn", event: "receive_photo.manifest_pick_failed", message: String(error?.message || error).slice(0, 200), storeId: ctx.storeId });
     }
@@ -586,6 +604,20 @@ export async function invoke(event) {
     const card = await costcoReceiveLookup(ctx.sb, ctx.storeId, item, { stripMoney: false });
     if (!card?.merged?.title) return json(200, { ok: true, card: null, identity: { brand, title, model } });
     card.receive = { ...(card.receive || {}), suggested: true, scanned_code: upc || null };
+    if (upc) {
+      try {
+        await attachManifestAlternate(ctx.sb, ctx.storeId, { scanned: upc, itemNumber: item });
+      } catch (error) {
+        await floorLog({
+          level: "warn",
+          event: "receive_photo.manifest_alternate_failed",
+          message: String(error?.message || error).slice(0, 200),
+          storeId: ctx.storeId,
+          detail: { upc, item },
+        });
+      }
+    }
+
     await floorLog({ level: "info", event: "receive_photo.manifest_pick", message: item, storeId: ctx.storeId, detail: { upc, title } });
     return json(200, { ok: true, card });
   }

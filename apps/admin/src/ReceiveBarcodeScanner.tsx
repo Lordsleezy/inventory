@@ -58,7 +58,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   onDetect: (code: string) => void;
   onClose: () => void;
   mode?: 'barcode' | 'photo';
-  onPhoto?: (file: File) => void;
+  onPhoto?: (file: File, note?: string) => void;
   /** Photo mode: skip the Gemini scan and save a title as do-not-list defective. */
   onDefective?: () => void;
   banner?: ReactNode;
@@ -70,6 +70,8 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   photoMode.current = mode === 'photo';
   const [err, setErr] = useState('');
   const [typed, setTyped] = useState('');
+  const [noteOpen, setNoteOpen] = useState(!!0);
+  const [clerkNote, setClerkNote] = useState('');
   const [torchOn, setTorchOn] = useState(false);
   const [torchOk, setTorchOk] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
@@ -292,7 +294,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
     shot.getContext('2d')?.drawImage(el, 0, 0);
     shot.toBlob(blob => {
       if (!blob) { setErr('Could not take the photo.'); return; }
-      onPhoto?.(new File([blob], 'item.jpg', { type: 'image/jpeg' }));
+      onPhoto?.(new File([blob], 'item.jpg', { type: 'image/jpeg' }), clerkNote.trim() || undefined);
     }, 'image/jpeg', 0.92);
   }
 
@@ -308,19 +310,44 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   }
 
   return createPortal(
-    <div className="receive-scanner" role="dialog" aria-modal="true" aria-label="Scan barcode">
+    <div className={`receive-scanner${mode === 'photo' ? ' receive-scanner-photo' : ''}`} role="dialog" aria-modal={!!1} aria-label={mode === 'photo' ? 'Take item photo' : 'Scan barcode'}>
       <video ref={video} playsInline muted autoPlay />
       <div className="receive-scanner-shade" />
-      <div className="receive-scanner-frame" aria-hidden="true">
-        {mode === 'photo' ? <span className="receive-scanner-caption">Take picture of item for identification</span> : <span className="receive-scanner-line" />}
-      </div>
+      {mode === 'barcode' && (
+        <div className="receive-scanner-frame" aria-hidden={!!1}>
+          <span className="receive-scanner-line" />
+        </div>
+      )}
       <div className="receive-scanner-bar">
         <button type="button" onClick={dismissScanner}>Close</button>
         {torchOk ? (
           <button type="button" onClick={() => void toggleTorch()}>{torchOn ? 'Light off' : 'Light'}</button>
         ) : null}
-        {mode === 'photo' && <button type="button" onClick={takePhoto}>OK</button>}
+        {mode === 'photo' && (
+          <button type="button" className={clerkNote.trim() ? 'is-on' : undefined} onClick={() => setNoteOpen(!!1)}>
+            {clerkNote.trim() ? 'Description · added' : 'Description'}
+          </button>
+        )}
       </div>
+      {mode === 'photo' && noteOpen && (
+        <div className="receive-scanner-note" role="dialog" aria-label="Item description for AI">
+          <label>
+            Description
+            <textarea
+              value={clerkNote}
+              autoFocus
+              rows={4}
+              maxLength={400}
+              placeholder="Brand, what it is, color, size — anything that helps identify it"
+              onChange={event => setClerkNote(event.target.value)}
+            />
+          </label>
+          <div className="receive-scanner-note-actions">
+            <button type="button" className="secondary" onClick={() => { setClerkNote(''); setNoteOpen(!!0); }}>Clear</button>
+            <button type="button" onClick={() => setNoteOpen(!!0)}>Done</button>
+          </div>
+        </div>
+      )}
       {banner}
       {starting && !err && !needsTap && <p className="receive-scanner-status" role="status">Starting camera…</p>}
       {needsTap && (
@@ -329,9 +356,13 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
         </button>
       )}
       {err && <p className="receive-scanner-error" role="alert">{err}</p>}
-      {mode === 'photo' && onDefective && (
-        <div className="receive-scanner-type">
-          <button type="button" className="receive-scanner-defective" onClick={() => { stopCamera.current?.(false); onDefective(); }}>Defective</button>
+      {mode === 'photo' && (
+        <div className="receive-scanner-shutter-bar">
+          {onDefective ? (
+            <button type="button" className="receive-scanner-defective" onClick={() => { stopCamera.current?.(!!1); onDefective(); }}>Defective</button>
+          ) : <span />}
+          <button type="button" className="receive-scanner-shutter" aria-label="Take photo" onClick={takePhoto} />
+          <span />
         </div>
       )}
       {mode === 'barcode' && <form className="receive-scanner-type" onSubmit={event => { event.preventDefault(); submitTyped(); }}>
