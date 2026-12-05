@@ -14,6 +14,11 @@ alter table public.sale_payout_tickets
 -- Existing tickets keep store-absorbs-fees. New freezes read the store setting below.
 update public.sale_payout_tickets set absorb_fees = (1=1) where absorb_fees is distinct from (1=1);
 
+-- fees_cents lives on live via recovered 20261031010000; historical replay skips that
+-- version, so ensure the column exists before calc/snapshot write it.
+alter table public.sale_payout_lines
+  add column if not exists fees_cents integer not null default 0;
+
 -- New sales: fees come off commission profit for Paul / Jacob / Brooke / everyone.
 insert into public.store_settings (store_id, key, value)
 select s.id, 'commission_store_absorbs_fees', to_jsonb((1=0)) from public.stores s
@@ -113,6 +118,93 @@ $$;
 
 revoke all on function public.ebay_shipping_label_ready(bigint) from public, anon;
 grant execute on function public.ebay_shipping_label_ready(bigint) to authenticated, service_role;
+
+-- Snapshot must persist marketplace/card fees so absorb math can add them back.
+create or replace function public.payout_snapshot_sale(p_sale_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare l record; v_ticket text; v_old text;
+begin
+  select s.id, s.store_id, s.sku, s.channel, s.price_cents, s.ticket_id, s.voided_at,
+    led.cost_cents, led.cost_source,
+    s.price_cents + coalesce(led.tax_collected_cents, 0) + coalesce(led.shipping_cents, 0) - coalesce(led.channel_fee_cents, 0)
+      - coalesce(led.ship_cost_cents, 0) - coalesce(led.processing_fee_cents, 0)
+      - coalesce(led.tax_collected_cents, 0) - led.cost_cents as commission_base_cents,
+    coalesce(led.channel_fee_cents, 0) + coalesce(led.processing_fee_cents, 0) as fees_cents
+    into l
+  from public.sales s join public.sale_ledger led on led.id = s.id where s.id = p_sale_id;
+  if not found then return; end if;
+  v_ticket := coalesce(l.ticket_id::text, 'sale:' || l.id::text);
+  select ticket_key into v_old from public.sale_payout_lines where sale_id = l.id;
+  if v_old is not null and v_old = v_ticket then return; end if; -- already frozen
+  perform public.payout_freeze_ticket_config(l.store_id, v_ticket, l.channel, 'sale');
+  if v_old is not null then
+    update public.sale_payout_lines set ticket_key = v_ticket where sale_id = l.id;
+    update public.sale_commissions set ticket_key = v_ticket where sale_id = l.id;
+    perform public.payout_calc_ticket(l.store_id, v_old);
+    delete from public.sale_payout_tickets t where t.store_id = l.store_id and t.ticket_key = v_old
+      and not exists(select 1 from public.sale_payout_lines x where x.store_id = t.store_id and x.ticket_key = t.ticket_key);
+  else
+    if l.voided_at is not null then return; end if;
+    insert into public.sale_payout_cost_flags
+      (sale_id, store_id, ticket_key, sku, qty, unit_cost_cents, cost_source)
+    select led.id, led.store_id, coalesce(led.ticket_id::text, 'sale:' || led.id::text), led.sku,
+      greatest(coalesce(led.qty, 1), 1), led.cost_unit_cents, led.cost_source
+    from public.sale_ledger led where led.id = l.id and led.cost_unit_cents in (900, 25000, 30000)
+    on conflict (sale_id) do nothing;
+    insert into public.sale_payout_lines
+      (sale_id, store_id, ticket_key, sku, price_cents, commission_base_cents, cost_cents, cost_source, fees_cents)
+    values (l.id, l.store_id, v_ticket, l.sku, coalesce(l.price_cents, 0), l.commission_base_cents, l.cost_cents, l.cost_source, l.fees_cents);
+  end if;
+  update public.sale_payout_tickets t
+     set sku_rates = t.sku_rates || coalesce((select jsonb_object_agg(r.sku, r.rates) from (
+       select x.sku, jsonb_object_agg(x.employee_id, x.rate) rates from public.store_payout_sku_rates x
+       where x.store_id = l.store_id and x.sku = l.sku group by x.sku) r), '{}'::jsonb)
+   where t.store_id = l.store_id and t.ticket_key = v_ticket and not (t.sku_rates ? l.sku);
+  perform public.payout_calc_ticket(l.store_id, v_ticket);
+end $$;
+
+create or replace function public.payout_fill_pending_cost_trigger()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare r record;
+begin
+  for r in
+    update public.sale_payout_lines pl set cost_cents = led.cost_cents, cost_source = led.cost_source,
+      commission_base_cents = s.price_cents + coalesce(led.tax_collected_cents, 0) + coalesce(led.shipping_cents, 0) - coalesce(led.channel_fee_cents, 0)
+        - coalesce(led.ship_cost_cents, 0) - coalesce(led.processing_fee_cents, 0)
+        - coalesce(led.tax_collected_cents, 0) - led.cost_cents,
+      fees_cents = coalesce(led.channel_fee_cents, 0) + coalesce(led.processing_fee_cents, 0),
+      frozen_at = now()
+    from public.sale_ledger led
+    join public.sales s on s.id = led.id
+    where pl.store_id = new.store_id and pl.sku = new.sku
+      and (pl.cost_cents is null or pl.cost_source = 'default')
+      and led.id = pl.sale_id and led.cost_cents is not null
+      and (pl.cost_cents is null or led.cost_source in ('unit', 'collectible'))
+    returning pl.store_id, pl.ticket_key
+  loop
+    perform public.payout_calc_ticket(r.store_id, r.ticket_key);
+  end loop;
+  insert into public.sale_payout_cost_flags
+    (sale_id, store_id, ticket_key, sku, qty, unit_cost_cents, cost_source)
+  select led.id, led.store_id, coalesce(led.ticket_id::text, 'sale:' || led.id::text), led.sku,
+    greatest(coalesce(led.qty, 1), 1), led.cost_unit_cents, led.cost_source
+  from public.sale_ledger led
+  where led.store_id = new.store_id and led.sku = new.sku and led.voided_at is null
+    and led.cost_unit_cents in (900, 25000, 30000)
+  on conflict (sale_id) do nothing;
+  return null;
+exception when others then
+  insert into public.payout_snapshot_errors (store_id, error) values (new.store_id, 'fill cost ' || new.sku || ': ' || sqlerrm);
+  return null;
+end $$;
 
 -- Stamp absorb_fees (and online rates) at first freeze.
 create or replace function public.payout_freeze_ticket_config(p_store uuid, p_ticket text, p_channel text, p_source text)
