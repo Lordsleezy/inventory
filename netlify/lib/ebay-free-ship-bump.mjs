@@ -238,7 +238,7 @@ function offerUpdateBody(existing, { priceDollars, fulfillmentPolicyId, paymentP
       price: { value: Number(priceDollars).toFixed(2), currency: "USD" },
     },
     ...(existing.storeCategoryNames ? { storeCategoryNames: existing.storeCategoryNames } : {}),
-    ...(existing.bestOfferTerms ? { bestOfferTerms: existing.bestOfferTerms } : {}),
+    
   };
 }
 
