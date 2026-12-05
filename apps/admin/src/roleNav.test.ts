@@ -94,7 +94,7 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   const shell = await readFile(path.join(root, 'appMode', 'AppModeShell.tsx'), 'utf8');
   assert.match(shell, /staffMode=\{!fullAccess\}/);
   assert.match(shell, /isAdmin=\{fullAccess\}/);
-  assert.match(shell, /phoneTabIds\(deskKind\)/);
+  assert.match(shell, /phoneTabIds\(deskKind/);
 });
 
 test('admin membership is an explicit portal_admins row, and Steve is not one', async () => {

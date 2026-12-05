@@ -43,6 +43,8 @@ type Props = {
   fullAccess: boolean;
   /** Owner desk: staff floor tabs plus Reports / Safe / Manifests / Books under More. */
   ownerAccess?: boolean;
+  /** Jacob and Brooke: Safe tab shows the cash amount only. */
+  safeCash?: boolean;
   staffSession: StaffSession | null;
   money: (n: number) => string;
   stamp: (s: string) => string;
@@ -148,6 +150,7 @@ export function AppModeShell({
   storeId,
   fullAccess,
   ownerAccess = false,
+  safeCash = false,
   staffSession,
   money,
   stamp,
@@ -170,6 +173,7 @@ export function AppModeShell({
   void _busy;
   void _onCommissionChanged;
   const moneyAccess = fullAccess || ownerAccess;
+  const cashTab = safeCash && !moneyAccess;
   const [tab, setTab] = useState<AppTab>(() => {
     if (!fullAccess && !ownerAccess) return 'inventory';
     const page = parseNavFromLocation().page;
@@ -315,7 +319,7 @@ export function AppModeShell({
   const deskKind = fullAccess ? 'admin' : ownerAccess ? 'owner' : 'staff';
 
   function switchTab(next: AppTab) {
-    const allowed = phoneTabIds(deskKind);
+    const allowed = phoneTabIds(deskKind, { safeCash: cashTab });
     if (!allowed.includes(next)) next = 'inventory';
     const panel = document.querySelector('.app-tab-panel:not([hidden])') as HTMLElement | null;
     if (panel && tab) scrollPos.current[tab] = panel.scrollTop;
@@ -330,7 +334,8 @@ export function AppModeShell({
     });
   }
 
-  const tabs = phoneTabIds(deskKind).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
+  const tabs = phoneTabIds(deskKind, { safeCash: cashTab }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t)
+    .map((tabItem) => (cashTab && tabItem.id === 'more' ? { ...tabItem, label: 'Safe' } : tabItem));
   const stackOpen = !!(itemSku || morePage || channel);
 
   return (
@@ -450,6 +455,14 @@ export function AppModeShell({
                   setChannel(ch);
                 }}
               />
+            )}
+          </div>
+        )}
+
+        {cashTab && (
+          <div className="app-tab-panel" data-tab="more" hidden={tab !== 'more'}>
+            {tab === 'more' && (
+              <MoneyPage client={client} storeId={storeId} accessToken={session.access_token} money={money} stamp={stamp} cashOnly />
             )}
           </div>
         )}

@@ -4,7 +4,7 @@ import type { DeskPulse } from './deskPulse';
 import { dayPart, firstName } from './homeGreeting';
 import type { NavState } from './navigation';
 import { ASSOCIATE_LINKS, OWNER_JUMP_LINKS, type DeskAccess } from './deskNav';
-import { loadMyPayoutDue, viewerIsBrooke, viewerIsJacob } from './homeDesk';
+import { loadMyPayoutDue, viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './homeDesk';
 import { formatPayoutDue } from './homePayoutDue';
 import { loadOwnerHome, type OwnerHomePayload } from './ownerHome';
 
@@ -65,7 +65,10 @@ export function HomePage({ displayName, email, deskAccess, pulse, client, access
   const fullAccess = deskAccess === 'admin';
   const isOwner = deskAccess === 'owner';
   const showsOwnPayout = viewerIsJacob(displayName, email) || viewerIsBrooke(displayName, email);
-  const deskLinks = ASSOCIATE_LINKS;
+  const safeCash = deskAccess === 'staff' && viewerCanSeeSafeCash(displayName, email);
+  const deskLinks = safeCash
+    ? [...ASSOCIATE_LINKS.filter((link) => link.page !== 'settings'), { page: 'withdrawals' as const, label: 'Safe', hint: 'Cash in the safe' }, ...ASSOCIATE_LINKS.filter((link) => link.page === 'settings')]
+    : ASSOCIATE_LINKS;
 
   useEffect(() => {
     if (!isOwner || !storeId) return;

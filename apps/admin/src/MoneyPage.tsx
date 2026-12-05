@@ -15,7 +15,7 @@ type Row = {
 type SaleLine = { receipt_no: string | null; at: string; cents: number; sku: string | null };
 type Audit = { id: number; action: string; at: string; actor_id: string | null; old_row: { amount_cents?: number; note?: string } | null };
 type Person = { id: string; label: string };
-type Props = { client: SupabaseClient; storeId: string; accessToken: string; money: (cents: number) => string; stamp: (value: string) => string };
+type Props = { client: SupabaseClient; storeId: string; accessToken: string; money: (cents: number) => string; stamp: (value: string) => string; cashOnly?: boolean };
 
 const NAMES: Record<string, string> = { safe: 'Safe cash', square: 'Square', ebay: 'eBay', ebay_pgg124_5: 'eBay · pgg124-5', depop: 'Depop', mercari: 'Mercari', amazon: 'Amazon', tiktok: 'TikTok', other: 'Other' }; // pragma: allowlist secret
 const MANUAL_SOURCES = ['depop', 'tiktok', 'amazon', 'other'] as const;
@@ -52,7 +52,8 @@ async function startConnect(accessToken: string, account: 'ebay' | 'square') {
   window.location.assign(body.url);
 }
 
-export function MoneyPage({ client, storeId, accessToken, money, stamp }: Props) {
+export function MoneyPage({ client, storeId, accessToken, money, stamp, cashOnly = false }: Props) {
+  const [cashCents, setCashCents] = useState<number | null>(null);
   const [overview, setOverview] = useState<Overview[]>([]);
   const [recent, setRecent] = useState<Record<string, Row[]>>({});
   const [people, setPeople] = useState<Person[]>([]);
@@ -87,6 +88,13 @@ export function MoneyPage({ client, storeId, accessToken, money, stamp }: Props)
   };
 
   const load = useCallback(async () => {
+    if (cashOnly) {
+      const cash = await client.rpc('portal_safe_cash_cents');
+      if (cash.error) throw cash.error;
+      setCashCents(Number(cash.data ?? 0));
+      setLoaded(true);
+      return;
+    }
     const over = await client.rpc('portal_money_overview');
     if (over.error) throw over.error;
     const accounts = ((over.data || []) as Overview[]).filter((a) => a.account !== 'ebay_pgg124_5');
@@ -105,7 +113,7 @@ export function MoneyPage({ client, storeId, accessToken, money, stamp }: Props)
     const next: Record<string, Row[]> = {};
     accounts.forEach((a, i) => { const r = activity[i] as { data: { rows: Row[] } | null; error: { message: string } | null }; if (r.error) throw r.error; next[a.account] = r.data?.rows || []; });
     setOverview(accounts); setRecent(next); setLoaded(true);
-  }, [client, storeId]);
+  }, [cashOnly, client, storeId]);
 
   useEffect(() => { void load().catch((e) => setError(String(e.message || e))); }, [load]);
 
@@ -179,6 +187,16 @@ export function MoneyPage({ client, storeId, accessToken, money, stamp }: Props)
     }
     return { line: 'Manual' };
   };
+
+  if (cashOnly) {
+    return <div className="money-page safe-v2">
+      <header className="money-head"><h1>Safe</h1><div className="money-total-label">Cash</div>
+        <div className="money-total">{loaded && cashCents != null ? money(cashCents) : '—'}</div>
+      </header>
+      {error && <div className="alert" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
+      {!loaded && !error && <p role="status">Loading…</p>}
+    </div>;
+  }
 
   return <div className="money-page safe-v2">
     <header className="money-head"><h1>Safe</h1><div className="money-total-label">All accounts</div>

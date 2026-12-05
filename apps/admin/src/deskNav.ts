@@ -158,8 +158,10 @@ const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
   staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'settings'],
 };
 
-export function phoneTabIds(access: DeskAccess): string[] {
-  const allowed = PHONE_TAB_MEMBERSHIP[access];
+export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean }): string[] {
+  const allowed = access === 'staff' && opts?.safeCash
+    ? ['inventory', 'receive', 'register', 'orders', 'locations', 'more', 'settings']
+    : PHONE_TAB_MEMBERSHIP[access];
   return PHONE_TAB_ORDER.filter((id) => allowed.includes(id));
 }
 
@@ -176,18 +178,25 @@ export function resolveDeskAccess(staffRole: string | null | undefined, portalAd
   return 'staff';
 }
 
-export function deskNavGroups(access: DeskAccess): DeskGroup[] {
+export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean }): DeskGroup[] {
   if (access === 'admin') return DESK_GROUPS;
   if (access === 'owner') return OWNER_DESK_GROUPS;
-  return [{ label: 'Your desk', links: ASSOCIATE_LINKS }];
+  if (!opts?.safeCash) return [{ label: 'Your desk', links: ASSOCIATE_LINKS }];
+  const links = ASSOCIATE_LINKS.filter((link) => link.page !== 'settings');
+  links.push({ page: 'withdrawals', label: 'Safe', hint: 'Cash in the safe' });
+  const settings = ASSOCIATE_LINKS.find((link) => link.page === 'settings');
+  if (settings) links.push(settings);
+  return [{ label: 'Your desk', links }];
 }
 
-export function deskAllowedPages(access: DeskAccess): MainPage[] | null {
+export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean }): MainPage[] | null {
   if (access === 'admin') return null;
   if (access === 'owner') {
     return ['home', 'register', 'inventory', 'orders', 'locations', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];
   }
-  return ['home', 'register', 'inventory', 'orders', 'locations', 'settings'];
+  const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'locations', 'settings'];
+  if (opts?.safeCash) pages.push('withdrawals');
+  return pages;
 }
 
 export function deskRoleLabel(access: DeskAccess): string {

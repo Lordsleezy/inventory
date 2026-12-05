@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizeReport, monthLabel } from './books/booksMath';
 import { loadBooksPayoutContext, loadCommissionOverrides } from './books/loadPayoutContext';
-import { canonicalPersonKey, mergeEmployeeIds, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
+import { canonicalPersonKey, mergeEmployeeIds, viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
 
-export { viewerIsBrooke, viewerIsJacob };
+export { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob };
 import { computePayoutPersonBalances, loadPayoutLedgerData } from './books/payoutLedger';
 import type { InventorySummary, Period, ReceivedItem, Report } from './books/types';
 import { attachCarryExpenses, attachPriorBonuses, loadPriorBonusExpenses, loadUnpaidCarryExpenses } from './books/carryExpenses';

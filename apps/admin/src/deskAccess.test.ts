@@ -50,6 +50,18 @@ test('owner allowed pages include cameras and exclude channels', () => {
   assert.equal(deskAllowedPages('admin'), null);
 });
 
+test('Jacob and Brooke staff can open Safe, other staff cannot', () => {
+  assert.equal(deskAllowedPages('staff')?.includes('withdrawals'), false);
+  assert.equal(deskAllowedPages('staff', { safeCash: true })?.includes('reports'), false);
+  assert.equal(deskAllowedPages('staff', { safeCash: true })?.includes('withdrawals'), true);
+  const labels = deskNavGroups('staff', { safeCash: true }).flatMap((g) => g.links.map((l) => l.label));
+  assert.ok(labels.includes('Safe'));
+  assert.equal(labels.includes('Numbers'), false);
+  assert.deepEqual(deskNavGroups('staff').flatMap((g) => g.links.map((l) => l.label)), [
+    'Register', 'Inventory', 'Receive', 'Orders', 'Locations', 'Settings',
+  ]);
+});
+
 test('owner jump grid has six outline destinations', () => {
   assert.equal(OWNER_JUMP_LINKS.length, 6);
   assert.deepEqual(
