@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizeReport, monthLabel } from './books/booksMath';
 import { loadBooksPayoutContext, loadCommissionOverrides } from './books/loadPayoutContext';
-import { canonicalPersonKey, mergeEmployeeIds, viewerIsJacob } from './books/personMerge';
+import { canonicalPersonKey, mergeEmployeeIds, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
 
-export { viewerIsJacob };
+export { viewerIsBrooke, viewerIsJacob };
 import { computePayoutPersonBalances, loadPayoutLedgerData } from './books/payoutLedger';
 import type { InventorySummary, Period, ReceivedItem, Report } from './books/types';
 import { attachCarryExpenses, attachPriorBonuses, loadPriorBonusExpenses, loadUnpaidCarryExpenses } from './books/carryExpenses';
@@ -134,7 +134,7 @@ export async function loadHomeDesk(client: SupabaseClient, token: string, storeI
   return { missingCost: missing, returnsUntracked: returns, owed, channels, booksIssues: books };
 }
 
-/** Jacob's current payout due. Null when this login is not Jacob. Can be negative after refunds. */
+/** Jacob or Brooke's current payout due. Null for every other login. Can be negative after refunds. */
 export async function loadMyPayoutDue(client: SupabaseClient): Promise<number | null> {
   const res = await client.rpc('portal_my_payout_due');
   if (res.error) throw res.error;

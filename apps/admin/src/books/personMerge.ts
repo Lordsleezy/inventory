@@ -13,9 +13,13 @@ export function canonicalPersonKey(name: string, email?: string | null): Canonic
   return null;
 }
 
-/** Desktop home payout box is only for Jacob. */
+/** Desktop home payout box is for Jacob and Brooke. */
 export function viewerIsJacob(displayName: string | null | undefined, email: string | null | undefined): boolean {
   return canonicalPersonKey(displayName || '', email) === 'jacob';
+}
+
+export function viewerIsBrooke(displayName: string | null | undefined, email: string | null | undefined): boolean {
+  return /\bbrooke\b/i.test(`${displayName || ''} ${email || ''}`);
 }
 
 export function canonicalPersonLabel(key: CanonicalPerson): string {
