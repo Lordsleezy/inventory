@@ -1,6 +1,20 @@
 /** eBay price, shipping mode, and payout-fee math. Pure: no network. */
 import { aspectAllowsCustom } from "./ebay-aspects.mjs";
 
+/** Flat free-ship cover baked into asks in the $20–$55 band (inclusive). */
+export const SHIP_COVER_MIN_ASK_CENTS = 2000;
+export const SHIP_COVER_MAX_ASK_CENTS = 5500;
+export const SHIP_COVER_BUMP_CENTS = 1000;
+
+/** Extra cents to add to an ask so free shipping is covered. $0 outside $20–$55. */
+export function shipCoverBumpCents(askCents) {
+  const ask = Math.round(Number(askCents) || 0);
+  if (ask >= SHIP_COVER_MIN_ASK_CENTS && ask <= SHIP_COVER_MAX_ASK_CENTS) {
+    return SHIP_COVER_BUMP_CENTS;
+  }
+  return 0;
+}
+
 export function roundUpEnding(cents, ending = 99) {
   const amount = Math.max(0, Number(cents) || 0);
   const end = Math.min(99, Math.max(0, Math.round(Number(ending) || 0)));
