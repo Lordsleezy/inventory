@@ -93,20 +93,16 @@ select is(
    join public.sales s on s.id = a.sale_id
    where s.sku = '98301' and a.employee_id = current_setting('open_ret.paul')::uuid
      and coalesce(a.sale_commission_cents, 0) = 0),
-  -(select c.amount_cents from public.sale_commissions c
-   join public.sales s on s.id = c.sale_id
-   where s.sku = '98301' and c.employee_id = current_setting('open_ret.paul')::uuid),
-  'Paul keeps the commission he earned and a refund line undoes it'
+  -1500,
+  'Paul refund clawback is 30% of the refund total'
 );
 select is(
   (select a.amount_cents from public.portal_payout_adjustments a
    join public.sales s on s.id = a.sale_id
    where s.sku = '98301' and a.employee_id = current_setting('open_ret.jacob')::uuid
      and coalesce(a.sale_commission_cents, 0) = 0),
-  -(select c.amount_cents from public.sale_commissions c
-   join public.sales s on s.id = c.sale_id
-   where s.sku = '98301' and c.employee_id = current_setting('open_ret.jacob')::uuid),
-  'Jacob keeps the commission he earned and a refund line undoes it'
+  -500,
+  'Jacob refund clawback is 10% of the refund total'
 );
 
 select lives_ok(
