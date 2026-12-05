@@ -913,14 +913,17 @@ export async function listSku(storeId, sku, draft = null) {
       fulfillmentPolicyId: policies.fulfillment,
       paymentPolicyId: policies.payment,
       returnPolicyId: policies.returnP,
+      bestOfferTerms: {
+        bestOfferEnabled:
+          draft && Object.prototype.hasOwnProperty.call(draft, "bestOfferEnabled")
+            ? draft.bestOfferEnabled === true // pragma: allowlist secret
+            : true, // pragma: allowlist secret
+      },
     },
     merchantLocationKey: loc,
     listingDuration: "GTC",
     pricingSummary: { price: { value: money(priceCents), currency: "USD" } },
     ...(storeCategoryNamesForOffer?.length ? { storeCategoryNames: storeCategoryNamesForOffer } : {}),
-    ...(draft && Object.prototype.hasOwnProperty.call(draft, "bestOfferEnabled")
-      ? { bestOfferTerms: { bestOfferEnabled: draft.bestOfferEnabled === true } }
-      : {}),
   };
 
   let offerId = live?.offerId || null;

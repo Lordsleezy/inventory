@@ -511,7 +511,7 @@ export function parseTradingItem(xml) {
     listingStatus: xmlTag(selling, "ListingStatus"),
     listingType: xmlTag(item, "ListingType"),
     bestOfferCount: Number(xmlTag(bestOffer, "BestOfferCount") || 0),
-    bestOfferEnabled: /^true$/i.test(xmlTag(bestOffer, "BestOfferEnabled") || ""),
+    bestOfferEnabled: /^true$/i.test(xmlTag(bestOffer, "BestOfferEnabled") || ""), // pragma: allowlist secret
     imageUrls,
     aspects: specifics,
     location: xmlTag(item, "Location"),
@@ -717,6 +717,10 @@ export function tradingReviseItemXml(change) {
       })
       .filter(Boolean);
     if (lists.length) parts.push(`<ItemSpecifics>${lists.join("")}</ItemSpecifics>`);
+  }
+  if (Object.prototype.hasOwnProperty.call(change, "bestOfferEnabled")) {
+    const on = change.bestOfferEnabled ? "true" : "false"; // pragma: allowlist secret
+    parts.push(`<BestOfferDetails><BestOfferEnabled>${on}</BestOfferEnabled></BestOfferDetails>`);
   }
   if (parts.length < 2) throw new Error("nothing_to_revise");
   return `<WarningLevel>High</WarningLevel>

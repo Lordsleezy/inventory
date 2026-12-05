@@ -486,7 +486,7 @@ export async function runPhotoDayList(storeId = STORE_DEFAULT) {
       aspects: meta.aspects,
       conditionPayload: meta.conditionPayload,
       package: packagePayload(box),
-      bestOfferEnabled: false,
+        bestOfferEnabled: true, // pragma: allowlist secret
     };
 
     const tryList = async (d) => listSku(storeId, sku, d);

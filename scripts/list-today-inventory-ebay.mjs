@@ -321,7 +321,7 @@ async function main() {
         quantity: qty,
         policies: { payment: paymentId, returnP: returnId, fulfillment: freeId },
         package: packagePayload(unit),
-        bestOfferEnabled: false,
+        bestOfferEnabled: true, // pragma: allowlist secret
       };
       const listedRes = await listSku(storeId, sku, draft);
       results.push({

@@ -447,7 +447,7 @@ export async function runPickupListJob(storeId, { createdBy = "ebay-pickup-list-
         fulfillment: policies.fulfillment,
       },
       pickupOnly: true,
-      bestOfferEnabled: false,
+        bestOfferEnabled: true, // pragma: allowlist secret
       categoryId: meta.categoryId,
       aspects: meta.aspects,
       conditionPayload: meta.conditionPayload,
