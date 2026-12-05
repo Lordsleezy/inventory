@@ -1555,7 +1555,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     const stockCode = String(current?.upc || result?.receive?.item_number || '');
     if (!titleOnlyReceive && !acceptedStockPhotoPath && !manual && stockUrl && stockCode) {
       acceptedStockPhotoUrl = stockUrl;
-      acceptedStockPhotoPath = await stageStockPhoto(stockUrl, current.upc, current.id) || '';
+      acceptedStockPhotoPath = await stageStockPhoto(stockUrl, current?.upc || '', current?.id || '') || '';
     }
     if (!titleOnlyReceive && photoBusy && files.length) { setError('Wait for the unit photo to finish uploading.'); return; }
     if (!titleOnlyReceive && files.some(file => (file.type && !file.type.startsWith('image/')) || file.size > PHOTO_MAX_BYTES)) {
