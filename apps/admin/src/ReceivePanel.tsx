@@ -2005,7 +2005,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }
 
   /** Verify barcode identity against the actual unit photo. A miss checks this lot before the open catalog. */
-  async function identifyMissPhoto(raw: File | null, alreadyStaged = false) {
+  async function identifyMissPhoto(raw: File | null, alreadyStaged = !!0, clerkNote = '') {
     const active = current ?? (appChrome ? {
       id: `photo-${Date.now()}`,
       upc: '',
@@ -2050,6 +2050,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         const lot = await postIdentifyPhoto(accessToken, {
           action: 'identify_manifest',
           upc: active.upc,
+          note: String(clerkNote || '').trim().slice(0, 400) || undefined,
           image_base64,
           mime_type: upload.type || 'image/jpeg',
         });
@@ -2074,6 +2075,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           persist: appChrome ? false : undefined,
           upc: active.upc,
           miss_id: active.result?.miss_id || null,
+          note: String(clerkNote || '').trim().slice(0, 400) || undefined,
           image_base64,
           mime_type: upload.type || 'image/jpeg',
       });
@@ -2328,7 +2330,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           };
           reader.readAsDataURL(file);
         }}
-        onIdentify={file => identifyMissPhoto(file)}
+        onIdentify={(file, note) => identifyMissPhoto(file, !!0, note || '')}
         locations={receiveLocations} location={selectedLocation} setLocation={setSelectedLocation}
         stockMatches={stockMatches}
         onAddToStock={(sku, locationCode) => { const match = stockMatches.find(item => item.sku === sku); if (match) void addToExistingStock(match, locationCode); }}

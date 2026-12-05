@@ -34,7 +34,7 @@ export function shortlistManifestLines({ brand, title, upc, lines, limit = 450 }
 }
 
 /** Ask Gemini to choose one item number from Floor manifests. An unknown product comes back blank. */
-export async function pickManifestItem({ brand, title, model: productModel, upc, lines }) {
+export async function pickManifestItem({ brand, title, model: productModel, upc, note, lines }) {
   if (!identityCanPick({ brand, title })) return "";
   const picked = shortlistManifestLines({ brand, title, upc, lines, limit: 450 });
   const rows = picked.map((line) => {
@@ -57,6 +57,7 @@ export async function pickManifestItem({ brand, title, model: productModel, upc,
     "Manifests include Costco lots (TRA-*) and electronics lots (MIR-*), not only one Costco lot.",
     `Photo: brand ${brand || "unknown"}, name ${title || "unknown"}, model ${productModel || "unknown"}.`,
     upc ? `The box barcode was ${upc}. It may be a club-pack code rather than the item UPC.` : "There was no barcode.",
+    note ? `Clerk note: ${String(note).trim().slice(0, 400)}` : "",
     "The list columns are item_number|brand|description|upc prefix|lot_id.",
     "Return the one item_number that is the same product. If none match, return an empty item_number.",
     "Do not guess. Do not invent an item number.",

@@ -67,11 +67,15 @@ export function tokenCost(input,output,modelName=model()) {
     : [Number(process.env.GEMINI_INPUT_USD_PER_M||0.75),Number(process.env.GEMINI_OUTPUT_USD_PER_M||3.75)];
   return Number(((input*rate[0]+output*rate[1])/1e6).toFixed(5));
 }
-export async function identifyFrames(stills,{modelName,maxOutputTokens=1700,receivePhoto=false}={}) {
+export async function identifyFrames(stills,{modelName,maxOutputTokens=1700,receivePhoto=!!0,clerkNote=""}={}) {
   const prompt=receivePhoto
     ? 'Identify the physical product from the visible object, even when no label is readable. Return brand only when a manufacturer brand is clearly visible or otherwise certain; when no brand is visible, return an empty brand string and identify it as unbranded. Return item_type (what the product physically is, such as jewelry organizer box), pattern, variant/color/material, printed size, and a descriptive title containing item type plus visible size/color/material. A title does not need a brand. Never return a style-only stub such as “Rustic” or “Modern”; if the object itself does not establish the item type, leave item_type and title empty. The Floor model field means human product type/details, with size/count when visible; never put retailer model/UPC/SKU codes there. unit_count is retail packages being sold, default 1. Set condition to New only if factory seal is visible, Open box only if visibly opened, Defective/non-sellable only if damage is clear; otherwise empty. Never guess dimensions, weight or price. Give options only if two different products are genuinely plausible.'
     : 'Identify the exact product from these ordinary store photos, including angled counter shots. Read the visible label carefully: brand, product line, scent/flavor/color variant, and printed size or count. Title must identify the specific item, e.g. Febreze Air Mist, Linen & Sky, 8.8 oz. Write a factual one-sentence description and a broad category. Variant is the scent/flavor/color or other labeled variant; size is the printed net content or count, NOT shipping weight. ITM/ART, retailer item number, UPC, SKU and serial are NOT manufacturer model numbers; leave model empty unless clearly labeled MODEL/MODELO/MPN or verified by manufacturer. unit_count is how many retail items are in the package being sold (default 1), not bulbs or parts. Never invent measurements, condition or price. Only offer 2-3 choices if two distinct products are genuinely plausible.';
-  const parts=[{text:prompt},
+  const hint=String(clerkNote||"").trim().slice(0,400);
+  const guided=hint
+    ? `${prompt}\n\nClerk note from the person receiving (use as a hint when the photo is unclear; prefer what is visible in the photo when they conflict): ${hint}`
+    : prompt;
+  const parts=[{text:guided},
     ...stills.map(bytes=>({inlineData:{mimeType:'image/jpeg',data:bytes.toString('base64')}}))];
   // A photo is billed once. Invalid structured output is an error, not a hidden second image call.
   const found=await gemini(parts,{schema:identitySchema,maxOutputTokens,maxAttempts:1,modelName});

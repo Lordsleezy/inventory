@@ -551,7 +551,8 @@ export async function invoke(event) {
 
   let identified;
   try {
-    identified = await identifyFrames([bytes], { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: true });
+    const clerkNote = String(body.note || body.clerk_note || "").trim().slice(0, 400);
+    identified = await identifyFrames([bytes], { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: !!1, clerkNote });
   } catch (e) {
     const upstream = String(e?.message || e).slice(0, 400);
     await floorLog({ level: 'error', event: 'receive_photo.identify_failed', message: upstream, storeId: ctx.storeId,
@@ -595,7 +596,7 @@ export async function invoke(event) {
     }
     let item = "";
     try {
-      item = await pickManifestItem({ brand, title, model, upc, lines: listed.data || [] });
+      item = await pickManifestItem({ brand, title, model, upc, note: clerkNote, lines: listed.data || [] });
     } catch (error) {
       await floorLog({ level: "warn", event: "receive_photo.manifest_pick_failed", message: String(error?.message || error).slice(0, 200), storeId: ctx.storeId });
     }

@@ -626,6 +626,12 @@ html.dark .receive-need{background:#2a2418;outline-color:#c9852a}
 .receive-scanner-shutter-bar .receive-scanner-defective{justify-self:start;min-width:0;padding:8px 12px;background:transparent;border:1px solid #fff;color:#fff;font-weight:700}
 .receive-scanner button.receive-scanner-shutter{justify-self:center;width:72px;height:72px;min-height:72px;padding:0;border-radius:999px;border:4px solid #fff;background:#e10600;box-shadow:0 0 0 2px #000;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .receive-scanner button.receive-scanner-shutter:active{transform:scale(.96);background:#c10500}
+.receive-scanner-note{position:absolute;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top, 0px));z-index:6;display:grid;gap:10px;padding:12px;background:#000;border:1px solid #fff;pointer-events:auto}
+.receive-scanner-note label{display:grid;gap:6px;color:#fff;font-weight:700}
+.receive-scanner-note textarea{width:100%;min-height:96px;box-sizing:border-box;padding:10px;font:inherit;font-size:16px;color:#fff;background:#000;border:1px solid #fff;border-radius:0;resize:vertical}
+.receive-scanner-note-actions{display:flex;gap:12px;justify-content:flex-end}
+.receive-scanner-bar button.is-on{font-weight:700;border-color:#e10600;color:#fff}
+
 .receive-scanner .manifest-receive-reference{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top, 0px));z-index:4;background:#000;pointer-events:auto}
 .receive-scanner-start{position:absolute;left:50%;top:42%;z-index:6;transform:translate(-50%,-50%);min-height:52px;padding:14px 22px;background:#fff;color:#000;border:0;border-radius:0;font:inherit;font-weight:700;touch-action:manipulation}
 .receive-scanner-status{position:absolute;left:16px;right:16px;top:calc(72px + env(safe-area-inset-top, 0px));z-index:4;color:#fff;font-weight:600;pointer-events:none;text-align:center}

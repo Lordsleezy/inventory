@@ -77,11 +77,16 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.match(scanner, /aria-label="Take photo"/);
   assert.doesNotMatch(scanner, />OK</);
   assert.doesNotMatch(scanner, /Take picture of item for identification/);
+  assert.match(scanner, /Description · added' : 'Description'/);
+  assert.match(scanner, /clerkNote/);
   assert.match(scanner, />Defective</);
+  const identifyPanel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(identifyPanel, /note: String\(clerkNote/);
   const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
   assert.match(css, /button\.receive-scanner-shutter/);
   assert.match(css, /border-radius:999px/);
   assert.match(css, /background:#e10600/);
+  assert.match(css, /receive-scanner-note/);
   const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
   assert.match(wizard, /onSaveDefective\?\.\(defectiveTitle\.trim\(\)\)/);
   const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');

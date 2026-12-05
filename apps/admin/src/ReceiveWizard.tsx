@@ -52,7 +52,7 @@ export function ReceiveWizard({
   hasPhoto: boolean;
   photoPreviews?: string[];
   onPhoto: (file: File) => void;
-  onIdentify: (file: File) => void;
+  onIdentify: (file: File, note?: string) => void;
   locations: LocationChoice[];
   location: string;
   setLocation: (code: string) => void;
@@ -201,8 +201,8 @@ export function ReceiveWizard({
   const reference = <ManifestReceiveReference result={manifestReference} />;
   if (step === 'scan') return <ReceiveBarcodeScanner onClose={onCancel} onDetect={onScan} />;
   if (step === 'identify') {
-    return <ReceiveBarcodeScanner mode="photo" banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>} onClose={onCancel} onDetect={() => undefined} onDefective={() => setStep('defective')} onPhoto={file => {
-      void Promise.resolve(onIdentify(file)).then(() => setStep('confirm')).catch(() => undefined);
+    return <ReceiveBarcodeScanner mode="photo" banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>} onClose={onCancel} onDetect={() => undefined} onDefective={() => setStep('defective')} onPhoto={(file, note) => {
+      void Promise.resolve(onIdentify(file, note)).then(() => setStep('confirm')).catch(() => undefined);
     }} />;
   }
   if (step === 'defective') {
