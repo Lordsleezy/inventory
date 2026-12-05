@@ -110,9 +110,12 @@ export function clearanceCondition(allowed, floorCondition = "") {
     if (grade === "new") {
       const fresh =
         byName(list, (n) => n === "new") ||
+        byName(list, (n) => n.includes("new with box")) ||
+        byName(list, (n) => n.includes("new without box")) ||
         byName(list, (n) => n.includes("new other")) ||
         byName(list, (n) => n.includes("new without tags")) ||
-        byName(list, (n) => n.includes("new with tags"));
+        byName(list, (n) => n.includes("new with tags")) ||
+        list.find((row) => String(row.conditionId) === "1000");
       if (fresh) return { conditionId: String(fresh.conditionId), name: fresh.name, fallback: true, reason: "new" };
       return null;
     }
