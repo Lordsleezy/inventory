@@ -583,9 +583,10 @@ export async function invoke(event) {
   const denied = await budgetError(ctx);
   if (denied) return denied;
 
+  // Hoist outside the identify try — identify_manifest reads clerkNote after this block.
+  const clerkNote = String(body.note || body.clerk_note || "").trim().slice(0, 400);
   let identified;
   try {
-    const clerkNote = String(body.note || body.clerk_note || "").trim().slice(0, 400);
     identified = await identifyFrames([bytes], { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: !!1, clerkNote });
   } catch (e) {
     const upstream = String(e?.message || e).slice(0, 400);
