@@ -851,7 +851,7 @@ export function LocationsPage({
         </button>
         {upcAskDialog()}
       </>
-    ), () => { setPending(null); setError(''); setScreen('bin'); }, spot?.bin_no == null ? 'Floor' : `Bin ${binCode}`);
+    ), () => { setPending(null); setError(''); setScreen('bin'); }, spot?.bin_no == null ? 'Floor' : `Bin ${spot?.bin_no ?? ''}`);
   }
 
   if (screen === 'bin' && binCode) {
