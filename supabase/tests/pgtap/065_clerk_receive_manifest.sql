@@ -35,10 +35,13 @@ select is(
   current_setting('clerk_manifest.manifest'),
   'clerk receive keeps the identified store manifest on the unit'
 );
+select set_config('clerk_manifest.blocked',gen_random_uuid()::text,true); -- pragma: allowlist secret
+select set_config('clerk_manifest.blocked_photo',current_setting('clerk_manifest.store')||'/receive/'||current_setting('clerk_manifest.clerk')||'/'||current_setting('clerk_manifest.blocked')||'/actual.jpg',true); -- pragma: allowlist secret
+insert into storage.objects(bucket_id,name) values('unit-photos',current_setting('clerk_manifest.blocked_photo'));
 select throws_ok($q$select public.receive_commit(
-  gen_random_uuid(),
+  current_setting('clerk_manifest.blocked')::uuid,
   '{"p_title":"Blocked channel","p_upc":"0745883962747"}',
-  array[current_setting('clerk_manifest.photo')],
+  array[current_setting('clerk_manifest.blocked_photo')],
   '{"channels":["ebay"],"manifest":null}'
 )$q$,'42501','admin_options_forbidden','clerk still cannot enable marketplace channels');
 select * from finish();
