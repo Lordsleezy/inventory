@@ -97,8 +97,8 @@ test("cuts ask at or above brand-new toward 30% off", () => {
   assert.equal(plan.ship_cents, 2000);
 });
 
-test("Nest on ~$249 street targets ~30% off (~$162 used / ~$174 open)", () => {
-  const plan = planPriceSanity({
+test("Nest above 30% off cuts down; deeper Nest stays put", () => {
+  const high = planPriceSanity({
     title: "Google Nest Learning Thermostat",
     brand: "Google",
     condition: "Used - Good",
@@ -107,12 +107,23 @@ test("Nest on ~$249 street targets ~30% off (~$162 used / ~$174 open)", () => {
     package_weight_lb: 2,
     is_collectible: !!0,
   });
-  assert.ok(plan);
-  assert.ok(plan.ask_cents >= 15500 && plan.ask_cents <= 17000, `got ${plan.ask_cents}`);
-  assert.ok(plan.delta_cents < 0);
+  assert.ok(high);
+  assert.ok(high.ask_cents >= 15500 && high.ask_cents <= 17000, `got ${high.ask_cents}`);
+  assert.ok(high.delta_cents < 0);
+
+  const deep = planPriceSanity({
+    title: "Google Nest Learning Thermostat",
+    brand: "Google",
+    condition: "Used - Good",
+    ask_cents: 7299,
+    big_box_retail_cents: 24900,
+    package_weight_lb: 2,
+    is_collectible: !!0,
+  });
+  assert.equal(deep, null);
 });
 
-test("raises underpriced mid-retail toward 70% of $80 brand-new", () => {
+test("does not raise underpriced mid-retail that is already deeper than 30% off", () => {
   const plan = planPriceSanity({
     title: "Some Brand Kitchen Gadget",
     brand: "Acme",
@@ -122,9 +133,7 @@ test("raises underpriced mid-retail toward 70% of $80 brand-new", () => {
     package_weight_lb: 2,
     is_collectible: !!0,
   });
-  assert.ok(plan);
-  assert.ok(plan.ask_cents >= 5499 && plan.ask_cents <= 5799, `got ${plan.ask_cents}`);
-  assert.ok(plan.delta_cents > 0);
+  assert.equal(plan, null);
 });
 
 test("cuts JBL / Soundcore speaker asks that sit near full retail", () => {
@@ -153,6 +162,37 @@ test("cuts JBL / Soundcore speaker asks that sit near full retail", () => {
   assert.ok(soundcore);
   assert.ok(soundcore.ask_cents >= 6899 && soundcore.ask_cents <= 7099, `Soundcore got ${soundcore.ask_cents}`);
   assert.ok(soundcore.delta_cents < 0);
+});
+
+test("estimates brand-tier street retail for speakers missing MSRP", () => {
+  assert.equal(
+    estimateRetailCents({ title: "JBL Portable Bluetooth Speaker, Wi-Fi Se, Black", brand: "JBL" }),
+    12999,
+  );
+  assert.equal(
+    estimateRetailCents({ title: "Soundcore Portable Speaker, Black", brand: "Soundcore" }),
+    9999,
+  );
+  const jbl = planPriceSanity({
+    title: "JBL Portable Bluetooth Speaker, Wi-Fi Se, Black",
+    brand: "JBL",
+    condition: "Used - Good",
+    ask_cents: 10499,
+    package_weight_lb: 2,
+    is_collectible: !!0,
+  });
+  assert.ok(jbl);
+  assert.ok(jbl.ask_cents >= 8299 && jbl.ask_cents <= 8599, `JBL got ${jbl.ask_cents}`);
+  const soundcore = planPriceSanity({
+    title: "Soundcore Portable Speaker, Black",
+    brand: "Soundcore",
+    condition: "Used - Good",
+    ask_cents: 8499,
+    package_weight_lb: 2,
+    is_collectible: !!0,
+  });
+  assert.ok(soundcore);
+  assert.ok(soundcore.ask_cents >= 6399 && soundcore.ask_cents <= 6699, `Soundcore got ${soundcore.ask_cents}`);
 });
 
 test("bulky cart bakes ~$20 ship into the floor", () => {

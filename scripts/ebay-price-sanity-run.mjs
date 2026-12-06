@@ -1,8 +1,8 @@
 /**
  * Audit ALL live eBay asks against cross-checked brand-new retail.
  * Brand-new = cheapest validated big-box (Walmart/Target/Amazon/…) with
- * Nest-style outlier guards; mild ~15–20% under that, free ship with
- * $10 / $15 / $20 ship baked by size.
+ * Nest-style outlier guards; free-ship ask ≈ 30% under that (70% of retail).
+ * Ship cover (~$10 / $15 / $20) still sets the profitable floor.
  *
  *   node --experimental-strip-types scripts/ebay-price-sanity-run.mjs
  *   node --experimental-strip-types scripts/ebay-price-sanity-run.mjs --apply

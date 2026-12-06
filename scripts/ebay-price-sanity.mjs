@@ -273,6 +273,15 @@ export function estimateRetailCents(unit) {
   if (/storage bin|mini bin/.test(blob)) return n && n >= 6 ? 2500 : 1500;
   if (/lotion|shampoo|soap|razor/.test(blob)) return 1500;
   if (/garment steamer|steamer/.test(blob)) return 6000;
+  // Portable Bluetooth speakers without Floor MSRP — brand-tier street, not list.
+  if (/\bspeaker\b/.test(blob) && /bluetooth|portable|wifi|wi-?fi/.test(blob)) {
+    if (/marshall/.test(blob)) return 19999;
+    if (/\bjbl\b/.test(blob)) return 12999;
+    if (/soundcore|anker/.test(blob)) return 9999;
+    if (/beats/.test(blob)) return 12999;
+    if (/bose/.test(blob)) return 14999;
+    return 9999;
+  }
   return null;
 }
 
@@ -398,12 +407,11 @@ export function planPriceSanity(unit) {
         return null;
       }
     } else {
-      // Target 30% off retail — raise underpriced AND cut asks above the deal.
+      // 30% off is the deal *ceiling*: cut asks above it. Leave deeper discounts alone
+      // (do not raise Nest/Marshall-style deep deals back up to 70%).
       target = Math.max(floor, capped);
       if (ask > target + MIN_DELTA_CENTS) {
         reason = "cut_toward_deal";
-      } else if (ask < target - MIN_DELTA_CENTS) {
-        reason = "raise_underpriced";
       } else {
         return null;
       }
