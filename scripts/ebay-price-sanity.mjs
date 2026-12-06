@@ -1,13 +1,14 @@
 /**
- * Free-shipping eBay asks: bake $10–$15 ship into the list price.
+ * Free-shipping eBay asks: bake realistic ship into the list price.
  *
  * Brand-new reference = cheapest online big-name store (Walmart / Target /
- * Amazon / Home Depot / …), not inflated MSRP.
+ * Amazon / Home Depot / …), ignoring clearance outliers.
  *
- * Maximize profit under that ceiling — not a flat half-retail rule:
- *   deodorant ~$30 Walmart → ~$15 item + $10 ship ≈ $25
- *   ~$80 brand-new        → ~$50 item + $10 ship ≈ $60
+ * Maximize profit while staying a *mild* deal — not Black Friday:
+ *   deodorant ~$30 Walmart → ~$25 (~17% under)
+ *   Nest ~$88–$170 brand-new → ~80% of that street (e.g. ~$70 on ~$88)
  *
+ * Ship cover: ~$10 light, ~$15 mid, ~$20 bulky/heavy (carts, cabinets).
  * Cost assumed $9; fees ~13%. Collectibles unchanged.
  */
 import { roundUpEnding, ebayPriceCents, ebayFeeCents } from "../netlify/lib/ebay-price.mjs";
@@ -25,10 +26,13 @@ export const FLAG = "ebay_price_sanity_reprice";
 
 /** First-party / big-box US retailers Paul means by "online big name store". */
 export const BIG_BOX_RE =
-  /\b(wal-?mart|target|amazon|best\s*buy|bestbuy|home\s*depot|homedepot|lowe'?s|lowes|costco|sam'?s\s*club|samsclub|kohls|macy'?s|macys|wayfair|staples|office\s*depot|officedepot|walgreens|cvs|bed\s*bath|ulta|nordstrom|ikea|container\s*store|bj'?s|bjs)\b/i;
+  /\b(wal-?mart|target|amazon|best\s*buy|bestbuy|home\s*depot|homedepot|lowe'?s|lowes|costco|sam'?s\s*club|samsclub|kohl'?s|macy'?s|macys|wayfair|staples|office\s*depot|officedepot|walgreens|cvs|bed\s*bath|ulta|nordstrom|ikea|container\s*store|bj'?s|bjs|brandsmart)\b/i;
 
 const EXTRA_COLLECTIBLE =
   /\b(vinyl|lp\b|33\s*rpm|45\s*rpm|phonograph|trading\s*cards?|sports\s*cards?|topps|panini|bowman|donruss|pokemon|pokémon|yu-?gi-?oh|\bmtg\b|funko|action\s*figures?|figurines?|comic\s*books?|\bcomics?\b|booster\s*pack|graded\s*card|psa\s*\d|hot\s*wheels|star\s*wars|power\s*rangers?|gundam|transformers|lego\b|matchbox|die.?cast|naboo|jedi|stormtrooper|tusken|sporting\s*news|conlon|\bsigned\b|autograph|framed\s+(jersey|tank|shirt)|wwe\s+halloween|beanie\s*babies)\b/i;
+
+const BULKY_RE =
+  /\b(cart|cabinet|dresser|shelf|shelving|rack|furniture|mirror\s+cabinet|trash\s+can|step\s+can|air\s*fryer|heater|fan\b|boot|boots|massager|ice\s*maker|faucet)\b/i;
 
 export function skipCollectible(unit) {
   if (unit?.is_collectible === !!1) return !!1;
@@ -61,15 +65,26 @@ export function isBigBoxOffer(offer) {
   return BIG_BOX_RE.test(blob);
 }
 
+function medianCents(cents) {
+  const s = [...cents].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
+}
+
 /**
- * Cheapest big-box street price from offer rows (UPCitemdb, receive retail_prices, etc.).
+ * Cheapest big-box street price, dropping clearance outliers that are
+ * far below the pack (wrong SKU / flash noise).
  */
 export function cheapestBigBoxCents(offers) {
   const cents = (Array.isArray(offers) ? offers : [])
     .filter(isBigBoxOffer)
     .map(offerCents)
     .filter(Boolean);
-  return cents.length ? Math.min(...cents) : null;
+  if (!cents.length) return null;
+  if (cents.length === 1) return cents[0];
+  const med = medianCents(cents);
+  const kept = cents.filter((c) => c >= med * 0.55);
+  return Math.min(...(kept.length ? kept : cents));
 }
 
 /**
@@ -145,14 +160,27 @@ export function estimateRetailCents(unit) {
   return null;
 }
 
+export function isBulky(unit) {
+  const lb = Number(unit?.package_weight_lb) || 0;
+  const l = Number(unit?.package_length_in) || 0;
+  const w = Number(unit?.package_width_in) || 0;
+  const h = Number(unit?.package_height_in) || 0;
+  const volume = l * w * h;
+  const blob = `${unit?.title || ""} ${unit?.category || ""}`;
+  if (BULKY_RE.test(blob)) return !!1;
+  if (lb >= 10) return !!1;
+  if (volume >= 2000) return !!1; // e.g. 24×16×10 cart
+  return !!0;
+}
+
 /**
- * Always free ship; Paul: bake only $10–$15 into the ask (not real freight quotes).
- * Light goods $10, mid $12, heavy $15 — never more for this pricing model.
+ * Always free ship. Bake ship into ask:
+ *   light ~$10, mid ~$15, bulky/heavy ~$20 (Paul: cart is ~$20 to ship).
  */
 export function shipCoverCents(unit) {
   const lb = Number(unit?.package_weight_lb) || 0;
-  if (lb > 8) return 1500;
-  if (lb > 3) return 1200;
+  if (isBulky(unit) || lb > 8) return 2000;
+  if (lb > 3) return 1500;
   return 1000;
 }
 
@@ -180,30 +208,27 @@ export function profitableFloorCents(shipCents, minProfitCents = MIN_PROFIT_CENT
 }
 
 /**
- * Item portion of the deal (before baking ship) — maximize profit vs cheapest brand-new.
- * Paul: ~$30 → 50%; ~$80 → ~$50 item (62.5%); higher retail eases toward ~70%.
+ * Free-ship ask as a fraction of brand-new — mild deal, max profit.
+ * Paul: not Black Friday. Deodorant $30 → ~$25 (~83%). Nest-like ~80%.
  */
 export function keepFraction(retailCentsValue, condition) {
   const r = Math.round(Number(retailCentsValue) || 0);
-  let keep;
-  if (r <= 3000) keep = 0.5;
-  else if (r <= 8000) keep = 0.5 + (0.625 - 0.5) * ((r - 3000) / (8000 - 3000));
-  else if (r <= 20000) keep = 0.625 + (0.7 - 0.625) * ((r - 8000) / (20000 - 8000));
-  else keep = 0.7;
+  // Total free-ship ask / brand-new. Shallow discount.
+  let keep = r <= 4000 ? 0.83 : 0.8;
 
   const cond = String(condition || "");
-  if (/^new\b/i.test(cond) && !/open/i.test(cond)) keep = Math.min(0.75, keep + 0.05);
-  else if (/used/i.test(cond)) keep = Math.max(0.4, keep - 0.08);
+  if (/^new\b/i.test(cond) && !/open/i.test(cond)) keep = Math.min(0.88, keep + 0.03);
+  else if (/used/i.test(cond)) keep = Math.max(0.72, keep - 0.05);
   return keep;
 }
 
 /**
- * Free-ship list price ≈ (cheapestBrandNew × keep) + shipCover.
- * Deodorant: $30 × 0.5 + $10 = $25. Mid ~$80 × 0.625 + $10 = $60.
+ * Mild free-ship deal ≈ brandNew × keep (ship already reflected in keep band + floor).
+ * Deodorant: $30 × 0.83 ≈ $25. Nest on $88 × 0.80 ≈ $70.
  */
 export function dealListCents(retail, shipCents, condition) {
-  const item = Math.round(Number(retail) * keepFraction(retail, condition));
-  return roundUpEnding(item + Math.round(Number(shipCents) || 0), ENDING);
+  void shipCents; // ship raises the profitable floor; deal band is % of brand-new.
+  return roundUpEnding(Math.round(Number(retail) * keepFraction(retail, condition)), ENDING);
 }
 
 /** Hard ceiling: free-ship ask must stay under cheapest brand-new. */
@@ -216,7 +241,7 @@ export function underBrandNewCents(retail) {
 
 /**
  * Plan a corrected free-ship ask. Collectibles unchanged.
- * Prefer max profit under cheapest big-box brand-new + baked ship.
+ * Max profit under a mild deal vs cheapest big-box brand-new.
  */
 export function planPriceSanity(unit) {
   if (skipCollectible(unit)) return null;
@@ -244,15 +269,19 @@ export function planPriceSanity(unit) {
     const capped = Math.min(deal, ceiling ?? deal);
 
     if (ask >= retail || (ceiling != null && ask > ceiling + 25)) {
-      // Over brand-new: cut to max-profit deal under brand-new (never above it).
+      // Over brand-new: cut to mild deal under brand-new (never above it).
       target = capped >= floor ? Math.max(floor, capped) : ceiling ?? capped;
-      // If even ceiling loses money on free ship, still cut under brand-new —
-      // but refuse a cut that lands below the profitable floor when ask is already
-      // under brand-new (handled below). Here ask is over retail, so cut.
       reason = "cut_over_retail";
     } else if (capped < floor) {
       // Brand-new is below free-ship economics — do not raise above retail to hit floor.
-      return null;
+      // If ask is already a mild deal under retail, leave it; if ask is a fire-sale
+      // below both floor and deal band, raise as high as ceiling allows.
+      if (ceiling != null && ask < ceiling - MIN_DELTA_CENTS && ask < retail * 0.7) {
+        target = ceiling;
+        reason = "raise_underpriced";
+      } else {
+        return null;
+      }
     } else {
       target = Math.max(floor, capped);
       if (ask > target + MIN_DELTA_CENTS) {
@@ -263,8 +292,6 @@ export function planPriceSanity(unit) {
         return null;
       }
     }
-    // Never publish a free-ship ask that can't clear cost+ship+min profit when we
-    // have room under brand-new; if we don't, keep the under-retail cut anyway.
     if (target < floor && ceiling != null && ceiling >= floor) {
       target = floor;
     }
@@ -275,15 +302,12 @@ export function planPriceSanity(unit) {
         `${unit?.title || ""} ${unit?.brand || ""}`,
       )
     ) {
-      // No MSRP commodity with stacked bumps — pull to floor + small premium (~$25 band).
+      // No MSRP commodity with stacked bumps — pull to ~$25 deal band.
       target = roundUpEnding(Math.max(floor, 2499), ENDING);
       reason = "cut_commodity_no_retail";
     } else if (ask < floor - 25 && ask >= 2000) {
       target = floor;
       reason = "raise_below_floor";
-    } else if (ask >= 8000) {
-      // No retail but clearly expensive — leave alone rather than guess a raise.
-      return null;
     } else {
       return null;
     }

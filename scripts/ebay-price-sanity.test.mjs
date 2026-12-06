@@ -24,7 +24,7 @@ test("deodorant retail estimate matches Paul Walmart ~$30", () => {
   assert.equal(estimateRetailCents({ title: "Dove Advanced Care Deodorant Stick 4-Pack" }), 3000);
 });
 
-test("cheapest big-box offer wins (Target over higher Walmart)", () => {
+test("cheapest big-box drops clearance outliers far below the pack", () => {
   assert.equal(
     cheapestBigBoxCents([
       { merchant: "Wal-Mart.com", price: 42.98 },
@@ -34,15 +34,23 @@ test("cheapest big-box offer wins (Target over higher Walmart)", () => {
     ]),
     3000,
   );
+  // Nest-like: ignore a bogus $88 when Kohl's/Lowe's sit at $169/$249
+  assert.equal(
+    cheapestBigBoxCents([
+      { merchant: "Kohl's", price: 169 },
+      { merchant: "Lowe's", price: 249 },
+      { merchant: "Sam's Club", price: 249 },
+      { merchant: "Amazon", price: 87.99 },
+    ]),
+    16900,
+  );
 });
 
-test("deal list maximizes profit: deodorant ~$25, mid ~$80 → ~$60", () => {
-  // $30 × 50% + $10 ship = $25 → $24.99 ending
-  assert.equal(dealListCents(3000, 1000, "Open box"), 2599); // $15 + $10 → rounds to 25.99? 1500+1000=2500 → 2599
-  assert.ok(keepFraction(3000, "Open box") === 0.5);
-  // $80 × 62.5% + $10 ship = $50 + $10 = $60
-  assert.ok(Math.abs(keepFraction(8000, "Open box") - 0.625) < 1e-9);
-  assert.equal(dealListCents(8000, 1000, "Open box"), 6099); // 5000+1000=6000 → 6099
+test("mild deal band: deodorant ~$25, Nest-on-$88 ~$70 — not Black Friday", () => {
+  assert.ok(Math.abs(keepFraction(3000, "Open box") - 0.83) < 1e-9);
+  assert.equal(dealListCents(3000, 1000, "Open box"), 2499); // $30 × 0.83
+  assert.ok(Math.abs(keepFraction(8800, "Open box") - 0.8) < 1e-9);
+  assert.equal(dealListCents(8800, 1000, "Open box"), 7099); // $88 × 0.80 → $70.40 → 70.99
 });
 
 test("cuts stacked deodorant ask toward ~$25 free-ship deal", () => {
@@ -59,42 +67,48 @@ test("cuts stacked deodorant ask toward ~$25 free-ship deal", () => {
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.ok(plan.ask_cents >= 2299 && plan.ask_cents <= 2899, `got ${plan.ask_cents}`);
+  assert.ok(plan.ask_cents >= 2299 && plan.ask_cents <= 2699, `got ${plan.ask_cents}`);
   assert.ok(plan.ship_cents <= 1500);
   assert.ok(plan.delta_cents < 0);
 });
 
-test("cuts ask at or above brand-new big-box price", () => {
+test("cuts ask at or above brand-new but keeps a mild deal (not half off)", () => {
   const plan = planPriceSanity({
     title: "Homedics Shiatsu Air Foot Massager",
     brand: "Homedics",
     condition: "Open box",
     ask_cents: 9099,
     big_box_retail_cents: 5997,
-    package_weight_lb: 8,
+    package_weight_lb: 12,
+    package_length_in: 18,
+    package_width_in: 16,
+    package_height_in: 10,
     is_collectible: !!0,
   });
   assert.ok(plan);
   assert.equal(plan.reason, "cut_over_retail");
   assert.ok(plan.ask_cents < 5997, `got ${plan.ask_cents}`);
-  // ~$60 item keep on ~$60 retail + ship still capped under brand-new
+  assert.ok(plan.ask_cents >= 4500, `too deep a cut: ${plan.ask_cents}`);
   assert.ok(plan.ask_cents <= underBrandNewCents(5997));
+  assert.equal(plan.ship_cents, 2000);
 });
 
-test("never raises a cheap brand-new item above retail to hit free-ship floor", () => {
+test("Nest on ~$88 street targets ~$70 mild deal", () => {
   const plan = planPriceSanity({
-    title: "GUM soft pick refills",
-    brand: "GUM",
-    condition: "New",
-    ask_cents: 489,
-    big_box_retail_cents: 378,
-    package_weight_lb: 0.5,
+    title: "Google Nest Learning Thermostat",
+    brand: "Google",
+    condition: "Open box",
+    ask_cents: 5899,
+    big_box_retail_cents: 8799,
+    package_weight_lb: 2,
     is_collectible: !!0,
   });
-  assert.equal(plan, null);
+  assert.ok(plan);
+  assert.ok(plan.ask_cents >= 6899 && plan.ask_cents <= 7599, `got ${plan.ask_cents}`);
+  assert.ok(plan.delta_cents > 0);
 });
 
-test("raises underpriced mid-retail toward max-profit ~$60 band", () => {
+test("raises underpriced mid-retail toward ~80% of brand-new", () => {
   const plan = planPriceSanity({
     title: "Some Brand Kitchen Gadget",
     brand: "Acme",
@@ -105,28 +119,21 @@ test("raises underpriced mid-retail toward max-profit ~$60 band", () => {
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.ok(plan.ask_cents >= 5599 && plan.ask_cents <= 6599, `got ${plan.ask_cents}`);
+  assert.ok(plan.ask_cents >= 6199 && plan.ask_cents <= 6799, `got ${plan.ask_cents}`);
   assert.ok(plan.delta_cents > 0);
 });
 
-test("raises underpriced high-MSRP boots toward max-profit keep + ship", () => {
-  const plan = planPriceSanity({
-    title: "Sharper Image Air Compression Boots Leg Recovery System",
-    brand: "Sharper Image",
-    condition: "Open box",
-    ask_cents: 6599,
-    msrp_cents: 19999,
-    package_length_in: 18,
-    package_width_in: 12,
-    package_height_in: 8,
-    package_weight_lb: 8,
-    is_collectible: !!0,
-  });
-  assert.ok(plan);
-  // $200 × ~70% + ~$15 ship ≈ $155, still under brand-new
-  assert.ok(plan.ask_cents >= 14000, `got ${plan.ask_cents}`);
-  assert.ok(plan.ask_cents < 19999);
-  assert.ok(plan.delta_cents > 0);
+test("bulky cart bakes ~$20 ship into the floor", () => {
+  assert.equal(
+    shipCoverCents({
+      title: "Brightroom 4 Drawer Cart White",
+      package_weight_lb: 12,
+      package_length_in: 24,
+      package_width_in: 16,
+      package_height_in: 10,
+    }),
+    2000,
+  );
 });
 
 test("does not change collectible vinyl", () => {

@@ -162,11 +162,13 @@ async function main() {
     JSON.stringify(
       {
         mode: APPLY ? "apply" : "dry-run",
+        audited: units.length,
         live: units.length,
         upc_hydrated: hydrated,
         patches: patches.length,
         cuts: cuts.length,
         raises: raises.length,
+        unchanged: skipped.ok + skipped.collectible,
         skipped,
         sample_cuts: cuts.slice(0, 25).map((p) => ({
           sku: p.sku,
