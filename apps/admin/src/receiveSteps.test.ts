@@ -82,6 +82,13 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.match(scanner, />Defective</);
   const identifyPanel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(identifyPanel, /note: String\(clerkNote/);
+  // clerkNote must stay outside the identify try — identify_manifest reads it after.
+  const identifyFn = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
+  const hoist = identifyFn.indexOf('const clerkNote = String(body.note');
+  const identifyTry = identifyFn.indexOf('identified = await identifyFrames');
+  const manifestNote = identifyFn.indexOf('note: clerkNote, lines:');
+  assert.ok(hoist > 0 && hoist < identifyTry, 'clerkNote is declared before identifyFrames');
+  assert.ok(manifestNote > identifyTry, 'identify_manifest still passes clerkNote into pickManifestItem');
   const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
   assert.match(css, /button\.receive-scanner-shutter/);
   assert.match(css, /border-radius:999px/);
