@@ -136,7 +136,7 @@ try {
       assert.ok(bayOverflow <= 1, 'bay screen overflows');
       await page.screenshot({ path: `${shots}/after-iphone-390-bay.png` });
       await page.getByRole('button', { name: 'Bin 1-1-1, 12 units' }).click();
-      await page.getByRole('heading', { name: 'Bin 1-1-1' }).waitFor();
+      await page.getByRole('heading', { name: 'Bin 1' }).waitFor();
       await page.getByText('Oral-B iO Series 5 toothbrush').waitFor();
       await page.getByText('Bay 1 · Row 1 · Bin 1 · 11 units').waitFor();
       const binOverflow = await page.evaluate(() => {
@@ -153,7 +153,7 @@ try {
       });
       assert.ok(scanOverflow <= 1, 'scan screen overflows');
       await page.screenshot({ path: `${shots}/after-iphone-390-scan.png` });
-      await page.getByRole('button', { name: '‹ Bin 1-1-1' }).click();
+      await page.getByRole('button', { name: '‹ Bin 1' }).click();
       await page.getByRole('button', { name: '‹ Bay 1' }).click();
       await page.getByRole('button', { name: '‹ Locations' }).click();
       await page.evaluate(() => window.__setClerk(true));

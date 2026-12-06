@@ -41,18 +41,67 @@ export function locationMenuLabel(loc: LocationChoice): string {
   return locationPhrase(loc.code) || loc.code;
 }
 
-/** Named areas first, then walking order. */
+/** Bay 1–15 first, then Old 1, then other names, then unnamed bays. */
+export function bayDisplayRank(name?: string | null, bayNo = 0): [number, number, number] {
+  const trimmed = (name || '').trim();
+  const bayN = /^bay\s+(\d+)$/i.exec(trimmed);
+  if (bayN) return [0, Number(bayN[1]), bayNo];
+  const oldN = /^old\s+(\d+)$/i.exec(trimmed);
+  if (oldN) return [1, Number(oldN[1]), bayNo];
+  if (trimmed) return [2, bayNo, bayNo];
+  return [3, bayNo, bayNo];
+}
+
+export function compareBays(
+  a: { bay_no?: number; name?: string | null; bay_name?: string | null },
+  b: { bay_no?: number; name?: string | null; bay_name?: string | null },
+) {
+  const left = bayDisplayRank(a.name ?? a.bay_name, a.bay_no ?? 0);
+  const right = bayDisplayRank(b.name ?? b.bay_name, b.bay_no ?? 0);
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
+}
+
+/** Spoken slot using the bay's display name, not the number stored in the code. */
+export function slotPhrase(bayNo: number, name: string | null | undefined, rowNo: number, binNo: number | null) {
+  const title = bayTitle(bayNo, name);
+  if (binNo == null) return `${title} · Row ${rowNo} · Floor`;
+  return `${title} · Row ${rowNo} · Bin ${binNo}`;
+}
+
+export function slotCompact(bayNo: number, name: string | null | undefined, rowNo: number, binNo: number | null) {
+  const title = bayTitle(bayNo, name);
+  if (binNo == null) return `${title} R${rowNo} · Floor`;
+  return `${title} R${rowNo}·B${binNo}`;
+}
+
+export function layoutSummary(rowBins: number[]) {
+  const rows = rowBins.length;
+  if (!rows) return 'no rows';
+  const same = rowBins.every((count) => count === rowBins[0]);
+  if (same && rowBins[0] === 0) return `${rows} floor row${rows === 1 ? '' : 's'}`;
+  if (same && rowBins[0] > 0) return `${rows} rows × ${rowBins[0]} bins`;
+  return `${rows} rows`;
+}
+
+/** Rows the destination has that the source bay does not. */
+export function openRowsNote(fromRows: number, toRows: number, toName: string) {
+  if (toRows <= fromRows) return '';
+  const start = fromRows + 1;
+  if (start === toRows) return `Row ${start} in ${toName} stays open.`;
+  return `Rows ${start}–${toRows} in ${toName} stay open.`;
+}
+
+/** Bay 1–15, then Old bays, then other names, then walking order inside a bay. */
 export function sortLocationChoices<T extends LocationChoice>(rows: T[]): T[] {
   return [...rows].sort((a, b) => {
-    const named = Number(Boolean(b.bay_name?.trim())) - Number(Boolean(a.bay_name?.trim()));
-    if (named) return named;
-    const left = a.code.split('-').map(Number);
-    const right = b.code.split('-').map(Number);
-    for (let i = 0; i < 3; i += 1) {
-      const diff = (left[i] || 0) - (right[i] || 0);
-      if (diff) return diff;
-    }
-    return 0;
+    const bay = compareBays(
+      { bay_no: a.bay_no, bay_name: a.bay_name },
+      { bay_no: b.bay_no, bay_name: b.bay_name },
+    );
+    if (bay) return bay;
+    const row = (a.row_no || 0) - (b.row_no || 0);
+    if (row) return row;
+    return (a.bin_no || 0) - (b.bin_no || 0);
   });
 }
 

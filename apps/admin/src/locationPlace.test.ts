@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addBulkSkus, barcodeOnUnit, bayTagCode, bayTitle, layoutBlocked, locationMenuLabel, locationPhrase, parseBulkSkus, planPlaceInBin, planUnassign, readBulkTagDraft, resolveLocationCode, shouldAskForUpc, skuMissingUpc, slotTagCode, sortLocationChoices, unitsLabel, upcScanKeys, upcToStore, writeBulkTagDraft } from './locationPlace.ts';
+import { addBulkSkus, barcodeOnUnit, bayTagCode, bayTitle, compareBays, layoutBlocked, layoutSummary, locationMenuLabel, locationPhrase, openRowsNote, parseBulkSkus, planPlaceInBin, planUnassign, readBulkTagDraft, resolveLocationCode, shouldAskForUpc, skuMissingUpc, slotPhrase, slotTagCode, sortLocationChoices, unitsLabel, upcScanKeys, upcToStore, writeBulkTagDraft } from './locationPlace.ts';
 
 describe('location phrases', () => {
   it('reads a bin and a floor spot the way the bay screen does', () => {
@@ -21,6 +21,13 @@ describe('location phrases', () => {
       { code: '2-1-1', bay_no: 2, row_no: 1, bin_no: 1 },
       { code: '21-1', bay_no: 21, row_no: 1, bin_no: null, bay_name: 'Rugs and Mats' },
     ])[0].code, '21-1');
+    assert.equal(slotPhrase(19, 'Bay 1', 2, 1), 'Bay 1 · Row 2 · Bin 1');
+    assert.equal(layoutSummary([2, 2, 2, 2, 2]), '5 rows × 2 bins');
+    assert.equal(openRowsNote(3, 5, 'Bay 7'), 'Rows 4–5 in Bay 7 stay open.');
+    assert.deepEqual(
+      [{ bay_no: 1, name: 'Old 1' }, { bay_no: 19, name: 'Bay 1' }, { bay_no: 8, name: 'Rugs and Mats' }].sort(compareBays).map((row) => row.name),
+      ['Bay 1', 'Old 1', 'Rugs and Mats'],
+    );
   });
 });
 

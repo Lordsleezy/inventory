@@ -6,6 +6,7 @@ import {
   remapBayCode,
   reassignRpcPairs,
   reassignTotals,
+  wholeBayButton,
 } from './locationReassign.ts';
 
 describe('remapBayCode', () => {
@@ -57,6 +58,30 @@ describe('planBayReassign', () => {
     assert.equal(plan.pairs.length, 0);
     assert.equal(plan.blocked[0]?.reason, 'same_bay');
   });
+
+  it('maps row and bin onto a destination whose bay number is not the display name', () => {
+    const plan = planBayReassign(1, 25, [
+      { code: '1-3-2', bay_no: 1, row_no: 3, bin_no: 2, stock: 7 },
+      { code: '25-3-2', bay_no: 25, row_no: 3, bin_no: 2, stock: 9 },
+      { code: '1-1-3', bay_no: 1, row_no: 1, bin_no: 3, stock: 1 },
+      { code: '9-1-1', bay_no: 9, row_no: 1, bin_no: 1, stock: 0 },
+    ]);
+    assert.deepEqual(plan.pairs, [{ from: '1-3-2', to: '25-3-2', stock: 7 }]);
+    assert.equal(plan.blocked[0]?.code, '1-1-3');
+  });
+
+  it('uses an override on any bay when the matching slot is missing', () => {
+    const locations = [
+      { code: '1-1-3', bay_no: 1, stock: 4 },
+      { code: '25-1-1', bay_no: 25, stock: 2 },
+      { code: '9-1-1', bay_no: 9, stock: 0 },
+    ];
+    const open = planBayReassign(1, 25, locations);
+    assert.equal(open.pairs.length, 0);
+    const plan = planBayReassign(1, 25, locations, { '1-1-3': '9-1-1' });
+    assert.deepEqual(plan.pairs, [{ from: '1-1-3', to: '9-1-1', stock: 4 }]);
+    assert.equal(plan.blocked.length, 0);
+  });
 });
 
 describe('planBinReassign', () => {
@@ -72,5 +97,18 @@ describe('planBinReassign', () => {
       pair: null,
       blocked: { code: '3-1-1', stock: 2, reason: 'same_bin' },
     });
+  });
+});
+
+describe('wholeBayButton', () => {
+  it('stays disabled until every stocked line has a destination', () => {
+    assert.equal(wholeBayButton({
+      pairs: [{ from: '1-1-1', to: '2-1-1', stock: 4 }],
+      blocked: [{ code: '1-1-3', stock: 1, reason: 'destination_missing' }],
+    }).label, 'Pick a bin for 1 line to continue');
+    assert.equal(wholeBayButton({
+      pairs: [{ from: '1-1-1', to: '2-1-1', stock: 18 }],
+      blocked: [],
+    }).label, 'Move 1 bin · 18 units');
   });
 });

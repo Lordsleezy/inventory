@@ -29,11 +29,15 @@ export function remapBayCode(code: string, fromBay: number, toBay: number): stri
   return [String(toBay), ...parts.slice(1)].join('-');
 }
 
-/** Whole-bay remap: same row/bin slots, new bay number. Only slots with stock. */
+/**
+ * Whole-bay remap: same row and bin on the destination bay.
+ * `overrides` lets a line land on any real bin when that slot does not exist.
+ */
 export function planBayReassign(
   fromBay: number,
   toBay: number,
   locations: ReassignLocation[],
+  overrides: Record<string, string> = {},
 ): { pairs: ReassignPair[]; blocked: ReassignBlocked[] } {
   if (!Number.isInteger(fromBay) || !Number.isInteger(toBay) || fromBay < 1 || toBay < 1) {
     return { pairs: [], blocked: [] };
@@ -44,14 +48,18 @@ export function planBayReassign(
   const destCodes = new Set(
     locations.filter((row) => row.bay_no === toBay).map((row) => row.code),
   );
+  const known = new Set(locations.map((row) => row.code));
   const pairs: ReassignPair[] = [];
   const blocked: ReassignBlocked[] = [];
   for (const loc of locations) {
     if (loc.bay_no !== fromBay) continue;
     const stock = Number(loc.stock || 0);
     if (stock < 1) continue;
-    const to = remapBayCode(loc.code, fromBay, toBay);
-    if (!to || !destCodes.has(to)) {
+    const chosen = String(overrides[loc.code] || '').trim();
+    const rewritten = remapBayCode(loc.code, fromBay, toBay);
+    const to = chosen || rewritten || '';
+    const mapped = Boolean(to) && to !== loc.code && known.has(to) && (Boolean(chosen) || destCodes.has(to));
+    if (!mapped) {
       blocked.push({ code: loc.code, stock, reason: 'destination_missing' });
       continue;
     }
@@ -85,4 +93,19 @@ export function reassignTotals(pairs: ReassignPair[]) {
 /** Payload for portal_reassign_location_stock. */
 export function reassignRpcPairs(pairs: ReassignPair[]) {
   return pairs.map((row) => ({ from: row.from, to: row.to }));
+}
+
+export function wholeBayButton(plan: { pairs: ReassignPair[]; blocked: ReassignBlocked[] }) {
+  if (plan.blocked.some((row) => row.reason === 'same_bay')) {
+    return { disabled: true, label: 'Pick two different bays' };
+  }
+  const missing = plan.blocked.filter((row) => row.reason === 'destination_missing').length;
+  if (missing > 0) {
+    return { disabled: true, label: `Pick a bin for ${missing} line${missing === 1 ? '' : 's'} to continue` };
+  }
+  const totals = reassignTotals(plan.pairs);
+  if (!totals.bins) return { disabled: true, label: 'Nothing to move' };
+  const bins = `${totals.bins} bin${totals.bins === 1 ? '' : 's'}`;
+  const units = `${totals.units} unit${totals.units === 1 ? '' : 's'}`;
+  return { disabled: false, label: `Move ${bins} · ${units}` };
 }

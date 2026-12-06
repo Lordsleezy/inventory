@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errText } from './errText';
 import { rpcMoveLocationStock } from './locationStock';
-import { bayTitle, locationPhrase, planPlaceInBin, planUnassign, unitsLabel, type LocationAllocation } from './locationPlace';
+import { bayTitle, compareBays, planPlaceInBin, planUnassign, slotPhrase, unitsLabel, type LocationAllocation } from './locationPlace';
 
 type Bay = { bay_no: number; row_bins: number[]; name?: string | null };
 type Spot = { code: string; bay_no: number; row_no: number; bin_no: number | null };
@@ -106,7 +106,7 @@ export function LocationPicker({
           <span className="app-chevron" aria-hidden="true">›</span>
         </button>
       </div>
-      {[...bays].sort((a, b) => Number(Boolean(b.name?.trim())) - Number(Boolean(a.name?.trim())) || a.bay_no - b.bay_no).map((bay) => (
+      {[...bays].sort(compareBays).map((bay) => (
         <div key={bay.bay_no}>
           <div className="app-section-label">{bayTitle(bay.bay_no, bay.name)}</div>
           <div className="app-group">
@@ -119,7 +119,7 @@ export function LocationPicker({
                   <button type="button" className="app-row" key={code} disabled={busy} onClick={() => void choose(code)}>
                     <span className="app-row-text">
                       <strong>{namedFloor ? bay.name?.trim() : 'Floor'}</strong>
-                      <small>{namedFloor ? (here.has(code) ? 'Here' : 'Floor') : `${locationPhrase(code)}${here.has(code) ? ' · Here' : ''}`}</small>
+                      <small>{namedFloor ? (here.has(code) ? 'Here' : 'Floor') : `${slotPhrase(bay.bay_no, bay.name, rowNo, null)}${here.has(code) ? ' · Here' : ''}`}</small>
                     </span>
                     <span className="app-chevron" aria-hidden="true">›</span>
                   </button>
@@ -132,7 +132,7 @@ export function LocationPicker({
                   <button type="button" className="app-row" key={code} disabled={busy || !spot} onClick={() => void choose(code)}>
                     <span className="app-row-text">
                       <strong>Bin {binIndex + 1}</strong>
-                      <small>{locationPhrase(code)}{here.has(code) ? ' · Here' : ''}</small>
+                      <small>{slotPhrase(bay.bay_no, bay.name, rowNo, binIndex + 1)}{here.has(code) ? ' · Here' : ''}</small>
                     </span>
                     <span className="app-chevron" aria-hidden="true">›</span>
                   </button>

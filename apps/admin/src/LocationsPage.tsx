@@ -9,8 +9,8 @@ import { scannerInputMode } from './kiosk';
 import { AppItemDetail } from './appMode/AppItemDetail';
 import { UnitEditDrawer } from './UnitEditDrawer';
 import { rpcMoveLocationStock } from './locationStock';
-import { planBayReassign, planBinReassign, reassignRpcPairs, reassignTotals } from './locationReassign';
-import { addBulkSkus, barcodeOnUnit, bayTitle, layoutBlocked, loadBulkTagDraft, locationPhrase, parseBulkSkus, planPlaceInBin, resolveLocationCode, saveBulkTagDraft, shouldAskForUpc, slotTagCode, unitsLabel, upcScanKeys, upcToStore, type BulkTagDraft, type BulkUpcAsk, type LocationAllocation, type ScanCandidate } from './locationPlace';
+import { MoveStock } from './MoveStock';
+import { addBulkSkus, barcodeOnUnit, bayTitle, compareBays, layoutBlocked, loadBulkTagDraft, locationPhrase, parseBulkSkus, planPlaceInBin, resolveLocationCode, saveBulkTagDraft, shouldAskForUpc, slotPhrase, slotTagCode, unitsLabel, upcScanKeys, upcToStore, type BulkTagDraft, type BulkUpcAsk, type LocationAllocation, type ScanCandidate } from './locationPlace';
 
 type Bay = { bay_no: number; row_bins: number[]; name?: string | null };
 type Location = { code: string; bay_no: number; row_no: number; bin_no: number | null; stock: number };
@@ -53,6 +53,8 @@ function friendly(err: unknown) {
   if (raw.includes('pair_same_location')) return 'From and to cannot be the same bin.';
   if (raw.includes('pair_duplicate_from')) return 'The same source bin is listed twice.';
   if (raw.includes('pair_overlap')) return 'A bin cannot be both a source and a destination in the same move.';
+  if (raw.includes('stock_changed')) return 'That stock has moved since, so it can’t be undone.';
+  if (raw.includes('already_undone')) return 'That move was already undone.';
   return raw;
 }
 
@@ -79,11 +81,7 @@ export function LocationsPage({
   const [screen, setScreen] = useState<'list' | 'bay' | 'bin' | 'edit' | 'scan' | 'reassign'>('list');
   const [bayNo, setBayNo] = useState<number | null>(null);
   const [binCode, setBinCode] = useState<string | null>(null);
-  const [reassignMode, setReassignMode] = useState<'bay' | 'bin'>('bay');
-  const [reassignFromBay, setReassignFromBay] = useState('');
-  const [reassignToBay, setReassignToBay] = useState('');
-  const [reassignFromBin, setReassignFromBin] = useState('');
-  const [reassignToBin, setReassignToBin] = useState('');
+  const [moveSeed, setMoveSeed] = useState<{ tab: 'bin' | 'bay'; fromBay: string; nonce: number }>({ tab: 'bin', fromBay: '', nonce: 0 });
   const [items, setItems] = useState<BinItem[]>([]);
   const [itemSku, setItemSku] = useState<string | null>(null);
   const [deskDetail, setDeskDetail] = useState<{ unit: Record<string, unknown>; photos: { id: number; path: string; is_primary: boolean }[] } | null>(null);
@@ -192,6 +190,14 @@ export function LocationsPage({
     const found = bays.find((row) => row.bay_no === no);
     return found ? bayTitle(found.bay_no, found.name) : (no ? `Bay ${no}` : 'Locations');
   };
+  const describeCode = (code?: string | null) => {
+    if (!code) return '';
+    const loc = locations.find((row) => row.code === code);
+    if (!loc) return locationPhrase(code);
+    const found = bays.find((row) => row.bay_no === loc.bay_no);
+    return slotPhrase(loc.bay_no, found?.name, loc.row_no, loc.bin_no);
+  };
+  const orderedBays = [...bays].sort(compareBays);
   const spot = locations.find((row) => row.code === binCode) || null;
 
   function openBay(no: number) {
@@ -285,71 +291,14 @@ export function LocationsPage({
   }
 
   function startReassign(fromBay?: number) {
-    const sorted = [...bays].sort((a, b) => a.bay_no - b.bay_no);
-    const from = fromBay != null ? String(fromBay) : (sorted[0] ? String(sorted[0].bay_no) : '');
-    const other = sorted.find((row) => String(row.bay_no) !== from);
-    setReassignMode('bay');
-    setReassignFromBay(from);
-    setReassignToBay(other ? String(other.bay_no) : '');
-    setReassignFromBin('');
-    setReassignToBin('');
     setError('');
     setNotice('');
+    setMoveSeed({
+      tab: fromBay != null ? 'bay' : 'bin',
+      fromBay: fromBay != null ? String(fromBay) : '',
+      nonce: Date.now(),
+    });
     setScreen('reassign');
-  }
-
-  function reassignPlan() {
-    if (reassignMode === 'bay') {
-      const fromBay = Number(reassignFromBay);
-      const toBay = Number(reassignToBay);
-      return planBayReassign(fromBay, toBay, locations);
-    }
-    const stock = locations.find((row) => row.code === reassignFromBin)?.stock || 0;
-    const { pair, blocked } = planBinReassign(reassignFromBin, reassignToBin, stock);
-    return {
-      pairs: pair ? [pair] : [],
-      blocked: blocked ? [blocked] : [],
-    };
-  }
-
-  async function submitReassign() {
-    const plan = reassignPlan();
-    if (plan.blocked.length) {
-      setError(plan.blocked[0].reason === 'destination_missing'
-        ? `Create matching bins on the destination bay first (${plan.blocked[0].code} has stock).`
-        : plan.blocked[0].reason === 'same_bay'
-          ? 'Pick two different bays.'
-          : 'Pick two different bins.');
-      return;
-    }
-    if (!plan.pairs.length) {
-      setError(reassignMode === 'bay' ? 'Nothing stocked in that bay to move.' : 'That bin is empty.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const { data, error: rpcError } = await client.rpc('portal_reassign_location_stock', {
-        p_pairs: reassignRpcPairs(plan.pairs),
-      });
-      if (rpcError) throw rpcError;
-      const body = (data || {}) as { moved_units?: number; moved_skus?: number; failed?: { sku?: string; error?: string }[] };
-      const failed = body.failed || [];
-      await refresh();
-      if (failed.length) {
-        setError(`Moved ${body.moved_units || 0} units, but ${failed.length} SKU(s) failed (${failed[0]?.sku || '?'}: ${failed[0]?.error || 'error'}).`);
-      } else {
-        setNotice(`Moved ${unitsLabel(Number(body.moved_units || 0))} across ${plan.pairs.length} bin${plan.pairs.length === 1 ? '' : 's'}.`);
-        setScreen('list');
-        setBayNo(null);
-        setBinCode(null);
-      }
-    } catch (err) {
-      setError(friendly(err));
-    } finally {
-      setBusy(false);
-    }
   }
 
   function openItem(sku: string) {
@@ -454,7 +403,7 @@ export function LocationsPage({
     for (const move of moves) await rpcMoveLocationStock(client, unit.sku, move.quantity, move.from, move.to);
     setPending(null);
     setScanValue('');
-    setNotice(`SKU ${unit.sku} · ${unitsLabel(quantity)} put in ${locationPhrase(binCode)}.`);
+    setNotice(`SKU ${unit.sku} · ${unitsLabel(quantity)} put in ${describeCode(binCode)}.`);
     await refresh();
     const { data, error: rpcError } = await client.rpc('portal_location_units', { p_code: binCode });
     if (rpcError) throw rpcError;
@@ -657,7 +606,7 @@ export function LocationsPage({
       setBulkSkus(left);
       if (!left.length) setBulkDraft('');
       saveBulkTagDraft({ ...bulkRef.current, skus: left, draft: left.length ? bulkRef.current.draft : '' });
-      if (placed) setNotice(`${placed} tagged in ${locationPhrase(code)}.`);
+      if (placed) setNotice(`${placed} tagged in ${describeCode(code)}.`);
       if (failed.length) setError(failed.join(' · '));
       await refresh();
     } finally {
@@ -707,7 +656,8 @@ export function LocationsPage({
     <div className="location-print-sheet">
       {printing && locations.filter((row) => row.bay_no === bayNo).map((row) => (
         <div className="location-label" key={row.code}>
-          <strong>{row.code}</strong>
+          <strong>{describeCode(row.code)}</strong>
+          <span>{row.code}</span>
           <Barcode code={row.code} />
         </div>
       ))}
@@ -817,104 +767,18 @@ export function LocationsPage({
   }
 
   if (screen === 'reassign') {
-    const plan = reassignPlan();
-    const totals = reassignTotals(plan.pairs);
-    const stockedBins = locations
-      .filter((row) => Number(row.stock || 0) > 0)
-      .slice()
-      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-    const allBins = locations
-      .slice()
-      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-    const bayOptions = [...bays].sort((a, b) => a.bay_no - b.bay_no);
-    return frame('Reassign bins', 'Move stock to new bays or bins. Create the destination bay first.', (
-      <button
-        type="button"
-        className="loc-action"
-        disabled={busy || !plan.pairs.length || plan.blocked.length > 0}
-        onClick={() => void submitReassign()}
-      >
-        {busy ? 'Moving…' : 'Move stock'}
-      </button>
-    ), (
-      <>
-        <div className={group}>
-          <div className="loc-edit-actions" style={{ margin: 0 }}>
-            <button type="button" className={reassignMode === 'bay' ? undefined : 'secondary'} disabled={busy} onClick={() => { setReassignMode('bay'); setError(''); }}>Whole bay</button>
-            <button type="button" className={reassignMode === 'bin' ? undefined : 'secondary'} disabled={busy} onClick={() => { setReassignMode('bin'); setError(''); }}>One bin</button>
-          </div>
-        </div>
-        {reassignMode === 'bay' ? (
-          <>
-            <label className="loc-field">From bay
-              <select value={reassignFromBay} disabled={busy || !bayOptions.length} aria-label="From bay" onChange={(event) => setReassignFromBay(event.target.value)}>
-                {bayOptions.map((item) => (
-                  <option key={item.bay_no} value={String(item.bay_no)}>{titleForBay(item.bay_no)} · {unitsLabel(bayStock(item.bay_no))}</option>
-                ))}
-              </select>
-            </label>
-            <label className="loc-field">To bay
-              <select value={reassignToBay} disabled={busy || !bayOptions.length} aria-label="To bay" onChange={(event) => setReassignToBay(event.target.value)}>
-                <option value="">Pick destination</option>
-                {bayOptions.filter((item) => String(item.bay_no) !== reassignFromBay).map((item) => (
-                  <option key={item.bay_no} value={String(item.bay_no)}>{titleForBay(item.bay_no)}</option>
-                ))}
-              </select>
-            </label>
-          </>
-        ) : (
-          <>
-            <label className="loc-field">From bin
-              <select value={reassignFromBin} disabled={busy || !stockedBins.length} aria-label="From bin" onChange={(event) => setReassignFromBin(event.target.value)}>
-                <option value="">Pick source</option>
-                {stockedBins.map((item) => (
-                  <option key={item.code} value={item.code}>{locationPhrase(item.code)} · {unitsLabel(item.stock)}</option>
-                ))}
-              </select>
-            </label>
-            <label className="loc-field">To bin
-              <select value={reassignToBin} disabled={busy || !allBins.length} aria-label="To bin" onChange={(event) => setReassignToBin(event.target.value)}>
-                <option value="">Pick destination</option>
-                {allBins.filter((item) => item.code !== reassignFromBin).map((item) => (
-                  <option key={item.code} value={item.code}>{locationPhrase(item.code)}{item.stock ? ` · ${unitsLabel(item.stock)}` : ''}</option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-        <div className={section}>PREVIEW</div>
-        {plan.blocked.length > 0 ? (
-          <p className={phone ? 'loc-error' : 'error'}>
-            {plan.blocked[0].reason === 'destination_missing'
-              ? `Destination is missing a matching slot for ${plan.blocked.map((row) => row.code).join(', ')}. Add those rows/bins on the to bay, then try again.`
-              : plan.blocked[0].reason === 'same_bay'
-                ? 'Pick two different bays.'
-                : 'Pick two different bins.'}
-          </p>
-        ) : plan.pairs.length === 0 ? (
-          <p className={phone ? 'app-footer-count' : 'hint'}>
-            {reassignMode === 'bay'
-              ? (!reassignToBay ? 'Pick a destination bay.' : 'Nothing stocked in that bay.')
-              : (!reassignFromBin || !reassignToBin ? 'Pick a stocked source bin and a destination.' : 'That bin is empty.')}
-          </p>
-        ) : (
-          <>
-            <p className={phone ? 'loc-notice' : 'hint'}>
-              {totals.bins} bin{totals.bins === 1 ? '' : 's'} · {unitsLabel(totals.units)} will move. Relative row/bin stays the same for whole-bay moves.
-            </p>
-            <div className={group}>
-              {plan.pairs.map((pair) => (
-                <div className={rowCls} key={`${pair.from}->${pair.to}`}>
-                  <span className={textCls}>
-                    <strong>{locationPhrase(pair.from)} → {locationPhrase(pair.to)}</strong>
-                    <small>{unitsLabel(pair.stock)}</small>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </>
+    return frame('Move stock', undefined, null, (
+      <MoveStock
+        client={client}
+        bays={bays}
+        locations={locations}
+        phone={phone}
+        busy={busy}
+        seed={moveSeed}
+        onBusy={setBusy}
+        onError={setError}
+        onRefresh={refresh}
+      />
     ), () => { setError(''); setNotice(''); setScreen('list'); }, 'Locations');
   }
 
@@ -959,7 +823,7 @@ export function LocationsPage({
   }
 
   if (screen === 'scan' && binCode) {
-    return frame('Scan items here', locationPhrase(binCode), null, (
+    return frame('Scan items here', describeCode(binCode), null, (
       <>
         <label className="loc-field">SKU or UPC
           <span className="loc-scan-line">
@@ -987,13 +851,13 @@ export function LocationsPage({
         </button>
         {upcAskDialog()}
       </>
-    ), () => { setPending(null); setError(''); setScreen('bin'); }, spot?.bin_no == null ? 'Floor' : `Bin ${binCode}`);
+    ), () => { setPending(null); setError(''); setScreen('bin'); }, spot?.bin_no == null ? 'Floor' : `Bin ${spot?.bin_no ?? ''}`);
   }
 
   if (screen === 'bin' && binCode) {
     const count = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0) || Number(spot?.stock || 0);
-    const title = spot?.bin_no == null ? 'Floor' : `Bin ${binCode}`;
-    return frame(title, `${locationPhrase(binCode)} · ${unitsLabel(count)}`, (
+    const title = spot?.bin_no == null ? 'Floor' : `Bin ${spot?.bin_no ?? ''}`;
+    return frame(title, `${describeCode(binCode)} · ${unitsLabel(count)}`, (
       <button type="button" className="loc-action" onClick={() => { setPending(null); setScanValue(''); setError(''); setScreen('scan'); }}>Scan items here</button>
     ), (
       items.length ? (
@@ -1014,7 +878,7 @@ export function LocationsPage({
     return frame(titleForBay(bay.bay_no), `${unitsLabel(bayStock(bay.bay_no))} · ${rowsLabel(bay.row_bins.length)}`, (
       <span className="loc-edit-actions" style={{ margin: 0, display: 'inline-flex', gap: 8 }}>
         {bayStock(bay.bay_no) > 0 && (
-          <button type="button" className="loc-action" onClick={() => startReassign(bay.bay_no)}>Reassign</button>
+          <button type="button" className="loc-action" onClick={() => startReassign(bay.bay_no)}>Move stock</button>
         )}
         {canManage && <button type="button" className="loc-action" onClick={startEdit}>Edit</button>}
       </span>
@@ -1051,7 +915,7 @@ export function LocationsPage({
       {frame('Locations', undefined, phone ? null : (
         <span className="loc-edit-actions" style={{ margin: 0, display: 'inline-flex', gap: 8 }}>
           {bays.length > 1 && (
-            <button type="button" className="loc-action" disabled={!loaded || busy} onClick={() => startReassign()}>Reassign bins</button>
+            <button type="button" className="loc-action" disabled={!loaded || busy} onClick={() => startReassign()}>Move stock</button>
           )}
           {(canManage || canAddBay) && (
             <button type="button" className="loc-action" disabled={!loaded || busy} onClick={startCreate}>New bay</button>
@@ -1062,7 +926,7 @@ export function LocationsPage({
         {phone && (
           <div className="loc-edit-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {bays.length > 1 && (
-              <button type="button" className="secondary loc-new-bay" disabled={!loaded || busy} onClick={() => startReassign()}>Reassign bins</button>
+              <button type="button" className="secondary loc-new-bay" disabled={!loaded || busy} onClick={() => startReassign()}>Move stock</button>
             )}
             {(canManage || canAddBay) && (
               <button type="button" className="secondary loc-new-bay" disabled={!loaded || busy} onClick={startCreate}>New bay</button>
@@ -1073,7 +937,7 @@ export function LocationsPage({
           <p className={phone ? 'app-footer-count' : 'hint'}>No bays yet.{(canManage || canAddBay) ? ' Tap New bay to add the first one.' : ''}</p>
         ) : (
           <div className={group}>
-            {bays.map((item) => rowButton(
+            {orderedBays.map((item) => rowButton(
               `${titleForBay(item.bay_no)}, ${rowsLabel(item.row_bins.length)}, ${unitsLabel(bayStock(item.bay_no))}`,
               titleForBay(item.bay_no),
               rowsLabel(item.row_bins.length),
@@ -1102,7 +966,7 @@ export function LocationsPage({
             {upcPicker('bulk')}
             <label className="loc-field">Bay
               <select value={bulkBay} disabled={busy || !bays.length} aria-label="Bay" onChange={(event) => { setBulkBay(event.target.value); setBulkRow('1'); setBulkBin('1'); }}>
-                {[...bays].sort((a, b) => Number(Boolean(b.name?.trim())) - Number(Boolean(a.name?.trim())) || a.bay_no - b.bay_no).map((item) => <option key={item.bay_no} value={String(item.bay_no)}>{bayTitle(item.bay_no, item.name)}</option>)}
+                {orderedBays.map((item) => <option key={item.bay_no} value={String(item.bay_no)}>{bayTitle(item.bay_no, item.name)}</option>)}
               </select>
             </label>
             <label className="loc-field">Row
