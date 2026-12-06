@@ -1,7 +1,8 @@
 /**
- * Audit live eBay asks against cheapest big-box brand-new + baked $10–15 ship.
- * Cut asks at/above brand-new; raise underpriced toward max-profit deal.
- * Skip collectibles.
+ * Audit ALL live eBay asks against cross-checked brand-new retail.
+ * Brand-new = cheapest validated big-box (Walmart/Target/Amazon/…) with
+ * Nest-style outlier guards; mild ~15–20% under that, free ship with
+ * $10 / $15 / $20 ship baked by size.
  *
  *   node --experimental-strip-types scripts/ebay-price-sanity-run.mjs
  *   node --experimental-strip-types scripts/ebay-price-sanity-run.mjs --apply
@@ -9,10 +10,12 @@
 import { serviceClient } from "../netlify/lib/server.mjs";
 import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
 import { parseListingSpecs } from "../netlify/lib/listing-copy.mjs";
+import { productKey } from "../netlify/lib/video-scan.mjs";
 import {
   planPriceSanity,
   skipCollectible,
   cheapestBigBoxCents,
+  resolveBrandNewRetail,
   FLAG,
 } from "./ebay-price-sanity.mjs";
 
@@ -35,9 +38,9 @@ function positiveCents(n) {
   return v >= 300 ? v : null;
 }
 
-/** Cheapest Walmart/Target/Amazon/… price from a upc_lookup_cache row. */
-export function bigBoxFromUpcRow(row) {
-  if (!row) return null;
+/** Offers + cheapest big-box from a upc_lookup_cache row. */
+export function offersFromUpcRow(row) {
+  if (!row) return { offers: [], amazon_cents: null, big_box_cents: null };
   const amazon = row.amazon || row.payload?.amazon || {};
   const upcitemdb = row.upcitemdb || row.payload?.upcitemdb || {};
   const offers = [
@@ -45,17 +48,20 @@ export function bigBoxFromUpcRow(row) {
     ...(amazon.price_cents
       ? [{ merchant: "Amazon", price_cents: amazon.price_cents, url: "https://www.amazon.com/" }]
       : []),
-    ...(upcitemdb.price_cents
-      ? [{ merchant: upcitemdb.price_source || "UPCitemdb", price_cents: upcitemdb.price_cents }]
-      : []),
   ];
-  const big = cheapestBigBoxCents(offers);
-  if (big) return big;
-  // Fall back to Amazon lowest-new / upc median when merchant string wasn't big-box tagged.
-  return positiveCents(amazon.price_cents) || positiveCents(upcitemdb.price_cents);
+  return {
+    offers,
+    amazon_cents: positiveCents(amazon.price_cents),
+    big_box_cents: cheapestBigBoxCents(offers) || positiveCents(upcitemdb.price_cents) || positiveCents(amazon.price_cents),
+  };
 }
 
-async function loadUpcRetailByGtin(sb, gtins) {
+/** @deprecated */
+export function bigBoxFromUpcRow(row) {
+  return offersFromUpcRow(row).big_box_cents;
+}
+
+async function loadUpcRowsByGtin(sb, gtins) {
   const out = new Map();
   const unique = [...new Set(gtins.filter(Boolean))];
   for (let i = 0; i < unique.length; i += 100) {
@@ -65,9 +71,28 @@ async function loadUpcRetailByGtin(sb, gtins) {
       .select("gtin14,amazon,upcitemdb,payload")
       .in("gtin14", slice);
     if (error) throw error;
+    for (const row of data || []) out.set(row.gtin14, row);
+  }
+  return out;
+}
+
+async function loadVideoRetailByKey(sb, storeId, units) {
+  const keys = [...new Set(units.map((u) => productKey({ brand: u.brand, title: u.title, model: u.model })).filter(Boolean))];
+  const out = new Map();
+  for (let i = 0; i < keys.length; i += 100) {
+    const slice = keys.slice(i, i + 100);
+    const { data, error } = await sb
+      .from("video_scan_product_cache")
+      .select("product_key,lookup")
+      .eq("store_id", storeId)
+      .in("product_key", slice);
+    if (error) throw error;
     for (const row of data || []) {
-      const cents = bigBoxFromUpcRow(row);
-      if (cents) out.set(row.gtin14, cents);
+      const prices = [
+        ...(Array.isArray(row.lookup?.retail_prices) ? row.lookup.retail_prices : []),
+        ...(Array.isArray(row.lookup?.market?.prices) ? row.lookup.market.prices : []),
+      ];
+      if (prices.length) out.set(row.product_key, prices);
     }
   }
   return out;
@@ -106,6 +131,23 @@ async function loadLive(sb, storeId) {
   return units.map((u) => ({ ...u, listing_id: bySku[u.sku]?.listing_id, offer_id: bySku[u.sku]?.offer_id }));
 }
 
+function hydrateUnit(unit, upcRows, videoByKey) {
+  const g = gtin14(unit.upc);
+  const offers = [];
+  if (g && upcRows.has(g)) {
+    const parsed = offersFromUpcRow(upcRows.get(g));
+    offers.push(...parsed.offers);
+    unit.amazon_retail_cents = parsed.amazon_cents;
+    unit.big_box_retail_cents = parsed.big_box_cents;
+  }
+  const key = productKey({ brand: unit.brand, title: unit.title, model: unit.model });
+  if (key && videoByKey.has(key)) {
+    offers.push(...videoByKey.get(key));
+  }
+  unit.retail_offers = offers;
+  return resolveBrandNewRetail(unit);
+}
+
 async function main() {
   const sb = serviceClient();
   const { data: stores, error: storeErr } = await sb.from("stores").select("id").limit(1);
@@ -113,19 +155,24 @@ async function main() {
   const storeId = stores[0].id;
   const units = await loadLive(sb, storeId);
 
-  const gtins = units.map((u) => gtin14(u.upc));
-  const upcRetail = await loadUpcRetailByGtin(sb, gtins);
-  let hydrated = 0;
+  const upcRows = await loadUpcRowsByGtin(sb, units.map((u) => gtin14(u.upc)));
+  const videoByKey = await loadVideoRetailByKey(sb, storeId, units);
+
+  const retailSources = {};
+  let withRetail = 0;
+  let rejectedLows = 0;
   for (const unit of units) {
-    const g = gtin14(unit.upc);
-    if (g && upcRetail.has(g)) {
-      unit.big_box_retail_cents = upcRetail.get(g);
-      hydrated++;
+    const resolved = hydrateUnit(unit, upcRows, videoByKey);
+    unit._retail = resolved;
+    if (resolved.cents) {
+      withRetail++;
+      retailSources[resolved.source || "unknown"] = (retailSources[resolved.source || "unknown"] || 0) + 1;
     }
+    if (resolved.rejected?.length) rejectedLows += resolved.rejected.length;
   }
 
   const patches = [];
-  const skipped = { collectible: 0, ok: 0 };
+  const skipped = { collectible: 0, ok: 0, no_retail: 0 };
   for (const unit of units) {
     if (skipCollectible(unit)) {
       skipped.collectible++;
@@ -133,7 +180,8 @@ async function main() {
     }
     const plan = planPriceSanity(unit);
     if (!plan) {
-      skipped.ok++;
+      if (!unit._retail?.cents && !unit.ask_cents) skipped.no_retail++;
+      else skipped.ok++;
       continue;
     }
     const specs = parseListingSpecs(unit.listing_specs) || {};
@@ -147,12 +195,18 @@ async function main() {
         ebay_price_sanity_at: new Date().toISOString(),
         ebay_price_sanity_from_cents: plan.old_ask_cents,
         ebay_price_sanity_retail_cents: plan.retail_cents,
+        ebay_price_sanity_retail_source: plan.retail_source,
         ebay_price_sanity_reason: plan.reason,
         ebay_price_sanity_ship_cents: plan.ship_cents,
         ebay_price_sanity_profit_cents: plan.profit_cents,
         ebay_price_sanity_big_box_cents: unit.big_box_retail_cents || null,
       },
-      _meta: { ...plan, title: unit.title, listing_id: unit.listing_id, big_box: unit.big_box_retail_cents || null },
+      _meta: {
+        ...plan,
+        title: unit.title,
+        listing_id: unit.listing_id,
+        big_box: unit.big_box_retail_cents || null,
+      },
     });
   }
 
@@ -164,18 +218,22 @@ async function main() {
         mode: APPLY ? "apply" : "dry-run",
         audited: units.length,
         live: units.length,
-        upc_hydrated: hydrated,
+        upc_rows: upcRows.size,
+        video_cache_hits: videoByKey.size,
+        with_retail: withRetail,
+        retail_sources: retailSources,
+        rejected_low_candidates: rejectedLows,
         patches: patches.length,
         cuts: cuts.length,
         raises: raises.length,
         unchanged: skipped.ok + skipped.collectible,
         skipped,
-        sample_cuts: cuts.slice(0, 25).map((p) => ({
+        sample_cuts: cuts.slice(0, 20).map((p) => ({
           sku: p.sku,
           title: String(p._meta.title || "").slice(0, 48),
           ask: `${(p._meta.old_ask_cents / 100).toFixed(2)}→${(p.ask_cents / 100).toFixed(2)}`,
           retail: p._meta.retail_cents != null ? (p._meta.retail_cents / 100).toFixed(2) : null,
-          big_box: p._meta.big_box != null ? (p._meta.big_box / 100).toFixed(2) : null,
+          src: p._meta.retail_source,
           reason: p._meta.reason,
           profit: (p._meta.profit_cents / 100).toFixed(2),
         })),
@@ -184,7 +242,7 @@ async function main() {
           title: String(p._meta.title || "").slice(0, 48),
           ask: `${(p._meta.old_ask_cents / 100).toFixed(2)}→${(p.ask_cents / 100).toFixed(2)}`,
           retail: p._meta.retail_cents != null ? (p._meta.retail_cents / 100).toFixed(2) : null,
-          big_box: p._meta.big_box != null ? (p._meta.big_box / 100).toFixed(2) : null,
+          src: p._meta.retail_source,
           reason: p._meta.reason,
           profit: (p._meta.profit_cents / 100).toFixed(2),
         })),

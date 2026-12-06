@@ -10,6 +10,7 @@ import {
   shipCoverCents,
   cheapestBigBoxCents,
   underBrandNewCents,
+  resolveBrandNewRetail,
   COST_CENTS,
 } from "./ebay-price-sanity.mjs";
 
@@ -154,4 +155,70 @@ test("floor covers $9 cost + ship + thin profit", () => {
   const floor = profitableFloorCents(1000);
   assert.ok(floor >= 2400 && floor <= 2800, `got ${floor}`);
   assert.equal(shipCoverCents({ package_weight_lb: 2 }), 1000);
+});
+
+
+
+test("resolveBrandNewRetail rejects Nest-style bogus low vs MSRP/Amazon", () => {
+  const r = resolveBrandNewRetail({
+    title: "Google Nest Learning Thermostat",
+    msrp_cents: 34999,
+    amazon_retail_cents: 34999,
+    listing_specs: { marketplace_pricing: { lowest_retail_usd: 87.99, current_typical_retail_usd: 87.99 } },
+  });
+  assert.ok(r.cents >= 30000, `got ${r.cents} via ${r.source}`);
+  assert.ok(r.rejected.some((x) => /below_\d+pct_of_reliable_anchor/.test(x.reason)));
+});
+
+test("resolveBrandNewRetail Nest pack anchors to ~$249 street not flash", () => {
+  const r = resolveBrandNewRetail({
+    title: "Google Nest Learning Thermostat",
+    msrp_cents: 34999,
+    retail_offers: [
+      { merchant: "Best Buy", price: 87.99, list_price: 249.99 },
+      { merchant: "NORDSTROM.com", price: 149.4, list_price: 249 },
+      { merchant: "Kohl's", price: 169, list_price: 249.99 },
+      { merchant: "Lowe's", price: 249 },
+      { merchant: "Target", price: 179, list_price: 249 },
+      { merchant: "Sam's Club", price: 249 },
+      { merchant: "Wal-Mart.com", price: 249 },
+      { merchant: "Amazon", price: 349.99 },
+    ],
+  });
+  assert.equal(r.cents, 24900);
+  assert.equal(r.source, "big_box_cluster");
+});
+
+test("resolveBrandNewRetail prefers marketplace street when MSRP is understated (Brio)", () => {
+  const r = resolveBrandNewRetail({
+    title: "Brio Countertop Nugget Ice Maker",
+    msrp_cents: 21299,
+    listing_specs: { marketplace_pricing: { lowest_retail_usd: 499.99, current_typical_retail_usd: 499.99 } },
+  });
+  assert.equal(r.cents, 49999);
+});
+
+test("drops Best Buy Nest flash and prefers $249 pack", () => {
+  assert.equal(
+    cheapestBigBoxCents([
+      { merchant: "Best Buy", price: 87.99, list_price: 249.99 },
+      { merchant: "NORDSTROM.com", price: 149.4, list_price: 249 },
+      { merchant: "Kohl's", price: 169, list_price: 249.99 },
+      { merchant: "Lowe's", price: 249 },
+      { merchant: "Target", price: 179, list_price: 249 },
+      { merchant: "Wal-Mart.com", price: 249 },
+      { merchant: "Amazon", price: 349.99 },
+    ]),
+    24900,
+  );
+});
+
+test("Sonicare prefers Walmart over lone Amazon low", () => {
+  assert.equal(
+    cheapestBigBoxCents([
+      { merchant: "Wal-Mart.com", price: 170.91 },
+      { merchant: "Amazon", price_cents: 9080 },
+    ]),
+    17091,
+  );
 });

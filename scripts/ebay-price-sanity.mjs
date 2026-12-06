@@ -72,65 +72,184 @@ function medianCents(cents) {
 }
 
 /**
+ * Street cents for an offer. Ignore deep flash prices that sit under half of
+ * the merchant's own list price (Best Buy Nest $87.99 vs list $249.99).
+ */
+export function streetOfferCents(offer) {
+  const price = offerCents(offer);
+  if (!price) return null;
+  const listRaw = offer?.list_price ?? offer?.listPrice ?? null;
+  const list =
+    listRaw != null && listRaw !== ""
+      ? positiveCents(Math.round(Number(listRaw) * (Number(listRaw) < 1000 ? 100 : 1)))
+      : null;
+  if (list && price <= list * 0.6) return null;
+  return price;
+}
+
+/**
  * Cheapest big-box street price, dropping clearance outliers that are
- * far below the pack (wrong SKU / flash noise).
+ * far below the pack (wrong SKU / flash noise like Nest at $88).
  */
 export function cheapestBigBoxCents(offers) {
   const cents = (Array.isArray(offers) ? offers : [])
     .filter(isBigBoxOffer)
-    .map(offerCents)
+    .map(streetOfferCents)
     .filter(Boolean);
   if (!cents.length) return null;
   if (cents.length === 1) return cents[0];
   const med = medianCents(cents);
-  const kept = cents.filter((c) => c >= med * 0.55);
+  // Nest/Sonicare: drop Amazon/flash lows that sit well under the pack median.
+  const kept = cents.filter((c) => c >= med * 0.75);
   return Math.min(...(kept.length ? kept : cents));
 }
 
 /**
- * Floor / listing_specs fallbacks when we have no live big-box offer.
- * Prefer street lows over inflated MSRP.
+ * Collect every retail candidate we know for a unit (for audit + cross-check).
+ * `unit.retail_offers` / `unit.big_box_retail_cents` are filled by the run script.
  */
-export function floorRetailCents(unit) {
+export function retailCandidates(unit) {
   const specs = parseListingSpecs(unit?.listing_specs) || {};
   const mp = specs.marketplace_pricing || {};
-  const street = [
-    mp.lowest_retail_usd != null ? Math.round(Number(mp.lowest_retail_usd) * 100) : null,
-    mp.current_typical_retail_usd != null ? Math.round(Number(mp.current_typical_retail_usd) * 100) : null,
-    specs.retail_cents,
-    specs.current_retail_usd != null ? Math.round(Number(specs.current_retail_usd) * 100) : null,
-  ]
-    .map(positiveCents)
-    .filter(Boolean);
-  if (street.length) return Math.min(...street);
+  const out = [];
+  const add = (cents, source) => {
+    const c = positiveCents(cents);
+    if (c) out.push({ cents: c, source });
+  };
 
-  const msrp = [
-    unit?.msrp_cents,
-    specs.manifest_unit_retail_cents,
-    specs.msrp_cents,
-    mp.highest_retail_usd != null ? Math.round(Number(mp.highest_retail_usd) * 100) : null,
-  ]
-    .map(positiveCents)
-    .filter(Boolean);
-  return msrp.length ? Math.min(...msrp) : null;
+  const offers = [
+    ...(Array.isArray(unit?.retail_offers) ? unit.retail_offers : []),
+    ...(Array.isArray(specs.retail_prices) ? specs.retail_prices : []),
+    ...(Array.isArray(mp.retail_prices) ? mp.retail_prices : []),
+    ...(Array.isArray(mp.sources) ? mp.sources : []),
+  ];
+  for (const offer of offers) {
+    if (!isBigBoxOffer(offer)) continue;
+    const c = streetOfferCents(offer);
+    if (c) add(c, `big_box:${(offer.merchant || offer.store || offer.domain || "offer").toString().slice(0, 40)}`);
+  }
+
+  add(unit?.big_box_retail_cents, "upc_big_box");
+  add(unit?.amazon_retail_cents, "amazon");
+  add(mp.lowest_retail_usd != null ? Math.round(Number(mp.lowest_retail_usd) * 100) : null, "mp_low");
+  add(mp.current_typical_retail_usd != null ? Math.round(Number(mp.current_typical_retail_usd) * 100) : null, "mp_typical");
+  add(mp.highest_retail_usd != null ? Math.round(Number(mp.highest_retail_usd) * 100) : null, "mp_high");
+  add(specs.retail_cents, "specs_retail");
+  add(specs.current_retail_usd != null ? Math.round(Number(specs.current_retail_usd) * 100) : null, "specs_current");
+  add(unit?.msrp_cents, "unit_msrp");
+  add(specs.manifest_unit_retail_cents, "manifest_retail");
+  add(specs.msrp_cents, "specs_msrp");
+  add(estimateRetailCents(unit), "commodity_estimate");
+  return out;
 }
 
 /**
- * Brand-new reference: hydrated big-box price → Floor street/MSRP → commodity estimate.
- * `unit.big_box_retail_cents` is filled by the run script from UPC / cache lookups.
+ * Pick brand-new cents with Nest-style guardrails:
+ * - Prefer live big-box cluster (cheapest after dropping outlier lows)
+ * - Reject a lone flash low that sits far under MSRP / typical / Amazon
+ * - Prefer marketplace typical when Floor MSRP looks understated vs street
+ */
+export function resolveBrandNewRetail(unit) {
+  const candidates = retailCandidates(unit);
+  const bySource = Object.fromEntries(candidates.map((c) => [c.source, c.cents]));
+  const bigBoxOnly = candidates.filter((c) => String(c.source).startsWith("big_box:"));
+  const rejected = [];
+
+  if (bigBoxOnly.length >= 2) {
+    const picked = cheapestBigBoxCents(bigBoxOnly.map((c) => ({ merchant: c.source.slice(8), price_cents: c.cents })));
+    if (picked) {
+      return {
+        cents: picked,
+        source: "big_box_cluster",
+        candidates,
+        rejected,
+      };
+    }
+  }
+
+  if (bigBoxOnly.length === 1) {
+    const alone = bigBoxOnly[0].cents;
+    const anchor = Math.max(
+      ...[bySource.unit_msrp, bySource.mp_typical, bySource.mp_high, bySource.amazon, bySource.manifest_retail]
+        .filter(Boolean)
+        .concat([0]),
+    );
+    if (anchor >= 300 && alone < anchor * 0.75) {
+      rejected.push({ cents: alone, source: bigBoxOnly[0].source, reason: "lone_big_box_outlier_low" });
+    } else {
+      return { cents: alone, source: bigBoxOnly[0].source, candidates, rejected };
+    }
+  }
+
+  if (bySource.upc_big_box) {
+    const alone = bySource.upc_big_box;
+    const anchor = Math.max(
+      ...[bySource.unit_msrp, bySource.mp_typical, bySource.mp_high, bySource.amazon].filter(Boolean).concat([0]),
+    );
+    if (!(anchor >= 300 && alone < anchor * 0.75)) {
+      return { cents: alone, source: "upc_big_box", candidates, rejected };
+    }
+    rejected.push({ cents: alone, source: "upc_big_box", reason: "upc_big_box_outlier_low" });
+  }
+
+  // Floor / Amazon / estimate pack — drop lows far under the reliable anchor (Nest $88 vs $350).
+  const reliable = Math.max(
+    ...[bySource.unit_msrp, bySource.mp_typical, bySource.mp_high, bySource.amazon, bySource.manifest_retail, bySource.specs_msrp]
+      .filter(Boolean)
+      .concat([0]),
+  );
+  const pool = [];
+  for (const key of ["mp_typical", "mp_low", "amazon", "specs_retail", "specs_current", "unit_msrp", "manifest_retail", "specs_msrp", "mp_high"]) {
+    const cents = bySource[key];
+    if (!cents) continue;
+    // Nest bug: mp_low/typical $88 vs MSRP/Amazon ~$350 — drop the bogus low.
+    // Keep MSRP/high/amazon even when they disagree; street lows must clear the anchor.
+    if (reliable >= 300 && cents < reliable * 0.75 && /mp_low|mp_typical|specs_retail|specs_current/.test(key)) {
+      rejected.push({ cents, source: key, reason: "below_75pct_of_reliable_anchor" });
+      continue;
+    }
+    pool.push({ cents, source: key });
+  }
+
+  // Prefer street/typical over a stale understated MSRP when street is clearly higher (Brio $500 vs $213).
+  const streetish = pool.filter((p) => /mp_typical|mp_low|amazon|specs_retail|specs_current/.test(p.source));
+  const msrpish = pool.filter((p) => /msrp|manifest|mp_high/.test(p.source));
+  if (streetish.length && msrpish.length) {
+    const streetMin = Math.min(...streetish.map((p) => p.cents));
+    const msrpMin = Math.min(...msrpish.map((p) => p.cents));
+    if (streetMin > msrpMin * 1.35) {
+      return { cents: streetMin, source: streetish.find((p) => p.cents === streetMin).source, candidates, rejected };
+    }
+  }
+
+  if (pool.length) {
+    // Cheapest remaining validated candidate.
+    pool.sort((a, b) => a.cents - b.cents);
+    return { cents: pool[0].cents, source: pool[0].source, candidates, rejected };
+  }
+
+  if (bySource.commodity_estimate) {
+    return { cents: bySource.commodity_estimate, source: "commodity_estimate", candidates, rejected };
+  }
+
+  return { cents: null, source: null, candidates, rejected };
+}
+
+/** @deprecated use resolveBrandNewRetail — kept for callers/tests */
+export function floorRetailCents(unit) {
+  return resolveBrandNewRetail(unit).cents;
+}
+
+/**
+ * Brand-new reference after cross-checking every available source.
+ * Commodity anchors (deodorant ~$30) still beat a stale low Floor MSRP.
  */
 export function retailCents(unit) {
-  const hydrated = positiveCents(unit?.big_box_retail_cents);
-  if (hydrated) return hydrated;
-
-  const specs = parseListingSpecs(unit?.listing_specs) || {};
-  const fromSpecs =
-    cheapestBigBoxCents(specs.retail_prices) ||
-    cheapestBigBoxCents(specs.marketplace_pricing?.retail_prices) ||
-    cheapestBigBoxCents(specs.marketplace_pricing?.sources);
-  if (fromSpecs) return fromSpecs;
-
-  return floorRetailCents(unit);
+  const resolved = resolveBrandNewRetail(unit);
+  let retail = resolved.cents;
+  const commodity = estimateRetailCents(unit);
+  if (commodity && (!retail || retail < commodity)) return commodity;
+  return retail;
 }
 
 /** Street/Walmart-ish retail when Floor has no MSRP / big-box hit. */
@@ -250,14 +369,11 @@ export function planPriceSanity(unit) {
 
   const shipCents = shipCoverCents(unit);
   const floor = profitableFloorCents(shipCents);
-  let retail = retailCents(unit);
-  const estimated = !retail ? estimateRetailCents(unit) : null;
-  // Commodity anchors (deodorant ~$30 Walmart) beat a stale low Floor MSRP.
+  const resolved = resolveBrandNewRetail(unit);
+  let retail = resolved.cents;
   const commodity = estimateRetailCents(unit);
   if (commodity && (!retail || retail < commodity)) {
     retail = commodity;
-  } else if (!retail && estimated) {
-    retail = estimated;
   }
 
   let target;
@@ -274,8 +390,6 @@ export function planPriceSanity(unit) {
       reason = "cut_over_retail";
     } else if (capped < floor) {
       // Brand-new is below free-ship economics — do not raise above retail to hit floor.
-      // If ask is already a mild deal under retail, leave it; if ask is a fire-sale
-      // below both floor and deal band, raise as high as ceiling allows.
       if (ceiling != null && ask < ceiling - MIN_DELTA_CENTS && ask < retail * 0.7) {
         target = ceiling;
         reason = "raise_underpriced";
@@ -283,10 +397,11 @@ export function planPriceSanity(unit) {
         return null;
       }
     } else {
-      target = Math.max(floor, capped);
-      if (ask > target + MIN_DELTA_CENTS) {
-        reason = "cut_toward_deal";
-      } else if (ask < target - MIN_DELTA_CENTS) {
+      // Max profit in the mild-deal band: raise up to deal, but do NOT cut an ask
+      // that is already between deal and brand-new ceiling (still a deal, more profit).
+      const raiseTo = Math.max(floor, capped);
+      if (ask < raiseTo - MIN_DELTA_CENTS) {
+        target = raiseTo;
         reason = "raise_underpriced";
       } else {
         return null;
@@ -319,7 +434,9 @@ export function planPriceSanity(unit) {
     ask_cents: target,
     old_ask_cents: ask,
     retail_cents: retail || null,
-    retail_estimated: Boolean(estimated) || (Boolean(commodity) && retail === commodity && !unit?.big_box_retail_cents),
+    retail_source: commodity && retail === commodity ? "commodity_estimate" : resolved.source,
+    retail_estimated: Boolean(commodity && retail === commodity),
+    retail_rejected: resolved.rejected || [],
     ship_cents: shipCents,
     floor_cents: floor,
     profit_cents: profit,
