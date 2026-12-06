@@ -47,16 +47,16 @@ test("cheapest big-box drops clearance outliers far below the pack", () => {
   );
 });
 
-test("deal ladder: deodorant ~$25, mid ~$60, Nest ~$70", () => {
-  assert.equal(keepFraction(3000, "Open box"), 0.5);
-  assert.equal(dealListCents(3000, 1000, "Open box"), 2599); // $15 + $10
-  assert.ok(Math.abs(keepFraction(8000, "Open box") - 0.625) < 1e-9);
-  assert.equal(dealListCents(8000, 1000, "Open box"), 6099); // $50 + $10
+test("30% off retail: deodorant ~$21, mid ~$56, Nest ~$174", () => {
+  assert.equal(keepFraction(3000, "Open box"), 0.7);
+  assert.equal(dealListCents(3000, 1000, "Open box"), 2199); // 70% of $30
+  assert.equal(keepFraction(8000, "Open box"), 0.7);
+  assert.equal(dealListCents(8000, 1000, "Open box"), 5699); // 70% of $80
   const nest = dealListCents(24900, 1000, "Used - Good");
-  assert.ok(nest >= 6000 && nest <= 8000, `Nest got ${nest}`);
+  assert.ok(nest >= 16000 && nest <= 16500, `Nest got ${nest}`); // 65% used of $249
 });
 
-test("cuts stacked deodorant ask toward ~$25 free-ship deal", () => {
+test("cuts stacked deodorant ask toward ~30% off retail", () => {
   const plan = planPriceSanity({
     title: "Dove Advanced Care Cucumber & Cactus Water Deodorant Stick 4-Pack",
     brand: "Dove",
@@ -70,12 +70,13 @@ test("cuts stacked deodorant ask toward ~$25 free-ship deal", () => {
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.ok(plan.ask_cents >= 2299 && plan.ask_cents <= 2699, `got ${plan.ask_cents}`);
+  // 70% of $30 ≈ $21 sits under free-ship floor → land on floor (~$26).
+  assert.ok(plan.ask_cents >= 2499 && plan.ask_cents <= 2799, `got ${plan.ask_cents}`);
   assert.ok(plan.ship_cents <= 1500);
   assert.ok(plan.delta_cents < 0);
 });
 
-test("cuts ask at or above brand-new toward deal ladder", () => {
+test("cuts ask at or above brand-new toward 30% off", () => {
   const plan = planPriceSanity({
     title: "Homedics Shiatsu Air Foot Massager",
     brand: "Homedics",
@@ -91,11 +92,12 @@ test("cuts ask at or above brand-new toward deal ladder", () => {
   assert.ok(plan);
   assert.equal(plan.reason, "cut_over_retail");
   assert.ok(plan.ask_cents < 5997, `got ${plan.ask_cents}`);
-  assert.ok(plan.ask_cents >= 3500 && plan.ask_cents <= 5800, `got ${plan.ask_cents}`);
+  // 70% of ~$60 ≈ $42; bulky floor may lift a bit
+  assert.ok(plan.ask_cents >= 3500 && plan.ask_cents <= 4800, `got ${plan.ask_cents}`);
   assert.equal(plan.ship_cents, 2000);
 });
 
-test("Nest on ~$249 street targets ~$70 deal", () => {
+test("Nest on ~$249 street targets ~30% off (~$162 used / ~$174 open)", () => {
   const plan = planPriceSanity({
     title: "Google Nest Learning Thermostat",
     brand: "Google",
@@ -106,11 +108,11 @@ test("Nest on ~$249 street targets ~$70 deal", () => {
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.ok(plan.ask_cents >= 6000 && plan.ask_cents <= 8000, `got ${plan.ask_cents}`);
+  assert.ok(plan.ask_cents >= 15500 && plan.ask_cents <= 17000, `got ${plan.ask_cents}`);
   assert.ok(plan.delta_cents < 0);
 });
 
-test("raises underpriced mid-retail toward ~$60 on $80 brand-new", () => {
+test("raises underpriced mid-retail toward 70% of $80 brand-new", () => {
   const plan = planPriceSanity({
     title: "Some Brand Kitchen Gadget",
     brand: "Acme",
@@ -121,8 +123,36 @@ test("raises underpriced mid-retail toward ~$60 on $80 brand-new", () => {
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.ok(plan.ask_cents >= 5599 && plan.ask_cents <= 6599, `got ${plan.ask_cents}`);
+  assert.ok(plan.ask_cents >= 5499 && plan.ask_cents <= 5799, `got ${plan.ask_cents}`);
   assert.ok(plan.delta_cents > 0);
+});
+
+test("cuts JBL / Soundcore speaker asks that sit near full retail", () => {
+  const jbl = planPriceSanity({
+    title: "JBL Flip 6 Portable Bluetooth Speaker",
+    brand: "JBL",
+    condition: "Open box",
+    ask_cents: 10999,
+    big_box_retail_cents: 12999,
+    package_weight_lb: 2,
+    is_collectible: !!0,
+  });
+  assert.ok(jbl);
+  assert.ok(jbl.ask_cents >= 8999 && jbl.ask_cents <= 9299, `JBL got ${jbl.ask_cents}`); // 70% of $130
+  assert.ok(jbl.delta_cents < 0);
+
+  const soundcore = planPriceSanity({
+    title: "Soundcore Motion Boom Plus Portable Speaker",
+    brand: "Anker",
+    condition: "Open box",
+    ask_cents: 8499,
+    big_box_retail_cents: 9999,
+    package_weight_lb: 3,
+    is_collectible: !!0,
+  });
+  assert.ok(soundcore);
+  assert.ok(soundcore.ask_cents >= 6899 && soundcore.ask_cents <= 7099, `Soundcore got ${soundcore.ask_cents}`);
+  assert.ok(soundcore.delta_cents < 0);
 });
 
 test("bulky cart bakes ~$20 ship into the floor", () => {
@@ -157,8 +187,6 @@ test("floor covers $9 cost + ship + thin profit", () => {
   assert.ok(floor >= 2400 && floor <= 2800, `got ${floor}`);
   assert.equal(shipCoverCents({ package_weight_lb: 2 }), 1000);
 });
-
-
 
 test("resolveBrandNewRetail rejects Nest-style bogus low vs MSRP/Amazon", () => {
   const r = resolveBrandNewRetail({

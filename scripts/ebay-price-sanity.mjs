@@ -4,12 +4,8 @@
  * Brand-new reference = cheapest online big-name store (Walmart / Target /
  * Amazon / Home Depot / …), ignoring clearance outliers.
  *
- * Deal ladder under brand-new (item keep + baked ship):
- *   deodorant ~$30 → ~$25
- *   ~$80 brand-new → ~$60
- *   ~$250 Nest     → ~$70
- *
- * Ship cover: ~$10 light, ~$15 mid, ~$20 bulky/heavy (carts, cabinets).
+ * Deal target: **30% off brand-new** (free-ship ask ≈ 70% of retail).
+ * Ship cover still informs the profitable floor (~$10 / ~$15 / ~$20 bulky).
  * Cost assumed $9; fees ~13%. Collectibles unchanged.
  */
 import { roundUpEnding, ebayPriceCents, ebayFeeCents } from "../netlify/lib/ebay-price.mjs";
@@ -328,32 +324,25 @@ export function profitableFloorCents(shipCents, minProfitCents = MIN_PROFIT_CENT
 }
 
 /**
- * ITEM portion before baking ship — Paul's ladder, not 80% of retail:
- *   ~$30 deodorant → 50% item + $10 ship ≈ $25
- *   ~$80 mid       → 62.5% item + $10 ship ≈ $60
- *   ~$250 Nest     → ~24% item + $10 ship ≈ $70
+ * Fraction of brand-new retail kept in the free-ship ask.
+ * Flat **30% off** (keep 0.70). Used slightly deeper; brand-new (not open box)
+ * a touch firmer — still under brand-new after underBrandNewCents.
  */
-export function keepFraction(retailCentsValue, condition) {
-  const r = Math.round(Number(retailCentsValue) || 0);
-  let keep;
-  if (r <= 3000) keep = 0.5;
-  else if (r <= 8000) keep = 0.5 + (0.625 - 0.5) * ((r - 3000) / (8000 - 3000));
-  else if (r <= 25000) keep = 0.625 + (0.28 - 0.625) * ((r - 8000) / (25000 - 8000));
-  else keep = 0.3;
-
+export function keepFraction(_retailCentsValue, condition) {
+  let keep = 0.7;
   const cond = String(condition || "");
-  if (/^new\b/i.test(cond) && !/open/i.test(cond)) keep = Math.min(0.7, keep + 0.05);
-  else if (/used/i.test(cond)) keep = Math.max(0.2, keep - 0.03);
+  if (/^new\b/i.test(cond) && !/open/i.test(cond)) keep = 0.72;
+  else if (/used/i.test(cond)) keep = 0.65;
   return keep;
 }
 
 /**
- * Free-ship ask ≈ (brandNew × itemKeep) + shipCover.
- * Deodorant $30→$25, mid $80→$60, Nest ~$250→~$70.
+ * Free-ship ask ≈ brandNew × 70% (30% off retail). Ship is baked into that
+ * discount — do not stack $10–20 on top of the 30% cut.
  */
-export function dealListCents(retail, shipCents, condition) {
+export function dealListCents(retail, _shipCents, condition) {
   const item = Math.round(Number(retail) * keepFraction(retail, condition));
-  return roundUpEnding(item + Math.round(Number(shipCents) || 0), ENDING);
+  return roundUpEnding(item, ENDING);
 }
 
 /** Hard ceiling: free-ship ask must stay under cheapest brand-new. */
@@ -366,7 +355,7 @@ export function underBrandNewCents(retail) {
 
 /**
  * Plan a corrected free-ship ask. Collectibles unchanged.
- * Max profit under a mild deal vs cheapest big-box brand-new.
+ * Target ≈ 30% under cheapest big-box brand-new (never at/above retail).
  */
 export function planPriceSanity(unit) {
   if (skipCollectible(unit)) return null;
@@ -391,19 +380,25 @@ export function planPriceSanity(unit) {
     const capped = Math.min(deal, ceiling ?? deal);
 
     if (ask >= retail || (ceiling != null && ask > ceiling + 25)) {
-      // Over brand-new: cut to mild deal under brand-new (never above it).
-      target = capped >= floor ? Math.max(floor, capped) : ceiling ?? capped;
+      // Over brand-new: cut to 30% deal; if deal < free-ship floor, land on floor when still under retail.
+      if (capped >= floor) {
+        target = Math.max(floor, capped);
+      } else if (ceiling != null && floor <= ceiling) {
+        target = floor;
+      } else {
+        target = ceiling ?? capped;
+      }
       reason = "cut_over_retail";
     } else if (capped < floor) {
-      // Brand-new is below free-ship economics — do not raise above retail to hit floor.
-      if (ceiling != null && ask < ceiling - MIN_DELTA_CENTS && ask < retail * 0.7) {
-        target = ceiling;
+      // 30% deal sits under free-ship economics — raise to floor only when floor is still under brand-new.
+      if (ceiling != null && floor <= ceiling && ask < floor - MIN_DELTA_CENTS) {
+        target = floor;
         reason = "raise_underpriced";
       } else {
         return null;
       }
     } else {
-      // Target the deal ladder — raise underpriced AND cut asks that climbed too high.
+      // Target 30% off retail — raise underpriced AND cut asks above the deal.
       target = Math.max(floor, capped);
       if (ask > target + MIN_DELTA_CENTS) {
         reason = "cut_toward_deal";
