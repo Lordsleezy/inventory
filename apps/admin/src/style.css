@@ -905,6 +905,17 @@ html.dark .mboard-progress-bar{background:#2a3340}
 .locations-simple .loc-primary{margin-top:8px}
 .locations-simple .loc-stepper{display:flex;gap:8px}
 .locations-simple .loc-edit-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.locations-simple .move-tabs{display:flex;gap:16px;margin:8px 0}
+.locations-simple .move-tabs button{border:0;background:transparent;color:#666;font:inherit;min-height:44px;padding:0;cursor:pointer}
+.locations-simple .move-tabs button.is-on{color:#111;font-weight:700}
+.locations-simple .move-to{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+.locations-simple .move-line{display:grid;grid-template-columns:1fr;gap:6px;min-height:44px}
+.locations-simple .move-line select{width:100%;min-height:44px;font:inherit}
+.locations-simple .move-bad,.locations-simple .move-line.move-bad{color:#b00020}
+.locations-simple .move-go{display:block;width:100%;min-height:44px;margin:12px 0;border:1px solid #111;border-radius:8px;background:transparent;color:#111;font:inherit;font-size:16px;cursor:pointer}
+.locations-simple .move-go:disabled{border-color:#ccc;color:#888}
+.locations-simple .move-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.locations-simple .move-undo{border:0;background:transparent;font:inherit;min-height:44px;cursor:pointer}
 .app-mode .location-bay{border-color:var(--app-separator,#38383a)}
 .app-mode .location-scan-form input,.app-mode .location-scan-form select{min-height:50px;font-size:1rem}
 .pick-location{font-size:1.2rem;font-weight:900;letter-spacing:.03em;color:#0f766e}

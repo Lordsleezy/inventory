@@ -3233,6 +3233,79 @@ html.app-mode .loc-field select {
   font-size: 17px;
   padding: 12px 14px;
 }
+html.app-mode .move-tabs {
+  display: flex;
+  gap: 18px;
+  margin: 0 16px 8px;
+}
+html.app-mode .move-tabs button {
+  border: 0;
+  background: transparent;
+  color: #8e8e93;
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0;
+}
+html.app-mode .move-tabs button.is-on {
+  color: #fff;
+  font-weight: 700;
+}
+html.app-mode .move-to {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 8px;
+  margin: 0 16px 8px;
+}
+html.app-mode .move-to .loc-field { margin: 0; }
+html.app-mode .move-line,
+html.app-mode .move-muted,
+html.app-mode .move-ok,
+html.app-mode .move-bad {
+  margin: 0 16px 8px;
+  font-size: 15px;
+}
+html.app-mode .move-line { color: #fff; display: grid; grid-template-columns: 1fr; gap: 6px; min-height: 44px; }
+html.app-mode .move-line select { width: 100%; min-height: 44px; border: 0; border-radius: 10px; background: #1c1c1e; color: #fff; font: inherit; font-size: 15px; padding: 8px; }
+html.app-mode .move-muted { color: #8e8e93; }
+html.app-mode .move-ok { color: #fff; }
+html.app-mode .move-bad,
+html.app-mode .move-line.move-bad { color: #ff453a; }
+html.app-mode .move-go {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  margin: 8px 16px 16px;
+  min-height: 44px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+}
+html.app-mode .move-go:disabled { border-color: #3a3a3c; color: #8e8e93; }
+html.app-mode .move-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid #2a2a2a;
+  color: #fff;
+  font-size: 15px;
+}
+html.app-mode .move-undo {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  min-height: 44px;
+  padding: 0 4px;
+}
+html.app-mode .move-undo:disabled { color: #3a3a3c; }
 html.app-mode .loc-bulk-list {
   list-style: none;
   margin: 0 16px 8px;

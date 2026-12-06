@@ -12,7 +12,7 @@ import { floorFunctionUrl } from './floorApi';
 import { reportClientError } from './clientLog';
 import { manifestAskDollars, priceFloorCents } from './scanPricing';
 import { errText } from './errText';
-import { locationMenuLabel, sortLocationChoices } from './locationPlace';
+import { locationMenuLabel, slotPhrase, sortLocationChoices } from './locationPlace';
 import { ManifestReceiveReference, useManifestReceiveReference } from './ManifestReceiveReference';
 import { ManifestSearchBox } from './ManifestSearchBox';
 import type { ManifestSearchLine } from './manifestReference';
@@ -2614,7 +2614,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             const parts = locationScan.trim().match(/(?:bay\s*)?(\d+)\s*[·\s-]+\s*r?(\d+)(?:\s*-\s*b?\s*(\d+))?/i);
             const code = parts ? `${parts[1]}-${parts[2]}${parts[3] ? `-${parts[3]}` : ''}` : locationScan.trim();
             const typed = locationScan.trim().toLowerCase();
-            const match = receiveLocations.find(location => location.code === code || locationMenuLabel(location).toLowerCase() === typed || `Bay ${location.bay_no} · R${location.row_no}${location.bin_no == null ? '' : `-B${location.bin_no}`}`.toLowerCase() === typed);
+            const labelHit = receiveLocations.find((location) => locationMenuLabel(location).toLowerCase() === typed || slotPhrase(location.bay_no, location.bay_name, location.row_no, location.bin_no).toLowerCase() === typed);
+            const match = labelHit || receiveLocations.find((location) => location.code === code || location.code === locationScan.trim());
             if (match) { setSelectedLocation(match.code); setLocationScan(''); setLocationEditOpen(false); } else setError('That barcode does not match a configured bay, row and bin.');
           }} /></label>}<button type="button" className="text-button" onClick={() => {
             if (storePhoneMode) setLocationEditOpen(value => !value);
