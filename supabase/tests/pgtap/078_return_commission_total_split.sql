@@ -1,5 +1,5 @@
--- Refund clawbacks are 30/10/10 of refund TOTAL for Paul/Jacob/Brooke.
--- Steve has no adjustment (residual). In-store returns hit the same split.
+-- Refund clawbacks undo earned commission × (refund/price), not % of refund total.
+-- Brooke with 0 in-store commission gets no clawback row.
 begin;
 select plan(6);
 set constraints all immediate;
@@ -19,7 +19,7 @@ begin
     (v_paul, v_store, 'Paul', 'owner'),
     (v_jacob, v_store, 'Jacob', 'staff'),
     (v_brooke, v_store, 'Brooke', 'staff');
-  perform public.seed_store_settings(v_store, 'Return total split');
+  perform public.seed_store_settings(v_store, 'Return earned clawback');
   perform public.pgtap_sync_owner_portal_admins(v_store);
   insert into public.store_settings (store_id, key, value) values
     (v_store, 'online_channels', '["website","ebay"]'),
@@ -39,10 +39,11 @@ begin
   insert into public.sku_ledger (sku, issued_at, store_id) values ('97401', now(), v_store);
   insert into public.units (sku, brand, title, ask_cents, acquisition_cost_cents, state, store_id, received_at, updated_at)
   values ('97401', 'Hayward', 'Pool filter', 6999, 2000, 'sold', v_store, now(), now());
-  -- In-store sale: Brooke earns 0 on the sale, but still takes 10% of a refund total.
+  -- In-store: Paul 10% of $45 profit = $4.50, Jacob 20% = $9.00, Brooke $0.
   insert into public.sales (store_id, sku, price_cents, tax_cents, channel, payment_method, sold_at, receipt_no, actor_id, qty)
-  values (v_store, '97401', 6500, 0, 'floor', 'cash', now(), 'RET-TOTAL-1', v_paul, 1)
+  values (v_store, '97401', 6500, 0, 'floor', 'cash', now(), 'RET-EARN-1', v_paul, 1)
   returning id into v_sale;
+  perform public.payout_snapshot_sale(v_sale);
   insert into public.returns (store_id, sku, sale_id, channel, reason, status, refund_cents, refunded_at, created_at)
   values (v_store, '97401', v_sale, 'floor', 'other', 'received', 6500, now(), now())
   returning id into v_return;
@@ -60,39 +61,40 @@ select is(
   (select amount_cents from public.portal_payout_adjustments
     where return_id = current_setting('test.return')::uuid
       and employee_id = current_setting('test.paul')::uuid),
-  -1950,
-  'Paul clawback is 30% of the $65 refund'
+  -450,
+  'Paul clawback is his earned in-store commission on a full refund'
 );
 
 select is(
   (select amount_cents from public.portal_payout_adjustments
     where return_id = current_setting('test.return')::uuid
       and employee_id = current_setting('test.jacob')::uuid),
-  -650,
-  'Jacob clawback is 10% of the $65 refund'
+  -900,
+  'Jacob clawback is his earned in-store commission on a full refund'
 );
 
 select is(
-  (select amount_cents from public.portal_payout_adjustments
+  (select count(*)::int from public.portal_payout_adjustments
     where return_id = current_setting('test.return')::uuid
-      and employee_id = current_setting('test.brooke')::uuid),
-  -650,
-  'Brooke clawback is 10% of the $65 refund even when in-store commission was 0'
+      and employee_id = current_setting('test.brooke')::uuid
+      and reason like 'Refund SKU % · undoes the commission%'),
+  0,
+  'Brooke with $0 earned commission is not clawed'
 );
 
 select is(
   (select count(*)::int from public.portal_payout_adjustments
     where return_id = current_setting('test.return')::uuid
       and reason like 'Refund SKU % · undoes the commission%'),
-  3,
-  'only Paul/Jacob/Brooke get refund clawback rows (Steve is residual)'
+  2,
+  'only people who earned commission get clawback rows'
 );
 
 select ok(
   (select amount_cents from public.sale_commissions
     where sale_id = current_setting('test.sale')::bigint
       and employee_id = current_setting('test.jacob')::uuid) > 0,
-  'earned sale commission stays on the sale'
+  'earned sale commission stays on the sale (undo is the clawback line)'
 );
 
 select is(
