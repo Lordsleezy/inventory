@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { locationMenuLabel, type LocationChoice } from './locationPlace.ts';
 
 export function locationCompare(a: string, b: string): number {
   const left = a.split('-').map(Number), right = b.split('-').map(Number);
@@ -14,6 +15,34 @@ export function locationParts(code?: string | null) {
   const [bay, row, bin] = code.split('-').map(Number);
   if (!Number.isFinite(bay) || !Number.isFinite(row)) return null;
   return { bay, row, bin: Number.isFinite(bin) ? bin : null, display: `BAY ${bay}`, slot: `R${row}${Number.isFinite(bin) ? `-B${bin}` : ''}` };
+}
+
+/** Order/shipment loc line. Prefers bay display names (Bay 2) over raw bay_no codes (20-2-1 → Bay 20). */
+export function orderLocationLine(code?: string | null, choices: LocationChoice[] = []) {
+  if (!code) return '';
+  const hit = choices.find((location) => location.code === code);
+  if (hit && String(hit.bay_name || '').trim()) return locationMenuLabel(hit).toUpperCase();
+  const parts = locationParts(code);
+  return parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : '';
+}
+
+/** Attach store_bays.name onto bare store_locations rows. */
+export async function loadLocationChoices(
+  client: SupabaseClient,
+  storeId: string,
+): Promise<LocationChoice[]> {
+  const { data: bayList } = await client.rpc('portal_bay_list');
+  const fromRpc = ((bayList as { locations?: LocationChoice[] } | null)?.locations) || [];
+  if (fromRpc.some((row) => String(row.bay_name || '').trim())) return fromRpc;
+  const [{ data: bins }, { data: bays }] = await Promise.all([
+    client.from('store_locations').select('code,bay_no,row_no,bin_no').eq('store_id', storeId).order('bay_no').order('row_no').order('bin_no'),
+    client.from('store_bays').select('bay_no,name').eq('store_id', storeId),
+  ]);
+  const nameBy = Object.fromEntries((bays || []).map((bay) => [bay.bay_no, bay.name]));
+  return (bins || []).map((bin) => ({
+    ...bin,
+    bay_name: nameBy[bin.bay_no] ?? null,
+  })) as LocationChoice[];
 }
 
 export async function loadOrderLocations(client: SupabaseClient, storeId: string, skus: string[]) {

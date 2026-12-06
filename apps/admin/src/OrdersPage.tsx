@@ -17,7 +17,7 @@ import {
   orderNeedsLabel, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale, shippedStale,
   weightChanged,
 } from './orderStage';
-import { loadOrderLocations, locationCompare } from './locationOrder';
+import { loadLocationChoices, loadOrderLocations, locationCompare } from './locationOrder';
 import { sortLocationChoices, type LocationChoice } from './locationPlace';
 import { useVisibleInterval } from './useVisibleInterval';
 import { ScanOutPanel } from './ScanOutPanel';
@@ -205,13 +205,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     setOrders(list);
     const skus = [...new Set(list.map(o => o.sku).filter(Boolean))];
     setLocations(await loadOrderLocations(client, storeId, skus));
-    const { data: bayList } = await client.rpc('portal_bay_list');
-    const spots = sortLocationChoices(((bayList as { locations?: LocationChoice[] } | null)?.locations) || []);
-    if (spots.length) setLocationOptions(spots);
-    else {
-      const { data: bins } = await client.from('store_locations').select('code,bay_no,row_no,bin_no').eq('store_id',storeId).order('bay_no').order('row_no').order('bin_no');
-      setLocationOptions((bins || []) as LocationChoice[]);
-    }
+    setLocationOptions(sortLocationChoices(await loadLocationChoices(client, storeId)));
     if (skus.length) {
       const photos = await loadUnitPhotos(client, storeId, skus).catch(() => ({} as Record<string, UnitPhoto[]>));
       setPhotoMap(photos);

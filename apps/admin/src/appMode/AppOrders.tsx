@@ -4,7 +4,7 @@ import { type WebOrder } from '../OrdersPage';
 import { hydratePhotoUrlCache, listThumbOriginalPaths, listThumbPhoto, loadUnitPhotos, persistPhotoUrlCache, signListThumbs, signPhotoUrls, type UnitPhoto } from '../unitPhotos';
 import { errText } from '../errText';
 import { shortError } from './shortError';
-import { loadOrderLocations, locationCompare } from '../locationOrder';
+import { loadLocationChoices, loadOrderLocations, locationCompare } from '../locationOrder';
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
 import { openShippingLabel } from '../labelPrint';
@@ -126,13 +126,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       const photos = await loadUnitPhotos(client, storeId, skus).catch(() => ({} as Record<string, UnitPhoto[]>));
       setPhotoMap(photos);
       mergePhotoUrls(await signListThumbs(client, listThumbOriginalPaths(photos)));
-      const { data: bayList } = await client.rpc('portal_bay_list');
-      const spots = sortLocationChoices(((bayList as { locations?: LocationChoice[] } | null)?.locations) || []);
-      if (spots.length) setLocationOptions(spots);
-      else {
-        const { data: bins } = await client.from('store_locations').select('code,bay_no,row_no,bin_no').eq('store_id', storeId).order('bay_no').order('row_no').order('bin_no');
-        setLocationOptions((bins || []) as LocationChoice[]);
-      }
+      setLocationOptions(sortLocationChoices(await loadLocationChoices(client, storeId)));
       const { data: bundleState } = await client.rpc('portal_bundle_state');
       const state = (bundleState || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[]; rates?: unknown[] };
       setBundleLinks(Array.isArray(state.links) ? state.links : []);

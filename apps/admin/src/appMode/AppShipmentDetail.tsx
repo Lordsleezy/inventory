@@ -232,7 +232,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                       </label>
                     ) : (
                       <p className={`app-order-loc${parts ? '' : ' missing'}`}>
-                        {parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : 'NO LOCATION'}
+                        {(() => { const hit = locationOptions.find((location) => location.code === code); return hit && hit.bay_name ? locationMenuLabel(hit).toUpperCase() : (parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : 'NO LOCATION'); })()}
                       </p>
                     )}
                   </div>

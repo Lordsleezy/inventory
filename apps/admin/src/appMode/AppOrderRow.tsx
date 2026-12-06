@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from '../OrdersPage';
 import { displayOrderTitle } from '../orderDisplay';
-import { locationParts } from '../locationOrder';
+import { orderLocationLine } from '../locationOrder';
+import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify, orderChip } from '../orderStage';
 import { UnitListThumb } from '../UnitListThumb';
 
@@ -11,6 +12,7 @@ type Props = {
   thumbPath: string | null;
   photoUrls: Record<string, string>;
   locationCode: string | undefined;
+  locationOptions?: LocationChoice[];
   money: (n: number) => string;
   channelName: string;
   trackingTail: string;
@@ -39,13 +41,13 @@ type Props = {
 };
 
 export function AppOrderRow({
-  order, client, thumbPath, photoUrls, locationCode, money, channelName, trackingTail,
+  order, client, thumbPath, photoUrls, locationCode, locationOptions = [], money, channelName, trackingTail,
   onOpen, onPrint, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   hideMoney = false, showStepBack, onStepBack,
   showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotos, showMarkShipped, onMarkShipped,
   selectMode = false, selected = false, onToggleSelect, suggestHint,
 }: Props) {
-  const loc = locationParts(locationCode);
+  const locLine = orderLocationLine(locationCode, locationOptions);
   const chip = orderChip(order);
   const needsLabel = orderNeedsLabel(order);
   const needsWeight = orderNeedsWeightVerify(order);
@@ -56,7 +58,6 @@ export function AppOrderRow({
     : needsLabel || needsWeight
       ? `${channelName} · ${money(order.item_cents || 0)}`
       : [channelName, money(order.item_cents || 0), trackingTail].filter(Boolean).join(' · ');
-  const locLine = loc ? `${loc.display} · ${loc.slot}`.toUpperCase() : '';
   const showActions = Boolean(
     (hasLabel(order) && onPrint)
     || (showAddWeight && onAddWeight)
@@ -94,7 +95,7 @@ export function AppOrderRow({
             <span className="app-order-title">{title}</span>
             <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku || '—'}</strong></span>
             <span className="app-order-meta">{meta}</span>
-            <span className={`app-order-loc${loc ? '' : ' missing'}`}>{locLine || 'NO LOCATION'}</span>
+            <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'NO LOCATION'}</span>
             {suggestHint && <span className="app-order-suggest">{suggestHint}</span>}
             {problem && (
               <span className="app-order-problem">{problemText}</span>

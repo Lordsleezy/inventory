@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from '../OrdersPage';
 import { displayOrderTitle } from '../orderDisplay';
-import { locationParts } from '../locationOrder';
+import { orderLocationLine } from '../locationOrder';
+import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify } from '../orderStage';
 import { UnitListThumb } from '../UnitListThumb';
 import { listThumbPhoto } from '../unitPhotos';
@@ -22,6 +23,7 @@ type Props = {
   photoMap: Record<string, UnitPhoto[]>;
   photoUrls: Record<string, string>;
   locations: Record<string, string[]>;
+  locationOptions?: LocationChoice[];
   money: (n: number) => string;
   channelName: string;
   trackingTail: string;
@@ -51,7 +53,7 @@ type Props = {
 
 /** Compact card for a manually bundled shipment only. No checkboxes. */
 export function AppShipmentCard({
-  shipment, client, photoMap, photoUrls, locations, money, channelName, trackingTail,
+  shipment, client, photoMap, photoUrls, locations, locationOptions = [], money, channelName, trackingTail,
   onOpen, onOpenShipment, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotos,
   showMarkShipped, onMarkShipped, showUnbundle, onUnbundle, unbundleBusy,
@@ -60,7 +62,7 @@ export function AppShipmentCard({
   const lead = shipment.lead;
   const needsLabel = orderNeedsLabel(lead);
   const needsWeight = orderNeedsWeightVerify(lead);
-  const loc = locationParts(locations[lead.sku]?.[0]);
+  const locLine = orderLocationLine(locations[lead.sku]?.[0], locationOptions);
   const titles = shipment.items
     .map((order) => displayOrderTitle(order.title || order.marketplace_title))
     .filter(Boolean);
@@ -70,8 +72,7 @@ export function AppShipmentCard({
     : needsLabel || needsWeight
       ? `${channelName} · ${shipment.itemCount} items`
       : [channelName, `${shipment.itemCount} items`, trackingTail].filter(Boolean).join(' · ');
-  const locLine = loc ? `${loc.display} · ${loc.slot}`.toUpperCase() : '';
-  const pkg = shipment.package;
+    const pkg = shipment.package;
   const showActions = Boolean(
     (hasLabel(lead) && onPrint)
     || (showAddWeight && onAddWeight)
@@ -118,7 +119,7 @@ export function AppShipmentCard({
             </span>
           )}
           {shipment.itemCount < 2 && (
-            <span className={`app-order-loc${loc ? '' : ' missing'}`}>{locLine || 'NO LOCATION'}</span>
+            <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'NO LOCATION'}</span>
           )}
           {needsWeight && <span className="app-order-problem">Verify weight</span>}
           {!needsWeight && needsLabel && <span className="app-order-problem">Needs label</span>}
@@ -138,7 +139,7 @@ export function AppShipmentCard({
       </button>
       <div className="app-shipment-lines compact" data-open={expanded ? 'true' : 'true'}>
           {shipment.items.map((order) => {
-            const lineLoc = locationParts(locations[order.sku]?.[0]);
+            const lineLocLine = orderLocationLine(locations[order.sku]?.[0], locationOptions);
             const photo = listThumbPhoto(photoMap[order.sku] || []);
             return (
               <button
@@ -158,8 +159,8 @@ export function AppShipmentCard({
                 <span className="app-shipment-line-copy">
                   <span className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}</span>
                   <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></span>
-                  <span className={`app-order-loc${lineLoc ? '' : ' missing'}`}>
-                    {lineLoc ? `${lineLoc.display} · ${lineLoc.slot}`.toUpperCase() : 'NO LOCATION'}
+                  <span className={`app-order-loc${lineLocLine ? '' : ' missing'}`}>
+                    {lineLocLine || 'NO LOCATION'}
                   </span>
                 </span>
               </button>
