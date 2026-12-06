@@ -1,3 +1,5 @@
+import { ebayNeedsShippingLabel } from './shipCostSource.ts';
+
 // Payout math, kept pure so it can be tested.
 //
 // Reports / owner "profit after costs":
@@ -29,7 +31,8 @@ export type TicketLineLike = {
 export type CommissionOverride = { paulPct: number; jacobPct: number };
 export type TicketLike = {
   subtotal: number; cost: number | null; channel: string; at?: string;
-  feeCents?: number; shipCostCents?: number; processingFeeCents?: number;
+  feeCents?: number; shipCostCents?: number; shipCostSource?: string;
+  processingFeeCents?: number;
   /** Buyer-paid shipping (revenue). Not the label we bought. */
   shippingCents?: number;
   taxCollectedCents?: number;
@@ -45,6 +48,8 @@ export type TicketLike = {
   commissionOverride?: CommissionOverride | null;
   /** Rates frozen on this online ticket. Absent on a sale that is not frozen yet. */
   frozenOnline?: { paulPct: number; jacobPct: number; brookePct?: number } | null;
+  /** Absorb flag frozen on the ticket. Prefer over OnlineCfg.absorbFees when set. */
+  absorbFees?: boolean | null;
 };
 export type OnlineCfg = {
   channels: string[]; pct: number; employeeId: string | null;
@@ -64,10 +69,33 @@ export const isOnline = (t: TicketLike, cfg: OnlineCfg) => cfg.channels.includes
 
 /**
  * The Payouts card lists every completed sale the payout query returns.
- * Null means the row shows as Needs cost and adds nothing to the balance.
+ * Null means the row shows as Needs cost / Needs label and adds nothing to the balance.
  */
 export function payoutCardIncludesSale(amount: number | null): boolean {
   return amount === null || Number.isFinite(amount);
+}
+
+/** Payout hold reason shown on the card when amount is null. */
+export type PayoutHold = 'cost' | 'label';
+
+export function payoutHoldLabel(hold: PayoutHold | null | undefined): string {
+  if (hold === 'label') return 'Needs label';
+  return 'Needs cost';
+}
+
+/** Why a null commission amount is held out of the owed balance. */
+export function payoutHoldForTicket(
+  t: TicketLike,
+  needsLabel: boolean,
+): PayoutHold | null {
+  if (t.cost === null) return 'cost';
+  if (needsLabel) return 'label';
+  return null;
+}
+
+function ticketAbsorbFees(t: TicketLike, cfg: OnlineCfg): boolean {
+  if (typeof t.absorbFees === 'boolean') return t.absorbFees;
+  return !!cfg.absorbFees;
 }
 
 /** Negative cents on refund lines that undo this sale's commission. */
@@ -189,7 +217,7 @@ export function effectiveCommissionSplit(
 }
 
 function overridePayout(t: TicketLike, employeeId: string, ov: CommissionOverride, cfg: OnlineCfg): number | null {
-  const p = commissionProfit(t, !!cfg.absorbFees);
+  const p = commissionProfit(t, ticketAbsorbFees(t, cfg));
   if (p === null) return null;
   const rate = cfg.slots?.paul && employeeId === cfg.slots.paul ? ov.paulPct
     : cfg.slots?.jacob && employeeId === cfg.slots.jacob ? ov.jacobPct
@@ -197,15 +225,16 @@ function overridePayout(t: TicketLike, employeeId: string, ov: CommissionOverrid
   return Math.round(Math.max(0, p) * Number(rate) / 100);
 }
 
-/** Cents owed to this rule's person for one ticket. null = cannot be calculated (no cost anywhere). */
+/** Cents owed to this rule's person for one ticket. null = cannot be calculated (no cost / needs label). */
 export function payout(t: TicketLike, rule: Rule | undefined, cfg: OnlineCfg): number | null {
   if (!rule) return null;
   if (t.cost === null) return null;
+  if (ebayNeedsShippingLabel(t.channel, t.shipCostSource, t.shipCostCents, t.at)) return null;
   if (t.commissionOverride) {
     return overridePayout(t, rule.employee_id, t.commissionOverride, cfg);
   }
   if (isOnline(t, cfg)) {
-    const p = commissionProfit(t, !!cfg.absorbFees);
+    const p = commissionProfit(t, ticketAbsorbFees(t, cfg));
     if (p === null) return null;
     const paulPct = t.frozenOnline ? Number(t.frozenOnline.paulPct) || 0 : Number(cfg.pct) || 0;
     const jacobPct = t.frozenOnline ? Number(t.frozenOnline.jacobPct) || 0 : Number(cfg.jacobPct) || 0;
@@ -225,10 +254,11 @@ export function payout(t: TicketLike, rule: Rule | undefined, cfg: OnlineCfg): n
     const touched = lines.some(l => inStoreOverrideRate(l.sku, rule.employee_id, cfg) != null);
     if (touched) {
       // Per-line rates so override SKUs can sit on a mixed ticket without changing other lines.
-      const lineBases = lines.map(l => lineCommissionProfit(l, !!cfg.absorbFees));
+      const absorb = ticketAbsorbFees(t, cfg);
+      const lineBases = lines.map(l => lineCommissionProfit(l, absorb));
       if (lineBases.some(b => b === null)) {
         const rates = lines.map(l => inStoreOverrideRate(l.sku, rule.employee_id, cfg) ?? Number(rule.rate));
-        const p = commissionProfit(t, !!cfg.absorbFees);
+        const p = commissionProfit(t, absorb);
         if (p === null) return null;
         if (rates.every(r => r === rates[0])) return Math.round(Math.max(0, p) * rates[0] / 100);
         return null;
@@ -238,7 +268,7 @@ export function payout(t: TicketLike, rule: Rule | undefined, cfg: OnlineCfg): n
         return n + Math.round(Math.max(0, lineBases[i] || 0) * rate / 100);
       }, 0);
     }
-    const p = commissionProfit(t, !!cfg.absorbFees);
+    const p = commissionProfit(t, ticketAbsorbFees(t, cfg));
     return p === null ? null : Math.round(Math.max(0, p) * Number(rule.rate) / 100);
   }
   return Math.round(t.subtotal * Number(rule.rate) / 100);
