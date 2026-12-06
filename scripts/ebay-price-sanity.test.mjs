@@ -267,6 +267,36 @@ test("resolveBrandNewRetail prefers marketplace street when MSRP is understated 
   assert.equal(r.cents, 49999);
 });
 
+test("rejects bogus low Floor MSRP when same-title siblings sit near real street (Kidde)", () => {
+  const r = resolveBrandNewRetail({
+    title: "Kidde Smart Smoke & CO Detector With Ring",
+    brand: "Kidde",
+    msrp_cents: 1400,
+    sibling_msrp_cents: 9999,
+    big_box_retail_cents: 7497,
+  });
+  assert.ok(r.cents >= 7000, `got ${r.cents} via ${r.source}`);
+  assert.ok(r.rejected.some((x) => /bogus_low_msrp/.test(x.reason)));
+});
+
+test("raises disaster underprice after rejecting bogus MSRP (Kidde $14)", () => {
+  const plan = planPriceSanity({
+    title: "Kidde Smart Smoke & CO Detector With Ring, Hardwire & AA Battery",
+    brand: "Kidde",
+    condition: "Used - Good",
+    ask_cents: 1399,
+    msrp_cents: 1400,
+    sibling_msrp_cents: 9999,
+    big_box_retail_cents: 7497,
+    package_weight_lb: 2,
+    is_collectible: !!0,
+  });
+  assert.ok(plan);
+  assert.equal(plan.reason, "raise_disaster_underprice");
+  assert.ok(plan.ask_cents >= 4500 && plan.ask_cents <= 7000, `got ${plan.ask_cents}`);
+  assert.ok(plan.delta_cents > 0);
+});
+
 test("drops Best Buy Nest flash and prefers $249 pack", () => {
   assert.equal(
     cheapestBigBoxCents([

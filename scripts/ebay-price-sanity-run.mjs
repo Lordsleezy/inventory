@@ -131,7 +131,61 @@ async function loadLive(sb, storeId) {
   return units.map((u) => ({ ...u, listing_id: bySku[u.sku]?.listing_id, offer_id: bySku[u.sku]?.offer_id }));
 }
 
-function hydrateUnit(unit, upcRows, videoByKey) {
+function titleKey(title) {
+  return String(title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 8)
+    .join(" ");
+}
+
+/** Max MSRP from other units with the same title key (Kidde siblings). */
+export function siblingRetailByTitle(units, extraRows = []) {
+  const by = new Map(); // titleKey -> { sku, msrp_cents }[]
+  const add = (u) => {
+    const k = titleKey(u?.title);
+    if (!k) return;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push({ sku: u.sku, msrp_cents: Math.round(Number(u.msrp_cents) || 0) });
+  };
+  for (const u of units || []) add(u);
+  for (const u of extraRows || []) add(u);
+  const out = new Map(); // sku -> { sibling_msrp_cents }
+  for (const u of units || []) {
+    const k = titleKey(u.title);
+    const rows = by.get(k) || [];
+    const others = rows.filter((r) => r.sku !== u.sku);
+    const sibling_msrp_cents = Math.max(0, ...others.map((r) => r.msrp_cents));
+    if (sibling_msrp_cents >= 300) out.set(u.sku, { sibling_msrp_cents });
+  }
+  return out;
+}
+
+/** Pull same-title MSRPs from the whole store (sold / unlisted siblings still count). */
+async function loadSiblingMsrpRows(sb, storeId, liveUnits) {
+  const keys = [...new Set((liveUnits || []).map((u) => titleKey(u.title)).filter(Boolean))];
+  if (!keys.length) return [];
+  // Fetch a wide title slice; filter to matching title keys in JS (ilike OR is awkward at scale).
+  const brands = [...new Set((liveUnits || []).map((u) => String(u.brand || "").trim()).filter((b) => b.length >= 2))];
+  const rows = [];
+  for (const brand of brands.slice(0, 80)) {
+    const { data, error } = await sb
+      .from("units")
+      .select("sku,title,msrp_cents")
+      .eq("store_id", storeId)
+      .ilike("brand", brand)
+      .gt("msrp_cents", 299)
+      .limit(500);
+    if (error) throw error;
+    rows.push(...(data || []));
+  }
+  const keySet = new Set(keys);
+  return rows.filter((r) => keySet.has(titleKey(r.title)));
+}
+
+function hydrateUnit(unit, upcRows, videoByKey, siblingBySku) {
   const g = gtin14(unit.upc);
   const offers = [];
   if (g && upcRows.has(g)) {
@@ -144,6 +198,8 @@ function hydrateUnit(unit, upcRows, videoByKey) {
   if (key && videoByKey.has(key)) {
     offers.push(...videoByKey.get(key));
   }
+  const sib = siblingBySku?.get(unit.sku);
+  if (sib?.sibling_msrp_cents) unit.sibling_msrp_cents = sib.sibling_msrp_cents;
   unit.retail_offers = offers;
   return resolveBrandNewRetail(unit);
 }
@@ -157,12 +213,14 @@ async function main() {
 
   const upcRows = await loadUpcRowsByGtin(sb, units.map((u) => gtin14(u.upc)));
   const videoByKey = await loadVideoRetailByKey(sb, storeId, units);
+  const siblingExtra = await loadSiblingMsrpRows(sb, storeId, units);
+  const siblingBySku = siblingRetailByTitle(units, siblingExtra);
 
   const retailSources = {};
   let withRetail = 0;
   let rejectedLows = 0;
   for (const unit of units) {
-    const resolved = hydrateUnit(unit, upcRows, videoByKey);
+    const resolved = hydrateUnit(unit, upcRows, videoByKey, siblingBySku);
     unit._retail = resolved;
     if (resolved.cents) {
       withRetail++;
@@ -185,10 +243,17 @@ async function main() {
       continue;
     }
     const specs = parseListingSpecs(unit.listing_specs) || {};
+    const bogusMsrp = (plan.retail_rejected || []).some((r) => /bogus_low_msrp/.test(r.reason || ""));
     patches.push({
       sku: unit.sku,
       ask_cents: plan.ask_cents,
-      msrp_cents: unit.msrp_cents > 0 ? unit.msrp_cents : plan.retail_cents || unit.msrp_cents,
+      // Replace Floor MSRP when it was the bogus $14-style anchor that caused a disaster cut.
+      msrp_cents:
+        bogusMsrp && plan.retail_cents
+          ? plan.retail_cents
+          : unit.msrp_cents > 0
+            ? unit.msrp_cents
+            : plan.retail_cents || unit.msrp_cents,
       listing_specs: {
         ...specs,
         [FLAG]: !!1,

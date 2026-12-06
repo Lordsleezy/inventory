@@ -134,6 +134,8 @@ export function retailCandidates(unit) {
   add(specs.retail_cents, "specs_retail");
   add(specs.current_retail_usd != null ? Math.round(Number(specs.current_retail_usd) * 100) : null, "specs_current");
   add(unit?.msrp_cents, "unit_msrp");
+  // Same-title Floor siblings (Kidde smoke detector MSRP $14 vs siblings $99.99).
+  add(unit?.sibling_msrp_cents, "sibling_msrp");
   add(specs.manifest_unit_retail_cents, "manifest_retail");
   add(specs.msrp_cents, "specs_msrp");
   add(estimateRetailCents(unit), "commodity_estimate");
@@ -180,6 +182,18 @@ export function resolveBrandNewRetail(unit) {
 
   if (bySource.upc_big_box) {
     const alone = bySource.upc_big_box;
+    const floorMsrp = Math.max(
+      ...[bySource.unit_msrp, bySource.specs_msrp, bySource.manifest_retail].filter(Boolean).concat([0]),
+    );
+    const siblingUpc = Math.max(...[bySource.sibling_msrp, alone].filter(Boolean).concat([0]));
+    // Kidde: Floor MSRP $14 vs UPC/sibling ~$75–$100 — keep UPC, flag the bogus MSRP.
+    if (siblingUpc >= 4000 && floorMsrp > 0 && floorMsrp < siblingUpc * 0.4) {
+      rejected.push({
+        cents: floorMsrp,
+        source: bySource.unit_msrp === floorMsrp ? "unit_msrp" : "specs_msrp",
+        reason: "bogus_low_msrp_vs_sibling_or_upc",
+      });
+    }
     const anchor = Math.max(
       ...[bySource.unit_msrp, bySource.mp_typical, bySource.mp_high, bySource.amazon].filter(Boolean).concat([0]),
     );
@@ -191,32 +205,76 @@ export function resolveBrandNewRetail(unit) {
 
   // Floor / Amazon / estimate pack — drop lows far under the reliable anchor (Nest $88 vs $350).
   const reliable = Math.max(
-    ...[bySource.unit_msrp, bySource.mp_typical, bySource.mp_high, bySource.amazon, bySource.manifest_retail, bySource.specs_msrp]
+    ...[
+      bySource.unit_msrp,
+      bySource.mp_typical,
+      bySource.mp_high,
+      bySource.amazon,
+      bySource.manifest_retail,
+      bySource.specs_msrp,
+    ]
       .filter(Boolean)
       .concat([0]),
   );
+  // Kidde-class only: same-title sibling MSRP or UPC big-box — never mp_high noise.
+  const siblingUpcAnchor = Math.max(
+    ...[bySource.sibling_msrp, bySource.upc_big_box].filter(Boolean).concat([0]),
+  );
   const pool = [];
-  for (const key of ["mp_typical", "mp_low", "amazon", "specs_retail", "specs_current", "unit_msrp", "manifest_retail", "specs_msrp", "mp_high"]) {
+  for (const key of [
+    "mp_typical",
+    "mp_low",
+    "amazon",
+    "specs_retail",
+    "specs_current",
+    "unit_msrp",
+    "manifest_retail",
+    "specs_msrp",
+    "mp_high",
+    "upc_big_box",
+  ]) {
     const cents = bySource[key];
     if (!cents) continue;
     // Nest bug: mp_low/typical $88 vs MSRP/Amazon ~$350 — drop the bogus low.
-    // Keep MSRP/high/amazon even when they disagree; street lows must clear the anchor.
     if (reliable >= 300 && cents < reliable * 0.75 && /mp_low|mp_typical|specs_retail|specs_current/.test(key)) {
       rejected.push({ cents, source: key, reason: "below_75pct_of_reliable_anchor" });
+      continue;
+    }
+    // Kidde bug: Floor MSRP $14 when same-title siblings / UPC sit near $75–$100.
+    // Do not use sibling_msrp as a normal cheapest candidate (that warps healthy packs).
+    if (
+      siblingUpcAnchor >= 4000 &&
+      cents < siblingUpcAnchor * 0.4 &&
+      /unit_msrp|specs_msrp|manifest_retail/.test(key)
+    ) {
+      rejected.push({ cents, source: key, reason: "bogus_low_msrp_vs_sibling_or_upc" });
       continue;
     }
     pool.push({ cents, source: key });
   }
 
   // Prefer street/typical over a stale understated MSRP when street is clearly higher (Brio $500 vs $213).
-  const streetish = pool.filter((p) => /mp_typical|mp_low|amazon|specs_retail|specs_current/.test(p.source));
-  const msrpish = pool.filter((p) => /msrp|manifest|mp_high/.test(p.source));
+  const streetish = pool.filter((p) => /mp_typical|mp_low|amazon|specs_retail|specs_current|upc_big_box/.test(p.source));
+  const msrpish = pool.filter((p) => /unit_msrp|specs_msrp|manifest|mp_high/.test(p.source));
   if (streetish.length && msrpish.length) {
     const streetMin = Math.min(...streetish.map((p) => p.cents));
     const msrpMin = Math.min(...msrpish.map((p) => p.cents));
     if (streetMin > msrpMin * 1.35) {
       return { cents: streetMin, source: streetish.find((p) => p.cents === streetMin).source, candidates, rejected };
     }
+  }
+
+  // If Floor MSRP was rejected as bogus, use sibling MSRP or UPC — never leave $14 retail.
+  if (rejected.some((r) => r.reason === "bogus_low_msrp_vs_sibling_or_upc") && siblingUpcAnchor >= 4000) {
+    const source = bySource.upc_big_box === siblingUpcAnchor ? "upc_big_box" : "sibling_msrp";
+    // Prefer the cheaper of sibling MSRP vs UPC when both clear the bogus floor.
+    const pick =
+      bySource.upc_big_box && bySource.sibling_msrp
+        ? Math.min(bySource.upc_big_box, bySource.sibling_msrp)
+        : siblingUpcAnchor;
+    const pickSource =
+      pick === bySource.upc_big_box ? "upc_big_box" : pick === bySource.sibling_msrp ? "sibling_msrp" : source;
+    return { cents: pick, source: pickSource, candidates, rejected };
   }
 
   if (pool.length) {
@@ -409,9 +467,21 @@ export function planPriceSanity(unit) {
     } else {
       // 30% off is the deal *ceiling*: cut asks above it. Leave deeper discounts alone
       // (do not raise Nest/Marshall-style deep deals back up to 70%).
+      // Exception: disaster underprices from bogus retail (Kidde $14 on ~$75 street).
       target = Math.max(floor, capped);
       if (ask > target + MIN_DELTA_CENTS) {
         reason = "cut_toward_deal";
+      } else if (
+        ask < Math.round(retail * 0.4) &&
+        ask < target - MIN_DELTA_CENTS &&
+        Number(unit?.msrp_cents) > 0 &&
+        Number(unit.msrp_cents) < retail * 0.4 &&
+        (resolved.rejected || []).some(
+          (r) => /bogus_low_msrp/.test(r.reason || "") && /unit_msrp|specs_msrp|manifest/.test(r.source || ""),
+        )
+      ) {
+        // Raise only Kidde-class bogus Floor MSRP disasters — leave intentional deep deals alone.
+        reason = "raise_disaster_underprice";
       } else {
         return null;
       }
