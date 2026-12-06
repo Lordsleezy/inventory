@@ -47,11 +47,13 @@ test("cheapest big-box drops clearance outliers far below the pack", () => {
   );
 });
 
-test("mild deal band: deodorant ~$25, Nest-on-$88 ~$70 — not Black Friday", () => {
-  assert.ok(Math.abs(keepFraction(3000, "Open box") - 0.83) < 1e-9);
-  assert.equal(dealListCents(3000, 1000, "Open box"), 2499); // $30 × 0.83
-  assert.ok(Math.abs(keepFraction(8800, "Open box") - 0.8) < 1e-9);
-  assert.equal(dealListCents(8800, 1000, "Open box"), 7099); // $88 × 0.80 → $70.40 → 70.99
+test("deal ladder: deodorant ~$25, mid ~$60, Nest ~$70", () => {
+  assert.equal(keepFraction(3000, "Open box"), 0.5);
+  assert.equal(dealListCents(3000, 1000, "Open box"), 2599); // $15 + $10
+  assert.ok(Math.abs(keepFraction(8000, "Open box") - 0.625) < 1e-9);
+  assert.equal(dealListCents(8000, 1000, "Open box"), 6099); // $50 + $10
+  const nest = dealListCents(24900, 1000, "Used - Good");
+  assert.ok(nest >= 6000 && nest <= 8000, `Nest got ${nest}`);
 });
 
 test("cuts stacked deodorant ask toward ~$25 free-ship deal", () => {
@@ -73,7 +75,7 @@ test("cuts stacked deodorant ask toward ~$25 free-ship deal", () => {
   assert.ok(plan.delta_cents < 0);
 });
 
-test("cuts ask at or above brand-new but keeps a mild deal (not half off)", () => {
+test("cuts ask at or above brand-new toward deal ladder", () => {
   const plan = planPriceSanity({
     title: "Homedics Shiatsu Air Foot Massager",
     brand: "Homedics",
@@ -89,27 +91,26 @@ test("cuts ask at or above brand-new but keeps a mild deal (not half off)", () =
   assert.ok(plan);
   assert.equal(plan.reason, "cut_over_retail");
   assert.ok(plan.ask_cents < 5997, `got ${plan.ask_cents}`);
-  assert.ok(plan.ask_cents >= 4500, `too deep a cut: ${plan.ask_cents}`);
-  assert.ok(plan.ask_cents <= underBrandNewCents(5997));
+  assert.ok(plan.ask_cents >= 3500 && plan.ask_cents <= 5800, `got ${plan.ask_cents}`);
   assert.equal(plan.ship_cents, 2000);
 });
 
-test("Nest on ~$88 street targets ~$70 mild deal", () => {
+test("Nest on ~$249 street targets ~$70 deal", () => {
   const plan = planPriceSanity({
     title: "Google Nest Learning Thermostat",
     brand: "Google",
-    condition: "Open box",
-    ask_cents: 5899,
-    big_box_retail_cents: 8799,
+    condition: "Used - Good",
+    ask_cents: 18699,
+    big_box_retail_cents: 24900,
     package_weight_lb: 2,
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.ok(plan.ask_cents >= 6899 && plan.ask_cents <= 7599, `got ${plan.ask_cents}`);
-  assert.ok(plan.delta_cents > 0);
+  assert.ok(plan.ask_cents >= 6000 && plan.ask_cents <= 8000, `got ${plan.ask_cents}`);
+  assert.ok(plan.delta_cents < 0);
 });
 
-test("raises underpriced mid-retail toward ~80% of brand-new", () => {
+test("raises underpriced mid-retail toward ~$60 on $80 brand-new", () => {
   const plan = planPriceSanity({
     title: "Some Brand Kitchen Gadget",
     brand: "Acme",
@@ -120,7 +121,7 @@ test("raises underpriced mid-retail toward ~80% of brand-new", () => {
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.ok(plan.ask_cents >= 6199 && plan.ask_cents <= 6799, `got ${plan.ask_cents}`);
+  assert.ok(plan.ask_cents >= 5599 && plan.ask_cents <= 6599, `got ${plan.ask_cents}`);
   assert.ok(plan.delta_cents > 0);
 });
 

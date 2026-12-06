@@ -4,9 +4,10 @@
  * Brand-new reference = cheapest online big-name store (Walmart / Target /
  * Amazon / Home Depot / …), ignoring clearance outliers.
  *
- * Maximize profit while staying a *mild* deal — not Black Friday:
- *   deodorant ~$30 Walmart → ~$25 (~17% under)
- *   Nest ~$88–$170 brand-new → ~80% of that street (e.g. ~$70 on ~$88)
+ * Deal ladder under brand-new (item keep + baked ship):
+ *   deodorant ~$30 → ~$25
+ *   ~$80 brand-new → ~$60
+ *   ~$250 Nest     → ~$70
  *
  * Ship cover: ~$10 light, ~$15 mid, ~$20 bulky/heavy (carts, cabinets).
  * Cost assumed $9; fees ~13%. Collectibles unchanged.
@@ -327,27 +328,32 @@ export function profitableFloorCents(shipCents, minProfitCents = MIN_PROFIT_CENT
 }
 
 /**
- * Free-ship ask as a fraction of brand-new — mild deal, max profit.
- * Paul: not Black Friday. Deodorant $30 → ~$25 (~83%). Nest-like ~80%.
+ * ITEM portion before baking ship — Paul's ladder, not 80% of retail:
+ *   ~$30 deodorant → 50% item + $10 ship ≈ $25
+ *   ~$80 mid       → 62.5% item + $10 ship ≈ $60
+ *   ~$250 Nest     → ~24% item + $10 ship ≈ $70
  */
 export function keepFraction(retailCentsValue, condition) {
   const r = Math.round(Number(retailCentsValue) || 0);
-  // Total free-ship ask / brand-new. Shallow discount.
-  let keep = r <= 4000 ? 0.83 : 0.8;
+  let keep;
+  if (r <= 3000) keep = 0.5;
+  else if (r <= 8000) keep = 0.5 + (0.625 - 0.5) * ((r - 3000) / (8000 - 3000));
+  else if (r <= 25000) keep = 0.625 + (0.28 - 0.625) * ((r - 8000) / (25000 - 8000));
+  else keep = 0.3;
 
   const cond = String(condition || "");
-  if (/^new\b/i.test(cond) && !/open/i.test(cond)) keep = Math.min(0.88, keep + 0.03);
-  else if (/used/i.test(cond)) keep = Math.max(0.72, keep - 0.05);
+  if (/^new\b/i.test(cond) && !/open/i.test(cond)) keep = Math.min(0.7, keep + 0.05);
+  else if (/used/i.test(cond)) keep = Math.max(0.2, keep - 0.03);
   return keep;
 }
 
 /**
- * Mild free-ship deal ≈ brandNew × keep (ship already reflected in keep band + floor).
- * Deodorant: $30 × 0.83 ≈ $25. Nest on $88 × 0.80 ≈ $70.
+ * Free-ship ask ≈ (brandNew × itemKeep) + shipCover.
+ * Deodorant $30→$25, mid $80→$60, Nest ~$250→~$70.
  */
 export function dealListCents(retail, shipCents, condition) {
-  void shipCents; // ship raises the profitable floor; deal band is % of brand-new.
-  return roundUpEnding(Math.round(Number(retail) * keepFraction(retail, condition)), ENDING);
+  const item = Math.round(Number(retail) * keepFraction(retail, condition));
+  return roundUpEnding(item + Math.round(Number(shipCents) || 0), ENDING);
 }
 
 /** Hard ceiling: free-ship ask must stay under cheapest brand-new. */
@@ -397,11 +403,11 @@ export function planPriceSanity(unit) {
         return null;
       }
     } else {
-      // Max profit in the mild-deal band: raise up to deal, but do NOT cut an ask
-      // that is already between deal and brand-new ceiling (still a deal, more profit).
-      const raiseTo = Math.max(floor, capped);
-      if (ask < raiseTo - MIN_DELTA_CENTS) {
-        target = raiseTo;
+      // Target the deal ladder — raise underpriced AND cut asks that climbed too high.
+      target = Math.max(floor, capped);
+      if (ask > target + MIN_DELTA_CENTS) {
+        reason = "cut_toward_deal";
+      } else if (ask < target - MIN_DELTA_CENTS) {
         reason = "raise_underpriced";
       } else {
         return null;
