@@ -1,0 +1,247 @@
+/**
+ * Audit live eBay asks against cheapest big-box brand-new + baked $10–15 ship.
+ * Cut asks at/above brand-new; raise underpriced toward max-profit deal.
+ * Skip collectibles.
+ *
+ *   node --experimental-strip-types scripts/ebay-price-sanity-run.mjs
+ *   node --experimental-strip-types scripts/ebay-price-sanity-run.mjs --apply
+ */
+import { serviceClient } from "../netlify/lib/server.mjs";
+import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
+import { parseListingSpecs } from "../netlify/lib/listing-copy.mjs";
+import {
+  planPriceSanity,
+  skipCollectible,
+  cheapestBigBoxCents,
+  FLAG,
+} from "./ebay-price-sanity.mjs";
+
+const APPLY = process.argv.includes("--apply");
+const SKIP_EBAY = process.argv.includes("--skip-ebay");
+const PACE_MS = 700;
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+function gtin14(upc) {
+  const digits = String(upc || "").replace(/\D/g, "");
+  if (!/^\d{8,14}$/.test(digits)) return null;
+  return digits.padStart(14, "0");
+}
+
+function positiveCents(n) {
+  const v = Math.round(Number(n) || 0);
+  return v >= 300 ? v : null;
+}
+
+/** Cheapest Walmart/Target/Amazon/… price from a upc_lookup_cache row. */
+export function bigBoxFromUpcRow(row) {
+  if (!row) return null;
+  const amazon = row.amazon || row.payload?.amazon || {};
+  const upcitemdb = row.upcitemdb || row.payload?.upcitemdb || {};
+  const offers = [
+    ...(Array.isArray(upcitemdb.offers) ? upcitemdb.offers : []),
+    ...(amazon.price_cents
+      ? [{ merchant: "Amazon", price_cents: amazon.price_cents, url: "https://www.amazon.com/" }]
+      : []),
+    ...(upcitemdb.price_cents
+      ? [{ merchant: upcitemdb.price_source || "UPCitemdb", price_cents: upcitemdb.price_cents }]
+      : []),
+  ];
+  const big = cheapestBigBoxCents(offers);
+  if (big) return big;
+  // Fall back to Amazon lowest-new / upc median when merchant string wasn't big-box tagged.
+  return positiveCents(amazon.price_cents) || positiveCents(upcitemdb.price_cents);
+}
+
+async function loadUpcRetailByGtin(sb, gtins) {
+  const out = new Map();
+  const unique = [...new Set(gtins.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 100) {
+    const slice = unique.slice(i, i + 100);
+    const { data, error } = await sb
+      .from("upc_lookup_cache")
+      .select("gtin14,amazon,upcitemdb,payload")
+      .in("gtin14", slice);
+    if (error) throw error;
+    for (const row of data || []) {
+      const cents = bigBoxFromUpcRow(row);
+      if (cents) out.set(row.gtin14, cents);
+    }
+  }
+  return out;
+}
+
+async function loadLive(sb, storeId) {
+  const listings = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb
+      .from("listings")
+      .select("sku,listing_id,offer_id")
+      .eq("store_id", storeId)
+      .eq("channel", "ebay")
+      .eq("status", "listed")
+      .not("listing_id", "is", null)
+      .range(from, from + 999);
+    if (error) throw error;
+    listings.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  const bySku = Object.fromEntries(listings.map((l) => [l.sku, l]));
+  const skus = listings.map((l) => l.sku);
+  const units = [];
+  for (let i = 0; i < skus.length; i += 200) {
+    const slice = skus.slice(i, i + 200);
+    const { data, error } = await sb
+      .from("units")
+      .select(
+        "sku,title,brand,model,condition,ask_cents,msrp_cents,is_collectible,category,internal_category,listing_specs,package_length_in,package_width_in,package_height_in,package_weight_lb,upc",
+      )
+      .eq("store_id", storeId)
+      .in("sku", slice);
+    if (error) throw error;
+    units.push(...(data || []));
+  }
+  return units.map((u) => ({ ...u, listing_id: bySku[u.sku]?.listing_id, offer_id: bySku[u.sku]?.offer_id }));
+}
+
+async function main() {
+  const sb = serviceClient();
+  const { data: stores, error: storeErr } = await sb.from("stores").select("id").limit(1);
+  if (storeErr) throw storeErr;
+  const storeId = stores[0].id;
+  const units = await loadLive(sb, storeId);
+
+  const gtins = units.map((u) => gtin14(u.upc));
+  const upcRetail = await loadUpcRetailByGtin(sb, gtins);
+  let hydrated = 0;
+  for (const unit of units) {
+    const g = gtin14(unit.upc);
+    if (g && upcRetail.has(g)) {
+      unit.big_box_retail_cents = upcRetail.get(g);
+      hydrated++;
+    }
+  }
+
+  const patches = [];
+  const skipped = { collectible: 0, ok: 0 };
+  for (const unit of units) {
+    if (skipCollectible(unit)) {
+      skipped.collectible++;
+      continue;
+    }
+    const plan = planPriceSanity(unit);
+    if (!plan) {
+      skipped.ok++;
+      continue;
+    }
+    const specs = parseListingSpecs(unit.listing_specs) || {};
+    patches.push({
+      sku: unit.sku,
+      ask_cents: plan.ask_cents,
+      msrp_cents: unit.msrp_cents > 0 ? unit.msrp_cents : plan.retail_cents || unit.msrp_cents,
+      listing_specs: {
+        ...specs,
+        [FLAG]: !!1,
+        ebay_price_sanity_at: new Date().toISOString(),
+        ebay_price_sanity_from_cents: plan.old_ask_cents,
+        ebay_price_sanity_retail_cents: plan.retail_cents,
+        ebay_price_sanity_reason: plan.reason,
+        ebay_price_sanity_ship_cents: plan.ship_cents,
+        ebay_price_sanity_profit_cents: plan.profit_cents,
+        ebay_price_sanity_big_box_cents: unit.big_box_retail_cents || null,
+      },
+      _meta: { ...plan, title: unit.title, listing_id: unit.listing_id, big_box: unit.big_box_retail_cents || null },
+    });
+  }
+
+  const cuts = patches.filter((p) => p._meta.delta_cents < 0);
+  const raises = patches.filter((p) => p._meta.delta_cents > 0);
+  console.log(
+    JSON.stringify(
+      {
+        mode: APPLY ? "apply" : "dry-run",
+        live: units.length,
+        upc_hydrated: hydrated,
+        patches: patches.length,
+        cuts: cuts.length,
+        raises: raises.length,
+        skipped,
+        sample_cuts: cuts.slice(0, 25).map((p) => ({
+          sku: p.sku,
+          title: String(p._meta.title || "").slice(0, 48),
+          ask: `${(p._meta.old_ask_cents / 100).toFixed(2)}→${(p.ask_cents / 100).toFixed(2)}`,
+          retail: p._meta.retail_cents != null ? (p._meta.retail_cents / 100).toFixed(2) : null,
+          big_box: p._meta.big_box != null ? (p._meta.big_box / 100).toFixed(2) : null,
+          reason: p._meta.reason,
+          profit: (p._meta.profit_cents / 100).toFixed(2),
+        })),
+        sample_raises: raises.slice(0, 20).map((p) => ({
+          sku: p.sku,
+          title: String(p._meta.title || "").slice(0, 48),
+          ask: `${(p._meta.old_ask_cents / 100).toFixed(2)}→${(p.ask_cents / 100).toFixed(2)}`,
+          retail: p._meta.retail_cents != null ? (p._meta.retail_cents / 100).toFixed(2) : null,
+          big_box: p._meta.big_box != null ? (p._meta.big_box / 100).toFixed(2) : null,
+          reason: p._meta.reason,
+          profit: (p._meta.profit_cents / 100).toFixed(2),
+        })),
+      },
+      null,
+      2,
+    ),
+  );
+
+  if (!APPLY) {
+    console.log("Re-run with --apply to write Floor + eBay. Collectibles were skipped.");
+    return;
+  }
+
+  let floorOk = 0;
+  let floorFail = 0;
+  for (const patch of patches) {
+    const { sku, _meta, ...fields } = patch;
+    const { error } = await sb
+      .from("units")
+      .update({ ...fields, updated_at: new Date().toISOString() })
+      .eq("store_id", storeId)
+      .eq("sku", sku);
+    if (error) {
+      floorFail++;
+      console.error("floor_fail", sku, error.message);
+    } else floorOk++;
+  }
+  console.log({ floorOk, floorFail });
+
+  if (SKIP_EBAY) {
+    console.log("Skipped eBay sync.");
+    return;
+  }
+
+  let ebayOk = 0;
+  let ebayFail = 0;
+  const fails = [];
+  for (const patch of patches) {
+    const result = await patchEbayListing(storeId, {
+      sku: patch.sku,
+      itemId: patch._meta.listing_id,
+      priceCents: patch.ask_cents,
+      syncFloorAsk: !!0,
+    });
+    if (result?.ok) {
+      ebayOk++;
+      if (ebayOk % 25 === 0) console.log("ebay_progress", ebayOk);
+    } else {
+      ebayFail++;
+      fails.push({ sku: patch.sku, error: result?.error || result });
+      console.error("ebay_fail", patch.sku, result?.error || result);
+    }
+    await sleep(PACE_MS);
+  }
+  console.log(JSON.stringify({ ebayOk, ebayFail, fails: fails.slice(0, 20) }, null, 2));
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
