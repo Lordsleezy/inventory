@@ -37,6 +37,24 @@ export function splitReturnLabelCents(totalCents: number, rates: ReturnLabelRate
   };
 }
 
+/**
+ * Commission clawed back when refunded sales come out of Profits.
+ * Only people who earn online commission (Paul / Jacob / Brooke) share this —
+ * Steve does not earn that rate, so he gets $0 here. Leftover % goes nowhere;
+ * amounts are split only among active staff rates and renormalized to 100%.
+ */
+export function splitStaffRefundCents(totalCents: number, rates: ReturnLabelRates = DEFAULT_RETURN_LABEL_RATES) {
+  const total = Math.max(0, Math.round(totalCents || 0));
+  const staffPct = Math.max(0, rates.paul + rates.jacob + rates.brooke);
+  if (!total || !staffPct) {
+    return { total, paul: 0, jacob: 0, brooke: 0, steve: 0 };
+  }
+  const paul = Math.round(total * rates.paul / staffPct);
+  const jacob = Math.round(total * rates.jacob / staffPct);
+  const brooke = total - paul - jacob;
+  return { total, paul, jacob, brooke, steve: 0 };
+}
+
 export type PersonReturnCost = {
   person: 'Paul' | 'Jacob' | 'Brooke' | 'Steve';
   return_label_cents: number;
@@ -52,7 +70,7 @@ export function personReturnCosts(
   rates: ReturnLabelRates = DEFAULT_RETURN_LABEL_RATES,
 ): PersonReturnCost[] {
   const labels = splitReturnLabelCents(labelTotalCents, rates);
-  const refunds = splitReturnLabelCents(refundTotalCents, rates);
+  const refunds = splitStaffRefundCents(refundTotalCents, rates);
   return ([
     ['Paul', labels.paul, refunds.paul],
     ['Jacob', labels.jacob, refunds.jacob],
@@ -64,6 +82,15 @@ export function personReturnCosts(
     return_refund_cents,
     total_cents: return_label_cents + return_refund_cents,
   }));
+}
+
+/**
+ * Drop Brooke from return splits when she earned no commission this period
+ * (she wasn't on the rate yet). Her former % folds into Steve's leftover labels.
+ */
+export function ratesForPeriod(rates: ReturnLabelRates, brookeEarnedCents: number): ReturnLabelRates {
+  if (brookeEarnedCents > 0) return rates;
+  return { paul: rates.paul, jacob: rates.jacob, brooke: 0 };
 }
 
 export function onlineRatesFromCfg(cfg: { pct?: number; jacobPct?: number; brookePct?: number } | null | undefined): ReturnLabelRates {
