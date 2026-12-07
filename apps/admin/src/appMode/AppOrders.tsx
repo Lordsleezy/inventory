@@ -92,7 +92,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [bundleSplits, setBundleSplits] = useState<string[]>([]);
   const [bundleRates, setBundleRates] = useState<unknown[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bundlePickMode, setBundlePickMode] = useState(0 === 1);
+  const [bundlePickMode, setBundlePickMode] = useState(false);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [shipToDraft, setShipToDraft] = useState<ShipToDraft>(() => emptyShipTo());
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -214,7 +214,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     }
     for (const key of ['shipped', 'delivered', 'canceled'] as Seg[]) {
       out[key] = (buckets[key] || []).map((o) => ({
-        id: o.id, bundled: 0 === 1, itemCount: 1, items: [o], lead: o, package: null,
+        id: o.id, bundled: false, itemCount: 1, items: [o], lead: o, package: null,
       }));
     }
     return out;
@@ -468,7 +468,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       }
       setSelectedIds([]);
       setShipToDraft(emptyShipTo());
-      setBundlePickMode(0 === 1);
+      setBundlePickMode(false);
     });
   }
 
@@ -950,7 +950,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
             role="tab"
             aria-selected={seg === id}
             className={seg === id ? 'active' : ''}
-            onClick={() => { setSeg(id); setSelectedIds([]); setBundlePickMode(0 === 1); }}
+            onClick={() => { setSeg(id); setSelectedIds([]); setBundlePickMode(false); }}
           >
             {label} {n}
           </button>
