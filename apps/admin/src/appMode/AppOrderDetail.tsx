@@ -51,6 +51,7 @@ export type AppOrderDetailProps = {
   locationCode: string;
   locationOptions: LocationChoice[];
   photos: UnitPhoto[];
+  photoRefreshKey?: number;
   photoUrls: Record<string, string>;
   sign: Sign;
   events: { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null }[];
@@ -92,7 +93,7 @@ export type AppOrderDetailProps = {
 export function AppOrderDetail(props: AppOrderDetailProps) {
   const {
     client, storeId, accessToken, order, isAdmin, showTracking = false, busy, error,
-    locationCode, locationOptions, photos, photoUrls,
+    locationCode, locationOptions, photos, photoUrls, photoRefreshKey = 0,
     trackingDraft, onTrackingDraft, onBack, onSetLocation,
     onPrintLabel, onMarkPackaged, onVerifyWeight, onMarkShipped, onMarkDelivered,
     onStepBack, onFloorCancel, onSaveTracking, onUploadLabel,
@@ -449,7 +450,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           </form>
         )}
 
-        <PackOrderPhotos client={client} storeId={storeId} order={order} />
+        <PackOrderPhotos client={client} storeId={storeId} order={order} refreshKey={photoRefreshKey} showButton={stage === 'toShip' || stage === 'packaged'} />
 
         {error && <p className="app-inline-error">{error}</p>}
 

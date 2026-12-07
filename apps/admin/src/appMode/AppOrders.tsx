@@ -98,6 +98,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [replacementOpen, setReplacementOpen] = useState(false);
   const packProofInput = useRef<HTMLInputElement>(null);
   const orderPhotoInput = useRef<HTMLInputElement>(null);
+  const [photoTick, setPhotoTick] = useState(0);
   const orderPhotoTarget = useRef<WebOrder | null>(null);
   const labelInput = useRef<HTMLInputElement>(null);
   const tabRowRef = useRef<HTMLDivElement>(null);
@@ -525,6 +526,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     const files = Array.from(list);
     await runAction('photos', async () => {
       await saveOrderPhotos(client, storeId, o, files);
+      setPhotoTick((n) => n + 1);
     });
   }
 
@@ -767,6 +769,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       <AppOrderDetail
         client={client}
         storeId={storeId}
+        photoRefreshKey={photoTick}
         accessToken={accessToken}
         order={open}
         money={money}
@@ -1022,11 +1025,11 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       )}
       <input
         ref={orderPhotoInput}
-        className="sr-only"
         type="file"
         accept="image/*"
         capture="environment"
         multiple
+        hidden
         onChange={(e) => { const files = e.target.files; e.target.value = ''; void onOrderPhotoFiles(files); }}
       />
       {shipTarget && (
