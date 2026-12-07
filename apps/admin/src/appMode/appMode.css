@@ -3894,3 +3894,29 @@ html.app-mode .app-item-zoom-close {
   font-weight: 600;
   min-height: 44px;
 }
+
+/* Brooke Commission tab — one centered amount, nothing else. */
+html.app-mode .app-commission {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+html.app-mode .app-commission-amount {
+  margin: 0;
+  font-size: clamp(2.6rem, 12vw, 4rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-align: center;
+}
+html.app-mode .app-commission-amount.is-negative {
+  color: #f0a0a0;
+}
+html.app-mode .app-commission-error {
+  margin: 0;
+  color: #f0a0a0;
+  text-align: center;
+  padding: 0 16px;
+}
