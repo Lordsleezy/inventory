@@ -36,3 +36,40 @@ export function splitReturnLabelCents(totalCents: number, rates: ReturnLabelRate
     },
   };
 }
+
+export type PersonReturnCost = {
+  person: 'Paul' | 'Jacob' | 'Brooke' | 'Steve';
+  return_label_cents: number;
+  /** Online-rate share of refund dollars taken in Profits (what that person lost when those sales came out). */
+  return_refund_cents: number;
+  total_cents: number;
+};
+
+/** Per-person return labels + refund-share for Payouts / Returns footers. */
+export function personReturnCosts(
+  labelTotalCents: number,
+  refundTotalCents: number,
+  rates: ReturnLabelRates = DEFAULT_RETURN_LABEL_RATES,
+): PersonReturnCost[] {
+  const labels = splitReturnLabelCents(labelTotalCents, rates);
+  const refunds = splitReturnLabelCents(refundTotalCents, rates);
+  return ([
+    ['Paul', labels.paul, refunds.paul],
+    ['Jacob', labels.jacob, refunds.jacob],
+    ['Brooke', labels.brooke, refunds.brooke],
+    ['Steve', labels.steve, refunds.steve],
+  ] as const).map(([person, return_label_cents, return_refund_cents]) => ({
+    person,
+    return_label_cents,
+    return_refund_cents,
+    total_cents: return_label_cents + return_refund_cents,
+  }));
+}
+
+export function onlineRatesFromCfg(cfg: { pct?: number; jacobPct?: number; brookePct?: number } | null | undefined): ReturnLabelRates {
+  const paul = Number(cfg?.pct) || 0;
+  const jacob = Number(cfg?.jacobPct) || 0;
+  const brooke = Number(cfg?.brookePct) || 0;
+  if (paul || jacob || brooke) return { paul, jacob, brooke };
+  return { ...DEFAULT_RETURN_LABEL_RATES };
+}

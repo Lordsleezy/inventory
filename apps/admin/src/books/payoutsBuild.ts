@@ -1,10 +1,12 @@
 import { isBonusCategory } from '../payouts.ts';
 import type { CommissionOverride } from '../payouts.ts';
 import { pacificDay, pacificInRange } from './pacificDay.ts';
-import { canonicalPersonKey, canonicalPersonLabel, mergeEmployeeIds } from './personMerge.ts';
+import { canonicalPersonKey, mergeEmployeeIds } from './personMerge.ts';
 import { type PersonBalance } from './payoutLedger.ts';
 import { cutCommission, frozenTickets, ticketsFromReportSales } from './payoutTickets.ts';
 import { buildMoneyMonths, type MoneyOverviewRow, type MoneyMonthSnapshot } from './moneyMonths.ts';
+import { returnCountsInProfit } from './profitSheet.ts';
+import { onlineRatesFromCfg, personReturnCosts } from './returnLabelShare.ts';
 import type {
   BookTotals,
   BooksPayoutContext,
@@ -12,7 +14,13 @@ import type {
   MoneyActivityRow,
   PayoutsWorkbook,
   Report,
+  Row,
 } from './types.ts';
+
+function returnLabelCounts(row: Row): boolean {
+  const status = String(row.status || '').toLowerCase();
+  return status !== 'canceled' && status !== 'cancelled';
+}
 
 export { buildMoneyMonths } from './moneyMonths.ts';
 export type { MoneyOverviewRow, MoneyMonthSnapshot } from './moneyMonths.ts';
@@ -95,39 +103,49 @@ export function buildPayouts(
     }, 0));
   };
 
+  const rates = onlineRatesFromCfg(ctx.cfg);
+  const returns = (report.returns || []) as Row[];
+  const labelTotal = returns.filter(returnLabelCounts).reduce((n, row) => n + Number(row.return_label_cents || row.label_cents || 0), 0);
+  const refundTotal = returns.filter(returnCountsInProfit).reduce((n, row) => n + Number(row.refund_cents || 0), 0);
+  const return_costs = personReturnCosts(labelTotal, refundTotal, rates);
+  const costByPerson = new Map(return_costs.map((row) => [row.person, row]));
+
+  const staffLine = (person: 'Paul' | 'Jacob' | 'Brooke', key: 'paul' | 'jacob' | 'brooke', empIds: string[]): CommissionPayoutLine => {
+    const gross = earned.get(key) || 0;
+    const cost = costByPerson.get(person);
+    const return_label_cents = cost?.return_label_cents || 0;
+    const return_refund_cents = cost?.return_refund_cents || 0;
+    return {
+      person,
+      role: 'staff',
+      earned_cents: gross,
+      return_label_cents,
+      return_refund_cents,
+      net_earned_cents: Math.max(0, gross - return_label_cents),
+      paid_cents: paidMonth(empIds),
+      owed_all_time_cents: allTimeOwed(empIds),
+    };
+  };
+
   const commissions: CommissionPayoutLine[] = [
-    {
-      person: canonicalPersonLabel('paul'),
-      role: 'staff',
-      earned_cents: earned.get('paul') || 0,
-      paid_cents: paidMonth(paulIds),
-      owed_all_time_cents: allTimeOwed(paulIds),
-    },
-    {
-      person: canonicalPersonLabel('jacob'),
-      role: 'staff',
-      earned_cents: earned.get('jacob') || 0,
-      paid_cents: paidMonth(jacobIds),
-      owed_all_time_cents: allTimeOwed(jacobIds),
-    },
-    {
-      person: 'Brooke',
-      role: 'staff',
-      earned_cents: earned.get('brooke') || 0,
-      paid_cents: paidMonth(brookeIds),
-      owed_all_time_cents: allTimeOwed(brookeIds),
-    },
+    staffLine('Paul', 'paul', paulIds),
+    staffLine('Jacob', 'jacob', jacobIds),
+    staffLine('Brooke', 'brooke', brookeIds),
   ];
 
   const stores = buildMoneyMonths(period.period_start, period.period_end, money.overview, money.activityByAccount, money.snapshots);
   const bankPaidTotal_cents = stores.reduce((n, s) => n + s.paid_to_steve_cents, 0);
+  const commission_total_cents = commissions.reduce((n, c) => n + c.earned_cents, 0);
+  const commission_net_total_cents = commissions.reduce((n, c) => n + c.net_earned_cents, 0);
 
   return {
     stores,
     bankPaidTotal_cents,
     commissions,
-    commission_total_cents: (earned.get('paul') || 0) + (earned.get('jacob') || 0) + (earned.get('brooke') || 0),
-    stillOwed_all_time_cents: commissions.filter((c) => c.role === 'staff').reduce((n, c) => n + c.owed_all_time_cents, 0),
+    commission_total_cents,
+    commission_net_total_cents,
+    return_costs,
+    stillOwed_all_time_cents: commissions.reduce((n, c) => n + c.owed_all_time_cents, 0),
     owner: {
       profit: totals.profit,
       commission: totals.commission,

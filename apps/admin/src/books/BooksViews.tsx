@@ -670,7 +670,7 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
           ))}
         </>
       ))}
-      {section('COMMISSIONS', p.commission_total_cents, (
+      {section('COMMISSIONS THIS MONTH', p.commission_net_total_cents ?? p.commission_total_cents, (
         <>
           {p.commissions.map((c) => (
             <div key={c.person} className="native-report-row">
@@ -681,21 +681,40 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
                 ) : (
                   <small>
                     Earned {money(c.earned_cents)}
+                    {(c.return_label_cents || 0) ? ` · Labels −${money(c.return_label_cents)}` : ''}
+                    {' · Net '}{money(c.net_earned_cents ?? c.earned_cents)}
                     {c.paid_cents ? ` · Paid ${money(c.paid_cents)}` : ''}
                     {' · All-time owed '}{money(c.owed_all_time_cents)}
                   </small>
                 )}
               </span>
-              <b className={c.role === 'owner' ? 'positive' : ''}>{money(c.role === 'owner' ? c.earned_cents : c.earned_cents)}</b>
+              <b className={c.role === 'owner' ? 'positive' : ''}>{money(c.net_earned_cents ?? c.earned_cents)}</b>
             </div>
           ))}
           <div className="native-report-row pending">
             <span>Still owed (all-time, Paul + Jacob + Brooke)</span>
             <b className="warning-text">{money(p.stillOwed_all_time_cents)}</b>
           </div>
-          <p className="native-report-footnote">{PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p>
+          <p className="native-report-footnote">Net is commission after return labels. {PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p>
         </>
       ))}
+      {(p.return_costs || []).some((row) => row.total_cents) ? section('PAID FOR RETURNS THIS MONTH', (p.return_costs || []).reduce((n, row) => n + row.total_cents, 0), (
+        <>
+          {(p.return_costs || []).map((row) => (
+            <div key={row.person} className="native-report-row">
+              <span>
+                <strong>{row.person}</strong>
+                <small>
+                  Labels {money(row.return_label_cents)}
+                  {' · Commission on refunds '}{money(row.return_refund_cents)}
+                </small>
+              </span>
+              <b>{money(row.total_cents)}</b>
+            </div>
+          ))}
+          <p className="native-report-footnote">Return labels come out of staff commission (Steve’s share stays in expenses). Commission on refunds is each person’s rate times refund dollars taken on Profits — already out of earned when the sale was voided.</p>
+        </>
+      )) : null}
       <div className="books-owner-card native-report-form">
         <p className="native-report-section">OWNER</p>
         <div className="books-summary-stack owner-stack">

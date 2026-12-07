@@ -13,6 +13,7 @@ import { pacificDay } from './pacificDay';
 import { bonusPayoutLines } from './bonusPayout';
 import { canonicalPersonKey, canonicalPersonLabel } from './personMerge';
 import { enrichInventoryReturns } from './enrichInventoryReturns';
+import { onlineRatesFromCfg } from './returnLabelShare';
 import type {
   BooksPayoutContext,
   BooksWorkbook,
@@ -114,11 +115,7 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
   const ledgerOwed = ledgerBalances && paulIds && jacobIds
     ? ledgerOwedFromBalances(ledgerBalances, paulIds, jacobIds)
     : undefined;
-  const onlineRates = {
-    paul: Number(payoutCtx.cfg.pct) || 0,
-    jacob: Number(payoutCtx.cfg.jacobPct) || 0,
-    brooke: Number(payoutCtx.cfg.brookePct) || 0,
-  };
+  const onlineRates = onlineRatesFromCfg(payoutCtx.cfg);
   const inventoryWithReturns = enrichInventoryReturns(inventory, report);
   const shell: BooksWorkbook = {
     expenses: built,

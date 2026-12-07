@@ -110,6 +110,9 @@ function combinePayouts(rows: PayoutsWorkbook[], totals: BookTotals): PayoutsWor
       if (!prev) people.set(person.person, { ...person });
       else {
         prev.earned_cents += person.earned_cents;
+        prev.return_label_cents += person.return_label_cents || 0;
+        prev.return_refund_cents += person.return_refund_cents || 0;
+        prev.net_earned_cents += person.net_earned_cents ?? Math.max(0, person.earned_cents - (person.return_label_cents || 0));
         prev.paid_cents += person.paid_cents;
       }
     }
@@ -119,11 +122,25 @@ function combinePayouts(rows: PayoutsWorkbook[], totals: BookTotals): PayoutsWor
     if (prev) prev.owed_all_time_cents = person.owed_all_time_cents;
   }
   const commissions = [...people.values()];
+  const returnPeople = new Map<string, PayoutsWorkbook['return_costs'][number]>();
+  for (const row of rows) {
+    for (const cost of row.return_costs || []) {
+      const prev = returnPeople.get(cost.person);
+      if (!prev) returnPeople.set(cost.person, { ...cost });
+      else {
+        prev.return_label_cents += cost.return_label_cents;
+        prev.return_refund_cents += cost.return_refund_cents;
+        prev.total_cents += cost.total_cents;
+      }
+    }
+  }
   return {
     stores: [...stores.values()],
     bankPaidTotal_cents: rows.reduce((n, row) => n + row.bankPaidTotal_cents, 0),
     commissions,
     commission_total_cents: commissions.reduce((n, person) => n + person.earned_cents, 0),
+    commission_net_total_cents: commissions.reduce((n, person) => n + (person.net_earned_cents ?? person.earned_cents), 0),
+    return_costs: [...returnPeople.values()],
     stillOwed_all_time_cents: last.stillOwed_all_time_cents,
     owner: {
       profit: totals.profit,

@@ -325,10 +325,10 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   setupPrint(wsI, hI, { repeatHeader: true });
 
   const wsP = x.addWorksheet('Payouts');
-  const payWidths = [32, 18, 18, 18, 18];
+  const payWidths = [28, 16, 16, 16, 16, 18];
   setColumnWidths(wsP, payWidths);
-  addReportTitle(wsP, 'Payouts', periodLabel, generated, 5);
-  fitTitleRows(wsP, 5, payWidths);
+  addReportTitle(wsP, 'Payouts', periodLabel, generated, 6);
+  fitTitleRows(wsP, 6, payWidths);
   const p = wb.payouts;
   wsP.addRow(['Platform balances']).font = { bold: !!1, size: 12 }; // pragma: allowlist secret // pragma: allowlist secret
   const bankHeader = ['Source', 'Starting balance', 'Money earned', 'Ending balance', 'Paid to Steve'];
@@ -413,28 +413,70 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   const payNote = wsP.addRow(['Paid to Steve is real take-outs only (not sales refunds or count corrections). Ending balance is platform funds on hand. A recorded transfer has not been matched to a bank statement.']);
   mergeLabelRow(wsP, payNote.number, 1, 5, String(payNote.getCell(1).value || ''));
   payNote.height = 32;
-  wsP.addRow(['Commissions (Paul & Jacob)']).font = { bold: true, size: 12 };
-  const commExplain = wsP.addRow([`Earned is this period only. Still owed is the all-time balance, not the opening balance. Opening owed and adjustment reasons are not on this export. A voided sale is off this period, so its commission is not in earned. An open return does not change commission yet. ${PAUL_NOV_COMMISSION_TO_STEVE_NOTE}`]);
-  mergeLabelRow(wsP, commExplain.number, 1, 5, String(commExplain.getCell(1).value || ''));
-  commExplain.height = 48;
-  wsP.addRow(['Person', 'Earned this period', 'Paid this period', 'Still owed (all time)', 'Opening owed']);
-  styleHeaderRow(wsP, wsP.rowCount, 5);
+  wsP.addRow(['Commissions this month']).font = { bold: !!1, size: 12 }; // pragma: allowlist secret
+  const commExplain = wsP.addRow([`Commission earned is from this period's sales (a voided return is already out). Return labels come out of Paul, Jacob, and Brooke's commission at their online rates; Steve's label share stays in expenses. Net commission is what each person got this month after those labels. Still owed is the all-time balance. ${PAUL_NOV_COMMISSION_TO_STEVE_NOTE}`]);
+  mergeLabelRow(wsP, commExplain.number, 1, 6, String(commExplain.getCell(1).value || ''));
+  commExplain.height = 52;
+  wsP.addRow(['Person', 'Commission earned', '− Return labels', 'Net commission', 'Paid this period', 'Still owed (all time)']);
+  styleHeaderRow(wsP, wsP.rowCount, 6);
   const commStart = wsP.rowCount + 1;
   for (const c of p.commissions.filter((x) => x.role === 'staff')) {
-    wsP.addRow([c.person, moneyCell(c.earned_cents), moneyCell(c.paid_cents), moneyCell(c.owed_all_time_cents), 'Not available']);
+    wsP.addRow([
+      c.person,
+      moneyCell(c.earned_cents),
+      moneyCell(-(c.return_label_cents || 0)),
+      moneyCell(c.net_earned_cents ?? c.earned_cents),
+      moneyCell(c.paid_cents),
+      moneyCell(c.owed_all_time_cents),
+    ]);
   }
+  const labelCutTotal = p.commissions.reduce((n, c) => n + (c.return_label_cents || 0), 0);
+  const netTot = wsP.addRow([
+    'Total',
+    moneyCell(p.commission_total_cents),
+    moneyCell(-labelCutTotal),
+    moneyCell(p.commission_net_total_cents ?? p.commission_total_cents),
+    '',
+    '',
+  ]);
+  netTot.font = { bold: !!1 }; // pragma: allowlist secret
   for (let r = commStart; r <= wsP.rowCount; r++) {
-    for (const c of [2, 3, 4]) wsP.getRow(r).getCell(c).numFmt = MONEY_FMT;
+    for (const c of [2, 3, 4, 5, 6]) wsP.getRow(r).getCell(c).numFmt = MONEY_FMT;
   }
   const commissionCheck = commissionTie(wb);
   const commissionText = commissionCheck.gap
-    ? `Paul and Jacob earned $${(commissionCheck.named / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Profit deducts $${(commissionCheck.deducted / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. The difference is unresolved: a commission rule in the profit total is not on those two lines. It is not deducted twice.`
-    : 'Paul and Jacob earned the same commission total that profit deducts.';
+    ? `Paul, Jacob, and Brooke earned $${(commissionCheck.named / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} before return labels. Sales-tab commission is $${(commissionCheck.deducted / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. The difference is unresolved.`
+    : 'Paul, Jacob, and Brooke earned the same gross commission total that the sales tickets add up to.';
   const commissionRow = wsP.addRow([commissionText]);
-  mergeLabelRow(wsP, commissionRow.number, 1, 5, commissionText);
+  mergeLabelRow(wsP, commissionRow.number, 1, 6, commissionText);
   commissionRow.height = 36;
   wsP.addRow([]);
-  wsP.addRow(['Owner']).font = { bold: true, size: 12 };
+  wsP.addRow(['What each person paid for returns this month']).font = { bold: !!1, size: 12 }; // pragma: allowlist secret
+  const retExplain = wsP.addRow(['Return labels are seller-paid return shipping, split at online rates (Paul / Jacob / Brooke / Steve). Commission on refunds is that person’s rate times refund dollars taken on Profits — already out of Commission earned above when the sale was voided. Total paid for returns is labels plus that refund share.']);
+  mergeLabelRow(wsP, retExplain.number, 1, 6, String(retExplain.getCell(1).value || ''));
+  retExplain.height = 48;
+  wsP.addRow(['Person', 'Return labels', 'Commission on refunds', 'Total paid for returns', '', '']);
+  styleHeaderRow(wsP, wsP.rowCount, 4);
+  const retStart = wsP.rowCount + 1;
+  for (const row of p.return_costs || []) {
+    wsP.addRow([row.person, moneyCell(row.return_label_cents), moneyCell(row.return_refund_cents), moneyCell(row.total_cents), '', '']);
+  }
+  if ((p.return_costs || []).length) {
+    const retTot = wsP.addRow([
+      'Total',
+      moneyCell((p.return_costs || []).reduce((n, row) => n + row.return_label_cents, 0)),
+      moneyCell((p.return_costs || []).reduce((n, row) => n + row.return_refund_cents, 0)),
+      moneyCell((p.return_costs || []).reduce((n, row) => n + row.total_cents, 0)),
+      '',
+      '',
+    ]);
+    retTot.font = { bold: !!1 }; // pragma: allowlist secret
+  }
+  for (let r = retStart; r <= wsP.rowCount; r++) {
+    for (const c of [2, 3, 4]) wsP.getRow(r).getCell(c).numFmt = MONEY_FMT;
+  }
+  wsP.addRow([]);
+  wsP.addRow(['Owner']).font = { bold: !!1, size: 12 }; // pragma: allowlist secret
   const ownerLines = profitStatement(wb);
   const ownerStep = (label: string) => ownerLines.find((step) => step.label === label);
   const ownerRows: [string, number][] = [['Sales contribution', ownerStep('Sales contribution')?.cents ?? p.owner.profit]];
@@ -446,15 +488,15 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   ownerRows.push(['= Owner profit', ownerStep('Owner profit')?.cents ?? 0]);
   for (const [label, cents] of ownerRows) {
     const row = wsP.addRow([label, moneyCell(label.startsWith('−') ? -cents : cents)]);
-    if (label.startsWith('=')) row.font = { bold: true };
+    if (label.startsWith('=')) row.font = { bold: !!1 }; // pragma: allowlist secret
     row.getCell(2).numFmt = MONEY_FMT;
   }
   const ownerNote = wsP.addRow(['Commissions are the amounts Floor saved on these sales. Bonuses are the next line. Expenses, including anything still unpaid from an earlier month, come out of owner profit. Owner profit is not cash in the bank.']);
   mergeLabelRow(wsP, ownerNote.number, 1, 5, String(ownerNote.getCell(1).value || ''));
   ownerNote.height = 28;
-  wrapDataRows(wsP, hP, wsP.rowCount, 5);
+  wrapDataRows(wsP, hP, wsP.rowCount, 6);
   fitWrappedRowHeights(wsP, hP, wsP.rowCount, payWidths);
-  fitTitleRows(wsP, 5, payWidths);
+  fitTitleRows(wsP, 6, payWidths);
   setNormalSheetView(wsP);
   setupPrint(wsP, hP);
 
@@ -732,22 +774,31 @@ function writeReturnsSheet(book: ExcelJS.Workbook, groups: SpanSlice[], periodLa
       addTotal('Open, not taken out yet', open, null);
       if (skipped) addTotal('Denied or canceled', skipped, null);
       addTotal('Return shipping taken out on Profits', null, labels);
-      const rates = group.workbook.onlineRates || DEFAULT_RETURN_LABEL_RATES;
-      if (taken) {
-        const claw = splitReturnLabelCents(taken, rates);
-        const clawNote = ws.addRow(['', '', '', '', '', '', 'Commission lost to returns', '', '', '', '']);
-        clawNote.getCell(7).value = `Commission clawed back on refunds taken this month — Paul lost $${(claw.paul / 100).toFixed(2)} (${claw.rates.paul}%) · Jacob lost $${(claw.jacob / 100).toFixed(2)} (${claw.rates.jacob}%) · Brooke lost $${(claw.brooke / 100).toFixed(2)} (${claw.rates.brooke}%) · Steve lost $${(claw.steve / 100).toFixed(2)} (${claw.rates.steve}%)`;
+      const costs = group.workbook.payouts?.return_costs;
+      if (costs?.length) {
+        const clawNote = ws.addRow(['', '', '', '', '', '', 'What each person paid for returns', '', '', '', '']);
+        clawNote.getCell(7).value = costs.map((row) => `${row.person} paid $${(row.total_cents / 100).toFixed(2)} (labels $${(row.return_label_cents / 100).toFixed(2)} + commission on refunds $${(row.return_refund_cents / 100).toFixed(2)})`).join(' · ') + ' — full table is on the Payouts tab.';
         mergeLabelRow(ws, clawNote.number, 7, header.length, String(clawNote.getCell(7).value || ''));
         clawNote.font = { bold: !!1 }; // pragma: allowlist secret
-        clawNote.height = 36;
-      }
-      if (labels) {
-        const shares = splitReturnLabelCents(labels, rates);
-        const shareNote = ws.addRow(['', '', '', '', '', '', 'Return label share', '', '', '', '']);
-        shareNote.getCell(7).value = `Paul paid $${(shares.paul / 100).toFixed(2)} (${shares.rates.paul}%) · Jacob paid $${(shares.jacob / 100).toFixed(2)} (${shares.rates.jacob}%) · Brooke paid $${(shares.brooke / 100).toFixed(2)} (${shares.rates.brooke}%) · Steve paid $${(shares.steve / 100).toFixed(2)} (${shares.rates.steve}%)`;
-        mergeLabelRow(ws, shareNote.number, 7, header.length, String(shareNote.getCell(7).value || ''));
-        shareNote.font = { bold: !!1 }; // pragma: allowlist secret
-        shareNote.height = 32;
+        clawNote.height = 48;
+      } else {
+        const rates = group.workbook.onlineRates || DEFAULT_RETURN_LABEL_RATES;
+        if (taken) {
+          const claw = splitReturnLabelCents(taken, rates);
+          const clawNote = ws.addRow(['', '', '', '', '', '', 'Commission lost to returns', '', '', '', '']);
+          clawNote.getCell(7).value = `Commission clawed back on refunds taken this month — Paul lost $${(claw.paul / 100).toFixed(2)} (${claw.rates.paul}%) · Jacob lost $${(claw.jacob / 100).toFixed(2)} (${claw.rates.jacob}%) · Brooke lost $${(claw.brooke / 100).toFixed(2)} (${claw.rates.brooke}%) · Steve lost $${(claw.steve / 100).toFixed(2)} (${claw.rates.steve}%)`;
+          mergeLabelRow(ws, clawNote.number, 7, header.length, String(clawNote.getCell(7).value || ''));
+          clawNote.font = { bold: !!1 }; // pragma: allowlist secret
+          clawNote.height = 36;
+        }
+        if (labels) {
+          const shares = splitReturnLabelCents(labels, rates);
+          const shareNote = ws.addRow(['', '', '', '', '', '', 'Return label share', '', '', '', '']);
+          shareNote.getCell(7).value = `Paul paid $${(shares.paul / 100).toFixed(2)} (${shares.rates.paul}%) · Jacob paid $${(shares.jacob / 100).toFixed(2)} (${shares.rates.jacob}%) · Brooke paid $${(shares.brooke / 100).toFixed(2)} (${shares.rates.brooke}%) · Steve paid $${(shares.steve / 100).toFixed(2)} (${shares.rates.steve}%)`;
+          mergeLabelRow(ws, shareNote.number, 7, header.length, String(shareNote.getCell(7).value || ''));
+          shareNote.font = { bold: !!1 }; // pragma: allowlist secret
+          shareNote.height = 32;
+        }
       }
     }
     if (start <= ws.rowCount) bandRows(ws, start, ws.rowCount);

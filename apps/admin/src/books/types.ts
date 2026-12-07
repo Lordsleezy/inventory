@@ -88,16 +88,35 @@ export type StoreMoneyMonth = {
 export type CommissionPayoutLine = {
   person: string;
   role: 'staff' | 'owner';
+  /** Commission Floor saved on this period's sales (voided returns already out). */
   earned_cents: number;
+  /** This person's share of seller-paid return labels (comes out of commission for staff). */
+  return_label_cents: number;
+  /** Online-rate share of refund dollars taken in Profits — already reflected in lower earned when the sale was voided. */
+  return_refund_cents: number;
+  /** earned_cents minus return_label_cents (staff). What they got this month after return labels. */
+  net_earned_cents: number;
   paid_cents: number;
   owed_all_time_cents: number;
+};
+
+export type ReturnCostPayoutLine = {
+  person: string;
+  return_label_cents: number;
+  return_refund_cents: number;
+  total_cents: number;
 };
 
 export type PayoutsWorkbook = {
   stores: StoreMoneyMonth[];
   bankPaidTotal_cents: number;
   commissions: CommissionPayoutLine[];
+  /** Sum of staff earned_cents (gross, before return-label cut). */
   commission_total_cents: number;
+  /** Sum of staff net_earned_cents after return labels. */
+  commission_net_total_cents: number;
+  /** Paul / Jacob / Brooke / Steve: what each paid for returns this month. */
+  return_costs: ReturnCostPayoutLine[];
   stillOwed_all_time_cents: number;
   owner: { profit: number; commission: number; otherExpenses: number; ownerKeeps: number };
 };
