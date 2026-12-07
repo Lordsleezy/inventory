@@ -1,8 +1,5 @@
-# eBay price manual review
+# eBay price list
 
-Plain spreadsheet for a hand pass.
+Open `index.html` on your phone or computer → Share/Print → landscape.
 
-- `ebay-price-manual-review.xlsx` — Excel
-- `ebay-price-manual-review.csv` — Excel / Numbers / Google Sheets
-
-Fill **Keep?**, **My price**, and **Notes**. Does not change prices.
+Plain grid list with checkboxes. Read-only; does not change prices.
