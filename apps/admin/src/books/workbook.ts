@@ -111,6 +111,11 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
   const ledgerOwed = ledgerBalances && paulIds && jacobIds
     ? ledgerOwedFromBalances(ledgerBalances, paulIds, jacobIds)
     : undefined;
+  const onlineRates = {
+    paul: Number(payoutCtx.cfg.pct) || 0,
+    jacob: Number(payoutCtx.cfg.jacobPct) || 0,
+    brooke: Number(payoutCtx.cfg.brookePct) || 0,
+  };
   const shell: BooksWorkbook = {
     expenses: built,
     sales: { rows: salesLines, channelTotals, totals },
@@ -121,6 +126,7 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
     proof: computed.proof,
     audit: computed.audit,
     costAudit,
+    onlineRates,
   };
   const integrity = verifyBooksIntegrity(shell, report, ledgerOwed);
   const exportTieIssues = verifyExportTies({ ...shell, integrity, exportTieIssues: undefined });
@@ -137,6 +143,7 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
     costAudit,
     integrity,
     exportTieIssues,
+    onlineRates,
   };
 }
 
@@ -159,7 +166,11 @@ export async function loadBooksMoneySnapshots(client: import('@supabase/supabase
 export async function loadBooksMoney(client: import('@supabase/supabase-js').SupabaseClient, periodStart?: string) {
   const overviewRes = await client.rpc('portal_money_overview');
   if (overviewRes.error) throw overviewRes.error;
-  const overview = ((overviewRes.data || []) as MoneyOverviewRow[]);
+  const overview = ((overviewRes.data || []) as Array<MoneyOverviewRow & { sync?: { detail?: { available_cents?: number } } }>).map((row) => ({
+    account: row.account,
+    balance_cents: row.balance_cents,
+    available_cents: row.available_cents ?? row.sync?.detail?.available_cents ?? null,
+  }));
   const accounts = ['ebay', 'depop', 'square', 'tiktok', 'amazon', 'safe'];
   const activityByAccount: Record<string, MoneyActivityRow[]> = {};
   await Promise.all(accounts.map(async (acct) => {

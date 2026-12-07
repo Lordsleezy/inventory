@@ -56,9 +56,9 @@ test('profit is sales after tax is shown, and shipping, fees, refunds, and cost 
   assert.equal(byLabel.get('Sales left out, cost missing')?.cents, 1500 - 100);
   assert.equal(byLabel.get('Sales contribution')?.cents, pricedProfit);
   assert.equal(byLabel.get('Return shipping'), undefined);
-  assert.equal(byLabel.get('Commissions')?.cents, 1800);
+  assert.equal(byLabel.get('Commissions')?.cents, 1800 - 350);
   assert.equal(byLabel.get('Total expenses')?.cents, 700);
-  assert.equal(byLabel.get('Owner profit')?.cents, pricedProfit - 1800 - 700);
+  assert.equal(byLabel.get('Owner profit')?.cents, pricedProfit - (1800 - 350) - 700);
   assert.equal(byLabel.get('Owner profit')?.role, 'profit');
   assert.equal(byLabel.get('Net after expenses'), undefined);
   assert.match(byLabel.get('Owner profit')?.note || '', /expenses/i);

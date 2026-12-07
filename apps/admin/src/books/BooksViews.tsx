@@ -652,8 +652,8 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
                   <strong>{s.label}</strong>
                   <small>
                     Start {s.start_balance_cents == null ? '—' : money(s.start_balance_cents)}{s.start_balance_estimated ? ' (est.)' : ''}
-                    {' · In '}{money(s.money_in_cents)}
-                    {' · To bank '}{money(s.paid_to_bank_cents)}
+                    {' · Earned '}{money(s.money_earned_cents)}
+                    {' · Paid to Steve '}{money(s.paid_to_steve_cents)}
                     {' · End '}{s.end_balance_cents == null ? '—' : money(s.end_balance_cents)}{s.end_balance_estimated ? ' (est.)' : ''}
                   </small>
                 </span>
@@ -716,7 +716,6 @@ function InventoryBody({ money, inventory, manifested = 0, native, periodWord = 
   const rows = [
     [`Start of ${periodWord}`, inventory.start_unit_count, ''],
     ['Received', inventory.received_units, '+'],
-    ['Returned to stock', inventory.return_to_stock_units ?? 0, '+'],
     ['Sold', inventory.sold_units, '-'],
     ['Given away', inventory.giveaway_units, '-'],
     ['Sent as replacements', inventory.replacement_units, '-'],
@@ -793,7 +792,6 @@ function InventoryBody({ money, inventory, manifested = 0, native, periodWord = 
             {[
               ['Received', move.received_units, move.received_cost_cents],
               ['Sold', move.sold_units, move.sold_cost_cents],
-              ['Returned to stock', move.return_to_stock_units, move.return_to_stock_cost_cents],
               ['Given away', move.giveaway_units, move.giveaway_cost_cents],
               ['Replacements', move.replacement_units, move.replacement_cost_cents],
               ['Moved to Defective', move.defective_units, move.defective_cost_cents],
