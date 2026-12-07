@@ -192,6 +192,20 @@ html.app-mode .app-order-copy {
   gap: 2px;
 }
 
+html.app-mode .app-order-buyer {
+  font-size: 16px;
+  font-weight: 750;
+  color: #fff;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.app-mode .app-order-buyer.missing {
+  color: #ff9f0a;
+  font-weight: 650;
+}
+
 html.app-mode .app-order-title {
   font-size: 15px;
   font-weight: 650;

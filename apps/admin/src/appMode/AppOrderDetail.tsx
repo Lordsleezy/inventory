@@ -121,7 +121,10 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   const thumbPhoto = listThumbPhoto(photos);
   const heroPath = thumbPhoto?.path || null;
   const channelName = CHANNEL[ch] || order.channel || 'Website';
-  const metaLine = `SKU ${order.sku || '—'} · ${channelName} · ${shortDate(order.paid_at || order.created_at)}`;
+  const buyerName = String(order.buyer_name || '').trim();
+  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}`, channelName, shortDate(order.paid_at || order.created_at)]
+    .filter(Boolean)
+    .join(' · ');
   const trackNo = showTracking ? (order.tracking_number || order.marketplace_tracking_number) : '';
   const trackHref = carrierTrackUrl(trackNo, order.carrier);
   const changed = weightChanged(order);

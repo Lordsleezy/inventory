@@ -53,6 +53,7 @@ export function AppOrderRow({
   const needsWeight = orderNeedsWeightVerify(order);
   const problem = needsWeight || needsLabel || chip.tone === 'warn';
   const title = displayOrderTitle(order.title || order.marketplace_title);
+  const buyerName = String(order.buyer_name || '').trim();
   const meta = hideMoney
     ? [trackingTail].filter(Boolean).join(' · ')
     : needsLabel || needsWeight
@@ -92,6 +93,7 @@ export function AppOrderRow({
             placeholder={<span className="app-order-thumb-v2 no-photo">No photo</span>}
           />
           <span className="app-order-copy">
+            <span className={`app-order-buyer${buyerName ? '' : ' missing'}`}>{buyerName || 'No buyer name'}</span>
             <span className="app-order-title">{title}</span>
             <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku || '—'}</strong></span>
             <span className="app-order-meta">{meta}</span>
