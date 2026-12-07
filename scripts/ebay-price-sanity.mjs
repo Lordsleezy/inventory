@@ -4,7 +4,10 @@
  * Brand-new reference = cheapest online big-name store (Walmart / Target /
  * Amazon / Home Depot / …), ignoring clearance outliers.
  *
- * Deal target: **30% off brand-new** (free-ship ask ≈ 70% of retail).
+ * Deal band: **~30% off brand-new** (free-ship ask ≈ 70% of retail).
+ * Never list at/above brand-new. Never leave asks more than **50% off**
+ * (raise those back up toward the deal). Deeper intentional fire-sales are
+ * gone — Paul wants sales without stupid-cheap leaves money on the table.
  * Ship cover still informs the profitable floor (~$10 / ~$15 / ~$20 bulky).
  * Cost assumed $9; fees ~13%. Collectibles unchanged.
  */
@@ -19,6 +22,8 @@ export const ENDING = 99;
 /** Thin profit OK when free-shipping a deal — Paul's ~$25 deodorant math clears ~$2. */
 export const MIN_PROFIT_CENTS = 200;
 export const MIN_DELTA_CENTS = 200;
+/** Asks under this fraction of brand-new are stupid-cheap — raise toward the deal. */
+export const MAX_OFF_FRACTION = 0.5;
 export const FLAG = "ebay_price_sanity_reprice";
 
 /** First-party / big-box US retailers Paul means by "online big name store". */
@@ -355,6 +360,12 @@ export function estimateRetailCents(unit) {
   if (/storage bin|mini bin/.test(blob)) return n && n >= 6 ? 2500 : 1500;
   if (/lotion|shampoo|soap|razor/.test(blob)) return 1500;
   if (/garment steamer|steamer/.test(blob)) return 6000;
+  // Homedics / massage gear — street, not inflated "premium" guesses.
+  // Foot massager ~$60; seat cushion ~$70; percussion gun ~$80.
+  if (/foot\s*massag|shiatsu\s*\+?\s*air\s*foot/i.test(blob)) return 5999;
+  if (/massag(e|ing)\s*cushion|seat\s*massag|back\s*massag(e|ing)\s*cushion/i.test(blob)) return 6999;
+  if (/percussion|massage\s*gun|massaging\s*gun/i.test(blob)) return 7999;
+  if (/\bmassager\b/.test(blob) && /homedic/i.test(blob)) return 6999;
   // Portable Bluetooth speakers — brand-new *street*, never manufacturer list.
   // Charge 5 / Flip 6 list $129–$249 but sell new around $90–$110.
   // Skip Nest Wifi / mesh "smart speaker" packs, soundbars, etc.
@@ -424,15 +435,18 @@ export function profitableFloorCents(shipCents, minProfitCents = MIN_PROFIT_CENT
 
 /**
  * Fraction of brand-new retail kept in the free-ship ask.
- * Flat **30% off** (keep 0.70). Used slightly deeper; brand-new (not open box)
- * a touch firmer — still under brand-new after underBrandNewCents.
+ * Everyday goods: ~30% off (keep 0.70). High-ticket (≥$150 brand-new):
+ * firmer — open box / new ~15% off, used ~25% off — so we still undercut
+ * street without leaving $200 saunas at $90.
  */
-export function keepFraction(_retailCentsValue, condition) {
-  let keep = 0.7;
+export function keepFraction(retailCentsValue, condition) {
+  const retail = Math.round(Number(retailCentsValue) || 0);
+  const highTicket = retail >= 15000;
   const cond = String(condition || "");
-  if (/^new\b/i.test(cond) && !/open/i.test(cond)) keep = 0.72;
-  else if (/used/i.test(cond)) keep = 0.65;
-  return keep;
+  if (/^new\b/i.test(cond) && !/open/i.test(cond)) return highTicket ? 0.85 : 0.72;
+  if (/used/i.test(cond)) return highTicket ? 0.75 : 0.65;
+  if (/open/i.test(cond) || /new\s*other/i.test(cond)) return highTicket ? 0.85 : 0.7;
+  return highTicket ? 0.85 : 0.7;
 }
 
 /**
@@ -508,12 +522,16 @@ export function planPriceSanity(unit) {
         return null;
       }
     } else {
-      // 30% off is the deal *ceiling*: cut asks above it. Leave deeper discounts alone
-      // (do not raise Nest/Marshall-style deep deals back up to 70%).
-      // Exception: disaster underprices from bogus retail (Kidde $14 on ~$75 street).
+      // 30% off is the deal *ceiling*: cut asks above it.
+      // Floor: never leave more than 50% off brand-new (raise toward the deal).
+      // Kidde-class bogus Floor MSRP disasters still raise even when the old ask
+      // was cut against a fake $14 retail.
       target = Math.max(floor, capped);
+      const halfRetail = Math.round(retail * (1 - MAX_OFF_FRACTION));
       if (ask > target + MIN_DELTA_CENTS) {
         reason = "cut_toward_deal";
+      } else if (ask < halfRetail - MIN_DELTA_CENTS && ask < target - MIN_DELTA_CENTS) {
+        reason = "raise_deep_discount";
       } else if (
         ask < Math.round(retail * 0.4) &&
         ask < target - MIN_DELTA_CENTS &&
@@ -523,7 +541,6 @@ export function planPriceSanity(unit) {
           (r) => /bogus_low_msrp/.test(r.reason || "") && /unit_msrp|specs_msrp|manifest/.test(r.source || ""),
         )
       ) {
-        // Raise only Kidde-class bogus Floor MSRP disasters — leave intentional deep deals alone.
         reason = "raise_disaster_underprice";
       } else {
         return null;

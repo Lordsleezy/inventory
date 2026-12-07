@@ -1,10 +1,10 @@
 /**
- * eBay inventory: if ask is only ≤20% off MSRP (or above MSRP), deepen toward
- * 60% off MSRP while staying profitable after fees + free-ship cover + cost.
+ * DEPRECATED deepener — kept so old flags/tests resolve, but no longer
+ * slashes toward 60% off. Paul: >50% off is too cheap; use ebay-price-sanity
+ * (~30% off brand-new, raise deep discounts, cut over-retail) instead.
  *
- * Costs: headphones / speakers / power banks / internet gear = $31; else $9.
- * Free shipping stays; ship cover = max($5, label estimate), baked via ebayPriceCents.
- * Asks under $20 are left alone.
+ * If still invoked: only deepen thin (≤20% off) asks toward **30% off** MSRP
+ * (keep 70%), never below half of retail, while staying profitable.
  *
  *   node --experimental-strip-types scripts/reprice-ebay-msrp-discount.mjs
  *   node --experimental-strip-types scripts/reprice-ebay-msrp-discount.mjs --apply
@@ -23,11 +23,12 @@ const PER_ORDER_CENTS = 40;
 const ENDING = 99;
 const MIN_ASK_CENTS = 2000; // leave under $20 alone
 const MAX_THIN_OFF = 0.2; // only ≤20% off MSRP (or over MSRP)
-const TARGET_KEEP = 0.4; // up to 60% off → keep 40% of MSRP
+const TARGET_KEEP = 0.7; // deepen only to ~30% off — never 60% off
+const MIN_KEEP = 0.5; // hard floor: never below half of retail
 const COST_ELEC_CENTS = 3100;
 const COST_OTHER_CENTS = 900;
 const MIN_PROFIT_CENTS = 500; // at least $5 after fee + ship + cost
-const FLAG = "ebay_msrp_60_off_reprice";
+const FLAG = "ebay_msrp_30_off_reprice";
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -75,8 +76,8 @@ export function profitAfterFreeShip(priceCents, { costCents, shipCents }) {
 }
 
 /**
- * Deepen a thin MSRP ask toward 60% off, never below the free-ship profitable floor.
- * Returns null when the unit should be left alone.
+ * Deepen a thin MSRP ask toward 30% off, never below half of retail or the
+ * free-ship profitable floor. Returns null when the unit should be left alone.
  */
 export function planMsrpDiscountReprice(unit) {
   const ask = Math.round(Number(unit.ask_cents) || 0);
@@ -90,7 +91,8 @@ export function planMsrpDiscountReprice(unit) {
 
   const costCents = isElec31Cost(unit) ? COST_ELEC_CENTS : COST_OTHER_CENTS;
   const shipCents = shipCoverCents(unit);
-  const sixtyOff = roundUpEnding(Math.round(retail * TARGET_KEEP), ENDING);
+  const dealOff = roundUpEnding(Math.round(retail * TARGET_KEEP), ENDING);
+  const halfFloor = roundUpEnding(Math.round(retail * MIN_KEEP), ENDING);
   let floor = ebayPriceCents({
     floorCents: costCents,
     labelCents: shipCents,
@@ -105,7 +107,7 @@ export function planMsrpDiscountReprice(unit) {
     if (floor > ask + 50000) break;
   }
 
-  let target = Math.max(sixtyOff, floor);
+  let target = Math.max(dealOff, halfFloor, floor);
   while (profitAfterFreeShip(target, { costCents, shipCents }) < MIN_PROFIT_CENTS) {
     target = roundUpEnding(target + 100, ENDING);
     if (target >= ask) break;
@@ -121,7 +123,8 @@ export function planMsrpDiscountReprice(unit) {
     old_ask_cents: ask,
     cost_cents: costCents,
     ship_cents: shipCents,
-    sixty_off_cents: sixtyOff,
+    sixty_off_cents: dealOff, // legacy field name; value is now ~30% off
+    deal_off_cents: dealOff,
     floor_cents: floor,
     profit_cents: profit,
     off_before: off,

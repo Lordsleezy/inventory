@@ -47,13 +47,16 @@ test("cheapest big-box drops clearance outliers far below the pack", () => {
   );
 });
 
-test("30% off retail: deodorant ~$21, mid ~$56, Nest ~$174", () => {
+test("deal keep: everyday ~30% off; high-ticket firmer", () => {
   assert.equal(keepFraction(3000, "Open box"), 0.7);
   assert.equal(dealListCents(3000, 1000, "Open box"), 2199); // 70% of $30
   assert.equal(keepFraction(8000, "Open box"), 0.7);
   assert.equal(dealListCents(8000, 1000, "Open box"), 5699); // 70% of $80
+  assert.equal(keepFraction(23999, "Open box"), 0.85);
+  const sauna = dealListCents(23999, 2000, "Open box");
+  assert.ok(sauna >= 20000 && sauna <= 20500, `sauna got ${sauna}`); // 85% of $240
   const nest = dealListCents(24900, 1000, "Used - Good");
-  assert.ok(nest >= 16000 && nest <= 16500, `Nest got ${nest}`); // 65% used of $249
+  assert.ok(nest >= 18500 && nest <= 19000, `Nest got ${nest}`); // 75% used of $249
 });
 
 test("cuts stacked deodorant ask toward ~30% off retail", () => {
@@ -97,18 +100,18 @@ test("cuts ask at or above brand-new toward 30% off", () => {
   assert.equal(plan.ship_cents, 2000);
 });
 
-test("Nest above 30% off cuts down; deeper Nest stays put", () => {
+test("Nest above deal cuts down; deeper than 50% off raises toward deal", () => {
   const high = planPriceSanity({
     title: "Google Nest Learning Thermostat",
     brand: "Google",
     condition: "Used - Good",
-    ask_cents: 18699,
+    ask_cents: 22999,
     big_box_retail_cents: 24900,
     package_weight_lb: 2,
     is_collectible: !!0,
   });
   assert.ok(high);
-  assert.ok(high.ask_cents >= 15500 && high.ask_cents <= 17000, `got ${high.ask_cents}`);
+  assert.ok(high.ask_cents >= 18500 && high.ask_cents <= 19000, `got ${high.ask_cents}`);
   assert.ok(high.delta_cents < 0);
 
   const deep = planPriceSanity({
@@ -120,10 +123,13 @@ test("Nest above 30% off cuts down; deeper Nest stays put", () => {
     package_weight_lb: 2,
     is_collectible: !!0,
   });
-  assert.equal(deep, null);
+  assert.ok(deep);
+  assert.equal(deep.reason, "raise_deep_discount");
+  assert.ok(deep.ask_cents >= 18500 && deep.ask_cents <= 19000, `got ${deep.ask_cents}`);
+  assert.ok(deep.delta_cents > 0);
 });
 
-test("does not raise underpriced mid-retail that is already deeper than 30% off", () => {
+test("raises mid-retail asks that sit more than 50% off brand-new", () => {
   const plan = planPriceSanity({
     title: "Some Brand Kitchen Gadget",
     brand: "Acme",
@@ -133,7 +139,42 @@ test("does not raise underpriced mid-retail that is already deeper than 30% off"
     package_weight_lb: 2,
     is_collectible: !!0,
   });
-  assert.equal(plan, null);
+  assert.ok(plan);
+  assert.equal(plan.reason, "raise_deep_discount");
+  assert.ok(plan.ask_cents >= 5500 && plan.ask_cents <= 5799, `got ${plan.ask_cents}`); // 70% of $80
+});
+
+test("Homedics steam sauna deep underprice raises near $200 deal", () => {
+  const plan = planPriceSanity({
+    title: "Homedic Homedics Premium Steam Sauna Black",
+    brand: "Homedic",
+    condition: "Open box",
+    ask_cents: 9299,
+    msrp_cents: 27999,
+    big_box_retail_cents: 23999,
+    package_weight_lb: 18,
+    package_length_in: 68,
+    package_width_in: 34,
+    package_height_in: 34,
+    is_collectible: !!0,
+  });
+  assert.ok(plan);
+  assert.equal(plan.reason, "raise_deep_discount");
+  assert.ok(plan.ask_cents >= 20000 && plan.ask_cents <= 20500, `got ${plan.ask_cents}`);
+});
+
+test("Homedics massaging cushion over street retail cuts toward deal", () => {
+  const plan = planPriceSanity({
+    title: "Homedics Massaging Cushion, Black",
+    brand: "Homedics",
+    condition: "Used - Fair",
+    ask_cents: 13999,
+    package_weight_lb: 4,
+    is_collectible: !!0,
+  });
+  assert.ok(plan);
+  assert.ok(plan.delta_cents < 0);
+  assert.ok(plan.ask_cents >= 4000 && plan.ask_cents <= 5500, `got ${plan.ask_cents}`);
 });
 
 test("cuts JBL / Soundcore speaker asks that sit near full retail", () => {
@@ -244,8 +285,11 @@ test("Nest Wifi smart-speaker pack is not a $100 Bluetooth speaker commodity", (
     package_weight_lb: 4,
     is_collectible: !!0,
   });
-  // Already deeper than 30% of MSRP — leave alone (do not slash via speaker commodity).
-  assert.equal(plan, null);
+  // Deeper than 50% off — raise toward used deal (~65% of MSRP), not a $100 speaker guess.
+  assert.ok(plan);
+  assert.equal(plan.reason, "raise_deep_discount");
+  assert.equal(plan.retail_cents, 34900);
+  assert.ok(plan.ask_cents >= 26000 && plan.ask_cents <= 26500, `got ${plan.ask_cents}`);
 });
 
 test("bulky cart bakes ~$20 ship into the floor", () => {
@@ -345,7 +389,11 @@ test("raises disaster underprice after rejecting bogus MSRP (Kidde $14)", () => 
     is_collectible: !!0,
   });
   assert.ok(plan);
-  assert.equal(plan.reason, "raise_disaster_underprice");
+  // Deep-discount raise covers Kidde; disaster path remains for edge cases under 50% off.
+  assert.ok(
+    plan.reason === "raise_deep_discount" || plan.reason === "raise_disaster_underprice",
+    plan.reason,
+  );
   assert.ok(plan.ask_cents >= 4500 && plan.ask_cents <= 7000, `got ${plan.ask_cents}`);
   assert.ok(plan.delta_cents > 0);
 });

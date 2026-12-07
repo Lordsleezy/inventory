@@ -106,8 +106,8 @@ export function usedAskFromMsrpCents(
 
 /**
  * Catalog retail suggestion.
- * Used + MSRP under $100 → 30% off; otherwise ≈55% of retail (.99 endings).
- * Never at/over retail, never under the fee+ship+$5 floor.
+ * Used + MSRP under $100 → 30% off; otherwise ≈30% off retail (.99 endings).
+ * Never at/over retail, never under the fee+ship+$5 floor, never >50% off.
  */
 export function suggestAskCents(
   retailCents: number | null,
@@ -119,8 +119,8 @@ export function suggestAskCents(
   let price =
     usedUnder100 != null
       ? usedUnder100
-      : Math.ceil((Math.round(retailCents * 0.55) + 1) / 100) * 100 - 1;
-  price = Math.max(price, floor.floorCents, 599);
+      : Math.ceil((Math.round(retailCents * 0.7) + 1) / 100) * 100 - 1;
+  price = Math.max(price, floor.floorCents, 599, Math.round(retailCents * 0.5));
   if (price >= retailCents) price = retailCents - 1;
   return price > 0 ? price : null;
 }
