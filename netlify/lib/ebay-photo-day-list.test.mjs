@@ -18,4 +18,9 @@ assert.ok(over.price_cents < over.free_would_be_cents);
 const noRetail = photoDayPricePlan({ floorCents: 2000, labelCents: 800, retailCents: null });
 assert.equal(noRetail.mode, "free");
 
+const cheap = photoDayPricePlan({ floorCents: 800, labelCents: 200, retailCents: 5000 });
+assert.equal(cheap.mode, "calculated");
+assert.equal(cheap.under_20_buyer_pays, !!1);
+assert.ok(cheap.price_cents < 2000);
+
 console.log("ebay-photo-day-list.test.mjs ok");
