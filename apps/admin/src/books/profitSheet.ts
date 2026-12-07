@@ -345,3 +345,49 @@ export function returnSheetRows(rows: Row[], titles: Map<string, string> = new M
     shippingDeducted: returnLabelCounts(row) && Number(row.label_cents || row.return_label_cents || 0) > 0 ? 'Yes' : 'No',
   }));
 }
+
+/** One person’s month: commission made, what they paid for returns, and what’s left. */
+export type PersonMonthTakeHome = {
+  person: string;
+  made_cents: number;
+  returns_cents: number;
+  return_label_cents: number;
+  return_refund_cents: number;
+  after_cents: number;
+};
+
+/**
+ * Bottom-of-Profits take-home: each person’s commission earned, return costs
+ * (labels + commission on refunds), and earned minus those returns.
+ */
+export function personMonthTakeHome(wb: BooksWorkbook): PersonMonthTakeHome[] {
+  const staff = (wb.payouts?.commissions || []).filter((row) => row.role === 'staff');
+  const costs = new Map((wb.payouts?.return_costs || []).map((row) => [row.person, row]));
+  const out: PersonMonthTakeHome[] = [];
+  const seen = new Set<string>();
+  for (const row of staff) {
+    const cost = costs.get(row.person);
+    const returns = cost?.total_cents || 0;
+    seen.add(row.person);
+    out.push({
+      person: row.person,
+      made_cents: row.earned_cents || 0,
+      returns_cents: returns,
+      return_label_cents: cost?.return_label_cents || 0,
+      return_refund_cents: cost?.return_refund_cents || 0,
+      after_cents: (row.earned_cents || 0) - returns,
+    });
+  }
+  for (const cost of wb.payouts?.return_costs || []) {
+    if (seen.has(cost.person)) continue;
+    out.push({
+      person: cost.person,
+      made_cents: 0,
+      returns_cents: cost.total_cents || 0,
+      return_label_cents: cost.return_label_cents || 0,
+      return_refund_cents: cost.return_refund_cents || 0,
+      after_cents: -(cost.total_cents || 0),
+    });
+  }
+  return out;
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { profitStatement, returnSheetRows } from './books/profitSheet.ts';
+import { personMonthTakeHome, profitStatement, returnSheetRows } from './books/profitSheet.ts';
 import type { BooksWorkbook, SalesLine } from './books/types.ts';
 
 function sale(partial: Partial<SalesLine>): SalesLine {
@@ -110,4 +110,25 @@ test('already-refunded returns are not open on books even if desk status is stil
   ));
   const byLabel = new Map(lines.map((line) => [line.label, line]));
   assert.equal(byLabel.get('Open returns')?.cents, 1500);
+});
+
+test('personMonthTakeHome is made, returns, then after returns', () => {
+  const rows = personMonthTakeHome(workbook([], [], {
+    payouts: {
+      commissions: [
+        { person: 'Paul', role: 'staff', earned_cents: 100000, return_label_cents: 2405, return_refund_cents: 6629, net_earned_cents: 97595, paid_cents: 0, owed_all_time_cents: 0 },
+        { person: 'Brooke', role: 'staff', earned_cents: 40000, return_label_cents: 800, return_refund_cents: 2200, net_earned_cents: 39200, paid_cents: 0, owed_all_time_cents: 0 },
+      ],
+      return_costs: [
+        { person: 'Paul', return_label_cents: 2405, return_refund_cents: 6629, total_cents: 9034 },
+        { person: 'Brooke', return_label_cents: 800, return_refund_cents: 2200, total_cents: 3000 },
+        { person: 'Steve', return_label_cents: 1200, return_refund_cents: 0, total_cents: 1200 },
+      ],
+    } as BooksWorkbook['payouts'],
+  }));
+  assert.deepEqual(rows.map((row) => [row.person, row.made_cents, row.returns_cents, row.after_cents]), [
+    ['Paul', 100000, 9034, 90966],
+    ['Brooke', 40000, 3000, 37000],
+    ['Steve', 0, 1200, -1200],
+  ]);
 });
