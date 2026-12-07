@@ -927,6 +927,10 @@ html.app-mode .app-inline-ok {
   font-size: 14px;
   line-height: 1.3;
 }
+html.app-mode .app-order-pack-photos .app-inline-error,
+html.app-mode .app-order-pack-photos .app-inline-ok {
+  margin: 8px 0 0;
+}
 html.app-mode .app-order-photo-grid-thumb.is-loading {
   display: block;
   min-width: 72px;
