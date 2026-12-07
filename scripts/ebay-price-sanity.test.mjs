@@ -142,12 +142,12 @@ test("cuts JBL / Soundcore speaker asks that sit near full retail", () => {
     brand: "JBL",
     condition: "Open box",
     ask_cents: 10999,
-    big_box_retail_cents: 12999,
+    big_box_retail_cents: 9999,
     package_weight_lb: 2,
     is_collectible: !!0,
   });
   assert.ok(jbl);
-  assert.ok(jbl.ask_cents >= 8999 && jbl.ask_cents <= 9299, `JBL got ${jbl.ask_cents}`); // 70% of $130
+  assert.ok(jbl.ask_cents >= 6899 && jbl.ask_cents <= 7299, `JBL got ${jbl.ask_cents}`); // 70% of $100
   assert.ok(jbl.delta_cents < 0);
 
   const soundcore = planPriceSanity({
@@ -166,23 +166,28 @@ test("cuts JBL / Soundcore speaker asks that sit near full retail", () => {
 
 test("estimates brand-tier street retail for speakers missing MSRP", () => {
   assert.equal(
+    estimateRetailCents({ title: "JBL Charge 5 Wi-Fi SE Portable Bluetooth Speaker Black", brand: "JBL" }),
+    9999,
+  );
+  assert.equal(
     estimateRetailCents({ title: "JBL Portable Bluetooth Speaker, Wi-Fi Se, Black", brand: "JBL" }),
-    12999,
+    9999,
   );
   assert.equal(
     estimateRetailCents({ title: "Soundcore Portable Speaker, Black", brand: "Soundcore" }),
     9999,
   );
   const jbl = planPriceSanity({
-    title: "JBL Portable Bluetooth Speaker, Wi-Fi Se, Black",
+    title: "JBL Charge 5 Wi-Fi SE Portable Bluetooth Speaker Black",
     brand: "JBL",
     condition: "Used - Good",
-    ask_cents: 10499,
+    ask_cents: 16299,
     package_weight_lb: 2,
     is_collectible: !!0,
   });
   assert.ok(jbl);
-  assert.ok(jbl.ask_cents >= 8299 && jbl.ask_cents <= 8599, `JBL got ${jbl.ask_cents}`);
+  // 65% of ~$100 street ≈ $64.99 — not 65% of $249 list.
+  assert.ok(jbl.ask_cents >= 6299 && jbl.ask_cents <= 6699, `JBL got ${jbl.ask_cents}`);
   const soundcore = planPriceSanity({
     title: "Soundcore Portable Speaker, Black",
     brand: "Soundcore",
@@ -193,6 +198,54 @@ test("estimates brand-tier street retail for speakers missing MSRP", () => {
   });
   assert.ok(soundcore);
   assert.ok(soundcore.ask_cents >= 6399 && soundcore.ask_cents <= 6699, `Soundcore got ${soundcore.ask_cents}`);
+});
+
+test("rejects inflated JBL list/manifest MSRP in favor of ~$100 street", () => {
+  const r = resolveBrandNewRetail({
+    title: "JBL Charge 5 Wi-Fi SE Portable Bluetooth Speaker Black",
+    brand: "JBL",
+    msrp_cents: 24999,
+    listing_specs: { manifest_unit_retail_cents: 17999 },
+  });
+  assert.equal(r.cents, 9999);
+  assert.equal(r.source, "commodity_estimate");
+  assert.ok(r.rejected.some((x) => /inflated_list_vs_commodity/.test(x.reason)));
+
+  const plan = planPriceSanity({
+    title: "JBL Charge 5 Wi-Fi Portable Bluetooth Speaker Black",
+    brand: "JBL",
+    condition: "Used - Good",
+    ask_cents: 11699,
+    msrp_cents: 24999,
+    listing_specs: { manifest_unit_retail_cents: 17999 },
+    package_weight_lb: 2,
+    is_collectible: !!0,
+  });
+  assert.ok(plan);
+  assert.ok(plan.ask_cents >= 6299 && plan.ask_cents <= 6699, `got ${plan.ask_cents}`);
+  assert.equal(plan.retail_cents, 9999);
+  assert.equal(plan.retail_source, "commodity_estimate");
+});
+
+test("Nest Wifi smart-speaker pack is not a $100 Bluetooth speaker commodity", () => {
+  assert.equal(
+    estimateRetailCents({
+      title: "Google Nest Wifi Router And 2 Points - Wifi Extender With Smart Speaker",
+      brand: "Google",
+    }),
+    null,
+  );
+  const plan = planPriceSanity({
+    title: "Google Nest Wifi Router And 2 Points - Wifi Extender With Smart Speaker",
+    brand: "Google",
+    condition: "Used - Good",
+    ask_cents: 9399,
+    msrp_cents: 34900,
+    package_weight_lb: 4,
+    is_collectible: !!0,
+  });
+  // Already deeper than 30% of MSRP — leave alone (do not slash via speaker commodity).
+  assert.equal(plan, null);
 });
 
 test("bulky cart bakes ~$20 ship into the floor", () => {

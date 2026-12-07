@@ -50,7 +50,8 @@ export const IDENTITY_FIXES = {
     itemType: "Portable Bluetooth Speaker",
     color: "Black",
     conditionHint: "used",
-    retail_cents: 12999,
+    // Street ~$85–$110 at Walmart/Best Buy — not JBL list $129.95.
+    retail_cents: 9999,
     note: "Camera: small mesh JBL; stock was Pulse 5 / party light show",
     drop_stock: !!1,
   },
@@ -60,7 +61,8 @@ export const IDENTITY_FIXES = {
     itemType: "Portable Bluetooth Speaker",
     color: "Black",
     conditionHint: "used",
-    retail_cents: 24999,
+    // Brand-new street ~$100 (Amazon/eBay new ~$90–$115). JBL.com $249.95 is list, not street.
+    retail_cents: 9999,
     note: "Box: CHARGE 5 Wi-Fi SE",
     drop_stock: !!0,
   },
@@ -70,7 +72,8 @@ export const IDENTITY_FIXES = {
     itemType: "Portable Bluetooth Speaker",
     color: "Black",
     conditionHint: "used",
-    retail_cents: 24999,
+    // Same street band as Charge 5 Wi-Fi SE — do not use $249 list / $179 manifest.
+    retail_cents: 9999,
     note: "Box: CHARGE 5 Wi-Fi",
     drop_stock: !!0,
   },
