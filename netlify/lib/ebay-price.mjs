@@ -10,9 +10,25 @@ export function roundUpEnding(cents, ending = 99) {
   return candidate;
 }
 
+/**
+ * Hard store rule: live ask under $20 is always buyer-pays shipping.
+ * Free shipping is only allowed at $20.00 and above.
+ */
+export const MIN_FREE_SHIP_ASK_CENTS = 2000;
+
+export function allowsFreeShipping(askCents) {
+  return Number(askCents) >= MIN_FREE_SHIP_ASK_CENTS;
+}
+
 export function shippingModeForLabel(labelCents, cutoffCents) {
   if (!(Number(labelCents) >= 0)) return null;
   return Number(labelCents) <= Number(cutoffCents) ? "free" : "calculated";
+}
+
+/** Label cutoff, then the under-$20 buyer-pays gate. */
+export function shippingModeForAskAndLabel(askCents, labelCents, cutoffCents) {
+  if (!allowsFreeShipping(askCents)) return "calculated";
+  return shippingModeForLabel(labelCents, cutoffCents);
 }
 
 /**

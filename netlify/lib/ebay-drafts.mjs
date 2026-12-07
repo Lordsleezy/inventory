@@ -32,6 +32,7 @@ import {
   fallbackLabelCents,
   farZoneAddress,
   priceQuotes,
+  allowsFreeShipping,
   shippingModeForLabel,
 } from "./ebay-price.mjs";
 import { getShippingServiceDetails } from "./ebay-trading.mjs";
@@ -210,6 +211,23 @@ function applyPrice(row, settings) {
       perOrderCents: settings.perOrderCents,
       ending: settings.ending,
     });
+  }
+  // Under $20 must be buyer-pays — never free ship, even when the label is cheap.
+  const ask = row.price_cents != null ? row.price_cents : row.floor_cents;
+  if (!locked(row, "shipping") && row.shipping_mode === "free" && !allowsFreeShipping(ask)) {
+    row.shipping_mode = "calculated";
+    row.shipping_buffer_cents = 0;
+    if (!locked(row, "price") && row.label_cents != null) {
+      row.price_cents = ebayPriceCents({
+        floorCents: row.floor_cents,
+        labelCents: row.label_cents,
+        bufferCents: 0,
+        mode: "calculated",
+        feePct: settings.feePct,
+        perOrderCents: settings.perOrderCents,
+        ending: settings.ending,
+      });
+    }
   }
   return row;
 }

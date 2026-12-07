@@ -15,7 +15,7 @@ import { ebayItemViewUrl } from "./ebay-env.mjs";
 import { floorLog } from "./floor-log.mjs";
 import { prohibitedReason } from "./ebay-eligibility.mjs";
 import { composeChannelDescription, parseListingSpecs } from "./listing-copy.mjs";
-import { ebayPriceCents, fallbackLabelCents, farZoneAddress } from "./ebay-price.mjs";
+import { ebayPriceCents, allowsFreeShipping, fallbackLabelCents, farZoneAddress } from "./ebay-price.mjs";
 import { liveRates, addressTo, allowedCarriers } from "./shippo.mjs";
 import { preparePickupListingMeta } from "./ebay-pickup-list.mjs";
 import { ensureFreeShippingPolicy } from "./ebay-free-ship-bump.mjs";
@@ -158,8 +158,20 @@ export function photoDayPricePlan({ floorCents, labelCents, retailCents, feePct 
       price_cents: calculated,
       free_would_be_cents: free,
       retail_cents: retail,
-      over_retail_if_free: true,
+      over_retail_if_free: !!1,
       label_cents: label,
+    };
+  }
+  // Under $20: buyer pays shipping. Never free-ship a sub-$20 ask.
+  if (!allowsFreeShipping(free)) {
+    return {
+      mode: "calculated",
+      price_cents: calculated,
+      free_would_be_cents: free,
+      retail_cents: Number.isFinite(retail) && retail > 0 ? retail : null,
+      over_retail_if_free: !!0,
+      label_cents: label,
+      under_20_buyer_pays: !!1,
     };
   }
   return {
@@ -167,7 +179,7 @@ export function photoDayPricePlan({ floorCents, labelCents, retailCents, feePct 
     price_cents: free,
     free_would_be_cents: free,
     retail_cents: Number.isFinite(retail) && retail > 0 ? retail : null,
-    over_retail_if_free: false,
+    over_retail_if_free: !!0,
     label_cents: label,
   };
 }

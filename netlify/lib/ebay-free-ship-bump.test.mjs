@@ -44,6 +44,15 @@ const { eligible, skipped } = selectEligibleFromAuditRows([
     dims_missing: "no",
     product_name: "ranger",
   },
+  {
+    floor_sku: "12001",
+    ebay_item_id: "5",
+    shipping_mode: "calculated",
+    shippo_estimate_cents: "800",
+    ebay_price_cents: "899",
+    dims_missing: "no",
+    product_name: "cheap soap",
+  },
 ]);
 
 assert.equal(SHIP_CUTOFF_CENTS, 1000);
@@ -57,6 +66,7 @@ assert.equal(eligible[1].new_ebay_cents, 5499);
 assert.equal(eligible[1].over_retail_after, true);
 assert.ok(skipped.some((s) => s.reason === "ship_over_cutoff"));
 assert.ok(skipped.some((s) => s.reason === "already_free"));
+assert.ok(skipped.some((s) => s.reason === "under_20_buyer_pays" && s.sku === "12001"));
 
 assert.equal(isCollectible({ title: "star wars y wing scout bomber" }), true);
 assert.equal(isCollectible({ title: "bentgo chill max lunch box" }), false);

@@ -9,6 +9,7 @@ import { serviceClient, requireEnv } from "./server.mjs";
 import { loadEbayAccount, userTokenForAccount, ebayFetchAccount } from "./ebay-accounts.mjs";
 import { marketplaceIdFromEnv } from "./ebay-env.mjs";
 import { reviseFixedPricePriceAndShipping } from "./ebay-trading.mjs";
+import { allowsFreeShipping } from "./ebay-price.mjs";
 
 export const BUMP_REQUEST_KEY = "ebay_free_ship_bump_request";
 export const BUMP_RESULT_KEY = "ebay_free_ship_bump_result";
@@ -134,6 +135,11 @@ export function selectEligibleFromAuditRows(rows, { cutoffCents = SHIP_CUTOFF_CE
       continue;
     }
     const newCents = ebayCents + PRICE_BUMP_CENTS;
+    // Under-$20 asks stay buyer-pays. Only promote to free when the bumped ask clears $20.
+    if (!allowsFreeShipping(newCents)) {
+      skipped.push({ sku, itemId, reason: "under_20_buyer_pays", ebay_cents: ebayCents, new_cents: newCents });
+      continue;
+    }
     eligible.push({
       sku,
       item_id: itemId,

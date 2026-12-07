@@ -9,6 +9,9 @@ import {
   fallbackLabelCents,
   roundUpEnding,
   shippingModeForLabel,
+  allowsFreeShipping,
+  shippingModeForAskAndLabel,
+  MIN_FREE_SHIP_ASK_CENTS,
 } from "./ebay-price.mjs";
 
 const fee = { feePct: 13.25, perOrderCents: 40, ending: 99 };
@@ -29,6 +32,15 @@ test("free shipping bakes the label; calculated shipping does not", () => {
   assert.equal(shippingModeForLabel(1200, 1500), "free");
   assert.equal(shippingModeForLabel(1500, 1500), "free");
   assert.equal(shippingModeForLabel(1501, 1500), "calculated");
+});
+
+test("under $20 ask is always buyer-pays shipping", () => {
+  assert.equal(MIN_FREE_SHIP_ASK_CENTS, 2000);
+  assert.equal(allowsFreeShipping(1999), !!0);
+  assert.equal(allowsFreeShipping(2000), !!1);
+  assert.equal(shippingModeForAskAndLabel(1999, 500, 1500), "calculated");
+  assert.equal(shippingModeForAskAndLabel(2000, 500, 1500), "free");
+  assert.equal(shippingModeForAskAndLabel(2500, 2000, 1500), "calculated");
 });
 
 test("shipping buffer affects only free-shipping price, not cutoff", () => {

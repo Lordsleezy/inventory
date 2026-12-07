@@ -1,6 +1,6 @@
 /**
  * List recently inventoried units on ikonikdeals2026.
- * Free Priority shipping (verified flat $0), ask + $5, quantity = qty_on_hand.
+ * Ask + $5. Free shipping only when ask ≥ $20; under $20 is buyer-pays calculated.
  *
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs --days=2
@@ -10,6 +10,8 @@ import { serviceClient } from "../netlify/lib/server.mjs";
 import { loadEbayAccount } from "../netlify/lib/ebay-accounts.mjs";
 import { listSku } from "../netlify/lib/ebay.mjs";
 import { ensureFreeShippingPolicy } from "../netlify/lib/ebay-free-ship-bump.mjs";
+import { buyerPaysPolicyId } from "../netlify/lib/ebay-shipping-edit.mjs";
+import { allowsFreeShipping } from "../netlify/lib/ebay-price.mjs";
 import { resolveBusinessPolicies } from "../netlify/lib/ebay-drafts.mjs";
 import { ebayDescription } from "../netlify/lib/ebay-product.mjs";
 import { composeChannelDescription, parseListingSpecs } from "../netlify/lib/listing-copy.mjs";
@@ -239,6 +241,7 @@ async function main() {
   let paymentId = account.payment_policy_id || freePol.paymentPolicyId;
   let returnId = account.return_policy_id || freePol.returnPolicyId;
   const freeId = freePol.fulfillmentPolicyId;
+  const buyerId = await buyerPaysPolicyId(account);
   try {
     const resolved = await resolveBusinessPolicies(storeId);
     paymentId = resolved.payment || paymentId;
@@ -319,7 +322,7 @@ async function main() {
         description: descriptionFor(unit),
         priceCents,
         quantity: qty,
-        policies: { payment: paymentId, returnP: returnId, fulfillment: freeId },
+        policies: { payment: paymentId, returnP: returnId, fulfillment: allowsFreeShipping(priceCents) ? freeId : buyerId },
         package: packagePayload(unit),
         bestOfferEnabled: true, // pragma: allowlist secret
       };
@@ -334,7 +337,7 @@ async function main() {
         url: listedRes.viewUrl || ebayItemViewUrl(listedRes.listingId),
         title: draft.title,
       });
-      console.log(`OK ${sku} qty=${qty} $${(priceCents / 100).toFixed(2)} free ship → ${listedRes.listingId}`);
+      console.log(`OK ${sku} qty=${qty} $${(priceCents / 100).toFixed(2)} ${allowsFreeShipping(priceCents) ? "free" : "buyer-pays"} ship → ${listedRes.listingId}`);
     } catch (err) {
       const message = String(err?.message || err);
       results.push({ sku, ok: false, qty, error: message.slice(0, 400) });
