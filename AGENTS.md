@@ -1,21 +1,31 @@
-# Production
+# Live site
 
-Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. Production updates once a day at 6 AM via the release job, or when Paul runs Release now.
+Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. The live site updates once a day at 6 AM via the release job, or when someone runs **Release now**.
 
-In your report, say "merged to master, ships at the next release" instead of claiming it's live.
+## Release now (when the user asks)
+
+When the user explicitly asks to release, ship now, or run Release now:
+
+1. Confirm the changes they want are on `master` (merge open PRs first if they said to).
+2. Trigger the workflow: `gh workflow run "Release now" --ref master`
+3. Link the Actions run and report whether it succeeded. Do not claim the site is live until the promote job finishes.
+
+Do not release unprompted. Do not fast-forward `release` yourself, apply live migrations, or use emergency Netlify scripts — the Release now job does promote + migrate + deploy.
+
+Otherwise, in your report, say "merged to master, ships at the next release" instead of claiming it's live.
 
 <!-- Proof comment: merging this to master must not deploy. -->
 
 Manual Netlify deploys stay disabled unless `FLOOR_EMERGENCY_DEPLOY=yes-paul-approved`. That flag is only for Paul-approved emergency recovery.
 
-# Production database migrations
+# Live database migrations
 
 The live Supabase project is `floor`. Agents never apply migrations to live. The release job does, from `master`, before it fast-forwards `release`.
 
 - Put the migration file on `master` through a pull request. Do not run `supabase db push` against the live project.
 - CI on `master` still runs migration replay, pgTAP, the live-baseline check, and the test suite. A red check blocks that day's release.
-- Do not use `supabase migration repair --status reverted` to hide drift. Investigate the live schema and migration ledger, recover the original SQL when possible, and test against a copy of live before changing production.
-- Do not deploy backend or admin from a dirty checkout. Production deploys come from the `release` branch only.
+- Do not use `supabase migration repair --status reverted` to hide drift. Investigate the live schema and migration ledger, recover the original SQL when possible, and test against a copy of live before changing live.
+- Do not deploy backend or admin from a dirty checkout. Live deploys come from the `release` branch only.
 
 # Depop listing agents
 
