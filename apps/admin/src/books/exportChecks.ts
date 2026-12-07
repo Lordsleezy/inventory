@@ -42,7 +42,7 @@ export function verifyExportTies(wb: BooksWorkbook): ExportTieIssue[] {
     issues.push({ check: 'expenses_total', message: off(expSum, wb.expenses.total_cents, 'expense rows', 'the total', 'Expenses') });
   }
 
-  const bankSum = wb.payouts.stores.reduce((n, s) => n + s.paid_to_bank_cents, 0);
+  const bankSum = wb.payouts.stores.reduce((n, s) => n + s.paid_to_steve_cents, 0);
   if (Math.abs(bankSum - wb.payouts.bankPaidTotal_cents) >= MIN_CENTS) {
     issues.push({ check: 'bank_payouts', message: off(bankSum, wb.payouts.bankPaidTotal_cents, 'payout lines', 'the total', 'Paid to the bank') });
   }

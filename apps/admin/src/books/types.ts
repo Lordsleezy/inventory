@@ -56,7 +56,7 @@ export type ExpenseDisplayLine = {
   children?: ExpenseDisplayLine[];
 };
 
-export type MoneyOverviewRow = { account: string; balance_cents: number };
+export type MoneyOverviewRow = { account: string; balance_cents: number; available_cents?: number | null };
 
 export type MoneyActivityRow = {
   id: string;
@@ -73,10 +73,15 @@ export type StoreMoneyMonth = {
   label: string;
   start_balance_cents: number | null;
   start_balance_estimated?: boolean;
-  money_in_cents: number;
-  paid_to_bank_cents: number;
+  /** Net sales credited to this account in the period (refunds already netted). */
+  money_earned_cents: number;
+  /** Real take-outs to Steve / the bank. Not sales refunds or count corrections. */
+  paid_to_steve_cents: number;
   end_balance_cents: number | null;
   end_balance_estimated?: boolean;
+  /** Platform available-to-withdraw when known (eBay funds summary). */
+  available_cents?: number | null;
+  note?: string;
   transfers: MoneyActivityRow[];
 };
 
@@ -95,6 +100,12 @@ export type PayoutsWorkbook = {
   commission_total_cents: number;
   stillOwed_all_time_cents: number;
   owner: { profit: number; commission: number; otherExpenses: number; ownerKeeps: number };
+};
+
+export type OnlineLabelRates = {
+  paul: number;
+  jacob: number;
+  brooke: number;
 };
 
 export type Report = {
@@ -265,4 +276,6 @@ export type BooksWorkbook = {
   received: ReceivedItem[];
   /** Sum of manifest item counts dated in this period. */
   manifested_units: number;
+  /** Online commission % used to split seller-paid return labels. */
+  onlineRates?: OnlineLabelRates;
 };

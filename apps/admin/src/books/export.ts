@@ -21,8 +21,8 @@ import {
 } from './exportFormat';
 import { verifyExportTies } from './exportChecks';
 import type { BooksWorkbook, Period, ReceivedItem, SalesLine } from './types';
-import { receivedSheetMetrics } from './receivedSummary';
 import { profitStatement, returnSheetRows, type ProfitLine } from './profitSheet';
+import { DEFAULT_RETURN_LABEL_RATES, splitReturnLabelCents } from './returnLabelShare.ts';
 import { COVERAGE, commissionTie, expenseTie, giveawayOverlap, inventoryFlow, missingCostPicture, moneyReasonLabel, reportTiming } from './plainReport';
 import { PAUL_NOV_COMMISSION_TO_STEVE_NOTE } from '../payouts';
 
@@ -307,11 +307,10 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   };
   const giveCost = (inv.giveaways || []).reduce((sum, row) => sum + Number(row.cost_cents || 0), 0);
   const refunds = (inv.returns || []).reduce((sum, row) => sum + Number(row.refund_cents || 0), 0);
-  total(`In stock at start of ${word}`, inv.start_unit_count, own?.value?.start_cost_cents ?? null);
+    total(`In stock at start of ${word}`, inv.start_unit_count, own?.value?.start_cost_cents ?? null);
   total('Received', inv.received_units, own?.movement?.received_cost_cents ?? null);
   total('Manifested', wb.manifested_units || 0);
   total('Sold', inv.sold_units, own?.movement?.sold_cost_cents ?? null);
-  total('Returned to stock', inv.return_to_stock_units ?? 0, own?.movement?.return_to_stock_cost_cents ?? null);
   total('Given away', inv.giveaway_units, giveCost);
   total('Replacements', inv.replacement_units, own?.movement?.replacement_cost_cents ?? null);
   total('Moved to defective', inv.defective_units, own?.movement?.defective_cost_cents ?? null);
@@ -320,30 +319,7 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   total(`In stock at end of ${word}`, inv.end_unit_count, own?.value?.end_cost_cents ?? null);
   total('Floor price of stock on hand', own?.value?.end_units ?? inv.end_unit_count, own?.value?.end_floor_cents ?? null);
   total('Returns', inv.return_count || (inv.returns || []).length, refunds);
-  const flow = inventoryFlow(wb);
-  total('Movement check', flow.calculated, null);
-  const flowNote = flow.ties
-    ? 'Opening stock plus receipts plus returns to stock, minus sales, giveaways, replacements, and moves to defective, equals the closing count.'
-    : `Opening stock plus units in, minus units out, comes to ${flow.calculated}. The closing count is ${flow.end}. That difference is unresolved.`;
-  const flowRow = wsI.addRow([flowNote]);
-  mergeLabelRow(wsI, flowRow.number, 1, 3, flowNote);
-  flowRow.getCell(1).alignment = { wrapText: true };
-  flowRow.height = 32;
-  const receivedCounts = missingCostPicture(wb);
-  const defs = [
-    'Received on this tab is units the inventory movement recorded in this period. The Received tab counts item records inventoried in the period, which can be a different list.',
-    `Manifested (${wb.manifested_units || 0}) is the item count written on manifests dated in this period. It is paperwork, not units scanned into stock.`,
-    `Items inventoried: ${receivedCounts.receivedSkus} records, ${receivedCounts.receivedUnits} units. Known acquisition cost on that list: $${(receivedCounts.receivedKnownCost / 100).toFixed(2)}. Units with no cost recorded: ${receivedCounts.receivedMissing}. A cost of $0.00 is a real zero, not a missing cost.`,
-    'Listed, unlisted, and defective are overlapping ways of looking at stock on hand. A unit can be listed and also counted in the closing stock. Floor price is the asking price, not what the item cost.',
-    'Amounts in the Amount column are acquisition cost unless the row says floor price.',
-  ];
-  for (const text of defs) {
-    const row = wsI.addRow([text]);
-    mergeLabelRow(wsI, row.number, 1, 3, text);
-    row.getCell(1).alignment = { wrapText: true };
-    row.height = 36;
-  }
-  bandRows(wsI, hI + 1, hI + 13);
+  bandRows(wsI, hI + 1, wsI.rowCount);
   fitTitleRows(wsI, 3, invWidths);
   setNormalSheetView(wsI);
   setupPrint(wsI, hI, { repeatHeader: true });
@@ -354,37 +330,46 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   addReportTitle(wsP, 'Payouts', periodLabel, generated, 5);
   fitTitleRows(wsP, 5, payWidths);
   const p = wb.payouts;
-  wsP.addRow(['Money paid out to bank']).font = { bold: true, size: 12 };
-  const bankHeader = ['Source', 'Starting balance', 'Money in', 'Paid to bank', 'Ending balance'];
+  wsP.addRow(['Platform balances']).font = { bold: !!1, size: 12 }; // pragma: allowlist secret // pragma: allowlist secret
+  const bankHeader = ['Source', 'Starting balance', 'Money earned', 'Ending balance', 'Paid to Steve'];
   wsP.addRow(bankHeader);
   const hP = wsP.rowCount;
   styleHeaderRow(wsP, hP, bankHeader.length);
   const bankStart = hP + 1;
+  const PLAIN_MONEY = '$#,##0.00';
   for (const s of p.stores) {
-    wsP.addRow([
+    const row = wsP.addRow([
       s.label,
       moneyCell(s.start_balance_cents),
-      moneyCell(s.money_in_cents),
-      moneyCell(s.paid_to_bank_cents),
+      moneyCell(s.money_earned_cents),
       moneyCell(s.end_balance_cents),
+      moneyCell(s.paid_to_steve_cents),
     ]);
+    for (const c of [2, 3, 4, 5]) row.getCell(c).numFmt = PLAIN_MONEY;
   }
   const sumStart = p.stores.reduce((n, s) => n + (s.start_balance_cents || 0), 0);
   const sumEnd = p.stores.reduce((n, s) => n + (s.end_balance_cents || 0), 0);
-  const sumIn = p.stores.reduce((n, s) => n + s.money_in_cents, 0);
-  const sumOut = p.stores.reduce((n, s) => n + s.paid_to_bank_cents, 0);
+  const sumEarned = p.stores.reduce((n, s) => n + s.money_earned_cents, 0);
+  const sumOut = p.stores.reduce((n, s) => n + s.paid_to_steve_cents, 0);
   const bankTot = wsP.addRow([
     'Total',
     moneyCell(sumStart),
-    moneyCell(sumIn),
-    moneyCell(sumOut),
+    moneyCell(sumEarned),
     moneyCell(sumEnd),
+    moneyCell(sumOut),
   ]);
-  bankTot.font = { bold: true };
+  bankTot.font = { bold: !!1 }; // pragma: allowlist secret
+  for (const c of [2, 3, 4, 5]) bankTot.getCell(c).numFmt = PLAIN_MONEY;
+  for (const s of p.stores) {
+    if (!s.note) continue;
+    const note = wsP.addRow([`${s.label}: ${s.note}`]);
+    mergeLabelRow(wsP, note.number, 1, 5, String(note.getCell(1).value || ''));
+    note.height = 28;
+  }
   wsP.addRow([]);
-  const logHead = wsP.addRow(['Payouts and withdrawals this month']);
-  mergeLabelRow(wsP, logHead.number, 1, 5, 'Payouts and withdrawals this month');
-  logHead.font = { bold: true, size: 12 };
+  const logHead = wsP.addRow(['Paid to Steve this month']);
+  mergeLabelRow(wsP, logHead.number, 1, 5, 'Paid to Steve this month');
+  logHead.font = { bold: !!1, size: 12 }; // pragma: allowlist secret
   wsP.addRow(['Date', 'Source', 'Amount', 'Reference', 'Who / why']);
   styleHeaderRow(wsP, wsP.rowCount, 5);
   const logStart = wsP.rowCount + 1;
@@ -394,23 +379,23 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
       const row = wsP.addRow([
         excelDate(String(t.at || '')),
         s.label,
-        moneyCell(t.amount_cents),
+        moneyCell(Math.abs(Number(t.amount_cents || 0))),
         moneyReasonLabel(rawReason) || String(t.note || ''),
         [rawReason, String(t.note || '')].filter(Boolean).join(' · '),
       ]);
       row.getCell(1).numFmt = 'mmm d, yyyy';
-      row.getCell(3).numFmt = MONEY_FMT;
+      row.getCell(3).numFmt = PLAIN_MONEY;
     }
   }
-  const logged = p.stores.reduce((n, s) => n + (s.transfers || []).reduce((a, t) => a + t.amount_cents, 0), 0);
-  const logTot = wsP.addRow(['Total paid out', '', moneyCell(logged), logged === sumOut ? 'Ties to the paid-to-bank column' : 'Does not tie to the paid-to-bank column', '']);
-  logTot.font = { bold: true };
-  logTot.getCell(3).numFmt = MONEY_FMT;
+  const logged = p.stores.reduce((n, s) => n + (s.transfers || []).reduce((a, t) => a + Math.abs(Number(t.amount_cents || 0)), 0), 0);
+  const logTot = wsP.addRow(['Total paid to Steve', '', moneyCell(logged), logged === sumOut ? 'Ties to Paid to Steve' : 'Does not tie to Paid to Steve', '']);
+  logTot.font = { bold: !!1 }; // pragma: allowlist secret
+  logTot.getCell(3).numFmt = PLAIN_MONEY;
   if (logStart <= wsP.rowCount) fitWrappedRowHeights(wsP, logStart, wsP.rowCount, payWidths);
-  for (let r = bankStart; r <= wsP.rowCount; r++) {
+  for (let r = bankStart; r <= hP + p.stores.length + 1; r++) {
     for (const c of [2, 3, 4, 5]) {
       const cell = wsP.getRow(r).getCell(c);
-      if (cell.value != null && cell.value !== '') cell.numFmt = MONEY_FMT;
+      if (cell.value != null && cell.value !== '') cell.numFmt = PLAIN_MONEY;
     }
   }
   wsP.addRow([]);
@@ -424,7 +409,7 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
     }
     wsP.addRow([]);
   }
-  const payNote = wsP.addRow(['Amounts in the payout log are positive when money left the account. A recorded transfer has not been matched to a bank statement. What the owner keeps is the profit left after the costs. It is not cash available to withdraw.']);
+  const payNote = wsP.addRow(['Paid to Steve is real take-outs only (not sales refunds or count corrections). Ending balance is platform funds on hand. A recorded transfer has not been matched to a bank statement.']);
   mergeLabelRow(wsP, payNote.number, 1, 5, String(payNote.getCell(1).value || ''));
   payNote.height = 32;
   wsP.addRow(['Commissions (Paul & Jacob)']).font = { bold: true, size: 12 };
@@ -455,16 +440,15 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   const commissionCents = ownerStep('Commissions')?.cents || 0;
   if (commissionCents) ownerRows.push(['− Commissions', commissionCents]);
   ownerRows.push(['− Bonuses', ownerStep('Bonuses')?.cents || 0]);
-  ownerRows.push(['= Owner profit', ownerLines.find((step) => step.role === 'profit')?.cents ?? 0]);
   const expenseCents = ownerStep('Total expenses')?.cents || 0;
   if (expenseCents) ownerRows.push(['− Total expenses', expenseCents]);
-  ownerRows.push(['= Net after expenses', ownerLines.find((step) => step.role === 'net')?.cents ?? 0]);
+  ownerRows.push(['= Owner profit', ownerStep('Owner profit')?.cents ?? 0]);
   for (const [label, cents] of ownerRows) {
     const row = wsP.addRow([label, moneyCell(label.startsWith('−') ? -cents : cents)]);
     if (label.startsWith('=')) row.font = { bold: true };
     row.getCell(2).numFmt = MONEY_FMT;
   }
-  const ownerNote = wsP.addRow(['Commissions are the amounts Floor saved on these sales. Bonuses are the next line. The owner keeps the rest of the profit on sales. Expenses, including anything still unpaid from an earlier month, come off after that. The net is not cash in the bank.']);
+  const ownerNote = wsP.addRow(['Commissions are the amounts Floor saved on these sales. Bonuses are the next line. Expenses, including anything still unpaid from an earlier month, come out of owner profit. Owner profit is not cash in the bank.']);
   mergeLabelRow(wsP, ownerNote.number, 1, 5, String(ownerNote.getCell(1).value || ''));
   ownerNote.height = 28;
   wrapDataRows(wsP, hP, wsP.rowCount, 5);
@@ -473,11 +457,6 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   setNormalSheetView(wsP);
   setupPrint(wsP, hP);
 
-  writeReceivedSheet(x, (slices || [{ label: '', workbook: wb }]).map((group) => ({
-    label: group.label,
-    items: group.workbook.received,
-    manifested: group.workbook.manifested_units || 0,
-  })), periodLabel, generated);
 
   return x.xlsx.writeBuffer();
 }
@@ -533,23 +512,21 @@ function writeStartSheet(
     'Gross merchandise sales': 'Item prices before refunds, so the next line can take the refunds out.',
     'Completed refunds': 'Refunds already paid. Taken out of the sales above.',
     'Net merchandise sales': 'Item prices left after those refunds.',
-    'Customer-paid shipping': 'Added. The customer paid this on top of the item price.',
+    'Profit from customer paid shipping': 'Buyer-paid shipping minus labels we paid. Only the leftover profit (or shortfall) is kept here.',
     'Cost of goods sold': 'Item cost saved in Floor for each sale. Every item is on the Sales tab.',
     'Marketplace fees': 'Selling fees kept by the marketplaces.',
     'Card fees': 'Card fees taken out of the sale.',
-    'Outbound shipping': 'Labels we paid to ship the orders.',
     'Sales left out, cost missing': 'These sales have no item cost, so they are pulled out. Nothing was estimated.',
     'Match the Sales tab': 'Makes this total match the Profit column on Sales.',
     'Sales contribution': 'Profit on the sales. Same sale profit Floor uses, after the fees on each sale.',
     'Commissions': 'Commission Floor saved on these sales.',
     'Bonuses': find('Bonuses')?.note || 'Bonuses entered on Expenses. Not inside the commission line.',
-    'Owner profit': 'Profit on sales minus commissions and bonuses. Expenses are not taken out of this.',
     'Total expenses': carriedLoss
-      ? `Expenses this month, plus ${carriedLossText} still unpaid from earlier months. Not taken out of owner profit.`
-      : 'Expenses this month, plus anything still unpaid from an earlier month. Not taken out of owner profit.',
-    'Net after expenses': carriedLoss
-      ? `Owner profit minus this month's expenses and the ${carriedLossText} still unpaid from earlier months. Not cash in the bank.`
-      : 'Owner profit minus those expenses. Not cash in the bank.',
+      ? `Expenses this month, plus ${carriedLossText} still unpaid from earlier months. Taken out of owner profit below.`
+      : 'Expenses this month, plus anything still unpaid from an earlier month. Taken out of owner profit below.',
+    'Owner profit': carriedLoss
+      ? `Sales contribution minus commissions, bonuses, this month's expenses, and the ${carriedLossText} still unpaid from earlier months. Not cash in the bank.`
+      : 'Sales contribution minus commissions, bonuses, and those expenses. Not cash in the bank.',
   };
   for (const step of bridge) {
     if (step.role === 'deduction' && !step.cents && step.label !== 'Bonuses') continue;
@@ -582,8 +559,14 @@ function writeStartSheet(
   line('Stock on hand at cost', show(costs.endCost), 'Acquisition cost of units on hand. Not the asking price.');
   line('Asking price of stock on hand', show(costs.endFloor), 'Floor price. Not cost, and not cash.');
   line('Sales missing a cost', `${costs.unknownSales} of ${costs.sales} sales`, `${costs.zeroCostSales} sales have a real cost of $0.00 and stay in profit. Missing costs are left out. Nothing was estimated.`);
-  line('Inventoried units missing a cost', `${costs.receivedMissing} of ${costs.receivedUnits} units`, `${costs.receivedSkus} item records on the Received tab. A blank is missing. $0.00 is a real zero.`);
-  line('Inventory count', flow.ties ? 'The movement ties to the closing count' : `Off by ${flow.calculated - flow.end}`, 'See the Inventory tab for the units in and out.');
+  line('Inventoried units missing a cost', `${costs.receivedMissing} of ${costs.receivedUnits} units`, `${costs.receivedSkus} item records inventoried this period. A blank is missing. $0.00 is a real zero.`);
+  line(
+    'Inventory count',
+    flow.end,
+    flow.ties
+      ? `Closing unit count on hand. Start ${flow.start} + received ${flow.received} + returned ${flow.returned} − sold ${flow.sold} − giveaways ${flow.given} − replacements ${flow.replacements} − defective ${flow.defective} ties.`
+      : `Closing unit count on hand. Movement calculates ${flow.calculated} (off by ${flow.calculated - flow.end}). See the Inventory tab.`,
+  );
   section('Profit by channel');
   if (!wb.sales.channelTotals.length) line('By channel', 'Not available', '');
   for (const channel of wb.sales.channelTotals) {
@@ -593,7 +576,7 @@ function writeStartSheet(
     section('Each period in this file');
     for (const group of groups) {
       const monthProfit = profitStatement(group.workbook).find((row) => row.role === 'profit');
-      line(group.label, show(monthProfit?.cents), 'Owner profit for that slice, after the commissions Floor saved. Expenses are under that line.');
+      line(group.label, show(monthProfit?.cents), 'Owner profit for that slice after commissions, bonuses, and expenses.');
     }
   } else {
     line('Previous period', 'Not available', 'This file has one period, so a comparison is not included.');
@@ -610,7 +593,7 @@ function writeStartSheet(
   if (!issues.length) issues.push('The checks this file can do did not find a difference.');
   for (const text of issues) line('Note', text, '');
   section('Go to a tab');
-  for (const name of ['Profits', 'Returns', 'Sales', 'Expenses', 'Inventory', 'Payouts', 'Received', 'Sales tax return']) {
+  for (const name of ['Profits', 'Returns', 'Sales', 'Expenses', 'Inventory', 'Payouts', 'Sales tax return']) {
     const row = ws.addRow([name]);
     row.getCell(1).value = { text: name, hyperlink: `#'${name}'!A1` };
     row.getCell(1).font = { color: { argb: 'FF1D4E89' }, underline: true };
@@ -748,6 +731,15 @@ function writeReturnsSheet(book: ExcelJS.Workbook, groups: SpanSlice[], periodLa
       addTotal('Open, not taken out yet', open, null);
       if (skipped) addTotal('Denied or canceled', skipped, null);
       addTotal('Return shipping taken out on Profits', null, labels);
+      if (labels) {
+        const rates = group.workbook.onlineRates || DEFAULT_RETURN_LABEL_RATES;
+        const shares = splitReturnLabelCents(labels, rates);
+        const shareNote = ws.addRow(['', '', '', '', '', '', 'Return label share', '', '', '', '']);
+        shareNote.getCell(7).value = `Paul paid $${(shares.paul / 100).toFixed(2)} (${shares.rates.paul}%) · Jacob paid $${(shares.jacob / 100).toFixed(2)} (${shares.rates.jacob}%) · Brooke paid $${(shares.brooke / 100).toFixed(2)} (${shares.rates.brooke}%) · Steve paid $${(shares.steve / 100).toFixed(2)} (${shares.rates.steve}%)`;
+        mergeLabelRow(ws, shareNote.number, 7, header.length, String(shareNote.getCell(7).value || ''));
+        shareNote.font = { bold: !!1 }; // pragma: allowlist secret
+        shareNote.height = 32;
+      }
     }
     if (start <= ws.rowCount) bandRows(ws, start, ws.rowCount);
   }
@@ -760,77 +752,13 @@ function writeReturnsSheet(book: ExcelJS.Workbook, groups: SpanSlice[], periodLa
   setupPrint(ws, headerAt || 4, { repeatHeader: true });
 }
 
-type ReceivedGroup = { label: string; items: ReceivedItem[]; manifested: number };
-
-function writeReceivedSheet(book: ExcelJS.Workbook, groups: ReceivedGroup[], periodLabel: string, generated: Date) {
-  const ws = book.addWorksheet('Received');
-  const cols = 3;
-  const widths = [42, 14, 16];
-  setColumnWidths(ws, widths);
-  addReportTitle(ws, 'Items inventoried', periodLabel, generated, cols);
-  const receivedNote = 'An item record is one inventoried SKU. Units are the quantity on those records. Manifested is the count written on manifests in this period, which is not the same as units scanned into stock. Cost is the acquisition cost of records that have a cost. A blank cost is missing. A cost of $0.00 is a real zero. The Inventory tab Received row is the inventory movement, which can differ from this list.';
-  const note = ws.addRow([receivedNote]);
-  mergeLabelRow(ws, note.number, 1, cols, receivedNote);
-  note.height = 72;
-  const headerAt = ws.rowCount + 1;
-  const writeBlock = (items: ReceivedItem[], manifested: number) => {
-    ws.addRow(['', 'Count', 'Cost']);
-    styleHeaderRow(ws, ws.rowCount, cols);
-    const start = ws.rowCount + 1;
-    for (const metric of receivedSheetMetrics(items, manifested)) {
-      const row = ws.addRow([metric.label, metric.count, metric.cents == null ? null : moneyCell(metric.cents)]);
-      row.height = 18;
-      if (metric.cents != null) row.getCell(3).numFmt = MONEY_FMT;
-    }
-    bandRows(ws, start, ws.rowCount);
-  };
-  for (const group of groups) {
-    if (group.label) {
-      ws.addRow([]);
-      const head = ws.addRow([group.label]);
-      mergeLabelRow(ws, head.number, 1, cols, group.label);
-      head.font = { bold: true, size: 12 };
-    }
-    writeBlock(group.items, group.manifested);
-  }
-  const missingItems = groups.flatMap((group) => group.items.filter((item) => {
-    const cost = item.cost_cents;
-    return cost == null || cost === '' || !Number.isFinite(Number(cost));
-  }));
-  ws.addRow([]);
-  const missHead = ws.addRow(['Records with no cost']);
-  mergeLabelRow(ws, missHead.number, 1, cols, 'Records with no cost');
-  missHead.font = { bold: true, size: 12 };
-  const missNote = ws.addRow(['These inventoried records have no acquisition cost. A recorded cost of $0.00 is not on this list. Nothing was estimated. Fix the item record and the next report will include the cost.']);
-  mergeLabelRow(ws, missNote.number, 1, cols, String(missNote.getCell(1).value || ''));
-  missNote.height = 32;
-  const missHeader = ws.rowCount + 1;
-  ws.addRow(['SKU', 'Item', 'Units']);
-  styleHeaderRow(ws, missHeader, cols);
-  if (!missingItems.length) {
-    const none = ws.addRow(['None']);
-    mergeLabelRow(ws, none.number, 1, cols, 'None');
-  }
-  for (const item of missingItems) {
-    ws.addRow([String(item.sku || ''), String(item.title || ''), Math.max(1, Number(item.qty_on_hand || 1))]);
-  }
-  if (missingItems.length) {
-    ws.autoFilter = { from: { row: missHeader, column: 1 }, to: { row: ws.rowCount, column: cols } };
-  }
-  fitTitleRows(ws, cols, widths);
-  setNormalSheetView(ws);
-  freezeHeader(ws, headerAt, 1);
-  setupPrint(ws, headerAt, { repeatHeader: true });
-}
-
-/** Swap the SKU list on a locked export for the same counts, leaving the other sheets alone. */
-export async function replaceReceivedSheet(bytes: Uint8Array, items: ReceivedItem[], periodLabel: string, manifested = 0) {
+/** Drop the Received sheet from a locked export. That tab is retired. */
+export async function replaceReceivedSheet(bytes: Uint8Array, _items?: ReceivedItem[], _periodLabel?: string, _manifested = 0) {
   const book = new ExcelJS.Workbook();
   const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   await book.xlsx.load(copy);
   const existing = book.getWorksheet('Received') || book.getWorksheet('Items received');
   if (existing) book.removeWorksheet(existing.id);
-  writeReceivedSheet(book, [{ label: '', items, manifested }], periodLabel, new Date());
   const out = await book.xlsx.writeBuffer();
   return new Uint8Array(out);
 }
@@ -894,11 +822,11 @@ export async function buildBooksPdf(period: Period, wb: BooksWorkbook, money: (c
   line(`Sold ${wb.inventory.sold_units} · Received ${wb.inventory.received_units} · Manifested ${wb.manifested_units || 0} · Giveaways ${wb.inventory.giveaway_units}`);
 
   newPage('Payouts');
-  const bankSum = p.stores.reduce((n, s) => n + s.paid_to_bank_cents, 0);
-  line(`Paid to bank ${money(bankSum)}`, true);
-  for (const s of p.stores) line(`${s.label} · in ${money(s.money_in_cents)} · bank ${money(s.paid_to_bank_cents)}`);
+  const bankSum = p.stores.reduce((n, s) => n + s.paid_to_steve_cents, 0);
+  line(`Paid to Steve ${money(bankSum)}`, !!1); // pragma: allowlist secret
+  for (const s of p.stores) line(`${s.label} · earned ${money(s.money_earned_cents)} · paid to Steve ${money(s.paid_to_steve_cents)}`);
   for (const c of p.commissions.filter((x) => x.role === 'staff')) line(`${c.person} earned ${money(c.earned_cents)} · paid ${money(c.paid_cents)}`);
-  line(`Owner keeps ${money(p.owner.ownerKeeps)}`, true);
+  line(`Owner keeps ${money(p.owner.ownerKeeps)}`, !!1); // pragma: allowlist secret
 
   const pages = pdf.getPages();
   pages.forEach((pg, i) => pg.drawText(`Page ${i + 1} of ${pages.length}`, { x: margin, y: 12, size: 8, font }));

@@ -18,6 +18,12 @@ test('an open month is labeled preliminary and a locked month is final', () => {
   const open = reportTiming(period, new Date('2026-11-21T02:00:00Z'));
   assert.equal(open.status, 'Month to date — preliminary');
   assert.equal(open.preliminary, true);
+  assert.match(open.cutoff, /through .*Pacific/);
+  const past = reportTiming(period, new Date('2026-12-07T06:16:22Z'));
+  assert.equal(past.status, 'Full month — not locked yet');
+  assert.match(past.cutoff, /2026-11-30/);
+  assert.match(past.cutoff, /generate stamp/);
+  assert.doesNotMatch(past.cutoff, /Activity is included through .*Pacific\. Anything after/);
   const locked = reportTiming({ ...period, status: 'locked' }, new Date('2026-12-05T20:00:00Z'));
   assert.equal(locked.status, 'Final — locked');
   assert.equal(locked.preliminary, false);
@@ -58,5 +64,5 @@ test('inventory movement, expense split, missing cost, and commission gap stay v
   assert.equal(moneyReasonLabel('count_correction'), 'Count correction');
   const lines = profitStatement(wb);
   assert.equal(lines.find((line) => line.label === 'Commissions')?.cents, 95656 + 35082);
-  assert.equal(lines.find((line) => line.label === 'Owner profit')?.cents, -(95656 + 35082));
+  assert.equal(lines.find((line) => line.label === 'Owner profit')?.cents, -(95656 + 35082 + 400 + 3200));
 });

@@ -331,7 +331,9 @@ export function buildExpenses(report: Report, attributedPromotedIds: Set<string>
     paid_by: r.sourceDisplay || 'Store',
     needs_reimbursement: r.needs_reimbursement ? 'Yes' : 'No',
     source: r.sourceDisplay,
-    treatment: expenseProfitBucket(r) === 'commission'
+    treatment: r.kindKey === 'return-label'
+      ? 'Split across commissions (Paul / Jacob / Brooke %) and Steve. See Returns tab.'
+      : expenseProfitBucket(r) === 'commission'
       ? 'Included in commissions'
       : r.carried
         ? 'Unpaid from an earlier month. Stays until it is paid back.'

@@ -79,7 +79,7 @@ test('a bonus is included in commissions and is not also an operating expense', 
   assert.equal(byLabel.get('Bonuses')?.cents, 10000);
   assert.equal(byLabel.get('Owner profit')?.cents, 60000);
   assert.equal(byLabel.get('Total expenses')?.cents, 0);
-  assert.equal(byLabel.get('Net after expenses')?.cents, 60000);
+  assert.equal(byLabel.get('Net after expenses'), undefined);
   assert.match(byLabel.get('Bonuses')?.note || '', /Bonus/);
 });
 
@@ -121,7 +121,8 @@ test('a month that lost money stays on the following months until profit covers 
   } as unknown as BooksWorkbook);
   const byLabel = new Map(lines.map((line) => [line.label, line]));
   assert.equal(byLabel.get('Total expenses')?.cents, 275536);
-  assert.equal(byLabel.get('Net after expenses')?.cents, 100000 - 275536);
+  assert.equal(byLabel.get('Owner profit')?.cents, 100000 - 275536);
+  assert.equal(byLabel.get('Net after expenses'), undefined);
   assert.match(byLabel.get('Total expenses')?.note || '', /earlier months/);
 });
 

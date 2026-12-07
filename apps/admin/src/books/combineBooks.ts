@@ -94,8 +94,8 @@ function combinePayouts(rows: PayoutsWorkbook[], totals: BookTotals): PayoutsWor
         stores.set(store.account, { ...store, transfers: [...store.transfers] });
         continue;
       }
-      prev.money_in_cents += store.money_in_cents;
-      prev.paid_to_bank_cents += store.paid_to_bank_cents;
+      prev.money_earned_cents += store.money_earned_cents;
+      prev.paid_to_steve_cents += store.paid_to_steve_cents;
       prev.transfers = prev.transfers.concat(store.transfers);
       if (index === rows.length - 1) {
         prev.end_balance_cents = store.end_balance_cents;

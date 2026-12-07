@@ -29,11 +29,14 @@ export function moneyReasonLabel(reason: unknown): string {
 export function reportTiming(period: Period, generated: Date, word = 'month') {
   const today = todayPacific(generated);
   const coversToday = today >= period.period_start && today <= period.period_end;
+  const pastPeriod = today > period.period_end;
   const locked = period.status === 'locked';
   const preliminary = !locked;
   let status = 'Not locked — figures can still change';
   if (locked) status = 'Final — locked';
   else if (coversToday) status = word === 'month' ? 'Month to date — preliminary' : 'Period to date — preliminary';
+  else if (pastPeriod) status = word === 'month' ? 'Full month — not locked yet' : 'Full period — not locked yet';
+  const activityThrough = coversToday ? pacificStamp(generated) : `${period.period_end} (end of ${word})`;
   return {
     start: period.period_start,
     end: period.period_end,
@@ -44,7 +47,9 @@ export function reportTiming(period: Period, generated: Date, word = 'month') {
     preliminary,
     cutoff: locked
       ? 'This period is locked. Activity after the lock is not in this file.'
-      : `Activity is included through ${pacificStamp(generated)} Pacific. Anything after that is not in this file. This is not a finished month-end balance.`,
+      : coversToday
+        ? `Activity is included through ${pacificStamp(generated)} Pacific. Anything after that is not in this file. This is not a finished month-end balance.`
+        : `Activity is included through ${activityThrough}. The generate stamp (${pacificStamp(generated)} Pacific) is when this file was built, not the activity cutoff. Days after ${period.period_end} belong on the next ${word}'s report.`,
   };
 }
 

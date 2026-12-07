@@ -369,7 +369,6 @@ function BooksDeskStrip({ money, totals, workbook }: { money: (c: number) => str
     { label: 'Commissions', value: `−${money(statementCents(workbook, 'Commissions'))}` },
     { label: 'Bonuses', value: `−${money(statementCents(workbook, 'Bonuses'))}` },
     { label: 'Expenses', value: `−${money(statementCents(workbook, 'Total expenses'))}` },
-    { label: 'Net', value: money(statementCents(workbook, 'Net after expenses')) },
   ];
   return (
     <div className="books-desk-strip">
@@ -653,8 +652,8 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
                   <strong>{s.label}</strong>
                   <small>
                     Start {s.start_balance_cents == null ? '—' : money(s.start_balance_cents)}{s.start_balance_estimated ? ' (est.)' : ''}
-                    {' · In '}{money(s.money_in_cents)}
-                    {' · To bank '}{money(s.paid_to_bank_cents)}
+                    {' · Earned '}{money(s.money_earned_cents)}
+                    {' · Paid to Steve '}{money(s.paid_to_steve_cents)}
                     {' · End '}{s.end_balance_cents == null ? '—' : money(s.end_balance_cents)}{s.end_balance_estimated ? ' (est.)' : ''}
                   </small>
                 </span>
@@ -702,11 +701,10 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
           <div className="books-summary-line"><span>Sales contribution</span><b>{money(statementCents(workbook, 'Sales contribution'))}</b></div>
           <div className="books-summary-line"><span>− Commissions</span><b>{money(statementCents(workbook, 'Commissions'))}</b></div>
           <div className="books-summary-line"><span>− Bonuses</span><b>{money(statementCents(workbook, 'Bonuses'))}</b></div>
-          <div className="books-summary-line"><span>= Owner profit</span><b className="positive">{money(statementCents(workbook, 'Owner profit'))}</b></div>
           <div className="books-summary-line"><span>− Total expenses</span><b>{money(statementCents(workbook, 'Total expenses'))}</b></div>
-          <div className="books-summary-line profit-line"><span>= Net after expenses</span><b className="positive">{money(statementCents(workbook, 'Net after expenses'))}</b></div>
+          <div className="books-summary-line profit-line"><span>= Owner profit</span><b className="positive">{money(statementCents(workbook, 'Owner profit'))}</b></div>
         </div>
-        <p className="native-report-footnote">Same figures as the spreadsheet. Commissions are what Floor saved on each sale. Bonuses are the line under that. Expenses come off after owner profit.</p>
+        <p className="native-report-footnote">Same figures as the spreadsheet. Commissions are what Floor saved on each sale. Bonuses are the line under that. Expenses come out of owner profit.</p>
       </div>
     </>
   );
@@ -718,7 +716,6 @@ function InventoryBody({ money, inventory, manifested = 0, native, periodWord = 
   const rows = [
     [`Start of ${periodWord}`, inventory.start_unit_count, ''],
     ['Received', inventory.received_units, '+'],
-    ['Returned to stock', inventory.return_to_stock_units ?? 0, '+'],
     ['Sold', inventory.sold_units, '-'],
     ['Given away', inventory.giveaway_units, '-'],
     ['Sent as replacements', inventory.replacement_units, '-'],
@@ -795,7 +792,6 @@ function InventoryBody({ money, inventory, manifested = 0, native, periodWord = 
             {[
               ['Received', move.received_units, move.received_cost_cents],
               ['Sold', move.sold_units, move.sold_cost_cents],
-              ['Returned to stock', move.return_to_stock_units, move.return_to_stock_cost_cents],
               ['Given away', move.giveaway_units, move.giveaway_cost_cents],
               ['Replacements', move.replacement_units, move.replacement_cost_cents],
               ['Moved to Defective', move.defective_units, move.defective_cost_cents],
