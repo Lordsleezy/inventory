@@ -1,4 +1,4 @@
--- Forward-only: fees reduce new commissions; eBay label hold is post-gate only;
+-- Forward-only: fees reduce new commissions; unlabeled post-gate eBay still pays;
 -- buying a label refreezes payouts (including grandfathered Nest-era sales).
 begin;
 select plan(12);
@@ -125,11 +125,12 @@ select ok(
   'post-gate unlabeled eBay is not label-ready'
 );
 
-select ok(
-  (select amount_cents is null from public.sale_commissions
+select is(
+  (select amount_cents from public.sale_commissions
     where sale_id = current_setting('test.new')::bigint
       and employee_id = current_setting('test.paul')::uuid),
-  'post-gate unlabeled eBay commission is held null'
+  round((6000 - 864 - 860) * 0.30)::int,
+  'post-gate unlabeled eBay commission pays without a label'
 );
 
 select is(

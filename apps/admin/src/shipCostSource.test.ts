@@ -5,7 +5,7 @@ import {
   ebayNeedsShippingLabel,
   parseShipCostSource,
 } from './shipCostSource.ts';
-import { payout, payoutHoldForTicket, payoutHoldLabel, pendingPayoutFilterLabel, pendingPayoutLinkLabel, type Rule } from './payouts.ts';
+import { payout, payoutHoldForTicket, payoutHoldLabel, pendingPayoutFilterLabel, pendingPayoutLinkLabel, liveSalesProfitSummary, type Rule } from './payouts.ts';
 
 test('ebayNeedsShippingLabel never holds non-eBay channels', () => {
   assert.equal(ebayNeedsShippingLabel('floor', 'none', 0, '2026-12-06T00:00:00Z'), false); // pragma: allowlist secret
@@ -54,7 +54,7 @@ test('pending payout phone labels distinguish cost vs label holds', () => {
   assert.equal(pendingPayoutLinkLabel(['cost', 'label']), '2 pending');
 });
 
-test('browser payout math holds post-gate unlabeled eBay and still pays Nest-era sales', () => {
+test('browser payout math pays eBay before and after the label gate; label still changes the base', () => {
   const rule: Rule = { employee_id: 'paul', method: 'percent_profit', rate: 30 };
   const cfg = {
     channels: ['ebay'],
@@ -78,11 +78,22 @@ test('browser payout math holds post-gate unlabeled eBay and still pays Nest-era
   );
   assert.equal(
     payout({ ...base, at: '2026-12-06T12:00:00Z' }, rule, cfg),
-    null,
+    Math.round((10000 - 1000 - 2000) * 0.3),
   );
   assert.equal(
     payout({ ...base, at: '2026-12-06T12:00:00Z', shipCostCents: 690, shipCostSource: 'ebay' }, rule, cfg),
     Math.round((10000 - 1000 - 690 - 2000) * 0.3),
   );
   assert.ok(Date.parse(EBAY_PAYOUT_LABEL_GATE_AT) > 0);
+});
+
+test('liveSalesProfitSummary keeps known profit when one sale still needs cost', () => {
+  const summary = liveSalesProfitSummary([
+    { profitCents: 1000, cost: 200 },
+    { profitCents: null, cost: null },
+    { profitCents: 500, cost: 100 },
+  ]);
+  assert.equal(summary.profitCents, 1500);
+  assert.equal(summary.pendingCost, 1);
+  assert.equal(summary.itemCostCents, null);
 });

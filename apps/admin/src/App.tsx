@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
 import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { CommissionOverrideControls, CommissionOverrideMark } from './CommissionOverride';
 import { ExpensesPage, type Expense as StoreExpense } from './ExpensesPage';
@@ -902,10 +902,10 @@ export function App() {
     const shippingCost = liveShown.reduce((n, t) => n + t.shipCostCents, 0);
     const pendingLabelCredit = liveShown.reduce((n, t) => n + t.pendingLabelCreditCents, 0);
     const buyerShip = liveShown.reduce((n, t) => n + t.shippingCents, 0);
-    const itemCost = liveShown.every(t => t.cost !== null) ? liveShown.reduce((n, t) => n + (t.cost || 0), 0) : null;
-    const profitTotal = liveShown.every(t => t.profitCents != null)
-      ? liveShown.reduce((n, t) => n + (t.profitCents || 0), 0)
-      : null;
+    const liveProfit = liveSalesProfitSummary(liveShown);
+    const itemCost = liveProfit.itemCostCents;
+    const profitTotal = liveProfit.profitCents;
+    const pendingCostN = liveProfit.pendingCost;
     const onlineN = liveShown.filter(t => !isInStoreChannel(t.channel)).length;
     const instoreN = liveShown.filter(t => isInStoreChannel(t.channel)).length;
     const unmatchedN = liveShown.filter(t => t.needsMatch).length;
@@ -915,8 +915,8 @@ export function App() {
     <div className="desk-headline">
       <div><span>Sales</span><strong>{money(salesDollars)}</strong></div>
       <div><span>Orders</span><strong>{liveShown.length}</strong></div>
-      <div><span>Profit</span><strong>{profitTotal === null ? 'Pending cost' : money(profitTotal)}</strong></div>
-      <div><span>Item cost</span><strong>{itemCost === null ? 'Pending' : money(itemCost)}</strong></div>
+      <div><span>Profit</span><strong>{money(profitTotal)}</strong>{pendingCostN > 0 ? <small> · {pendingCostN} need cost</small> : null}</div>
+      <div><span>Item cost</span><strong>{itemCost === null ? (pendingCostN ? `${pendingCostN} pending` : 'Pending') : money(itemCost)}</strong></div>
     </div>
     <div className="desk-groups">
       <section><h2>Costs</h2><ul>
@@ -1331,7 +1331,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       {needsCost > 0 && <Stat name="Sales needing cost" value={String(needsCost)} />}
     </div>
     {needsCost > 0 && <div className="alert" role="status">{needsCost} sale{needsCost === 1 ? '' : 's'} have cost missing. They stay on the payout card as Needs cost and are not added to the balance until you enter a real unit cost or mark the item collectible.</div>}
-    {needsLabel > 0 && <div className="alert" role="status">{needsLabel} eBay sale{needsLabel === 1 ? '' : 's'} need a purchased shipping label before commission is owed. Past unlabeled eBay sales stay payable; buying a label updates the payout.</div>}
+    {needsLabel > 0 && <div className="alert" role="status">{needsLabel} eBay sale{needsLabel === 1 ? '' : 's'} still need a purchased shipping label. Commission is already owed; buying a label updates the payout for ship cost.</div>}
     {costFlags.length > 0 && <section className="panel"><h2>Old default costs to confirm</h2><p>These sold items have a recorded cost equal to an old default. No cost was changed automatically. Check the real cost in Inventory before confirming it here.</p>{costFlagError && <p className="error" role="alert">{costFlagError}</p>}<div className="ledger-list">{costFlags.map(flag => <div className="ledger-row" key={flag.sale_id}><div><strong>SKU {flag.sku} · {flag.qty} unit{flag.qty === 1 ? '' : 's'}</strong><span>Sale {flag.ticket_key} · {money(flag.unit_cost_cents)} per unit · {flag.cost_source || 'previous default'}</span></div><button type="button" className="secondary" onClick={() => void confirmCostFlag(flag.sale_id)}>Confirm cost</button></div>)}</div></section>}
     {owedSplits.length === 0 && <section className="panel"><Empty>No employee payout rules set.</Empty></section>}
     {owedSplits.map(card => <PayoutCard key={card.person.user_id} {...card} frozen={frozen} frozenCut={frozenCut} pctFor={pctFor} busy={busy} recordPayment={recordPayment} rules={rules} cfg={cfg} personName={personName} onCommissionChanged={onCommissionChanged} />)}

@@ -1,5 +1,3 @@
-import { ebayNeedsShippingLabel } from './shipCostSource.ts';
-
 // Payout math, kept pure so it can be tested.
 //
 // Reports / owner "profit after costs":
@@ -89,6 +87,8 @@ export function payoutHoldForTicket(
   needsLabel: boolean,
 ): PayoutHold | null {
   if (t.cost === null) return 'cost';
+  // Label no longer nulls commission; keep 'label' only if amount is null for another reason
+  // and the sale still lacks a purchased label (rare race before refreeze).
   if (needsLabel) return 'label';
   return null;
 }
@@ -167,6 +167,28 @@ export function reportProfitCents(saleProfitCents: number | null, ebayOverheadCe
   const overhead = Number.isFinite(ebayOverheadCents) ? Math.max(0, Math.round(ebayOverheadCents)) : 0;
   return saleProfitCents - overhead;
 }
+
+/** Live Sales day totals: never blank the whole day for one missing cost. */
+export function liveSalesProfitSummary(
+  tickets: Array<{ profitCents: number | null; cost: number | null }>,
+): { profitCents: number; itemCostCents: number | null; pendingCost: number } {
+  let pendingCost = 0;
+  let profitCents = 0;
+  let itemCostCents = 0;
+  let missingCost = 0;
+  for (const t of tickets) {
+    if (t.cost === null || t.profitCents == null) pendingCost += 1;
+    profitCents += t.profitCents ?? 0;
+    if (t.cost === null) missingCost += 1;
+    else itemCostCents += t.cost;
+  }
+  return {
+    profitCents,
+    itemCostCents: missingCost > 0 ? null : itemCostCents,
+    pendingCost,
+  };
+}
+
 
 /**
  * Commission base: item price + buyer shipping − label − cost, and (unless the store absorbs fees)
@@ -247,11 +269,11 @@ function overridePayout(t: TicketLike, employeeId: string, ov: CommissionOverrid
   return Math.round(Math.max(0, p) * Number(rate) / 100);
 }
 
-/** Cents owed to this rule's person for one ticket. null = cannot be calculated (no cost / needs label). */
+/** Cents owed to this rule's person for one ticket. null = cannot be calculated (no cost). */
 export function payout(t: TicketLike, rule: Rule | undefined, cfg: OnlineCfg): number | null {
   if (!rule) return null;
   if (t.cost === null) return null;
-  if (ebayNeedsShippingLabel(t.channel, t.shipCostSource, t.shipCostCents, t.at)) return null;
+  // eBay labels still update profit when purchased (server refreeze); they do not hold commission.
   if (t.commissionOverride) {
     return overridePayout(t, rule.employee_id, t.commissionOverride, cfg);
   }
