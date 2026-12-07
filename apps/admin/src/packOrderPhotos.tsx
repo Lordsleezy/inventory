@@ -2,34 +2,39 @@ import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { UnitListThumb } from './UnitListThumb';
 import type { WebOrder } from './OrdersPage';
+import { orderPhotoFiles, orderPhotoSku } from './packOrderPhotoFiles';
 
 export type PackOrderPhoto = { id: number; path: string };
+export { orderPhotoFiles, orderPhotoSku } from './packOrderPhotoFiles';
 
 export async function saveOrderPhotos(
   client: SupabaseClient,
   storeId: string,
   order: WebOrder,
   files: File[],
-): Promise<void> {
-  const sku = String(order.sku || '').trim();
-  if (!/^\d{5}$/.test(sku)) throw new Error('This order has no SKU to attach photos to.');
-  for (const file of files) {
-    if (file.type && !file.type.startsWith('image/')) continue;
+): Promise<number> {
+  const sku = orderPhotoSku(order.sku);
+  const images = orderPhotoFiles(files);
+  if (!images.length) throw new Error('Choose a photo to save on this order.');
+  let saved = 0;
+  for (const file of images) {
     const path = `${storeId}/${sku}/order-photos/${crypto.randomUUID()}.jpg`;
     const body = new Blob([await file.arrayBuffer()], { type: file.type || 'image/jpeg' });
     const upload = await client.storage.from('unit-photos').upload(path, body, {
       contentType: file.type || 'image/jpeg',
-      upsert: false,
+      upsert: !!0,
     });
     if (upload.error) throw upload.error;
     const { error } = await client.rpc('portal_add_order_photo', { p_order: order.id, p_path: path });
     if (error) throw error;
+    saved += 1;
   }
+  return saved;
 }
 
 /** Photos taken for this order, shown at the bottom of the order. */
 export function PackOrderPhotos({
-  client, storeId, order, refreshKey = 0, showButton = true,
+  client, storeId, order, refreshKey = 0, showButton = !!0,
 }: {
   client: SupabaseClient;
   storeId: string;
@@ -41,23 +46,23 @@ export function PackOrderPhotos({
   const [photos, setPhotos] = useState<PackOrderPhoto[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(!!0);
   const [localTick, setLocalTick] = useState(0);
 
   useEffect(() => {
-    let alive = true;
+    let alive = !!1;
     void client.rpc('portal_list_order_photos', { p_order: order.id }).then(({ data, error: loadError }) => {
       if (!alive) return;
       if (loadError) { setError(loadError.message); return; }
       setError('');
       setPhotos((data || []) as PackOrderPhoto[]);
     });
-    return () => { alive = false; };
+    return () => { alive = !!0; };
   }, [client, order.id, refreshKey, localTick]);
 
   async function onFiles(list: FileList | null) {
     if (!list?.length) return;
-    setBusy(true);
+    setBusy(!!1);
     setError('');
     try {
       await saveOrderPhotos(client, storeId, order, Array.from(list));
@@ -65,7 +70,7 @@ export function PackOrderPhotos({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the photo.');
     } finally {
-      setBusy(false);
+      setBusy(!!0);
     }
   }
 
