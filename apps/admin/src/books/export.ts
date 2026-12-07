@@ -451,13 +451,13 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   commissionRow.height = 36;
   wsP.addRow([]);
   wsP.addRow(['What each person paid for returns this month']).font = { bold: !!1, size: 12 }; // pragma: allowlist secret
-  const retExplain = wsP.addRow(['Return labels are seller-paid return shipping, split at online rates (Paul / Jacob / Brooke / Steve). Commission on refunds is that person’s rate times refund dollars taken on Profits — already out of Commission earned above when the sale was voided. Total paid for returns is labels plus that refund share.']);
+  const retExplain = wsP.addRow(['Return labels are seller-paid return shipping, split at online rates (Paul / Jacob / Brooke / Steve leftover). Commission on refunds is only Paul / Jacob / Brooke — Steve is not charged refund commission. Brooke is omitted in months she earned $0. Total paid for returns is labels plus that refund share.']);
   mergeLabelRow(wsP, retExplain.number, 1, 6, String(retExplain.getCell(1).value || ''));
   retExplain.height = 48;
   wsP.addRow(['Person', 'Return labels', 'Commission on refunds', 'Total paid for returns', '', '']);
   styleHeaderRow(wsP, wsP.rowCount, 4);
   const retStart = wsP.rowCount + 1;
-  for (const row of p.return_costs || []) {
+  for (const row of (p.return_costs || []).filter((row) => row.total_cents)) {
     wsP.addRow([row.person, moneyCell(row.return_label_cents), moneyCell(row.return_refund_cents), moneyCell(row.total_cents), '', '']);
   }
   if ((p.return_costs || []).length) {
@@ -486,7 +486,8 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   if (expenseCents) ownerRows.push(['− Total expenses', expenseCents]);
   ownerRows.push(['= Owner profit', ownerStep('Owner profit')?.cents ?? 0]);
   for (const [label, cents] of ownerRows) {
-    const row = wsP.addRow([label, moneyCell(label.startsWith('−') ? -cents : cents)]);
+    // Labels already carry the minus; keep amounts positive so only below-zero owner profit goes red.
+    const row = wsP.addRow([label, moneyCell(cents)]);
     if (label.startsWith('=')) row.font = { bold: !!1 }; // pragma: allowlist secret
     row.getCell(2).numFmt = MONEY_FMT;
   }
@@ -572,8 +573,8 @@ function writeStartSheet(
   };
   for (const step of bridge) {
     if (step.role === 'deduction' && !step.cents && step.label !== 'Bonuses') continue;
-    const signed = step.role === 'deduction' ? -step.cents : step.cents;
-    const row = line(step.label, show(signed), brief[step.label] || step.note);
+    // Keep deduction amounts positive (costs). Only below-zero results stay negative → red.
+    const row = line(step.label, show(step.cents), brief[step.label] || step.note);
     if (step.role === 'subtotal' || step.role === 'profit' || step.role === 'net') row.font = { bold: true };
     if (step.label === 'Completed refunds' || (step.label === 'Gross merchandise sales' && !find('Completed refunds')?.cents)) {
       const openReturns = find('Open returns');
@@ -664,7 +665,8 @@ function writeProfitSheet(
   const writeLines = (lines: ProfitLine[]) => {
     const start = ws.rowCount + 1;
     for (const line of lines) {
-      const cents = line.role === 'deduction' ? -line.cents : line.cents;
+      // Keep deduction amounts positive (they are costs). Only below-zero results stay negative → red.
+      const cents = line.cents;
       const row = ws.addRow([line.label, line.text ?? moneyCell(cents), line.note]);
       if (!line.text) row.getCell(2).numFmt = MONEY_FMT;
       row.getCell(1).alignment = { vertical: 'middle', wrapText: true };
@@ -712,30 +714,40 @@ function writeProfitSheet(
 
 /** Bottom of Profits: each person made → returns → after returns. */
 function writePersonTakeHome(ws: ExcelJS.Worksheet, wb: BooksWorkbook) {
-  const people = personMonthTakeHome(wb);
+  // Skip idle people (e.g. Brooke before she started) so $0 / $0 rows don't clutter the sheet.
+  const people = personMonthTakeHome(wb).filter((row) => row.made_cents || row.returns_cents);
   if (!people.length) return;
   ws.addRow([]);
   const madeHead = ws.addRow(['What each person made this month']);
   madeHead.font = { bold: !!1, size: 12 }; // pragma: allowlist secret
-  const madeNote = ws.addRow(['', '', 'Commission Floor saved on this month\'s sales (voided returns already out of earned).']);
+  const madeNote = ws.addRow(['', '', 'Commission Floor saved on this month\'s sales (voided returns already out of earned). Steve does not earn sales commission on this block.']);
   madeNote.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   const madeStart = ws.rowCount + 1;
   for (const row of people) {
-    const line = ws.addRow([row.person, moneyCell(row.made_cents), '']);
+    const note = row.person === 'Steve'
+      ? `${PAUL_NOV_COMMISSION_TO_STEVE_NOTE}`
+      : '';
+    const line = ws.addRow([row.person, moneyCell(row.made_cents), note]);
     line.getCell(2).numFmt = MONEY_FMT;
+    line.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   }
   if (madeStart <= ws.rowCount) bandRows(ws, madeStart, ws.rowCount);
 
   ws.addRow([]);
   const retHead = ws.addRow(['Returns']);
   retHead.font = { bold: !!1, size: 12 }; // pragma: allowlist secret
-  const retNote = ws.addRow(['', '', 'What each person paid for returns: return labels plus their share of refund dollars taken on Profits.']);
+  const retNote = ws.addRow(['', '', 'Staff: return labels + their commission on refunded sales. Steve: leftover return-label share only (not commission on refunds).']);
   retNote.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   const retStart = ws.rowCount + 1;
   for (const row of people) {
-    const detail = row.returns_cents
-      ? `Labels $${(row.return_label_cents / 100).toFixed(2)} + commission on refunds $${(row.return_refund_cents / 100).toFixed(2)}`
-      : 'No return costs this month.';
+    let detail = 'No return costs this month.';
+    if (row.returns_cents) {
+      if (row.person === 'Steve') {
+        detail = `Return-label leftover $${(row.return_label_cents / 100).toFixed(2)} (Steve does not take commission on refunds).`;
+      } else {
+        detail = `Labels $${(row.return_label_cents / 100).toFixed(2)} + commission on refunds $${(row.return_refund_cents / 100).toFixed(2)}`;
+      }
+    }
     const line = ws.addRow([row.person, moneyCell(row.returns_cents), detail]);
     line.getCell(2).numFmt = MONEY_FMT;
     line.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
@@ -745,13 +757,17 @@ function writePersonTakeHome(ws: ExcelJS.Worksheet, wb: BooksWorkbook) {
   ws.addRow([]);
   const afterHead = ws.addRow(['After returns']);
   afterHead.font = { bold: !!1, size: 12 }; // pragma: allowlist secret
-  const afterNote = ws.addRow(['', '', 'Made this month minus returns. Commission on refunds was already out of earned when those sales were voided; labels also come out of commission on Payouts.']);
+  const afterNote = ws.addRow(['', '', 'Made this month minus returns. Red / parentheses only when the number is below zero.']);
   afterNote.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   const afterStart = ws.rowCount + 1;
   for (const row of people) {
-    const line = ws.addRow([row.person, moneyCell(row.after_cents), '']);
+    const steveNote = row.person === 'Steve' && row.after_cents < 0
+      ? 'Low because Steve has $0 sales commission here; only leftover return labels come out. Paul\'s November commission assignment to Steve is separate (see note above / Payouts).'
+      : '';
+    const line = ws.addRow([row.person, moneyCell(row.after_cents), steveNote]);
     line.getCell(2).numFmt = MONEY_FMT;
     line.font = { bold: !!1 }; // pragma: allowlist secret
+    line.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   }
   const totalMade = people.reduce((n, row) => n + row.made_cents, 0);
   const totalReturns = people.reduce((n, row) => n + row.returns_cents, 0);

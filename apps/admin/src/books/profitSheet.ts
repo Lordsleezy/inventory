@@ -1,5 +1,5 @@
 import { pacificDay } from './pacificDay.ts';
-import { DEFAULT_RETURN_LABEL_RATES, splitReturnLabelCents } from './returnLabelShare.ts';
+import { DEFAULT_RETURN_LABEL_RATES, ratesForPeriod, splitReturnLabelCents } from './returnLabelShare.ts';
 import type { BooksWorkbook, Row, SalesLine } from './types';
 
 function channelName(value: unknown) {
@@ -84,7 +84,15 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
   const refunds = returns.filter(returnCountsInProfit).reduce((sum, row) => sum + Number(row.refund_cents || 0), 0);
   const openRefunds = returns.filter(returnIsOpen).reduce((sum, row) => sum + Number(row.refund_cents || 0), 0);
   const returnShip = returns.filter(returnLabelCounts).reduce((sum, row) => sum + Number(row.label_cents || row.return_label_cents || 0), 0);
-  const rates = wb.onlineRates || DEFAULT_RETURN_LABEL_RATES;
+  const baseRates = wb.onlineRates || DEFAULT_RETURN_LABEL_RATES;
+  const staffCommissionRows = (wb.payouts?.commissions || []).filter((row) => row.role === 'staff');
+  // Only drop Brooke when payouts already tell us she earned $0 this period (e.g. Nov before she started).
+  const rates = staffCommissionRows.length
+    ? ratesForPeriod(
+      baseRates,
+      staffCommissionRows.filter((row) => row.person === 'Brooke').reduce((sum, row) => sum + (row.earned_cents || 0), 0),
+    )
+    : baseRates;
   const labelShares = splitReturnLabelCents(returnShip, rates);
 
   const unpriced = sales.filter((row) => row.cost_cents == null);
@@ -211,7 +219,7 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
       cents: commission,
       note: saleCommission
         ? (returnShip
-          ? `${dollars(saleCommission)} commission on sales, minus ${dollars(staffLabelShare)} return-label share (Paul ${rates.paul}% / Jacob ${rates.jacob}% / Brooke ${rates.brooke}%). Full return shipping is still in expenses; Steve's ${labelShares.rates.steve}% is what is left after that commission cut. Bonuses are the next line.`
+          ? `${dollars(saleCommission)} commission on sales, minus ${dollars(staffLabelShare)} return-label share (Paul ${rates.paul}% / Jacob ${rates.jacob}%${rates.brooke ? ` / Brooke ${rates.brooke}%` : ''}). Full return shipping is still in expenses; Steve's ${labelShares.rates.steve}% is what is left after that commission cut. Bonuses are the next line.`
           : `${dollars(saleCommission)} is the commission Floor saved on these sales for Paul, Jacob, and Brooke. Bonuses are the next line.`)
         : 'No sale commission was saved on these sales. Bonuses are the next line.',
       role: 'deduction',
@@ -242,7 +250,7 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
     carried ? `${dollars(carried)} of the expenses on the Expenses tab is still unpaid from an earlier month` : '',
     !carriedLoss && !carried ? 'Nothing from an earlier month is still unpaid' : '',
     returnShip
-      ? `${dollars(returnShip)} return shipping (Paul ${dollars(labelShares.paul)}, Jacob ${dollars(labelShares.jacob)}, Brooke ${dollars(labelShares.brooke)}, Steve ${dollars(labelShares.steve)} — staff shares also cut commissions above)`
+      ? `${dollars(returnShip)} return shipping (Paul ${dollars(labelShares.paul)}, Jacob ${dollars(labelShares.jacob)}${rates.brooke || labelShares.brooke ? `, Brooke ${dollars(labelShares.brooke)}` : ''}, Steve ${dollars(labelShares.steve)} — staff shares also cut commissions above)`
       : '',
     givenAway ? `${dollars(givenAway)} cost of items given away` : '',
     replacements ? `${dollars(replacements)} replacement cost` : '',

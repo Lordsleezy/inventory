@@ -118,6 +118,7 @@ test('personMonthTakeHome is made, returns, then after returns', () => {
       commissions: [
         { person: 'Paul', role: 'staff', earned_cents: 100000, return_label_cents: 2405, return_refund_cents: 6629, net_earned_cents: 97595, paid_cents: 0, owed_all_time_cents: 0 },
         { person: 'Brooke', role: 'staff', earned_cents: 40000, return_label_cents: 800, return_refund_cents: 2200, net_earned_cents: 39200, paid_cents: 0, owed_all_time_cents: 0 },
+        { person: 'Jacob', role: 'staff', earned_cents: 0, return_label_cents: 0, return_refund_cents: 0, net_earned_cents: 0, paid_cents: 0, owed_all_time_cents: 0 },
       ],
       return_costs: [
         { person: 'Paul', return_label_cents: 2405, return_refund_cents: 6629, total_cents: 9034 },
@@ -129,6 +130,44 @@ test('personMonthTakeHome is made, returns, then after returns', () => {
   assert.deepEqual(rows.map((row) => [row.person, row.made_cents, row.returns_cents, row.after_cents]), [
     ['Paul', 100000, 9034, 90966],
     ['Brooke', 40000, 3000, 37000],
+    ['Jacob', 0, 0, 0],
     ['Steve', 0, 1200, -1200],
   ]);
+});
+
+test('Brooke with $0 earned and $0 returns stays on the take-home list for filtering by the exporter', () => {
+  const rows = personMonthTakeHome(workbook([], [], {
+    payouts: {
+      commissions: [
+        { person: 'Brooke', role: 'staff', earned_cents: 0, return_label_cents: 0, return_refund_cents: 0, net_earned_cents: 0, paid_cents: 0, owed_all_time_cents: 0 },
+      ],
+      return_costs: [
+        { person: 'Brooke', return_label_cents: 0, return_refund_cents: 0, total_cents: 0 },
+      ],
+    } as BooksWorkbook['payouts'],
+  }));
+  assert.deepEqual(rows.filter((row) => row.made_cents || row.returns_cents), []);
+});
+
+test('Nov-style statement omits Brooke from return-label notes when she earned $0', () => {
+  const lines = profitStatement(workbook(
+    [sale({ price_cents: 10000, cost_cents: 2000, profit_cents: 7000, commission_cents: 1800 })],
+    [{ sku: '1', status: 'closed', refund_cents: 0, label_cents: 1000, date: '2026-11-04' }],
+    {
+      onlineRates: { paul: 30, jacob: 10, brooke: 10 },
+      payouts: {
+        commissions: [
+          { person: 'Paul', role: 'staff', earned_cents: 126727, return_label_cents: 0, return_refund_cents: 0, net_earned_cents: 126727, paid_cents: 0, owed_all_time_cents: 0 },
+          { person: 'Jacob', role: 'staff', earned_cents: 43195, return_label_cents: 0, return_refund_cents: 0, net_earned_cents: 43195, paid_cents: 0, owed_all_time_cents: 0 },
+          { person: 'Brooke', role: 'staff', earned_cents: 0, return_label_cents: 0, return_refund_cents: 0, net_earned_cents: 0, paid_cents: 0, owed_all_time_cents: 0 },
+        ],
+      } as BooksWorkbook['payouts'],
+    },
+  ));
+  const expenses = lines.find((line) => line.label === 'Total expenses');
+  assert.match(expenses?.note || '', /Steve \$6\.00/);
+  assert.doesNotMatch(expenses?.note || '', /Brooke/);
+  const commissions = lines.find((line) => line.label === 'Commissions');
+  // Staff cut is Paul 30% + Jacob 10% = 40% of $10 label → $4.00; Steve leftover 60%.
+  assert.equal(commissions?.cents, 126727 + 43195 - 400);
 });

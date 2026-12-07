@@ -700,19 +700,20 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
       ))}
       {(p.return_costs || []).some((row) => row.total_cents) ? section('PAID FOR RETURNS THIS MONTH', (p.return_costs || []).reduce((n, row) => n + row.total_cents, 0), (
         <>
-          {(p.return_costs || []).map((row) => (
+          {(p.return_costs || []).filter((row) => row.total_cents).map((row) => (
             <div key={row.person} className="native-report-row">
               <span>
                 <strong>{row.person}</strong>
                 <small>
-                  Labels {money(row.return_label_cents)}
-                  {' · Commission on refunds '}{money(row.return_refund_cents)}
+                  {row.person === 'Steve'
+                    ? `Return-label leftover ${money(row.return_label_cents)} (no commission on refunds)`
+                    : `Labels ${money(row.return_label_cents)} · Commission on refunds ${money(row.return_refund_cents)}`}
                 </small>
               </span>
               <b>{money(row.total_cents)}</b>
             </div>
           ))}
-          <p className="native-report-footnote">Return labels come out of staff commission (Steve’s share stays in expenses). Commission on refunds is each person’s rate times refund dollars taken on Profits — already out of earned when the sale was voided.</p>
+          <p className="native-report-footnote">Return labels come out of staff commission (Steve’s leftover share stays in expenses). Commission on refunds is only Paul / Jacob / Brooke — Steve is not charged refund commission. Brooke is skipped in months she earned $0 (before she started).</p>
         </>
       )) : null}
       <div className="books-owner-card native-report-form">

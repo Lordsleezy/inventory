@@ -6,7 +6,7 @@ import { type PersonBalance } from './payoutLedger.ts';
 import { cutCommission, frozenTickets, ticketsFromReportSales } from './payoutTickets.ts';
 import { buildMoneyMonths, type MoneyOverviewRow, type MoneyMonthSnapshot } from './moneyMonths.ts';
 import { returnCountsInProfit } from './profitSheet.ts';
-import { onlineRatesFromCfg, personReturnCosts } from './returnLabelShare.ts';
+import { onlineRatesFromCfg, personReturnCosts, ratesForPeriod } from './returnLabelShare.ts';
 import type {
   BookTotals,
   BooksPayoutContext,
@@ -103,7 +103,8 @@ export function buildPayouts(
     }, 0));
   };
 
-  const rates = onlineRatesFromCfg(ctx.cfg);
+  // Brooke's return share only applies once she earned commission (Dec+). Nov keeps her at 0%.
+  const rates = ratesForPeriod(onlineRatesFromCfg(ctx.cfg), earned.get('brooke') || 0);
   const returns = (report.returns || []) as Row[];
   const labelTotal = returns.filter(returnLabelCounts).reduce((n, row) => n + Number(row.return_label_cents || row.label_cents || 0), 0);
   const refundTotal = returns.filter(returnCountsInProfit).reduce((n, row) => n + Number(row.refund_cents || 0), 0);
