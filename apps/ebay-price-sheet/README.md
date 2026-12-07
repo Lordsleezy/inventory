@@ -1,5 +1,7 @@
 # eBay price list
 
-Open `index.html` on your phone or computer → Share/Print → landscape.
+- `ebay-price-manual-review.xlsx` — Excel spreadsheet
+- `ebay-price-manual-review.csv` — opens in Excel / Numbers / Google Sheets
+- `index.html` — printable grid
 
-Plain grid list with checkboxes. Read-only; does not change prices.
+Fill Keep? / My price / Notes. Does not change prices.
