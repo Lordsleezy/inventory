@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from './OrdersPage';
 import { CaptureFileButton } from './ReceivePanel';
 import { durableOrderPhotoFiles, orderPhotoFiles, orderPhotoSku } from './packOrderPhotoFiles';
-import { signPhotoUrls } from './unitPhotos';
+import { isStorageBusyError, signPhotoUrls } from './unitPhotos';
 
 export type PackOrderPhoto = { id: number; path: string };
 export { durableOrderPhotoFiles, orderPhotoFiles, orderPhotoSku } from './packOrderPhotoFiles';
@@ -48,6 +48,11 @@ export async function saveOrderPhotos(
   return { saved: paths.length, paths };
 }
 
+function photoLoadErrorMessage(err: unknown) {
+  if (isStorageBusyError(err)) return 'Photos are busy — retrying…';
+  return err instanceof Error ? err.message : 'Could not open the saved photos.';
+}
+
 /** Photos taken for this order, shown at the bottom of the order. */
 export function PackOrderPhotos({
   client, storeId, order, refreshKey = 0, showButton = !!0, // pragma: allowlist secret
@@ -72,18 +77,35 @@ export function PackOrderPhotos({
       const { data, error: loadError } = await client.rpc('portal_list_order_photos', { p_order: order.id });
       if (!alive) return;
       if (loadError) { setError(loadError.message); return; }
-      setError('');
       const rows = (data || []) as PackOrderPhoto[];
-      setPhotos(rows);
       const paths = rows.map((row) => row.path).filter(Boolean);
-      if (!paths.length) return;
+      if (!paths.length) {
+        setError('');
+        setPhotos([]);
+        return;
+      }
       try {
         const signed = await signPhotoUrls(client, paths);
         if (!alive) return;
+        setError('');
         setUrls((prev) => ({ ...prev, ...signed }));
+        setPhotos(rows);
       } catch (err) {
         if (!alive) return;
-        setError(err instanceof Error ? err.message : 'Could not open the saved photos.');
+        // Still show placeholders with whatever we already cached; soft-retry once.
+        setPhotos(rows);
+        setError(photoLoadErrorMessage(err));
+        try {
+          const signed = await signPhotoUrls(client, paths);
+          if (!alive) return;
+          setUrls((prev) => ({ ...prev, ...signed }));
+          setError('');
+        } catch (retryErr) {
+          if (!alive) return;
+          setError(isStorageBusyError(retryErr)
+            ? 'Photos are busy. Pull to refresh or open the order again.'
+            : photoLoadErrorMessage(retryErr));
+        }
       }
     })();
     return () => { alive = !!0; }; // pragma: allowlist secret

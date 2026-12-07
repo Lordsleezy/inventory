@@ -70,10 +70,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [locations, setLocations] = useState<Record<string, string[]>>({});
   const [bundleNote, setBundleNote] = useState('');
   const [photoMap, setPhotoMap] = useState<Record<string, UnitPhoto[]>>({});
-  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>(() => {
-    hydratePhotoUrlCache(`${storeId}:orders`);
-    return {};
-  });
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>(() => hydratePhotoUrlCache(`${storeId}:orders`));
   const mergePhotoUrls = useCallback((extra: Record<string, string>) => {
     if (!Object.keys(extra).length) return;
     setPhotoUrls((prev) => {
@@ -124,8 +121,9 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       const skus = [...new Set(list.map((o) => o.sku).filter(Boolean))];
       setLocations(await loadOrderLocations(client, storeId, skus));
       const photos = await loadUnitPhotos(client, storeId, skus).catch(() => ({} as Record<string, UnitPhoto[]>));
+      // Sign before publishing the photo map so list thumbs never stampede Storage.
+      mergePhotoUrls(await signListThumbs(client, listThumbOriginalPaths(photos)).catch(() => ({})));
       setPhotoMap(photos);
-      mergePhotoUrls(await signListThumbs(client, listThumbOriginalPaths(photos)));
       setLocationOptions(sortLocationChoices(await loadLocationChoices(client, storeId)));
       const { data: bundleState } = await client.rpc('portal_bundle_state');
       const state = (bundleState || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[]; rates?: unknown[] };

@@ -165,10 +165,7 @@ function breakdown(rows: WebOrder[]) {
 export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false }: Props) {
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
   const [photoMap, setPhotoMap] = useState<Record<string, UnitPhoto[]>>({});
-  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>(() => {
-    hydratePhotoUrlCache(`${storeId}:orders`);
-    return {};
-  });
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>(() => hydratePhotoUrlCache(`${storeId}:orders`));
   const mergePhotoUrls = (extra: Record<string, string>) => {
     if (!Object.keys(extra).length) return;
     setPhotoUrls((prev) => {
@@ -209,8 +206,8 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     setLocationOptions(sortLocationChoices(await loadLocationChoices(client, storeId)));
     if (skus.length) {
       const photos = await loadUnitPhotos(client, storeId, skus).catch(() => ({} as Record<string, UnitPhoto[]>));
+      mergePhotoUrls(await signListThumbs(client, listThumbOriginalPaths(photos)).catch(() => ({})));
       setPhotoMap(photos);
-      mergePhotoUrls(await signListThumbs(client, listThumbOriginalPaths(photos)));
     }
     const { data: bundleState } = await client.rpc('portal_bundle_state');
     const state = (bundleState || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[] };
