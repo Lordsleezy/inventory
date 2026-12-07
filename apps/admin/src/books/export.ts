@@ -455,16 +455,15 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   const commissionCents = ownerStep('Commissions')?.cents || 0;
   if (commissionCents) ownerRows.push(['− Commissions', commissionCents]);
   ownerRows.push(['− Bonuses', ownerStep('Bonuses')?.cents || 0]);
-  ownerRows.push(['= Owner profit', ownerLines.find((step) => step.role === 'profit')?.cents ?? 0]);
   const expenseCents = ownerStep('Total expenses')?.cents || 0;
   if (expenseCents) ownerRows.push(['− Total expenses', expenseCents]);
-  ownerRows.push(['= Net after expenses', ownerLines.find((step) => step.role === 'net')?.cents ?? 0]);
+  ownerRows.push(['= Owner profit', ownerStep('Owner profit')?.cents ?? 0]);
   for (const [label, cents] of ownerRows) {
     const row = wsP.addRow([label, moneyCell(label.startsWith('−') ? -cents : cents)]);
     if (label.startsWith('=')) row.font = { bold: true };
     row.getCell(2).numFmt = MONEY_FMT;
   }
-  const ownerNote = wsP.addRow(['Commissions are the amounts Floor saved on these sales. Bonuses are the next line. The owner keeps the rest of the profit on sales. Expenses, including anything still unpaid from an earlier month, come off after that. The net is not cash in the bank.']);
+  const ownerNote = wsP.addRow(['Commissions are the amounts Floor saved on these sales. Bonuses are the next line. Expenses, including anything still unpaid from an earlier month, come out of owner profit. Owner profit is not cash in the bank.']);
   mergeLabelRow(wsP, ownerNote.number, 1, 5, String(ownerNote.getCell(1).value || ''));
   ownerNote.height = 28;
   wrapDataRows(wsP, hP, wsP.rowCount, 5);
@@ -533,23 +532,21 @@ function writeStartSheet(
     'Gross merchandise sales': 'Item prices before refunds, so the next line can take the refunds out.',
     'Completed refunds': 'Refunds already paid. Taken out of the sales above.',
     'Net merchandise sales': 'Item prices left after those refunds.',
-    'Customer-paid shipping': 'Added. The customer paid this on top of the item price.',
+    'Profit from customer paid shipping': 'Buyer-paid shipping minus labels we paid. Only the leftover profit (or shortfall) is kept here.',
     'Cost of goods sold': 'Item cost saved in Floor for each sale. Every item is on the Sales tab.',
     'Marketplace fees': 'Selling fees kept by the marketplaces.',
     'Card fees': 'Card fees taken out of the sale.',
-    'Outbound shipping': 'Labels we paid to ship the orders.',
     'Sales left out, cost missing': 'These sales have no item cost, so they are pulled out. Nothing was estimated.',
     'Match the Sales tab': 'Makes this total match the Profit column on Sales.',
     'Sales contribution': 'Profit on the sales. Same sale profit Floor uses, after the fees on each sale.',
     'Commissions': 'Commission Floor saved on these sales.',
     'Bonuses': find('Bonuses')?.note || 'Bonuses entered on Expenses. Not inside the commission line.',
-    'Owner profit': 'Profit on sales minus commissions and bonuses. Expenses are not taken out of this.',
     'Total expenses': carriedLoss
-      ? `Expenses this month, plus ${carriedLossText} still unpaid from earlier months. Not taken out of owner profit.`
-      : 'Expenses this month, plus anything still unpaid from an earlier month. Not taken out of owner profit.',
-    'Net after expenses': carriedLoss
-      ? `Owner profit minus this month's expenses and the ${carriedLossText} still unpaid from earlier months. Not cash in the bank.`
-      : 'Owner profit minus those expenses. Not cash in the bank.',
+      ? `Expenses this month, plus ${carriedLossText} still unpaid from earlier months. Taken out of owner profit below.`
+      : 'Expenses this month, plus anything still unpaid from an earlier month. Taken out of owner profit below.',
+    'Owner profit': carriedLoss
+      ? `Sales contribution minus commissions, bonuses, this month's expenses, and the ${carriedLossText} still unpaid from earlier months. Not cash in the bank.`
+      : 'Sales contribution minus commissions, bonuses, and those expenses. Not cash in the bank.',
   };
   for (const step of bridge) {
     if (step.role === 'deduction' && !step.cents && step.label !== 'Bonuses') continue;
@@ -583,7 +580,13 @@ function writeStartSheet(
   line('Asking price of stock on hand', show(costs.endFloor), 'Floor price. Not cost, and not cash.');
   line('Sales missing a cost', `${costs.unknownSales} of ${costs.sales} sales`, `${costs.zeroCostSales} sales have a real cost of $0.00 and stay in profit. Missing costs are left out. Nothing was estimated.`);
   line('Inventoried units missing a cost', `${costs.receivedMissing} of ${costs.receivedUnits} units`, `${costs.receivedSkus} item records on the Received tab. A blank is missing. $0.00 is a real zero.`);
-  line('Inventory count', flow.ties ? 'The movement ties to the closing count' : `Off by ${flow.calculated - flow.end}`, 'See the Inventory tab for the units in and out.');
+  line(
+    'Inventory count',
+    flow.end,
+    flow.ties
+      ? `Closing unit count on hand. Start ${flow.start} + received ${flow.received} + returned ${flow.returned} − sold ${flow.sold} − giveaways ${flow.given} − replacements ${flow.replacements} − defective ${flow.defective} ties.`
+      : `Closing unit count on hand. Movement calculates ${flow.calculated} (off by ${flow.calculated - flow.end}). See the Inventory tab.`,
+  );
   section('Profit by channel');
   if (!wb.sales.channelTotals.length) line('By channel', 'Not available', '');
   for (const channel of wb.sales.channelTotals) {
@@ -593,7 +596,7 @@ function writeStartSheet(
     section('Each period in this file');
     for (const group of groups) {
       const monthProfit = profitStatement(group.workbook).find((row) => row.role === 'profit');
-      line(group.label, show(monthProfit?.cents), 'Owner profit for that slice, after the commissions Floor saved. Expenses are under that line.');
+      line(group.label, show(monthProfit?.cents), 'Owner profit for that slice after commissions, bonuses, and expenses.');
     }
   } else {
     line('Previous period', 'Not available', 'This file has one period, so a comparison is not included.');

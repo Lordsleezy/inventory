@@ -45,8 +45,9 @@ test('profit is sales after tax is shown, and shipping, fees, refunds, and cost 
   assert.equal(byLabel.get('Net merchandise sales')?.cents, 10000 + 1500);
   assert.equal(byLabel.get('Sales tax collected')?.cents, 800);
   assert.equal(byLabel.get('Sales tax collected')?.role, 'info');
-  assert.equal(byLabel.get('Customer-paid shipping')?.cents, 500);
-  assert.equal(byLabel.get('Outbound shipping')?.cents, 400);
+  assert.equal(byLabel.get('Profit from customer paid shipping')?.cents, 100);
+  assert.equal(byLabel.get('Customer-paid shipping'), undefined);
+  assert.equal(byLabel.get('Outbound shipping'), undefined);
   assert.equal(byLabel.get('Marketplace fees')?.cents, 1300);
   assert.equal(byLabel.get('Card fees')?.cents, 300);
   assert.equal(byLabel.get('Open returns')?.cents, 1500);
@@ -56,11 +57,11 @@ test('profit is sales after tax is shown, and shipping, fees, refunds, and cost 
   assert.equal(byLabel.get('Sales contribution')?.cents, pricedProfit);
   assert.equal(byLabel.get('Return shipping'), undefined);
   assert.equal(byLabel.get('Commissions')?.cents, 1800);
-  assert.equal(byLabel.get('Owner profit')?.cents, pricedProfit - 1800);
-  assert.equal(byLabel.get('Owner profit')?.role, 'profit');
   assert.equal(byLabel.get('Total expenses')?.cents, 700);
-  assert.equal(byLabel.get('Net after expenses')?.cents, pricedProfit - 1800 - 700);
-  assert.ok((byLabel.get('Owner profit')?.cents || 0) > 1800);
+  assert.equal(byLabel.get('Owner profit')?.cents, pricedProfit - 1800 - 700);
+  assert.equal(byLabel.get('Owner profit')?.role, 'profit');
+  assert.equal(byLabel.get('Net after expenses'), undefined);
+  assert.match(byLabel.get('Owner profit')?.note || '', /expenses/i);
 
   const listed = returnSheetRows([
     { sku: '12153', order_id: '240352', channel: 'ebay', status: 'refunded_no_return', refund_cents: 2000, date: '2026-11-12', buyer_keeps_item: true },
@@ -92,9 +93,21 @@ test('in-store card fees stay out, and expenses, commissions, and giveaways come
   assert.equal(byLabel.get('Card fees the customer paid')?.role, 'info');
   assert.equal(byLabel.get('Sales contribution')?.cents, 1500);
   assert.equal(byLabel.get('Commissions')?.cents, 400);
-  assert.equal(byLabel.get('Owner profit')?.cents, 1100);
   assert.equal(byLabel.get('Total expenses')?.cents, 250 + 125);
-  assert.equal(byLabel.get('Net after expenses')?.cents, 1100 - 375);
+  assert.equal(byLabel.get('Owner profit')?.cents, 1100 - 375);
+  assert.equal(byLabel.get('Net after expenses'), undefined);
   assert.equal(byLabel.get('Bonuses')?.cents, 0);
-  assert.match(byLabel.get('Owner profit')?.note || '', /bonuses/);
+  assert.match(byLabel.get('Owner profit')?.note || '', /expenses/i);
+});
+
+test('already-refunded returns are not open on books even if desk status is still requested', () => {
+  const lines = profitStatement(workbook(
+    [sale({ price_cents: 5000, cost_cents: 1000, profit_cents: 4000 })],
+    [
+      { sku: '1', status: 'requested', refund_cents: 72225, refunded_at: '2026-11-25T03:00:41Z' },
+      { sku: '2', status: 'requested', refund_cents: 1500 },
+    ],
+  ));
+  const byLabel = new Map(lines.map((line) => [line.label, line]));
+  assert.equal(byLabel.get('Open returns')?.cents, 1500);
 });

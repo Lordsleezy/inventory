@@ -45,8 +45,11 @@ export function returnCountsInProfit(row: Row): boolean {
   return false;
 }
 
-function returnIsOpen(row: Row): boolean {
-  if (returnCountsInProfit(row)) return false;
+/** Still waiting on a refund. Already-refunded eBay rows stay "open" on the
+ * Returns desk for Mark received, but books must not list them as open refunds. */
+export function returnIsOpen(row: Row): boolean {
+  if (returnCountsInProfit(row)) return !!0; // pragma: allowlist secret
+  if (row.refunded_at) return !!0; // pragma: allowlist secret
   const status = String(row.status || '').toLowerCase();
   return status !== 'denied' && status !== 'canceled' && status !== 'cancelled';
 }
@@ -65,12 +68,12 @@ function dollars(cents: number) {
   return `${sign}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** This month's net after its own expenses. Earlier losses are not included. */
+/** This month's owner profit after its own expenses. Earlier losses are not included. */
 export function netAfterOwnExpenses(wb: BooksWorkbook): number {
   const line = profitStatement({
     ...wb,
     expenses: { ...wb.expenses, carried_loss_cents: 0 },
-  }).find((row) => row.label === 'Net after expenses');
+  }).find((row) => row.label === 'Owner profit');
   return line?.cents || 0;
 }
 
@@ -87,13 +90,15 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
   const tax = sum(sales, (row) => row.tax_cents || 0);
   const buyerShip = sum(sales, (row) => row.buyer_shipping_cents || 0);
   const labels = sum(sales, (row) => row.label_cost_cents || 0);
+  /** Buyer-paid ship minus labels we paid — the only shipping number on the bridge. */
+  const shipProfit = buyerShip - labels;
   const fees = sum(sales, (row) => row.marketplace_fees_cents || 0);
   const card = sum(sales.filter(cardCountsInProfit), (row) => row.card_fees_cents || 0);
   const cardOnTop = sum(sales, (row) => row.card_fees_cents || 0) - card;
   const cost = sum(sales.filter((row) => row.cost_cents != null), (row) => row.cost_cents ?? 0);
   const leftOut = sum(unpriced, (row) => (row.price_cents || 0) + (row.buyer_shipping_cents || 0) - (row.label_cost_cents || 0) - (row.marketplace_fees_cents || 0) - (cardCountsInProfit(row) ? (row.card_fees_cents || 0) : 0));
   const columnProfit = sum(sales, (row) => row.profit_cents ?? 0);
-  const built = merchandise + buyerShip - labels - fees - card - cost - leftOut;
+  const built = merchandise + shipProfit - fees - card - cost - leftOut;
   const gap = columnProfit - built;
 
   const other = Number(wb.expenses?.otherExpenses_cents || 0);
@@ -123,10 +128,10 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
     ? staffRows.reduce((sum, row) => sum + row.earned_cents, 0)
     : sum(sales, (row) => row.cost_cents == null ? 0 : (row.commission_cents || 0));
   const commission = saleCommission;
-  const ownerProfit = salesProfit - commission - bonusPay;
   const carriedLoss = Math.max(0, Number(wb.expenses?.carried_loss_cents || 0));
   const totalExpenses = other + returnShip + givenAway + replacements + carriedLoss;
-  const netAfterExpenses = ownerProfit - totalExpenses;
+  /** Owner profit is after commissions, bonuses, and expenses. */
+  const ownerProfit = salesProfit - commission - bonusPay - totalExpenses;
   const lines: ProfitLine[] = [
     {
       label: 'Gross merchandise sales',
@@ -147,10 +152,12 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
       role: 'subtotal',
     },
     {
-      label: 'Customer-paid shipping',
-      cents: buyerShip,
-      note: 'Sales tab, Buyer paid shipping column. Included in sales contribution.',
-      role: 'amount',
+      label: 'Profit from customer paid shipping',
+      cents: Math.abs(shipProfit),
+      note: shipProfit >= 0
+        ? `Buyer paid ${dollars(buyerShip)} shipping; labels cost ${dollars(labels)}. This line is the leftover profit after those labels.`
+        : `Buyer paid ${dollars(buyerShip)} shipping; labels cost ${dollars(labels)}. This line is the shortfall (labels cost more than the buyer paid).`,
+      role: shipProfit >= 0 ? 'amount' : 'deduction',
     },
     {
       label: 'Cost of goods sold',
@@ -168,12 +175,6 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
       label: 'Card fees',
       cents: card,
       note: 'Card fees that come out of the sale. In-store fees the customer paid on top are in the box below.',
-      role: 'deduction',
-    },
-    {
-      label: 'Outbound shipping',
-      cents: labels,
-      note: 'Sales tab, Shipping label (we paid) column. Labels to ship the order out.',
       role: 'deduction',
     },
   ];
@@ -197,7 +198,7 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
     {
       label: 'Sales contribution',
       cents: salesProfit,
-      note: 'Equals the Profit column on the Sales tab, which uses the same sale profit as Floor. Commissions are the amounts Floor saved on these sales. The owner keeps the rest. Expenses come off after that.',
+      note: 'Equals the Profit column on the Sales tab, which uses the same sale profit as Floor. Commissions, bonuses, and expenses come out below.',
       role: 'subtotal',
     },
     {
@@ -239,22 +240,16 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
     expenseTotal ? `The Expenses tab grand total is ${dollars(expenseTotal)}. Amounts already inside the sales and return lines above are not in this total again.` : '',
   ].filter(Boolean);
   lines.push({
-    label: 'Owner profit',
-    cents: ownerProfit,
-    note: 'Profit on sales minus the commissions and bonuses above. Expenses are not taken out of this. It is not cash in the bank.',
-    role: 'profit',
-  });
-  lines.push({
     label: 'Total expenses',
     cents: totalExpenses,
     note: expenseParts.join('. ') + '.',
     role: 'deduction',
   });
   lines.push({
-    label: 'Net after expenses',
-    cents: netAfterExpenses,
-    note: 'Owner profit minus the expenses above, including anything still unpaid from an earlier month. It is not cash in the bank.',
-    role: 'net',
+    label: 'Owner profit',
+    cents: ownerProfit,
+    note: 'Sales contribution minus commissions, bonuses, and the expenses above, including anything still unpaid from an earlier month. It is not cash in the bank.',
+    role: 'profit',
   });
   lines.push(
     {

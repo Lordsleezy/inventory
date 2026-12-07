@@ -369,7 +369,6 @@ function BooksDeskStrip({ money, totals, workbook }: { money: (c: number) => str
     { label: 'Commissions', value: `−${money(statementCents(workbook, 'Commissions'))}` },
     { label: 'Bonuses', value: `−${money(statementCents(workbook, 'Bonuses'))}` },
     { label: 'Expenses', value: `−${money(statementCents(workbook, 'Total expenses'))}` },
-    { label: 'Net', value: money(statementCents(workbook, 'Net after expenses')) },
   ];
   return (
     <div className="books-desk-strip">
@@ -702,11 +701,10 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
           <div className="books-summary-line"><span>Sales contribution</span><b>{money(statementCents(workbook, 'Sales contribution'))}</b></div>
           <div className="books-summary-line"><span>− Commissions</span><b>{money(statementCents(workbook, 'Commissions'))}</b></div>
           <div className="books-summary-line"><span>− Bonuses</span><b>{money(statementCents(workbook, 'Bonuses'))}</b></div>
-          <div className="books-summary-line"><span>= Owner profit</span><b className="positive">{money(statementCents(workbook, 'Owner profit'))}</b></div>
           <div className="books-summary-line"><span>− Total expenses</span><b>{money(statementCents(workbook, 'Total expenses'))}</b></div>
-          <div className="books-summary-line profit-line"><span>= Net after expenses</span><b className="positive">{money(statementCents(workbook, 'Net after expenses'))}</b></div>
+          <div className="books-summary-line profit-line"><span>= Owner profit</span><b className="positive">{money(statementCents(workbook, 'Owner profit'))}</b></div>
         </div>
-        <p className="native-report-footnote">Same figures as the spreadsheet. Commissions are what Floor saved on each sale. Bonuses are the line under that. Expenses come off after owner profit.</p>
+        <p className="native-report-footnote">Same figures as the spreadsheet. Commissions are what Floor saved on each sale. Bonuses are the line under that. Expenses come out of owner profit.</p>
       </div>
     </>
   );
