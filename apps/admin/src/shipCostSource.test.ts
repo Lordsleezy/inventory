@@ -5,7 +5,7 @@ import {
   ebayNeedsShippingLabel,
   parseShipCostSource,
 } from './shipCostSource.ts';
-import { payout, payoutHoldForTicket, payoutHoldLabel, type Rule } from './payouts.ts';
+import { payout, payoutHoldForTicket, payoutHoldLabel, pendingPayoutFilterLabel, pendingPayoutLinkLabel, type Rule } from './payouts.ts';
 
 test('ebayNeedsShippingLabel never holds non-eBay channels', () => {
   assert.equal(ebayNeedsShippingLabel('floor', 'none', 0, '2026-12-06T00:00:00Z'), false); // pragma: allowlist secret
@@ -40,6 +40,18 @@ test('payoutHoldLabel and payoutHoldForTicket', () => {
   assert.equal(payoutHoldForTicket({ subtotal: 100, cost: null, channel: 'ebay' }, true), 'cost'); // pragma: allowlist secret
   assert.equal(payoutHoldForTicket({ subtotal: 100, cost: 10, channel: 'ebay' }, true), 'label'); // pragma: allowlist secret
   assert.equal(payoutHoldForTicket({ subtotal: 100, cost: 10, channel: 'ebay' }, false), null); // pragma: allowlist secret
+});
+
+
+test('pending payout phone labels distinguish cost vs label holds', () => {
+  assert.equal(pendingPayoutFilterLabel([]), 'Needs cost 0');
+  assert.equal(pendingPayoutFilterLabel(['cost', 'cost']), 'Needs cost 2');
+  assert.equal(pendingPayoutFilterLabel(['label', 'label', 'label']), 'Needs label 3');
+  assert.equal(pendingPayoutFilterLabel(['label', 'cost', 'label']), 'Pending 3');
+  assert.equal(pendingPayoutLinkLabel([]), null);
+  assert.equal(pendingPayoutLinkLabel(['cost']), '1 need cost');
+  assert.equal(pendingPayoutLinkLabel(['label', 'label']), '2 need label');
+  assert.equal(pendingPayoutLinkLabel(['cost', 'label']), '2 pending');
 });
 
 test('browser payout math holds post-gate unlabeled eBay and still pays Nest-era sales', () => {

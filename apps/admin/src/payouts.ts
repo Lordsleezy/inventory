@@ -93,6 +93,28 @@ export function payoutHoldForTicket(
   return null;
 }
 
+/** Phone Payouts filter tab for null-amount sale rows. */
+export function pendingPayoutFilterLabel(holds: Array<PayoutHold | null | undefined>): string {
+  const pending = holds.length;
+  if (!pending) return 'Needs cost 0';
+  const labels = holds.filter(h => h === 'label').length;
+  const costs = pending - labels;
+  if (labels && costs) return `Pending ${pending}`;
+  if (labels) return `Needs label ${labels}`;
+  return `Needs cost ${costs}`;
+}
+
+/** Short link text on the person card ("3 need label", "2 need cost", "5 pending"). */
+export function pendingPayoutLinkLabel(holds: Array<PayoutHold | null | undefined>): string | null {
+  const pending = holds.length;
+  if (!pending) return null;
+  const labels = holds.filter(h => h === 'label').length;
+  const costs = pending - labels;
+  if (labels && costs) return `${pending} pending`;
+  if (labels) return `${labels} need label`;
+  return `${costs} need cost`;
+}
+
 function ticketAbsorbFees(t: TicketLike, cfg: OnlineCfg): boolean {
   if (typeof t.absorbFees === 'boolean') return t.absorbFees;
   return !!cfg.absorbFees;
