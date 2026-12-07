@@ -150,7 +150,7 @@ export type DeskAccess = 'admin' | 'owner' | 'staff';
 
 /** Visual order of the phone tab bar. Membership is filtered per desk. */
 /** Catch-all tab (More or Settings) is always last. */
-export const PHONE_TAB_ORDER = ['inventory', 'receive', 'register', 'orders', 'locations', 'returns', 'more', 'settings'] as const;
+export const PHONE_TAB_ORDER = ['inventory', 'receive', 'register', 'orders', 'locations', 'commission', 'returns', 'more', 'settings'] as const;
 
 const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
   admin: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
@@ -158,11 +158,15 @@ const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
   staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'settings'],
 };
 
-export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean }): string[] {
-  const allowed = access === 'staff' && opts?.safeCash
-    ? ['inventory', 'receive', 'register', 'orders', 'locations', 'more', 'settings']
-    : PHONE_TAB_MEMBERSHIP[access];
-  return PHONE_TAB_ORDER.filter((id) => allowed.includes(id));
+export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean }): string[] {
+  const allowed = new Set<string>(
+    access === 'staff' && opts?.safeCash
+      ? ['inventory', 'receive', 'register', 'orders', 'locations', 'more', 'settings']
+      : PHONE_TAB_MEMBERSHIP[access],
+  );
+  // Brooke phone only: Commission owed counter. Not on desktop, not for Jacob/admin.
+  if (access === 'staff' && opts?.commission) allowed.add('commission');
+  return PHONE_TAB_ORDER.filter((id) => allowed.has(id));
 }
 
 /**

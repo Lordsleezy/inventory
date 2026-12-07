@@ -13,6 +13,7 @@ import { AppInventory } from './AppInventory';
 import { AppItemDetail } from './AppItemDetail';
 import { AppReceive } from './AppReceive';
 import { AppOrders } from './AppOrders';
+import { AppCommission } from './AppCommission';
 import { ReturnsPage } from '../ReturnsPage';
 import { AppChannel } from './AppChannel';
 import {
@@ -34,7 +35,7 @@ import { LiveBuildBanner } from '../LiveBuildBanner';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 
-export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations';
+export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
 
 type Props = {
   client: SupabaseClient;
@@ -45,6 +46,8 @@ type Props = {
   ownerAccess?: boolean;
   /** Jacob and Brooke: Safe tab shows the cash amount only. */
   safeCash?: boolean;
+  /** Brooke phone only: Commission tab with owed amount. */
+  commissionTab?: boolean;
   staffSession: StaffSession | null;
   money: (n: number) => string;
   stamp: (s: string) => string;
@@ -142,6 +145,16 @@ const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: bool
       </svg>
     ),
   },
+  {
+    id: 'commission',
+    label: 'Commission',
+    associateOnly: !!1,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M12 3v18M8 8.5c1.2-1.5 6.5-1.5 6.5 2s-2.5 2.8-2.5 2.8 4 1.2 4 3.7-4.5 2.5-6.5.8" />
+      </svg>
+    ),
+  },
 ];
 
 export function AppModeShell({
@@ -151,6 +164,7 @@ export function AppModeShell({
   fullAccess,
   ownerAccess = false,
   safeCash = false,
+  commissionTab = !!0,
   staffSession,
   money,
   stamp,
@@ -174,6 +188,7 @@ export function AppModeShell({
   void _onCommissionChanged;
   const moneyAccess = fullAccess || ownerAccess;
   const cashTab = safeCash && !moneyAccess;
+  const showCommission = commissionTab && !moneyAccess;
   const [tab, setTab] = useState<AppTab>(() => {
     if (!fullAccess && !ownerAccess) return 'inventory';
     const page = parseNavFromLocation().page;
@@ -319,7 +334,7 @@ export function AppModeShell({
   const deskKind = fullAccess ? 'admin' : ownerAccess ? 'owner' : 'staff';
 
   function switchTab(next: AppTab) {
-    const allowed = phoneTabIds(deskKind, { safeCash: cashTab });
+    const allowed = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission });
     if (!allowed.includes(next)) next = 'inventory';
     const panel = document.querySelector('.app-tab-panel:not([hidden])') as HTMLElement | null;
     if (panel && tab) scrollPos.current[tab] = panel.scrollTop;
@@ -334,7 +349,7 @@ export function AppModeShell({
     });
   }
 
-  const tabs = phoneTabIds(deskKind, { safeCash: cashTab }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
+  const tabs = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
   const stackOpen = !!(itemSku || morePage || channel);
 
   return (
@@ -526,6 +541,12 @@ export function AppModeShell({
             />
           )}
         </AppTabPanel>
+
+        {showCommission && (
+          <div className="app-tab-panel" data-tab="commission" hidden={tab !== 'commission'}>
+            {tab === 'commission' && <AppCommission client={client} money={money} />}
+          </div>
+        )}
 
         {fullAccess && channel && (
           <div hidden={!!itemSku}>
