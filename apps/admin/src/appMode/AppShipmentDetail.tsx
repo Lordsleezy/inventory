@@ -72,6 +72,7 @@ export type AppShipmentDetailProps = {
   onUnbundle?: () => void;
   unbundleBusy?: boolean;
   showUnbundle?: boolean;
+  onVerifyWeight?: (weightLb: number) => void;
 };
 
 /** Full shipment page for a manual bundle — same black/white flow as a single order. */
@@ -84,10 +85,11 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
     onSaveTracking, onUploadLabel, onVoidLabel, labelInputRef,
     onUrl, onLabelFile, labelHit, trackingPick, onConfirmTrackingPick, onDismissLabelHit,
     onUseMarketplaceTracking, onUseLabelTracking, onRetryLabelExtract, onManualTracking,
-    onUnbundle, unbundleBusy, showUnbundle,
+    onUnbundle, unbundleBusy, showUnbundle, onVerifyWeight,
   } = props;
 
   const [verifyShip, setVerifyShip] = useState(false);
+  const [weightDraft, setWeightDraft] = useState('');
   const lead = shipment.lead;
   const stage = orderStage(lead);
   const ch = (lead.channel || 'website').toLowerCase();
@@ -113,10 +115,20 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
   }, [lead.label_file_name, lead.label_storage_path]);
   const labelDate = shortDate(lead.label_uploaded_at || lead.label_purchased_at);
 
+  const needsWeight = shipment.items.some((o) => orderNeedsWeightVerify(o));
   const dock = (() => {
     if (!paid || !ship || stage === 'canceled' || stage === 'delivered') return null;
-    if (stage === 'verifyWeight' || shipment.items.some((o) => orderNeedsWeightVerify(o))) {
-      return null;
+    if (needsWeight) {
+      return {
+        kicker: 'Next step',
+        label: 'Confirm box weight',
+        action: () => {
+          const lb = Number(String(weightDraft || '').trim());
+          if (!Number.isFinite(lb) || lb <= 0) return;
+          onVerifyWeight?.(lb);
+        },
+        primary: busy === 'weight' ? '…' : 'Save box weight',
+      };
     }
     if (orderNeedsLabel(lead) && isAdmin) {
       return { kicker: 'Next step', label: 'Upload label', action: onUploadLabel, primary: 'Upload label' };
@@ -194,6 +206,23 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
         </div>
 
         {ship && stage !== 'canceled' && <AppOrderStageLine stage={stage as OrderStage} />}
+
+        {needsWeight && (
+          <section className="app-order-ready">
+            <h3 className="app-order-ready-head">Verify weight</h3>
+            <p className="app-order-status-sub">Weigh the whole packed box once. That one weight covers every item in this shipment.</p>
+            <label className="app-order-weight-field">
+              <span className="app-order-step-label">Box weight (lb)</span>
+              <input
+                inputMode="decimal"
+                value={weightDraft}
+                onChange={(e) => setWeightDraft(e.target.value)}
+                placeholder="0.00"
+                aria-label="Box weight in pounds"
+              />
+            </label>
+          </section>
+        )}
 
         <section className="app-shipment-items">
           <h3 className="app-order-ready-head">Items in this box</h3>
@@ -363,7 +392,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
           <button
             type="button"
             className="app-order-dock-v2-btn"
-            disabled={!!busy || dock.primary.startsWith('…')}
+            disabled={!!busy || dock.primary.startsWith('…') || (needsWeight && !(Number(String(weightDraft || '').trim()) > 0))}
             onClick={() => dock.action()}
           >
             {dock.primary}
