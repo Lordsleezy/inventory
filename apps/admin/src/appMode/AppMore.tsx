@@ -13,6 +13,7 @@ import { errText } from '../errText';
 import { shortError } from './shortError';
 import { BuildStamp } from '../BuildStamp';
 import { loadOwnerHome } from '../ownerHome';
+import { liveSalesProfitSummary } from '../payouts';
 import { dayPart, firstName } from '../homeGreeting';
 
 /** Needs attention moved to Inventory → Unfinished; it is not a More page. */
@@ -355,6 +356,7 @@ type PortalSalesLine = {
   price_cents: number | null;
   tax_cents: number | null;
   card_fee_cents: number | null;
+  cost_cents: number | null;
   profit_cents: number | null;
   actor_name: string | null;
 };
@@ -394,7 +396,7 @@ export function AppLiveSales({ client, money, stamp, onBack }: {
   }, [client, range]);
 
   const summary = useMemo(() => {
-    const tickets = new Map<string, { total: number; profit: number; channel: string; at: string; who: string; title: string }>();
+    const tickets = new Map<string, { total: number; profit: number | null; cost: number | null; channel: string; at: string; who: string; title: string }>();
     for (const r of rows) {
       const id = r.ticket_key || String(r.id ?? r.sold_at);
       const lineTotal = (r.price_cents ?? 0) + (r.tax_cents ?? 0) + (r.card_fee_cents ?? 0);
@@ -402,7 +404,8 @@ export function AppLiveSales({ client, money, stamp, onBack }: {
       if (!existing) {
         tickets.set(id, {
           total: lineTotal,
-          profit: r.profit_cents ?? 0,
+          profit: r.profit_cents,
+          cost: r.cost_cents,
           channel: r.channel || 'floor',
           at: r.sold_at,
           who: r.actor_name || '',
@@ -410,15 +413,20 @@ export function AppLiveSales({ client, money, stamp, onBack }: {
         });
       } else {
         existing.total += lineTotal;
-        existing.profit += r.profit_cents ?? 0;
+        if (r.profit_cents == null || existing.profit == null) existing.profit = null;
+        else existing.profit += r.profit_cents;
+        if (r.cost_cents == null || existing.cost == null) existing.cost = null;
+        else existing.cost += r.cost_cents;
       }
     }
-    const list = [...tickets.values()];
+    const list = [...tickets.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
+    const profitBits = liveSalesProfitSummary(list.map((t) => ({ profitCents: t.profit, cost: t.cost })));
     return {
-      list: list.sort((a, b) => (a.at < b.at ? 1 : -1)),
+      list,
       sales: list.reduce((n, t) => n + t.total, 0),
       orders: list.length,
-      profit: list.reduce((n, t) => n + t.profit, 0),
+      profit: profitBits.profitCents,
+      pendingCost: profitBits.pendingCost,
     };
   }, [rows]);
 
@@ -437,7 +445,7 @@ export function AppLiveSales({ client, money, stamp, onBack }: {
       <div className="app-stat-grid cols-3">
         <div><span>Sales</span><strong>{money(summary.sales)}</strong></div>
         <div><span>Orders</span><strong>{summary.orders}</strong></div>
-        <div><span>Profit</span><strong className="pos">{money(summary.profit)}</strong></div>
+        <div><span>Profit</span><strong className="pos">{money(summary.profit)}</strong>{summary.pendingCost > 0 ? <small>{summary.pendingCost} need cost</small> : null}</div>
       </div>
       {error && <p className="app-inline-error">{error}</p>}
       <div className="app-group">

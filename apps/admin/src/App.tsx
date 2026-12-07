@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
 import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { CommissionOverrideControls, CommissionOverrideMark } from './CommissionOverride';
 import { ExpensesPage, type Expense as StoreExpense } from './ExpensesPage';
@@ -902,10 +902,10 @@ export function App() {
     const shippingCost = liveShown.reduce((n, t) => n + t.shipCostCents, 0);
     const pendingLabelCredit = liveShown.reduce((n, t) => n + t.pendingLabelCreditCents, 0);
     const buyerShip = liveShown.reduce((n, t) => n + t.shippingCents, 0);
-    const itemCost = liveShown.every(t => t.cost !== null) ? liveShown.reduce((n, t) => n + (t.cost || 0), 0) : null;
-    const profitTotal = liveShown.every(t => t.profitCents != null)
-      ? liveShown.reduce((n, t) => n + (t.profitCents || 0), 0)
-      : null;
+    const liveProfit = liveSalesProfitSummary(liveShown);
+    const itemCost = liveProfit.itemCostCents;
+    const profitTotal = liveProfit.profitCents;
+    const pendingCostN = liveProfit.pendingCost;
     const onlineN = liveShown.filter(t => !isInStoreChannel(t.channel)).length;
     const instoreN = liveShown.filter(t => isInStoreChannel(t.channel)).length;
     const unmatchedN = liveShown.filter(t => t.needsMatch).length;
@@ -915,8 +915,8 @@ export function App() {
     <div className="desk-headline">
       <div><span>Sales</span><strong>{money(salesDollars)}</strong></div>
       <div><span>Orders</span><strong>{liveShown.length}</strong></div>
-      <div><span>Profit</span><strong>{profitTotal === null ? 'Pending cost' : money(profitTotal)}</strong></div>
-      <div><span>Item cost</span><strong>{itemCost === null ? 'Pending' : money(itemCost)}</strong></div>
+      <div><span>Profit</span><strong>{money(profitTotal)}</strong>{pendingCostN > 0 ? <small> · {pendingCostN} need cost</small> : null}</div>
+      <div><span>Item cost</span><strong>{itemCost === null ? (pendingCostN ? `${pendingCostN} pending` : 'Pending') : money(itemCost)}</strong></div>
     </div>
     <div className="desk-groups">
       <section><h2>Costs</h2><ul>
