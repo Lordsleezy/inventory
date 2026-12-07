@@ -33,6 +33,25 @@ html.app-mode .orders-screen-eyebrow {
   text-shadow: none;
   mix-blend-mode: normal;
 }
+
+html.app-mode .orders-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+html.app-mode .orders-bundle-toggle {
+  border: 0;
+  background: transparent;
+  color: #8e8e93;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 4px 8px;
+  line-height: 1.2;
+}
+html.app-mode .orders-bundle-toggle.on {
+  color: #fff;
+}
 html.app-mode .orders-add-menu {
   position: relative;
   flex: 0 0 auto;

@@ -61,7 +61,7 @@ export function AppShipmentCard({
 }: Props) {
   const lead = shipment.lead;
   const needsLabel = orderNeedsLabel(lead);
-  const needsWeight = orderNeedsWeightVerify(lead);
+  const needsWeight = shipment.items.some((order) => orderNeedsWeightVerify(order));
   const locLine = orderLocationLine(locations[lead.sku]?.[0], locationOptions);
   const titles = shipment.items
     .map((order) => displayOrderTitle(order.title || order.marketplace_title))

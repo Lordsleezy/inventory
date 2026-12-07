@@ -152,6 +152,28 @@ export function orderStage(o: StageOrder): OrderStage {
   return 'toShip';
 }
 
+/** Earliest fulfillment stage across a shipment so a bundle stays one list row. */
+const SHIPMENT_STAGE_RANK: Record<OrderStage, number> = {
+  verifyWeight: 0,
+  needsLabel: 1,
+  toShip: 2,
+  packaged: 3,
+  shipped: 4,
+  delivered: 5,
+  canceled: 6,
+  pickup: 7,
+};
+
+export function shipmentListStage(items: StageOrder[]): OrderStage {
+  if (!items.length) return 'toShip';
+  let worst = orderStage(items[0]);
+  for (let i = 1; i < items.length; i += 1) {
+    const stage = orderStage(items[i]);
+    if (SHIPMENT_STAGE_RANK[stage] < SHIPMENT_STAGE_RANK[worst]) worst = stage;
+  }
+  return worst;
+}
+
 export function hasLabel(o: StageOrder) {
   return !!(o.label_url || o.label_storage_path || o.label_uploaded_at || o.label_purchased_at);
 }

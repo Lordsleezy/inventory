@@ -8,7 +8,7 @@ import { loadLocationChoices, loadOrderLocations, locationCompare } from '../loc
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
 import { openShippingLabel } from '../labelPrint';
-import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderStage, packagedStale, shippedStale, trackingTail, type OrderStage } from '../orderStage';
+import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { ScanOutPanel } from '../ScanOutPanel';
 import { SEG_SHORT } from '../orderDisplay';
@@ -92,6 +92,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [bundleSplits, setBundleSplits] = useState<string[]>([]);
   const [bundleRates, setBundleRates] = useState<unknown[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bundlePickMode, setBundlePickMode] = useState(0 === 1);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [shipToDraft, setShipToDraft] = useState<ShipToDraft>(() => emptyShipTo());
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -191,27 +192,30 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     const out: Record<Seg, ShipmentView[]> = {
       verifyWeight: [], needsLabel: [], toShip: [], packaged: [], shipped: [], delivered: [], canceled: [],
     };
-    for (const key of Object.keys(buckets) as Seg[]) {
-      const lines = buckets[key];
-      if (groupSegs.includes(key)) {
-        const ships = listShipments(lines, bundleOpts) as ShipmentView[];
-        ships.sort((a, b) => {
-          if (isAdmin) {
-            const at = a.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
-            const bt = b.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
-            if (at !== bt) return at - bt;
-          }
-          return locationCompare(
-            locations[a.lead.sku]?.[0] || '99999',
-            locations[b.lead.sku]?.[0] || '99999',
-          );
-        });
-        out[key] = ships;
-      } else {
-        out[key] = lines.map((o) => ({
-          id: o.id, bundled: false, itemCount: 1, items: [o], lead: o, package: null,
-        }));
-      }
+    const openLines = groupSegs.flatMap((key) => buckets[key] || []);
+    const ships = listShipments(openLines, bundleOpts) as ShipmentView[];
+    for (const ship of ships) {
+      const key = shipmentListStage(ship.items) as Seg;
+      if (!groupSegs.includes(key)) continue;
+      out[key].push(ship);
+    }
+    for (const key of groupSegs) {
+      out[key].sort((a, b) => {
+        if (isAdmin) {
+          const at = a.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
+          const bt = b.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
+          if (at !== bt) return at - bt;
+        }
+        return locationCompare(
+          locations[a.lead.sku]?.[0] || '99999',
+          locations[b.lead.sku]?.[0] || '99999',
+        );
+      });
+    }
+    for (const key of ['shipped', 'delivered', 'canceled'] as Seg[]) {
+      out[key] = (buckets[key] || []).map((o) => ({
+        id: o.id, bundled: 0 === 1, itemCount: 1, items: [o], lead: o, package: null,
+      }));
     }
     return out;
   }, [buckets, bundleOpts, isAdmin, locations]);
@@ -228,7 +232,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   useEffect(() => {
     if (openShipmentId && !openShipment) setOpenShipmentId(null);
   }, [openShipmentId, openShipment]);
-  const selectMode = isAdmin && (seg === 'needsLabel' || seg === 'toShip');
+  const selectMode = isAdmin && bundlePickMode && (seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip');
   const selectedOrders = useMemo(() => {
     const ids = new Set(selectedIds);
     return (orders || []).filter((o) => ids.has(o.id));
@@ -246,7 +250,11 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }, [selectedIds.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps -- reset draft when selection set changes
   const suggestions = useMemo(() => {
     if (!selectMode) return [] as { id: string; buyer: string; itemCount: number; ids: string[] }[];
-    const lines = (seg === 'needsLabel' ? buckets.needsLabel : buckets.toShip) || [];
+    const lines = (
+      seg === 'verifyWeight' ? buckets.verifyWeight
+        : seg === 'needsLabel' ? buckets.needsLabel
+          : buckets.toShip
+    ) || [];
     return suggestBundleGroups(lines, bundleOpts) as { id: string; buyer: string; itemCount: number; ids: string[] }[];
   }, [selectMode, seg, buckets, bundleOpts]);
   const suggestById = useMemo(() => {
@@ -367,6 +375,37 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     }
   }
 
+  async function verifyShipmentWeight(shipment: ShipmentView, weightLb: number) {
+    setBusy('weight');
+    setError('');
+    try {
+      const ids = shipment.items.map((o) => o.id);
+      const { error: e } = await client.rpc('portal_verify_shipment_weight', {
+        p_ids: ids, p_weight_lb: weightLb,
+      });
+      if (e) {
+        throw new Error(e.message === 'invalid_weight'
+          ? 'Enter a weight greater than 0 and under 200 lb.'
+          : e.message);
+      }
+      const lead = shipment.lead;
+      const seller = String(lead.ebay_seller_username || '').toLowerCase();
+      if ((lead.channel || '').toLowerCase() === 'ebay' && seller === 'ikonikdeals2026') {
+        try {
+          await orderAdmin(accessToken, { action: 'sync_ebay_weight', id: lead.id });
+        } catch (syncErr) {
+          setError(syncErr instanceof Error ? syncErr.message : String(syncErr));
+        }
+      }
+    } catch (e) {
+      setError(shortError(errText(e)));
+    } finally {
+      setBusy('');
+      await load();
+    }
+  }
+
+
   async function markShipmentPackaged(shipment: ShipmentView) {
     await runAction('packaged', async () => {
       for (const order of shipment.items) {
@@ -395,7 +434,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     const buyerLabel = (needsShipTo ? shipToDraft.buyer_name : selectedOrders[0].buyer_name) || 'this buyer';
     const clearNote = check.clearsLabels || (needsShipTo && selectedOrders.some((o) => o.tracking_number || o.label_uploaded_at))
       ? '\n\nAny existing labels/tracking on these lines will be cleared so you can upload ONE shared label for the box.'
-      : '\n\nNext: upload one shipping label for the whole box.';
+      : '\n\nNext: one box weight (if needed), then one shipping label for the whole box.';
     if (!window.confirm(
       `Bundle ${selectedOrders.length} items for ${buyerLabel} into one shipment?${clearNote}`,
     )) return;
@@ -429,6 +468,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       }
       setSelectedIds([]);
       setShipToDraft(emptyShipTo());
+      setBundlePickMode(0 === 1);
     });
   }
 
@@ -760,6 +800,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         showUnbundle={isAdmin && unbundleOk}
         onUnbundle={() => void unbundleShipment(openShipment).then(() => setOpenShipmentId(null))}
         unbundleBusy={busy === 'unbundle'}
+        onVerifyWeight={(lb) => void verifyShipmentWeight(openShipment, lb)}
       />
     );
   }
@@ -845,6 +886,22 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       <div className="orders-screen-eyebrow-row">
         <p className="orders-screen-eyebrow">Orders · {SEG_SHORT[seg]}</p>
         {isAdmin && (
+          <div className="orders-head-actions">
+            {(seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip') && (
+              <button
+                type="button"
+                className={`orders-bundle-toggle${bundlePickMode ? ' on' : ''}`}
+                aria-pressed={bundlePickMode}
+                onClick={() => {
+                  setBundlePickMode((on) => {
+                    if (on) setSelectedIds([]);
+                    return !on;
+                  });
+                }}
+              >
+                Bundle
+              </button>
+            )}
           <div className="orders-add-menu" ref={addMenuRef}>
             <button
               type="button"
@@ -870,6 +927,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               </div>
             )}
           </div>
+          </div>
         )}
       </div>
       <div className="app-segment app-segment-scroll orders-segment" role="tablist" ref={tabRowRef}>
@@ -892,7 +950,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
             role="tab"
             aria-selected={seg === id}
             className={seg === id ? 'active' : ''}
-            onClick={() => { setSeg(id); setSelectedIds([]); }}
+            onClick={() => { setSeg(id); setSelectedIds([]); setBundlePickMode(0 === 1); }}
           >
             {label} {n}
           </button>
@@ -935,8 +993,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 onOpen={(o) => { setOpenShipmentId(null); setOpen(o); }}
                 onOpenShipment={() => { setOpen(null); setOpenShipmentId(shipment.id); }}
                 onUrl={(p, u) => mergePhotoUrls({ [p]: u })}
-                showAddWeight={seg === 'verifyWeight'}
-                onAddWeight={() => { setOpenShipmentId(null); setOpen(lead); }}
+                showAddWeight={seg === 'verifyWeight' || shipment.items.some((o) => orderNeedsWeightVerify(o))}
+                onAddWeight={() => { setOpen(null); setOpenShipmentId(shipment.id); }}
                 showUpload={seg === 'needsLabel' && isAdmin && orderNeedsLabel(lead)}
                 onUpload={(f) => void uploadLabel(lead, f)}
                 onPrint={hasLabel(lead) ? () => void printLabel(lead) : undefined}

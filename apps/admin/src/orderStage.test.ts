@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { shipmentListStage,
   carrierTrackUrl, orderCanMarkPackaged, orderCanStepBack, orderChip, orderHasClearableLabel,
   orderNeedsWeightVerify, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale,
   shippedStale, weightChanged,
@@ -147,3 +147,11 @@ test('timeline order is newest first and names who packaged', () => {
   assert.equal(marked.find((r) => r.title === 'Delivered')?.detail, 'by Paul');
   assert.equal(rows.some((r) => r.title === 'Label bought'), true);
 });
+
+test('shipmentListStage keeps a mixed bundle on Verify weight until every line is weighed', () => {
+  const unverified = { status: 'paid', fulfillment: 'ship', channel: 'ebay' };
+  const verifiedRow = { status: 'paid', fulfillment: 'ship', channel: 'ebay', ...verified };
+  assert.equal(shipmentListStage([unverified, verifiedRow]), 'verifyWeight');
+  assert.equal(shipmentListStage([verifiedRow, { ...verifiedRow, sku: '2' }]), 'needsLabel');
+});
+
