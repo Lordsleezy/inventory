@@ -984,7 +984,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
           </div>
         )}
-        <PackOrderPhotos client={client} storeId={storeId} order={o} refreshKey={photoTick[o.id] || 0} showButton={false} />
+        <PackOrderPhotos client={client} storeId={storeId} order={o} refreshKey={photoTick[o.id] || 0} showButton={isToShip || isPackaged} />
       </div>
     );
   };
