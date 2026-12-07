@@ -7,11 +7,17 @@ import {
   isOnline,
   PAUL_NOV_COMMISSION_TO_STEVE_NOTE,
   payoutDay,
+  payoutHoldForTicket,
+  payoutHoldLabel,
+  pendingPayoutFilterLabel,
+  pendingPayoutLinkLabel,
   remainingProfit,
   type OnlineCfg,
+  type PayoutHold,
   type Rule,
   type TicketLike,
 } from './payouts';
+import { ebayNeedsShippingLabel } from './shipCostSource';
 
 const moneyEntry = /^\d*(?:\.\d{0,2})?$/;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
@@ -24,7 +30,31 @@ type Entry = {
   note?: string;
   ticketKey?: string;
   ticket?: TicketLike;
+  hold?: PayoutHold | null;
 };
+
+function entryHold(entry: Entry): PayoutHold | null {
+  if (entry.amount !== null) return null;
+  if (entry.hold === 'cost' || entry.hold === 'label') return entry.hold;
+  if (entry.ticket) {
+    return payoutHoldForTicket(
+      entry.ticket,
+      ebayNeedsShippingLabel(
+        entry.ticket.channel,
+        entry.ticket.shipCostSource,
+        entry.ticket.shipCostCents,
+        entry.ticket.at || entry.at,
+      ),
+    );
+  }
+  return 'cost';
+}
+
+function pendingHolds(entries: Entry[]): Array<PayoutHold | null> {
+  return entries
+    .filter(entry => (entry.kind === 'sale' || entry.kind === 'online') && entry.amount === null)
+    .map(entryHold);
+}
 
 type Card = {
   person: { user_id: string; display_name: string };
@@ -180,7 +210,9 @@ export function NativePayouts({
 
   if (open) {
     const sales = open.entries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
-    const needs = sales.filter(entry => entry.amount === null).length;
+    const holds = pendingHolds(open.entries);
+    const needs = holds.length;
+    const needsTab = pendingPayoutFilterLabel(holds);
     const shown = open.entries.filter(entry => {
       if (filter === 'needs') return (entry.kind === 'sale' || entry.kind === 'online') && entry.amount === null;
       if (filter === 'sales') return entry.kind === 'sale' || entry.kind === 'online';
@@ -209,7 +241,7 @@ export function NativePayouts({
         </div>
         <PayForm person={open.person} balance={open.balance} busy={busy} recordPayment={recordPayment} money={money} showNote />
         <div className="rpt-filters" role="tablist" aria-label="Breakdown filters">
-          {([['all', `All ${sales.length}`], ['needs', `Needs cost ${needs}`], ['sales', 'Sales'], ['payments', 'Payments']] as const).map(([id, label]) => (
+          {([['all', `All ${sales.length}`], ['needs', needsTab], ['sales', 'Sales'], ['payments', 'Payments']] as const).map(([id, label]) => (
             <button
               type="button"
               key={id}
@@ -247,7 +279,7 @@ export function NativePayouts({
                       </small>
                     </span>
                     {entry.amount === null
-                      ? <b className="rpt-need">Needs cost</b>
+                      ? <b className="rpt-need">{payoutHoldLabel(entryHold(entry))}</b>
                       : <b className="deduct">{entry.amount < 0 ? '−' : ''}{money(Math.abs(entry.amount))}</b>}
                   </button>
                   {expanded && isSale && entry.ticket && entry.ticketKey && (
@@ -257,7 +289,7 @@ export function NativePayouts({
                         {ownerShare == null ? '' : ` · owner share ${money(ownerShare)}`}
                       </p>
                       <div className="rpt-links">
-                        {entry.amount === null && (
+                        {entryHold(entry) === 'cost' && (
                           <button type="button" disabled={!sku} onClick={() => sku && void addCost(sku)}>Add cost</button>
                         )}
                         <CommissionOverrideControls
@@ -301,7 +333,8 @@ export function NativePayouts({
       {loading && <p className="rpt-note">Loading balances…</p>}
       {!loading && cards.map(card => {
         const sales = card.entries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
-        const needs = sales.filter(entry => entry.amount === null).length;
+        const holdBits = pendingHolds(card.entries);
+        const pendingLink = pendingPayoutLinkLabel(holdBits);
         const rate = personRate(card.person.user_id, card.person.display_name, rules, cfg);
         const splitBits: string[] = [];
         if (card.commissionOwed) splitBits.push(`Commission ${money(card.commissionOwed)}`);
@@ -325,7 +358,7 @@ export function NativePayouts({
             <button type="button" className="rpt-break-link" onClick={() => { setOpenId(card.person.user_id); setFilter('all'); setOpenRow(null); setShowEarlier(false); }}>
               <span>Breakdown · {sales.length} sale{sales.length === 1 ? '' : 's'}</span>
               <span>
-                {needs > 0 && <b className="rpt-need">{needs} need cost</b>}
+                {pendingLink && <b className="rpt-need">{pendingLink}</b>}
                 <span className="native-chevron">›</span>
               </span>
             </button>
