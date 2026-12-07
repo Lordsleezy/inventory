@@ -4,6 +4,7 @@ import { displayOrderTitle } from '../orderDisplay';
 import { orderLocationLine } from '../locationOrder';
 import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify } from '../orderStage';
+import { CaptureFileButton } from '../ReceivePanel';
 import { UnitListThumb } from '../UnitListThumb';
 import { listThumbPhoto } from '../unitPhotos';
 import type { UnitPhoto } from '../unitPhotos';
@@ -40,7 +41,8 @@ type Props = {
   onPackaged?: () => void;
   packagedBusy?: boolean;
   showTakePhotos?: boolean;
-  onTakePhotos?: () => void;
+  onTakePhotoFiles?: (files: FileList | null) => void;
+  photosBusy?: boolean;
   showMarkShipped?: boolean;
   onMarkShipped?: () => void;
   showUnbundle?: boolean;
@@ -55,7 +57,7 @@ type Props = {
 export function AppShipmentCard({
   shipment, client, photoMap, photoUrls, locations, locationOptions = [], money, channelName, trackingTail,
   onOpen, onOpenShipment, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
-  onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotos,
+  onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy,
   showMarkShipped, onMarkShipped, showUnbundle, onUnbundle, unbundleBusy,
   expanded, onToggleExpand, hideMoney = false,
 }: Props) {
@@ -78,7 +80,7 @@ export function AppShipmentCard({
     || (showAddWeight && onAddWeight)
     || (showUpload && onUpload)
     || (showPackaged && onPackaged)
-    || (showTakePhotos && onTakePhotos)
+    || (showTakePhotos && onTakePhotoFiles)
     || (showMarkShipped && onMarkShipped)
     || (showUnbundle && onUnbundle),
   );
@@ -174,8 +176,17 @@ export function AppShipmentCard({
               {packagedBusy ? '…' : 'Packaged'}
             </button>
           )}
-          {showTakePhotos && onTakePhotos && (
-            <button type="button" className="app-order-action-outline" onClick={onTakePhotos}>Take photos</button>
+          {showTakePhotos && onTakePhotoFiles && (
+            <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
+              <CaptureFileButton
+                label={photosBusy ? 'Saving…' : 'Take photos'}
+                className="app-order-action-outline app-order-take-photos-btn"
+                capture
+                multiple
+                disabled={photosBusy}
+                onFiles={onTakePhotoFiles}
+              />
+            </span>
           )}
           {hasLabel(lead) && onPrint && (
             <button type="button" className="app-order-action-outline" onClick={onPrint}>Print</button>

@@ -376,6 +376,27 @@ html.app-mode .app-order-upload-v2 input {
   clip: rect(0 0 0 0);
 }
 
+/* Take photos: reuse CaptureFileButton overlay, keep outline chip look */
+html.app-mode .app-order-take-photos-wrap {
+  display: inline-flex;
+}
+html.app-mode .app-order-take-photos-btn.receive-capture-btn,
+html.app-mode .app-order-action-outline.app-order-take-photos-btn {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+html.app-mode .app-order-pack-photos .receive-capture-btn.secondary,
+html.app-mode .app-order-pack-photos .app-order-take-photos {
+  min-height: 40px;
+}
+
 /* --- Detail --- */
 /* Pull-refresh wraps children in .app-pull-sheet; match both layouts. */
 html.app-mode .app-tab-panel > .app-stack.app-order-detail-stack,
