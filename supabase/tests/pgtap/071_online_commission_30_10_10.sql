@@ -1,6 +1,6 @@
 -- New online sales: Paul 30% / Jacob 10% / Brooke 10%.
 -- Past online tickets keep whatever rates they were frozen with.
--- A full refund claws Paul/Jacob/Brooke from the refund total (30/10/10).
+-- A full refund claws each person's earned commission (not % of refund total).
 begin;
 select plan(8);
 set constraints all immediate;
@@ -108,7 +108,7 @@ select is((select amount_cents from public.sale_commissions c, test_ids t
   where c.sale_id = t.old_sale_id and c.employee_id = t.paul_id),
   2000, 'past online sale stays Paul 25% after settings change');
 
--- Full refund claws Paul 30% / Jacob 10% / Brooke 10% of the refund TOTAL.
+-- Full refund claws each person's earned commission (Paul $24 / Jacob $8 / Brooke $8).
 insert into public.returns (store_id, sku, sale_id, channel, reason, status, refund_cents, refunded_at, created_at)
 select t.store_id, '97302', t.new_sale_id, 'website', 'other', 'refunded_no_return', 10000, now(), now()
   from test_ids t;
@@ -127,11 +127,11 @@ select is((
    where a.reason like 'Refund SKU % · undoes the commission%'
 ), (
   select jsonb_build_object(
-    t.paul_id::text, -3000,
-    t.jacob_id::text, -1000,
-    t.brooke_id::text, -1000
+    t.paul_id::text, -2400,
+    t.jacob_id::text, -800,
+    t.brooke_id::text, -800
   ) from test_ids t
-), 'return undo is 30/10/10 of refund total');
+), 'return undo claws earned commission, not % of refund total');
 
 select * from finish();
 rollback;
