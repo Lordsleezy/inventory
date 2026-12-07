@@ -656,6 +656,7 @@ function PayoutsBody({ money, workbook, periodWord = 'month' }: { money: (c: num
                     {' · Paid to Steve '}{money(s.paid_to_steve_cents)}
                     {' · End '}{s.end_balance_cents == null ? '—' : money(s.end_balance_cents)}{s.end_balance_estimated ? ' (est.)' : ''}
                   </small>
+                  {s.note ? <small className="books-store-note">{s.note}</small> : null}
                 </span>
                 <i className="native-chevron">{openStore === s.account ? '⌄' : '›'}</i>
               </button>

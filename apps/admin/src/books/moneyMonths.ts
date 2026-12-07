@@ -34,6 +34,18 @@ function formatDollars(cents: number) {
   return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** Accountant-facing reason when a platform starting balance is below zero. */
+export function negativeStartBalanceNote(account: string, startCents: number, estimated: boolean): string {
+  const amt = formatDollars(startCents);
+  const estimateBit = estimated
+    ? ' Starting balance was estimated as ending balance minus money earned plus paid to Steve, because no month-start snapshot was saved.'
+    : '';
+  if (account === 'ebay') {
+    return `Starting balance is negative (${amt}) because shipping labels, refunds, and other eBay charges from before this month exceeded the cash eBay was holding at month start. This is not a bank overdraft.${estimateBit}`;
+  }
+  return `Starting balance is negative (${amt}) because platform charges from before this month exceeded the cash on hand at month start. This is not a bank overdraft.${estimateBit}`;
+}
+
 export function buildMoneyMonths(
   periodStart: string,
   periodEnd: string,
@@ -53,18 +65,24 @@ export function buildMoneyMonths(
     const endBal = snapEnd?.balance_cents ?? ov?.balance_cents ?? null;
     const startFromSnap = snapStart?.balance_cents ?? null;
     const startBal = startFromSnap ?? (endBal == null ? null : endBal - moneyEarned + paidToSteve);
-    const note = acct === 'ebay'
-      ? (ov?.available_cents != null
+    const startEstimated = startFromSnap == null && startBal != null;
+    const parts: string[] = [];
+    if (startBal != null && startBal < 0) {
+      parts.push(negativeStartBalanceNote(acct, startBal, startEstimated));
+    }
+    if (acct === 'ebay') {
+      parts.push(ov?.available_cents != null
         ? `Available to withdraw now ${formatDollars(ov.available_cents)}. Ending balance includes funds on hold. Old personal eBay account is unlinked from Floor.`
-        : 'Ending balance is platform funds (available + on hold). Old personal eBay account is unlinked from Floor.')
-      : acct === 'depop' && paidToSteve === 0
-        ? 'No Depop payout to Steve recorded in this period.'
-        : undefined;
+        : 'Ending balance is platform funds (available + on hold). Old personal eBay account is unlinked from Floor.');
+    } else if (acct === 'depop' && paidToSteve === 0) {
+      parts.push('No Depop payout to Steve recorded in this period.');
+    }
+    const note = parts.length ? parts.join(' ') : undefined;
     stores.push({
       account: acct,
       label: MONEY_NAMES[acct] || channelTitle(acct),
       start_balance_cents: startBal,
-      start_balance_estimated: startFromSnap == null && startBal != null,
+      start_balance_estimated: startEstimated,
       money_earned_cents: moneyEarned,
       paid_to_steve_cents: paidToSteve,
       end_balance_cents: endBal,

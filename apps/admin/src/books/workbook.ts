@@ -12,6 +12,7 @@ import { manifestedItemCount } from './receivedSummary';
 import { pacificDay } from './pacificDay';
 import { bonusPayoutLines } from './bonusPayout';
 import { canonicalPersonKey, canonicalPersonLabel } from './personMerge';
+import { enrichInventoryReturns } from './enrichInventoryReturns';
 import type {
   BooksPayoutContext,
   BooksWorkbook,
@@ -23,6 +24,8 @@ import type {
   Report,
 } from './types';
 import type { CommissionOverride } from '../payouts';
+
+export { enrichInventoryReturns } from './enrichInventoryReturns';
 
 export type WorkbookInput = {
   report: Report;
@@ -116,11 +119,12 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
     jacob: Number(payoutCtx.cfg.jacobPct) || 0,
     brooke: Number(payoutCtx.cfg.brookePct) || 0,
   };
+  const inventoryWithReturns = enrichInventoryReturns(inventory, report);
   const shell: BooksWorkbook = {
     expenses: built,
     sales: { rows: salesLines, channelTotals, totals },
     payouts,
-    inventory,
+    inventory: inventoryWithReturns,
     received: filterReceived(received) as ReceivedItem[],
     manifested_units: manifestedItemCount(report.manifests),
     proof: computed.proof,
@@ -135,7 +139,7 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
     expenses: built,
     sales: { rows: salesLines, channelTotals, totals },
     payouts,
-    inventory,
+    inventory: inventoryWithReturns,
     received: filterReceived(received) as ReceivedItem[],
     manifested_units: manifestedItemCount(report.manifests),
     proof: computed.proof,

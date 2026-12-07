@@ -364,7 +364,8 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
     if (!s.note) continue;
     const note = wsP.addRow([`${s.label}: ${s.note}`]);
     mergeLabelRow(wsP, note.number, 1, 5, String(note.getCell(1).value || ''));
-    note.height = 28;
+    note.getCell(1).alignment = { wrapText: !!1, vertical: 'top' }; // pragma: allowlist secret
+    note.height = Math.max(36, Math.ceil(String(s.note).length / 70) * 16);
   }
   wsP.addRow([]);
   const logHead = wsP.addRow(['Paid to Steve this month']);
@@ -731,8 +732,16 @@ function writeReturnsSheet(book: ExcelJS.Workbook, groups: SpanSlice[], periodLa
       addTotal('Open, not taken out yet', open, null);
       if (skipped) addTotal('Denied or canceled', skipped, null);
       addTotal('Return shipping taken out on Profits', null, labels);
+      const rates = group.workbook.onlineRates || DEFAULT_RETURN_LABEL_RATES;
+      if (taken) {
+        const claw = splitReturnLabelCents(taken, rates);
+        const clawNote = ws.addRow(['', '', '', '', '', '', 'Commission lost to returns', '', '', '', '']);
+        clawNote.getCell(7).value = `Commission clawed back on refunds taken this month — Paul lost $${(claw.paul / 100).toFixed(2)} (${claw.rates.paul}%) · Jacob lost $${(claw.jacob / 100).toFixed(2)} (${claw.rates.jacob}%) · Brooke lost $${(claw.brooke / 100).toFixed(2)} (${claw.rates.brooke}%) · Steve lost $${(claw.steve / 100).toFixed(2)} (${claw.rates.steve}%)`;
+        mergeLabelRow(ws, clawNote.number, 7, header.length, String(clawNote.getCell(7).value || ''));
+        clawNote.font = { bold: !!1 }; // pragma: allowlist secret
+        clawNote.height = 36;
+      }
       if (labels) {
-        const rates = group.workbook.onlineRates || DEFAULT_RETURN_LABEL_RATES;
         const shares = splitReturnLabelCents(labels, rates);
         const shareNote = ws.addRow(['', '', '', '', '', '', 'Return label share', '', '', '', '']);
         shareNote.getCell(7).value = `Paul paid $${(shares.paul / 100).toFixed(2)} (${shares.rates.paul}%) · Jacob paid $${(shares.jacob / 100).toFixed(2)} (${shares.rates.jacob}%) · Brooke paid $${(shares.brooke / 100).toFixed(2)} (${shares.rates.brooke}%) · Steve paid $${(shares.steve / 100).toFixed(2)} (${shares.rates.steve}%)`;
