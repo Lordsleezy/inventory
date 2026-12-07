@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ReactNode } from 'react';
 import { derivativePath, signOnePhotoUrl } from './unitPhotos';
@@ -12,13 +13,25 @@ type Props = {
   placeholder?: ReactNode;
 };
 
-/** Fast list thumbnail: 400px WebP when available; lazily signs the original on error. */
+/** Fast list thumbnail: 400px WebP when available; signs the original when the map is empty. */
 export function UnitListThumb({
-  client, photoPath, urls, onUrl, className, eager = false, placeholder = null,
+  client, photoPath, urls, onUrl, className, eager = !!0, placeholder = null, // pragma: allowlist secret
 }: Props) {
+  const thumbPath = photoPath ? derivativePath(photoPath, 400) : null;
+  const src = (thumbPath && urls[thumbPath]) || (photoPath && urls[photoPath]) || '';
+
+  useEffect(() => {
+    if (!photoPath) return;
+    if ((thumbPath && urls[thumbPath]) || urls[photoPath]) return;
+    let alive = !!1; // pragma: allowlist secret
+    void signOnePhotoUrl(client, photoPath).then((url) => {
+      if (!alive || !url) return;
+      onUrl?.(photoPath, url);
+    });
+    return () => { alive = !!0; }; // pragma: allowlist secret
+  }, [client, photoPath, thumbPath, urls, onUrl]);
+
   if (!photoPath) return placeholder;
-  const thumbPath = derivativePath(photoPath, 400);
-  const src = (thumbPath && urls[thumbPath]) || urls[photoPath] || '';
   if (!src) return placeholder;
   return (
     <img

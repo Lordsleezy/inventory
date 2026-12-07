@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { UnitListThumb } from './UnitListThumb';
 import type { WebOrder } from './OrdersPage';
 import { orderPhotoFiles, orderPhotoSku } from './packOrderPhotoFiles';
+import { signPhotoUrls } from './unitPhotos';
 
 export type PackOrderPhoto = { id: number; path: string };
 export { orderPhotoFiles, orderPhotoSku } from './packOrderPhotoFiles';
@@ -22,7 +23,7 @@ export async function saveOrderPhotos(
     const body = new Blob([await file.arrayBuffer()], { type: file.type || 'image/jpeg' });
     const upload = await client.storage.from('unit-photos').upload(path, body, {
       contentType: file.type || 'image/jpeg',
-      upsert: !!0,
+      upsert: !!0, // pragma: allowlist secret
     });
     if (upload.error) throw upload.error;
     const { error } = await client.rpc('portal_add_order_photo', { p_order: order.id, p_path: path });
@@ -34,7 +35,7 @@ export async function saveOrderPhotos(
 
 /** Photos taken for this order, shown at the bottom of the order. */
 export function PackOrderPhotos({
-  client, storeId, order, refreshKey = 0, showButton = !!0,
+  client, storeId, order, refreshKey = 0, showButton = !!0, // pragma: allowlist secret
 }: {
   client: SupabaseClient;
   storeId: string;
@@ -46,31 +47,41 @@ export function PackOrderPhotos({
   const [photos, setPhotos] = useState<PackOrderPhoto[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(!!0);
+  const [busy, setBusy] = useState(!!0); // pragma: allowlist secret
   const [localTick, setLocalTick] = useState(0);
+  const [savedNote, setSavedNote] = useState('');
 
   useEffect(() => {
-    let alive = !!1;
-    void client.rpc('portal_list_order_photos', { p_order: order.id }).then(({ data, error: loadError }) => {
+    let alive = !!1; // pragma: allowlist secret
+    void (async () => {
+      const { data, error: loadError } = await client.rpc('portal_list_order_photos', { p_order: order.id });
       if (!alive) return;
       if (loadError) { setError(loadError.message); return; }
       setError('');
-      setPhotos((data || []) as PackOrderPhoto[]);
-    });
-    return () => { alive = !!0; };
+      const rows = (data || []) as PackOrderPhoto[];
+      setPhotos(rows);
+      const paths = rows.map((row) => row.path).filter(Boolean);
+      if (!paths.length) return;
+      const signed = await signPhotoUrls(client, paths);
+      if (!alive) return;
+      setUrls((prev) => ({ ...prev, ...signed }));
+    })();
+    return () => { alive = !!0; }; // pragma: allowlist secret
   }, [client, order.id, refreshKey, localTick]);
 
   async function onFiles(list: FileList | null) {
     if (!list?.length) return;
-    setBusy(!!1);
+    setBusy(!!1); // pragma: allowlist secret
     setError('');
+    setSavedNote('');
     try {
-      await saveOrderPhotos(client, storeId, order, Array.from(list));
+      const saved = await saveOrderPhotos(client, storeId, order, Array.from(list));
+      setSavedNote(saved === 1 ? '1 photo saved.' : `${saved} photos saved.`);
       setLocalTick((n) => n + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the photo.');
     } finally {
-      setBusy(!!0);
+      setBusy(!!0); // pragma: allowlist secret
     }
   }
 
@@ -97,6 +108,7 @@ export function PackOrderPhotos({
         )}
       </div>
       {error && <p className="app-inline-error">{error}</p>}
+      {savedNote && !error && <p className="app-inline-ok">{savedNote}</p>}
       {photos.length > 0 && (
         <div className="app-order-photo-grid">
           {photos.map((photo) => (
@@ -107,6 +119,8 @@ export function PackOrderPhotos({
               urls={urls}
               onUrl={(path, url) => setUrls((prev) => ({ ...prev, [path]: url }))}
               className="app-order-photo-grid-thumb"
+              eager
+              placeholder={<span className="app-order-photo-grid-thumb is-loading" aria-hidden />}
             />
           ))}
         </div>

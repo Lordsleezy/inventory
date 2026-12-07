@@ -918,6 +918,21 @@ html.app-mode .app-inline-error {
   font-size: 14px;
   line-height: 1.3;
 }
+html.app-mode .app-inline-ok {
+  margin: 0 16px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(52, 199, 89, 0.16);
+  color: #34c759;
+  font-size: 14px;
+  line-height: 1.3;
+}
+html.app-mode .app-order-photo-grid-thumb.is-loading {
+  display: block;
+  min-width: 72px;
+  min-height: 72px;
+  background: rgba(142, 142, 147, 0.2);
+}
 html.app-mode .app-empty-row {
   padding: 16px 14px;
   color: #8e8e93;
