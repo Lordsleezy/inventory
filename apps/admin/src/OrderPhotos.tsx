@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { locationParts } from './locationOrder';
+import { locationParts, orderLocationLine } from './locationOrder';
 import { locationMenuLabel, type LocationChoice } from './locationPlace';
 import { carrierTrackUrl, trackingTail, type StageOrder } from './orderStage';
 import { derivativePath, photoDisplayUrl, photoKind, type UnitPhoto } from './unitPhotos';
@@ -314,7 +314,9 @@ export function OrderFindRow({ sku, code, options, disabled, onChange, picker = 
 }) {
   const parts = locationParts(code);
   const current = options.find((location) => location.code === code);
-  const currentLabel = current ? locationMenuLabel(current) : (parts ? `Bay ${parts.bay} · ${parts.slot}` : '');
+  const currentLabel = orderLocationLine(code, options)
+    || (current ? locationMenuLabel(current) : '')
+    || (parts ? `Bay ${parts.bay} · ${parts.slot}` : '');
   const [openList, setOpenList] = useState(false);
   if (picker === 'button') {
     return (

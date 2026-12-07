@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
 import { displayOrderTitle } from '../orderDisplay';
-import { locationParts } from '../locationOrder';
+import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
   canBuyLabel, hasLabel, onFileWeightLb, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel,
@@ -308,7 +308,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                 <div className="app-order-step-body">
                   <span className="app-order-step-label">Pick from</span>
                   <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
-                    <strong>{(() => { const hit = locationOptions.find((location) => location.code === locationCode); return hit ? locationMenuLabel(hit) : (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'No location'); })()}</strong>
+                    <strong>{orderLocationLine(locationCode, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'No location')}</strong>
                     <select
                       aria-label={`Set pick location for SKU ${order.sku}`}
                       value={locationCode}

@@ -986,6 +986,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 photoMap={photoMap}
                 photoUrls={photoUrls}
                 locations={locations}
+                locationOptions={locationOptions}
                 money={money}
                 hideMoney={!isAdmin}
                 channelName={chName}
@@ -1025,6 +1026,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               thumbPath={thumbPhoto?.path || null}
               photoUrls={photoUrls}
               locationCode={locations[o.sku]?.[0]}
+              locationOptions={locationOptions}
               money={money}
               hideMoney={!isAdmin}
               channelName={chName}

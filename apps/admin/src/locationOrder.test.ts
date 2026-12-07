@@ -20,4 +20,12 @@ import { orderLocationLine } from './locationOrder.ts';
   assert.equal(orderLocationLine('20-2-1', []), 'BAY 20 · R2-B1');
 }
 
+{
+  // Resolve Bay 2 from another slot in the same bay_no when the exact code is missing from choices.
+  const label = orderLocationLine('20-2-1', [
+    { code: '20-1-1', bay_no: 20, row_no: 1, bin_no: 1, bay_name: 'Bay 2' },
+  ]);
+  assert.equal(label, 'BAY 2 · R2-B1');
+}
+
 console.log('locationOrder.test.ts: ok');

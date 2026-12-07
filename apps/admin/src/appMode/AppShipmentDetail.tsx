@@ -1,7 +1,7 @@
 import { useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { displayOrderTitle } from '../orderDisplay';
-import { locationParts } from '../locationOrder';
+import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
   hasLabel, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel, orderNeedsLabel,
@@ -246,7 +246,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                     <p className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></p>
                     {stage === 'toShip' && paid && ship ? (
                       <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
-                        <strong>{(() => { const hit = locationOptions.find((location) => location.code === code); return hit ? locationMenuLabel(hit) : (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'No location'); })()}</strong>
+                        <strong>{orderLocationLine(code, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'No location')}</strong>
                         <select
                           aria-label={`Set pick location for SKU ${order.sku}`}
                           value={code}
@@ -261,7 +261,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                       </label>
                     ) : (
                       <p className={`app-order-loc${parts ? '' : ' missing'}`}>
-                        {(() => { const hit = locationOptions.find((location) => location.code === code); return hit && hit.bay_name ? locationMenuLabel(hit).toUpperCase() : (parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : 'NO LOCATION'); })()}
+                        {orderLocationLine(code, locationOptions) || (parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : 'NO LOCATION')}
                       </p>
                     )}
                   </div>

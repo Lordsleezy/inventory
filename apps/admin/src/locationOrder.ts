@@ -23,7 +23,20 @@ export function orderLocationLine(code?: string | null, choices: LocationChoice[
   const hit = choices.find((location) => location.code === code);
   if (hit && String(hit.bay_name || '').trim()) return locationMenuLabel(hit).toUpperCase();
   const parts = locationParts(code);
-  return parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : '';
+  if (!parts) return '';
+  // Codes keep the stable bay_no (often 19–33 for display Bay 1–15). Resolve the name from any row in that bay.
+  const bayName = String(hit?.bay_name || '').trim()
+    || String(choices.find((location) => Number(location.bay_no) === parts.bay && String(location.bay_name || '').trim())?.bay_name || '').trim();
+  if (bayName) {
+    return locationMenuLabel({
+      code,
+      bay_no: parts.bay,
+      row_no: parts.row,
+      bin_no: parts.bin,
+      bay_name: bayName,
+    }).toUpperCase();
+  }
+  return `${parts.display} · ${parts.slot}`.toUpperCase();
 }
 
 /** Attach store_bays.name onto bare store_locations rows. */
