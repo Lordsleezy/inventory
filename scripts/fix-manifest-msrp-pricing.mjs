@@ -85,8 +85,8 @@ export function isUsedCondition(condition) {
 export function manifestAskCents(retailCents, { mode, condition } = {}) {
   const retail = Math.round(Number(retailCents) || 0);
   if (retail <= 0) return null;
-  // Used + MSRP under $100 → 30% off (deal that still clears cost/ship/fees).
-  if (isUsedCondition(condition) && retail < 10000) return Math.round(retail * 0.7);
+  // Used → 30% off at any MSRP (deal that still clears cost/ship/fees).
+  if (isUsedCondition(condition)) return Math.round(retail * 0.7);
   if (mode === "electronics") return Math.round(retail * 0.9);
   if (mode === "open_box_min_off") return Math.round(retail * 0.9); // 10% off
   if (mode === "open_box_max_off") return Math.round(retail * 0.7); // 30% off
@@ -316,7 +316,7 @@ async function main() {
     let nextAsk = unit.ask_cents;
     if (isElec) {
       const target = manifestAskCents(retail, { mode: "electronics", condition: unit.condition });
-      // Used under $100 targets 30% off as a floor (raise only). Open box / New keep exact 10% off.
+      // Used targets 30% off (raise thin asks). Open box / New keep exact 10% off.
       if (isUsedCondition(unit.condition) && retail < 10000) {
         const ask = Math.round(Number(unit.ask_cents) || 0);
         nextAsk = target != null && ask < target ? target : unit.ask_cents;

@@ -16,11 +16,14 @@ test('manifest ask is exactly 10% off Unit Retail for New/Open box', () => {
   assert.equal(manifestAskFromRetailCents(null), null);
 });
 
-test('used under $100 MSRP is 30% off', () => {
+test('used MSRP is 30% off at any price point', () => {
   assert.equal(usedAskFromMsrpCents(9999, 'Used - Good'), 6999);
   assert.equal(manifestAskFromRetailCents(9999, 'Used - Good'), 6999);
   assert.equal(manifestAskFromRetailCents(7999, 'Excellent'), 5599);
-  assert.equal(usedAskFromMsrpCents(10000, 'Used - Good'), null);
+  assert.equal(usedAskFromMsrpCents(10000, 'Used - Good'), 7000);
+  assert.equal(usedAskFromMsrpCents(16999, 'Used - Good'), 11899);
+  assert.equal(manifestAskFromRetailCents(16999, 'Used - Good'), 11899);
+  assert.equal(manifestAskFromRetailCents(16999, 'Open box'), 15299);
   const floor = priceFloorCents({ costCents: 900 });
   assert.equal(suggestAskCents(9999, floor, 'Used - Good'), 6999);
 });
@@ -29,5 +32,6 @@ test('manifest ask dollars fill the receive price field', () => {
   assert.equal(manifestAskDollars(7999), '71.99');
   assert.equal(manifestAskDollars(7999, 'Used - Good'), '55.99');
   assert.equal(manifestAskDollars(10000), '90.00');
+  assert.equal(manifestAskDollars(16999, 'Used - Good'), '118.99');
   assert.equal(manifestAskDollars(null), '');
 });
