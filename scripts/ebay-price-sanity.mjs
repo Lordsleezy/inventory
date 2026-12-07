@@ -280,7 +280,24 @@ export function resolveBrandNewRetail(unit) {
   if (pool.length) {
     // Cheapest remaining validated candidate.
     pool.sort((a, b) => a.cents - b.cents);
-    return { cents: pool[0].cents, source: pool[0].source, candidates, rejected };
+    let pick = pool[0];
+    // Charge 5-class: Floor/manifest MSRP is often manufacturer list ($249) while
+    // street is ~$100. Prefer commodity street when list sits well above it.
+    const commodity = bySource.commodity_estimate;
+    // List/MSRP ≥25% over commodity street (Flip 6 $130 list vs ~$100 street).
+    if (
+      commodity &&
+      pick.cents > commodity * 1.25 &&
+      /unit_msrp|specs_msrp|manifest_retail|mp_high/.test(pick.source)
+    ) {
+      rejected.push({
+        cents: pick.cents,
+        source: pick.source,
+        reason: "inflated_list_vs_commodity_street",
+      });
+      pick = { cents: commodity, source: "commodity_estimate" };
+    }
+    return { cents: pick.cents, source: pick.source, candidates, rejected };
   }
 
   if (bySource.commodity_estimate) {
@@ -319,7 +336,14 @@ export function estimateRetailCents(unit) {
   // Paul: Dove 4-pack deodorant ~$30 at Walmart.
   if (/deodorant|antiperspirant/.test(blob)) return n && n >= 3 ? 3000 : 1500;
   if (/2032|2025|2016|cr2032/.test(blob) && /batter/.test(blob)) return n && n >= 6 ? 2000 : 1200;
-  if (/batter(y|ies)/.test(blob) && /aa\b|aaa\b|9v|d\b|c\b/.test(blob)) return n && n >= 8 ? 2000 : 1400;
+  // Packs of AA/AAA cells — not "AA Battery Backup" on smoke detectors / devices.
+  if (
+    /batter(y|ies)/.test(blob) &&
+    /aa\b|aaa\b|9v/.test(blob) &&
+    !/detector|alarm|smoke|carbon|sensor|flashlight|headphone|speaker|camera|thermostat|router|modem/.test(blob)
+  ) {
+    return n && n >= 8 ? 2000 : 1400;
+  }
   if (/toothpaste/.test(blob)) return n && n >= 3 ? 1800 : 1000;
   if (/micellar|facial cleansing|makeup wipe|baby wipe|wipes\b/.test(blob)) return n && n >= 2 ? 1800 : 1500;
   if (/nitrile|exam glove|latex glove/.test(blob)) return n && n >= 100 ? 2200 : n && n >= 50 ? 1800 : 1500;
@@ -331,12 +355,20 @@ export function estimateRetailCents(unit) {
   if (/storage bin|mini bin/.test(blob)) return n && n >= 6 ? 2500 : 1500;
   if (/lotion|shampoo|soap|razor/.test(blob)) return 1500;
   if (/garment steamer|steamer/.test(blob)) return 6000;
-  // Portable Bluetooth speakers without Floor MSRP — brand-tier street, not list.
-  if (/\bspeaker\b/.test(blob) && /bluetooth|portable|wifi|wi-?fi/.test(blob)) {
+  // Portable Bluetooth speakers — brand-new *street*, never manufacturer list.
+  // Charge 5 / Flip 6 list $129–$249 but sell new around $90–$110.
+  // Skip Nest Wifi / mesh "smart speaker" packs, soundbars, etc.
+  if (
+    /\bspeaker\b/.test(blob) &&
+    /bluetooth|portable|wifi|wi-?fi/.test(blob) &&
+    !/nest|router|mesh|extender|wifi\s*point|soundbar|sound\s*bar|homepod|echo\s*dot|google\s*home/.test(blob)
+  ) {
+    if (/party\s*box|boombox|xtreme/.test(blob)) return 29999;
+    if (/charge\s*5|flip\s*[567]/.test(blob)) return 9999; // street ~$100
     if (/marshall/.test(blob)) return 19999;
-    if (/\bjbl\b/.test(blob)) return 12999;
+    if (/\bjbl\b/.test(blob)) return 9999;
     if (/soundcore|anker/.test(blob)) return 9999;
-    if (/beats/.test(blob)) return 12999;
+    if (/beats/.test(blob)) return 9999; // Pill street often ~$95–$130
     if (/bose/.test(blob)) return 14999;
     return 9999;
   }
@@ -433,9 +465,20 @@ export function planPriceSanity(unit) {
   const floor = profitableFloorCents(shipCents);
   const resolved = resolveBrandNewRetail(unit);
   let retail = resolved.cents;
+  let retailSource = resolved.source;
   const commodity = estimateRetailCents(unit);
   if (commodity && (!retail || retail < commodity)) {
     retail = commodity;
+    retailSource = "commodity_estimate";
+  } else if (
+    commodity &&
+    retail &&
+    retail > commodity * 1.25 &&
+    /unit_msrp|specs_msrp|manifest_retail|mp_high/.test(String(retailSource || ""))
+  ) {
+    // Same inflated-list guard as resolveBrandNewRetail (Charge 5 $249 / Flip $130 list vs ~$100 street).
+    retail = commodity;
+    retailSource = "commodity_estimate";
   }
 
   let target;
@@ -513,7 +556,7 @@ export function planPriceSanity(unit) {
     ask_cents: target,
     old_ask_cents: ask,
     retail_cents: retail || null,
-    retail_source: commodity && retail === commodity ? "commodity_estimate" : resolved.source,
+    retail_source: retailSource || (commodity && retail === commodity ? "commodity_estimate" : resolved.source),
     retail_estimated: Boolean(commodity && retail === commodity),
     retail_rejected: resolved.rejected || [],
     ship_cents: shipCents,
