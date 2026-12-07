@@ -38,7 +38,7 @@ test("ship cover is at least $5 and uses dim-weight fallback when present", () =
   );
 });
 
-test("thin MSRP ask deepens toward 60% off while staying profitable", () => {
+test("thin MSRP ask deepens toward 30% off while staying profitable", () => {
   const plan = planMsrpDiscountReprice({
     title: "Sony WH-1000XM5 Wireless Headphones",
     ask_cents: 37199,
@@ -50,7 +50,8 @@ test("thin MSRP ask deepens toward 60% off while staying profitable", () => {
   });
   assert.ok(plan);
   assert.ok(plan.ask_cents < 37199);
-  assert.ok(plan.off_after >= 0.55); // near 60% off
+  assert.ok(plan.off_after >= 0.28 && plan.off_after <= 0.35); // ~30% off
+  assert.ok(plan.ask_cents >= Math.round(39999 * 0.5)); // never below half retail
   assert.ok(plan.profit_cents >= 500);
   assert.equal(plan.elec31, true); // pragma: allowlist secret
 });
