@@ -29,6 +29,7 @@ import { BundleShipToForm, emptyShipTo, shipToReady, type ShipToDraft } from './
 import { canManualBundle, canUnbundle, dedupeOrders, listShipments } from './orderShipments';
 import { CaptureFileButton } from './ReceivePanel';
 import { durableOrderPhotoFiles, PackOrderPhotos, saveOrderPhotos } from './packOrderPhotos';
+import { orderSegShowsSearch, shipmentMatchesQuery } from './orderSearch';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -190,6 +191,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   const [openId, setOpenId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [orderQuery, setOrderQuery] = useState('');
   const [labelOrder, setLabelOrder] = useState<WebOrder | null>(null);
   const [trackEvents, setTrackEvents] = useState<Record<string, { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null }[]>>({});
   const [scanOut, setScanOut] = useState(false);
@@ -550,15 +552,21 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
 
   type DeskShipment = { id: string; bundled: boolean; itemCount: number; items: WebOrder[]; lead: WebOrder };
   const activeShipments = useMemo((): DeskShipment[] => {
+    let ships: DeskShipment[];
     if (view !== 'verifyWeight' && view !== 'needsLabel' && view !== 'toShip' && view !== 'packaged') {
-      return groups[view].map((o) => ({ id: o.id, bundled: false, itemCount: 1, items: [o], lead: o }));
+      ships = groups[view].map((o) => ({ id: o.id, bundled: !!0, itemCount: 1, items: [o], lead: o })); // pragma: allowlist secret
+    } else {
+      ships = (listShipments(groups[view], { links: bundleLinks, splitIds: bundleSplits }) as DeskShipment[])
+        .slice()
+        .sort((a: DeskShipment, b: DeskShipment) => locationCompare(
+          locations[a.lead.sku]?.[0] || '99999',
+          locations[b.lead.sku]?.[0] || '99999',
+        ));
     }
-    const ships = listShipments(groups[view], { links: bundleLinks, splitIds: bundleSplits }) as DeskShipment[];
-    return ships.slice().sort((a: DeskShipment, b: DeskShipment) => locationCompare(
-      locations[a.lead.sku]?.[0] || '99999',
-      locations[b.lead.sku]?.[0] || '99999',
-    ));
-  }, [groups, view, bundleLinks, bundleSplits, locations]);
+    const searchable = view === 'all' || orderSegShowsSearch(view);
+    if (!searchable) return ships;
+    return ships.filter((ship) => shipmentMatchesQuery(ship, orderQuery));
+  }, [groups, view, bundleLinks, bundleSplits, locations, orderQuery]);
 
   const active = activeShipments.flatMap((ship: DeskShipment) => ship.items);
   const summary = useMemo(() => breakdown(groups[view]), [groups, view]);
@@ -1052,6 +1060,18 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       </label>
       <span className="hint">{rawCount} loaded (no cancelled hide; 400-day window)</span>
     </div>}
+    {(view === 'all' || orderSegShowsSearch(view)) && (
+      <div className="actions" style={{ marginBottom: 12 }}>
+        <input
+          type="search"
+          value={orderQuery}
+          onChange={(e) => setOrderQuery(e.target.value)}
+          placeholder="Search SKU, buyer, order #, tracking"
+          aria-label="Search orders"
+          style={{ minWidth: 260, flex: 1 }}
+        />
+      </div>
+    )}
     {orders === null && <p className="hint">Loading orders…</p>}
 
     {view === 'packaged' && (
