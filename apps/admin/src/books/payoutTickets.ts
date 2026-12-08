@@ -132,6 +132,23 @@ export function ticketCommissionsAllRules(
   return sum;
 }
 
+/**
+ * Steve's rest on a sale — same as Payouts: ticket profit minus every staff cut
+ * (Paul, Jacob, Brooke, …). Null while cost is missing.
+ */
+export function ownerRestAfterStaffCuts(
+  ticket: MonthTicket,
+  rules: Rule[],
+  frozen: FrozenMap | undefined,
+  cfg: OnlineCfg,
+): number | null {
+  const p = profit(ticket);
+  if (p === null) return null;
+  const cuts = ticketCommissionsAllRules(ticket, rules, frozen, cfg);
+  if (cuts === null) return null;
+  return p - cuts;
+}
+
 export type SaleAuditFlag = { ticketKey: string; message: string };
 
 function dollars(cents: number) {

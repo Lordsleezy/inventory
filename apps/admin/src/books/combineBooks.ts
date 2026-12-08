@@ -138,8 +138,8 @@ function combinePayouts(rows: PayoutsWorkbook[], totals: BookTotals): PayoutsWor
     stores: [...stores.values()],
     bankPaidTotal_cents: rows.reduce((n, row) => n + row.bankPaidTotal_cents, 0),
     commissions,
-    commission_total_cents: commissions.reduce((n, person) => n + person.earned_cents, 0),
-    commission_net_total_cents: commissions.reduce((n, person) => n + (person.net_earned_cents ?? person.earned_cents), 0),
+    commission_total_cents: commissions.filter((person) => person.role === 'staff').reduce((n, person) => n + person.earned_cents, 0),
+    commission_net_total_cents: commissions.filter((person) => person.role === 'staff').reduce((n, person) => n + (person.net_earned_cents ?? person.earned_cents), 0),
     return_costs: [...returnPeople.values()],
     stillOwed_all_time_cents: last.stillOwed_all_time_cents,
     owner: {

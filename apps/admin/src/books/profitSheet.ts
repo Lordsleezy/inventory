@@ -349,6 +349,9 @@ export function returnSheetRows(rows: Row[], titles: Map<string, string> = new M
 /** One person’s month: commission made, what they paid for returns, and what’s left. */
 export type PersonMonthTakeHome = {
   person: string;
+  role: 'staff' | 'owner';
+  /** Display rate when known; owner rest after Paul/Jacob is not a fixed %. */
+  rate_pct: number;
   made_cents: number;
   returns_cents: number;
   return_label_cents: number;
@@ -357,26 +360,31 @@ export type PersonMonthTakeHome = {
 };
 
 /**
- * Column C for "What each person made": when earned is $0, say what their
- * refund share would have been before returns wiped it.
+ * Column C for "What each person made".
+ * Steve is owner % of the commission base (70% in Nov, 50% from Dec) — not refund share alone.
  */
 export function madeThisMonthDetail(row: PersonMonthTakeHome): string {
   const made = Number(row.made_cents) || 0;
   const refunds = Number(row.return_refund_cents) || 0;
+  if (row.role === 'owner' && made !== 0) {
+    const rateNote = 'Payouts owner share: each sale\'s profit minus what Paul and Jacob (and Brooke) got — Steve got the rest.';
+    return refunds
+      ? `${rateNote} Another ${dollars(refunds)} was the owner share of refunded sales (already out of this number).`
+      : rateNote;
+  }
   if (made > 0) {
     return refunds
       ? `Commission kept on this month's sales. Another ${dollars(refunds)} was their share of refunded sales (already out of this number).`
       : 'Commission Floor saved on this month\'s sales.';
   }
   if (refunds > 0) {
-    return `Should have made ${dollars(refunds)} (${row.person}'s share of refunded sales). Returns took that whole amount, so made is $0.`;
+    return `No commission earned on kept sales. ${dollars(refunds)} is still ${row.person}'s share of refunded sales (listed under Returns).`;
   }
   return 'No commission earned on this month\'s sales.';
 }
 
 /**
- * Column C for After returns: should-have-made minus every return cost.
- * When made is $0, start from their refund share so the wipe to zero is visible.
+ * Column C for After returns: made minus labels minus commission on refunds.
  */
 export function afterReturnsDetail(row: PersonMonthTakeHome): string {
   const made = Number(row.made_cents) || 0;
@@ -390,11 +398,11 @@ export function afterReturnsDetail(row: PersonMonthTakeHome): string {
       : 'No commission and no return costs this month.';
   }
   const costLine = `labels ${dollars(labels)} − commission on refunds ${dollars(refunds)}`;
-  if (made <= 0 && refunds > 0) {
-    return `Should have made ${dollars(refunds)} (${row.person}'s share of refunded sales) − commission on refunds ${dollars(refunds)} = $0 made. Then $0 − labels ${dollars(labels)} − commission on refunds ${dollars(refunds)} = ${dollars(after)}.`;
-  }
   if (made <= 0) {
-    return `Made $0 − labels ${dollars(labels)} = ${dollars(after)}.`;
+    return `Made $0 − ${costLine} = ${dollars(after)}.`;
+  }
+  if (row.role === 'owner') {
+    return `Should have kept ${dollars(made)} (Payouts rest after Paul/Jacob) − ${costLine} = ${dollars(after)}.`;
   }
   if (after < 0) {
     return `Should have kept ${dollars(made)} − ${costLine} = ${dollars(after)}. Below zero because returns exceeded commission.`;
@@ -405,22 +413,37 @@ export function afterReturnsDetail(row: PersonMonthTakeHome): string {
 /**
  * Bottom-of-Profits take-home: each person’s commission earned, return costs
  * (labels + commission on refunds), and earned minus those returns.
+ * Steve uses owner share of the commission base from payouts (70% Nov / 50% Dec+).
  */
 export function personMonthTakeHome(wb: BooksWorkbook): PersonMonthTakeHome[] {
-  const staff = (wb.payouts?.commissions || []).filter((row) => row.role === 'staff');
+  const lines = wb.payouts?.commissions || [];
   const costs = new Map((wb.payouts?.return_costs || []).map((row) => [row.person, row]));
   const out: PersonMonthTakeHome[] = [];
   const seen = new Set<string>();
-  for (const row of staff) {
+  const order = ['Paul', 'Jacob', 'Brooke', 'Steve'];
+  const ranked = [...lines].sort((a, b) => {
+    const ai = order.indexOf(a.person);
+    const bi = order.indexOf(b.person);
+    return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+  });
+  for (const row of ranked) {
+    if (row.role !== 'staff' && row.role !== 'owner') continue;
     const cost = costs.get(row.person);
     const returns = cost?.total_cents || 0;
+    let rate_pct = 0;
+    if (row.role === 'owner') rate_pct = 0;
+    else if (row.person === 'Paul') rate_pct = 30;
+    else if (row.person === 'Jacob') rate_pct = 10;
+    else if (row.person === 'Brooke') rate_pct = 10;
     seen.add(row.person);
     out.push({
       person: row.person,
+      role: row.role,
+      rate_pct,
       made_cents: row.earned_cents || 0,
       returns_cents: returns,
-      return_label_cents: cost?.return_label_cents || 0,
-      return_refund_cents: cost?.return_refund_cents || 0,
+      return_label_cents: cost?.return_label_cents || row.return_label_cents || 0,
+      return_refund_cents: cost?.return_refund_cents || row.return_refund_cents || 0,
       after_cents: (row.earned_cents || 0) - returns,
     });
   }
@@ -428,6 +451,8 @@ export function personMonthTakeHome(wb: BooksWorkbook): PersonMonthTakeHome[] {
     if (seen.has(cost.person)) continue;
     out.push({
       person: cost.person,
+      role: cost.person === 'Steve' ? 'owner' : 'staff',
+      rate_pct: cost.person === 'Steve' ? 50 : 0,
       made_cents: 0,
       returns_cents: cost.total_cents || 0,
       return_label_cents: cost.return_label_cents || 0,

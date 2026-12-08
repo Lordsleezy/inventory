@@ -419,7 +419,8 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   wsP.addRow(['Person', 'Commission earned', '− Return labels', 'Net commission', 'Paid this period', 'Still owed (all time)']);
   styleHeaderRow(wsP, wsP.rowCount, 6);
   const commStart = wsP.rowCount + 1;
-  for (const c of p.commissions.filter((x) => x.role === 'staff')) {
+  const staffCommissions = p.commissions.filter((x) => x.role === 'staff');
+  for (const c of staffCommissions) {
     wsP.addRow([
       c.person,
       moneyCell(c.earned_cents),
@@ -429,7 +430,7 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
       moneyCell(c.owed_all_time_cents),
     ]);
   }
-  const labelCutTotal = p.commissions.reduce((n, c) => n + (c.return_label_cents || 0), 0);
+  const labelCutTotal = staffCommissions.reduce((n, c) => n + (c.return_label_cents || 0), 0);
   const netTot = wsP.addRow([
     'Total',
     moneyCell(p.commission_total_cents),
@@ -439,6 +440,20 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
     '',
   ]);
   netTot.font = { bold: !!1 }; // pragma: allowlist secret
+  const steveOwner = p.commissions.find((x) => x.role === 'owner' && x.person === 'Steve');
+  if (steveOwner) {
+    wsP.addRow([
+      'Steve (owner share)',
+      moneyCell(steveOwner.earned_cents),
+      moneyCell(-(steveOwner.return_label_cents || 0)),
+      moneyCell(steveOwner.net_earned_cents ?? steveOwner.earned_cents),
+      '',
+      '',
+    ]);
+    const steveNote = wsP.addRow(['Steve owner share follows Payouts: each sale\'s profit minus Paul/Jacob/Brooke commission — Steve got the rest (not added into staff Total above).']);
+    mergeLabelRow(wsP, steveNote.number, 1, 6, String(steveNote.getCell(1).value || ''));
+    steveNote.height = 32;
+  }
   for (let r = commStart; r <= wsP.rowCount; r++) {
     for (const c of [2, 3, 4, 5, 6]) wsP.getRow(r).getCell(c).numFmt = MONEY_FMT;
   }
