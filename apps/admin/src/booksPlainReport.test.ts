@@ -64,5 +64,7 @@ test('inventory movement, expense split, missing cost, and commission gap stay v
   assert.equal(moneyReasonLabel('count_correction'), 'Count correction');
   const lines = profitStatement(wb);
   assert.equal(lines.find((line) => line.label === 'Commissions')?.cents, 95656 + 35082);
-  assert.equal(lines.find((line) => line.label === 'Owner profit')?.cents, -(95656 + 35082 + 400 + 3200));
+  // Giveaway inventory cost is a wash — not deducted from owner profit.
+  assert.equal(lines.find((line) => line.label === 'Owner profit')?.cents, -(95656 + 35082 + 400));
+  assert.equal(lines.find((line) => line.label === 'Giveaways')?.role, 'info');
 });

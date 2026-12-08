@@ -65,13 +65,14 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
 
   const visible = visibleExpenseRows(built.rows, duplicateHidden, duplicateDecisions);
   const counting = visible.filter((r) => !r.excludeFromTotals || duplicateDecisions[r.id] === 'keep');
+  const moneyRows = counting.filter((r) => expenseProfitBucket(r) !== 'wash');
   built = {
     ...built,
     rows: visible,
-    total_cents: counting.reduce((n, e) => n + e.amount_cents, 0),
-    reimburse_cents: counting.filter((r) => r.needs_reimbursement).reduce((n, r) => n + r.amount_cents, 0),
-    otherExpenses_cents: counting.filter((r) => expenseProfitBucket(r) === 'operating').reduce((n, r) => n + r.amount_cents, 0),
-    bonus_cents: counting.filter((r) => expenseProfitBucket(r) === 'commission').reduce((n, r) => n + r.amount_cents, 0),
+    total_cents: moneyRows.reduce((n, e) => n + e.amount_cents, 0),
+    reimburse_cents: moneyRows.filter((r) => r.needs_reimbursement).reduce((n, r) => n + r.amount_cents, 0),
+    otherExpenses_cents: moneyRows.filter((r) => expenseProfitBucket(r) === 'operating').reduce((n, r) => n + r.amount_cents, 0),
+    bonus_cents: moneyRows.filter((r) => expenseProfitBucket(r) === 'commission').reduce((n, r) => n + r.amount_cents, 0),
     bonus_lines: bonusPayoutLines(
       report.expenses || [],
       report.prior_bonuses || [],
@@ -82,7 +83,7 @@ export function buildBooksWorkbook(input: WorkbookInput): BooksWorkbook {
         return key ? canonicalPersonLabel(key) : (staff?.display_name || 'Associate');
       },
     ),
-    categoryTotals: [...counting.reduce((m, e) => m.set(e.category, (m.get(e.category) || 0) + e.amount_cents), new Map<string, number>())].map(([category, amount_cents]) => ({ category, amount_cents })),
+    categoryTotals: [...moneyRows.reduce((m, e) => m.set(e.category, (m.get(e.category) || 0) + e.amount_cents), new Map<string, number>())].map(([category, amount_cents]) => ({ category, amount_cents })),
     exportRows: built.exportRows,
   };
 
