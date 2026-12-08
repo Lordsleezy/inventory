@@ -13,6 +13,10 @@ export type UnitPhoto = {
 const URL_TTL_MS = 50 * 60 * 1000;
 const SESSION_KEY = 'floor_photo_urls_v1';
 const memoryCache = new Map<string, { url: string; at: number }>();
+/** One in-flight sign per path so list thumbs / sheets do not stampede Storage. */
+const inflight = new Map<string, Promise<string | null>>();
+/** One shared batch promise key so overlapping createSignedUrls calls coalesce. */
+const inflightBatches = new Map<string, Promise<Record<string, string>>>();
 
 function cacheGet(path: string): string | null {
   const row = memoryCache.get(path);
@@ -28,17 +32,32 @@ function cacheSet(path: string, url: string) {
   memoryCache.set(path, { url, at: Date.now() });
 }
 
-/** Hydrate memory cache from sessionStorage (per browser tab). */
-export function hydratePhotoUrlCache(scope: string) {
+export function isStorageBusyError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /too many connections|429|rate.?limit|resource.?exhausted/i.test(msg);
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Hydrate memory cache from sessionStorage (per browser tab). Returns seeded URLs for instant paint. */
+export function hydratePhotoUrlCache(scope: string): Record<string, string> {
   try {
     const raw = sessionStorage.getItem(`${SESSION_KEY}:${scope}`);
-    if (!raw) return;
+    if (!raw) return {};
     const pack = JSON.parse(raw) as { at: number; urls: Record<string, string> };
-    if (!pack?.at || Date.now() - pack.at > URL_TTL_MS) return;
+    if (!pack?.at || Date.now() - pack.at > URL_TTL_MS) return {};
+    const out: Record<string, string> = {};
     for (const [path, url] of Object.entries(pack.urls || {})) {
-      if (url) cacheSet(path, url);
+      if (!url) continue;
+      cacheSet(path, url);
+      out[path] = url;
     }
-  } catch { /* quota / private mode */ }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 export function persistPhotoUrlCache(scope: string, urls: Record<string, string>) {
@@ -139,14 +158,33 @@ export async function loadUnitPhotos(client: SupabaseClient, storeId: string, sk
   return grouped;
 }
 
+async function createSignedUrlOnce(client: SupabaseClient, path: string): Promise<string | null> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { data, error } = await client.storage.from('unit-photos').createSignedUrl(path, 3600);
+    if (!error) {
+      const url = data?.signedUrl || null;
+      if (url) cacheSet(path, url);
+      return url;
+    }
+    lastError = error;
+    if (!isStorageBusyError(error) || attempt === 3) break;
+    await sleep(200 * (attempt + 1) * (attempt + 1));
+  }
+  if (lastError && isStorageBusyError(lastError)) return null;
+  return null;
+}
+
 export async function signOnePhotoUrl(client: SupabaseClient, path: string) {
   const hit = cacheGet(path);
   if (hit) return hit;
-  const { data, error } = await client.storage.from('unit-photos').createSignedUrl(path, 3600);
-  if (error) return null;
-  const url = data?.signedUrl || null;
-  if (url) cacheSet(path, url);
-  return url;
+  const existing = inflight.get(path);
+  if (existing) return existing;
+  const pending = createSignedUrlOnce(client, path).finally(() => {
+    inflight.delete(path);
+  });
+  inflight.set(path, pending);
+  return pending;
 }
 
 /**
@@ -164,6 +202,28 @@ export async function signListThumbs(client: SupabaseClient, originalPaths: (str
   return signed;
 }
 
+async function createSignedUrlsChunk(client: SupabaseClient, chunk: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { data, error } = await client.storage.from('unit-photos').createSignedUrls(chunk, 3600);
+    if (!error) {
+      for (const row of data || []) {
+        if (row?.path && row.signedUrl && !row.error) {
+          out[row.path] = row.signedUrl;
+          cacheSet(row.path, row.signedUrl);
+        }
+      }
+      return out;
+    }
+    lastError = error;
+    if (!isStorageBusyError(error) || attempt === 3) break;
+    await sleep(250 * (attempt + 1) * (attempt + 1));
+  }
+  if (lastError) throw lastError;
+  return out;
+}
+
 /** Signed URLs for storage paths that exist. Uses an in-memory cache so tabs do not re-sign every navigation. */
 export async function signPhotoUrls(client: SupabaseClient, paths: string[]) {
   const keys = [...new Set(paths.filter(Boolean))];
@@ -175,16 +235,25 @@ export async function signPhotoUrls(client: SupabaseClient, paths: string[]) {
     else need.push(key);
   }
   if (!need.length) return out;
-  for (let i = 0; i < need.length; i += 100) {
-    const chunk = need.slice(i, i + 100);
-    const { data, error } = await client.storage.from('unit-photos').createSignedUrls(chunk, 3600);
-    if (error) throw error;
-    for (const row of data || []) {
-      if (row?.path && row.signedUrl && !row.error) {
-        out[row.path] = row.signedUrl;
-        cacheSet(row.path, row.signedUrl);
-      }
-    }
+
+  const batchKey = need.slice().sort().join('\0');
+  const existing = inflightBatches.get(batchKey);
+  if (existing) {
+    Object.assign(out, await existing);
+    return out;
   }
+
+  const pending = (async () => {
+    const signed: Record<string, string> = {};
+    for (let i = 0; i < need.length; i += 40) {
+      const chunk = need.slice(i, i + 40);
+      Object.assign(signed, await createSignedUrlsChunk(client, chunk));
+    }
+    return signed;
+  })().finally(() => {
+    inflightBatches.delete(batchKey);
+  });
+  inflightBatches.set(batchKey, pending);
+  Object.assign(out, await pending);
   return out;
 }

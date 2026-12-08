@@ -93,7 +93,7 @@ export type AppOrderDetailProps = {
 export function AppOrderDetail(props: AppOrderDetailProps) {
   const {
     client, storeId, accessToken, order, isAdmin, showTracking = false, busy, error,
-    locationCode, locationOptions, photos, photoUrls, photoRefreshKey = 0,
+    locationCode, locationOptions, photos, photoUrls, sign, photoRefreshKey = 0,
     trackingDraft, onTrackingDraft, onBack, onSetLocation,
     onPrintLabel, onMarkPackaged, onVerifyWeight, onMarkShipped, onMarkDelivered,
     onStepBack, onFloorCancel, onSaveTracking, onUploadLabel,
@@ -111,6 +111,19 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   useEffect(() => {
     setWeightDraft(onFileLb != null ? String(onFileLb) : '');
   }, [order.id, onFileLb]);
+
+  const photoPathKey = photos.map((p) => p.path).join('|');
+  // Batch-sign every unit photo for this order (hero + sheet) so thumbs do not each hit Storage.
+  useEffect(() => {
+    const paths = photoPathKey ? photoPathKey.split('|').filter(Boolean) : [];
+    if (!paths.length) return;
+    let alive = !!1; // pragma: allowlist secret
+    void sign(paths).then((next) => {
+      if (!alive) return;
+      for (const [path, url] of Object.entries(next)) onUrl(path, url);
+    }).catch(() => {});
+    return () => { alive = !!0; }; // pragma: allowlist secret
+  }, [order.id, photoPathKey, sign, onUrl, photosOpen]);
   const stage = orderStage(order);
   const ch = (order.channel || 'website').toLowerCase();
   const paid = order.status === 'paid';

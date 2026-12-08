@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { derivativePath, isStockPhoto, listThumbPhoto, orderScreenPhotos, photoDisplayUrl, photoKind } from './unitPhotos.ts';
+import {
+  derivativePath,
+  hydratePhotoUrlCache,
+  isStockPhoto,
+  isStorageBusyError,
+  listThumbPhoto,
+  orderScreenPhotos,
+  photoDisplayUrl,
+  photoKind,
+} from './unitPhotos.ts';
 
 const rows = [
   { id: 2, source: 'stock', sort_order: 0, path: 's' },
@@ -40,3 +49,19 @@ test('thumbnail and detail keys stay on the web derivatives, not the original fi
   assert.equal(derivativePath(original, 1200), '5487ca47-6147-4fe8-bc6d-46b6472726ba/99903/web/1200/curtain.webp');
   assert.equal(derivativePath('archive/nope.jpg', 400), null);
 });
+
+test('storage busy errors are detected for retry', () => {
+  assert.equal(isStorageBusyError(new Error('Too many connections issued to the database')), !!1); // pragma: allowlist secret
+  assert.equal(isStorageBusyError(new Error('missing')), !!0); // pragma: allowlist secret
+});
+
+test('hydratePhotoUrlCache seeds signed urls for instant paint', () => {
+  const scope = 'test-orders-hydrate';
+  const key = 'floor_photo_urls_v1:' + scope;
+  const store = (globalThis as { sessionStorage?: Storage }).sessionStorage;
+  if (!store) return;
+  store.setItem(key, JSON.stringify({ at: Date.now(), urls: { 'a/b.jpg': 'https://files.example/a.jpg' } }));
+  const seeded = hydratePhotoUrlCache(scope);
+  assert.equal(seeded['a/b.jpg'], 'https://files.example/a.jpg');
+});
+
