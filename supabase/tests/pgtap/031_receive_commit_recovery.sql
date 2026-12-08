@@ -37,10 +37,14 @@ select set_config('request.jwt.claim.sub',current_setting('receive_test.clerk'),
 select throws_ok($q$select public.receive_commit(current_setting('receive_test.request')::uuid,'{}','{}','{}')$q$,'42501','receive_access_denied','another receiver cannot replay owner request');
 select throws_ok($q$select public.receive_commit(current_setting('receive_test.clerk_request')::uuid,'{}',array[current_setting('receive_test.clerk_photo')],'{"channels":["ebay"]}')$q$,'42501','admin_options_forbidden','clerk cannot enable channels');
 select throws_ok($q$select public.receive_commit(current_setting('receive_test.clerk_request')::uuid,'{"p_title":"Toothbrush"}',array[current_setting('receive_test.clerk_photo')],'{"enrichment":{"specs":{"do_not_ship":true}}}')$q$,'42501','admin_options_forbidden','clerk cannot manually DNS an ordinary item');
-select throws_ok($q$select public.receive_commit(current_setting('receive_test.clerk_request')::uuid,'{"p_title":"Fridge"}',array[current_setting('receive_test.clerk_photo')],'{"dns":true}')$q$,'42501','admin_options_forbidden','clerk still cannot set admin DNS toggle');
+select set_config('receive_test.dns_request',gen_random_uuid()::text,true);
+select set_config('receive_test.dns_photo',current_setting('receive_test.store')||'/receive/'||current_setting('receive_test.clerk')||'/'||current_setting('receive_test.dns_request')||'/actual.jpg',true);
+insert into storage.objects(bucket_id,name) values('unit-photos',current_setting('receive_test.dns_photo'));
+select lives_ok($q$select public.receive_commit(current_setting('receive_test.dns_request')::uuid,'{"p_title":"Pickup lamp"}',array[current_setting('receive_test.dns_photo')], '{"dns":true}')$q$,'clerk can mark do not ship while receiving');
+select ok((select public.unit_dns(listing_specs) and not shippable from public.units where store_id=current_setting('receive_test.store')::uuid and title='Pickup lamp'),'clerk do not ship is pickup only');
 select lives_ok($q$select public.receive_commit(current_setting('receive_test.clerk_request')::uuid,'{"p_title":"Fridge","p_upc":"836321007035"}',array[current_setting('receive_test.clerk_photo')],'{"enrichment":{"specs":{"do_not_ship":true}}}')$q$,'clerk can receive never-list appliance with legacy automatic DNS');
 select ok((select public.unit_dns(listing_specs) and not shippable from public.units where store_id=current_setting('receive_test.store')::uuid and title='Fridge'),'server enforces appliance DNS for clerk receive');
-select is((select jsonb_array_length(public.receive_work_status())),2,'clerk can see safe receive status');
+select is((select jsonb_array_length(public.receive_work_status())),3,'clerk can see safe receive status');
 select ok(not has_table_privilege('authenticated','public.receive_commits','SELECT'),'raw receiver payloads are not exposed to clerks');
 select ok(not has_table_privilege('authenticated','public.receive_job_audit','SELECT'),'background before-images are service-only');
 select set_config('request.jwt.claim.role','service_role',true);
@@ -61,6 +65,6 @@ select lives_ok($q$select public.receive_commit(current_setting('receive_test.lo
 select is((select sum(quantity)::int from public.unit_location_stock where store_id=current_setting('receive_test.store')::uuid and location_code='12-2-3'),1,'received unit is assigned to exact bin');
 select is((select count(*)::int from public.unit_location_moves where store_id=current_setting('receive_test.store')::uuid),1,'receive assignment has movement history');
 select set_config('request.jwt.claim.sub',current_setting('receive_test.clerk'),true);
-select is(public.portal_unassigned_inventory_count(),2,'No location count includes incomplete stock and is visible to clerks');
+select is(public.portal_unassigned_inventory_count(),3,'No location count includes incomplete stock and is visible to clerks');
 select * from finish();
 rollback;

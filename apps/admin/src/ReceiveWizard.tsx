@@ -25,7 +25,7 @@ type Stock = { sku: string; title: string; quantity: number; condition: string |
 export function ReceiveWizard({
   staffMode,
   lookupId, lookupStatus, miss, title, brand, details, source, stockUrl, onWrongPhoto, retailCents, manifestReference,
-  form, update, doNotList, setDoNotList,
+  form, update, doNotList, setDoNotList, doNotShip, setDoNotShip, dnsRequired = false,
   hasPhoto, photoPreviews = [], onPhoto, onIdentify,
   locations, location, setLocation,
   stockMatches, onAddToStock, addingToStock,
@@ -49,6 +49,9 @@ export function ReceiveWizard({
   update: (key: 'brand' | 'title' | 'ask' | 'cost' | 'quantity' | 'length' | 'width' | 'height' | 'weight' | 'condition' | 'productDepth' | 'productWidth' | 'productHeight' | 'productWeight', value: string) => void;
   doNotList: boolean;
   setDoNotList: (on: boolean) => void;
+  doNotShip: boolean;
+  setDoNotShip: (on: boolean) => void;
+  dnsRequired?: boolean;
   hasPhoto: boolean;
   photoPreviews?: string[];
   onPhoto: (file: File) => void;
@@ -321,6 +324,7 @@ export function ReceiveWizard({
             ))}
           </div>
           <label className="receive-step-choice"><input type="checkbox" checked={doNotList} onChange={event => setDoNotList(event.target.checked)} /> Do not list</label>
+          <label className="receive-step-choice"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={event => setDoNotShip(event.target.checked)} /> Do not ship</label>
           <div className="receive-step-nav">
             <button type="button" onClick={() => go(-1)}>Back</button>
             <button type="button" disabled={!form.condition} onClick={() => go(1)}>Next</button>
@@ -443,7 +447,7 @@ export function ReceiveWizard({
             {([
               ['UPC', upc || '—', 'confirm'],
               ['Brand', form.unbranded ? 'Unbranded' : (form.brand || brand || '—'), 'brand'],
-              ['Condition', `${form.condition || '—'}${doNotList ? ' · Do not list' : ''}`, 'condition'],
+              ['Condition', `${form.condition || '—'}${doNotList ? ' · Do not list' : ''}${doNotShip ? ' · Do not ship' : ''}`, 'condition'],
               ['Price', doNotList ? '' : (form.ask ? `$${form.ask}` : '—'), 'price'],
               ['Quantity', doNotList ? '' : (form.quantity || '1'), 'price'],
               ['Size', doNotList ? '' : ([form.length, form.width, form.height].every(value => Number(value) > 0) ? `${form.length} × ${form.width} × ${form.height} in` : '—'), 'dims'],
