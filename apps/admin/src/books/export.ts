@@ -450,7 +450,7 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
       '',
       '',
     ]);
-    const steveNote = wsP.addRow(['Steve owner share is 70% of Paul\'s commission base before Dec 2026, and 50% from December (not added into staff Total above).']);
+    const steveNote = wsP.addRow(['Steve owner share follows Payouts: each sale\'s profit minus Paul/Jacob/Brooke commission — Steve got the rest (not added into staff Total above).']);
     mergeLabelRow(wsP, steveNote.number, 1, 6, String(steveNote.getCell(1).value || ''));
     steveNote.height = 32;
   }

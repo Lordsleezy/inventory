@@ -112,14 +112,15 @@ test('already-refunded returns are not open on books even if desk status is stil
   assert.equal(byLabel.get('Open returns')?.cents, 1500);
 });
 
-test('personMonthTakeHome includes Steve owner share of the commission base', () => {
+test('personMonthTakeHome uses Steve Payouts rest and keeps Jacob made', () => {
   const paul = 126727;
-  const steveMade = Math.round(paul * 70 / 30);
+  const jacob = 43195;
+  const steveMade = 500000; // rest after Paul/Jacob on each sale (from Payouts)
   const rows = personMonthTakeHome(workbook([], [], {
     payouts: {
       commissions: [
         { person: 'Paul', role: 'staff', earned_cents: paul, return_label_cents: 2405, return_refund_cents: 19888, net_earned_cents: paul - 2405, paid_cents: 0, owed_all_time_cents: 0 },
-        { person: 'Jacob', role: 'staff', earned_cents: 43195, return_label_cents: 802, return_refund_cents: 6629, net_earned_cents: 42393, paid_cents: 0, owed_all_time_cents: 0 },
+        { person: 'Jacob', role: 'staff', earned_cents: jacob, return_label_cents: 802, return_refund_cents: 6629, net_earned_cents: jacob - 802, paid_cents: 0, owed_all_time_cents: 0 },
         { person: 'Brooke', role: 'staff', earned_cents: 0, return_label_cents: 802, return_refund_cents: 6629, net_earned_cents: 0, paid_cents: 0, owed_all_time_cents: 0 },
         { person: 'Steve', role: 'owner', earned_cents: steveMade, return_label_cents: 4009, return_refund_cents: 33148, net_earned_cents: steveMade - 4009, paid_cents: 0, owed_all_time_cents: 0 },
       ],
@@ -132,44 +133,44 @@ test('personMonthTakeHome includes Steve owner share of the commission base', ()
     } as BooksWorkbook['payouts'],
   }));
   const steve = rows.find((row) => row.person === 'Steve');
+  const jacobRow = rows.find((row) => row.person === 'Jacob');
+  assert.equal(jacobRow?.made_cents, jacob);
   assert.equal(steve?.role, 'owner');
-  assert.equal(steve?.rate_pct, 70);
   assert.equal(steve?.made_cents, steveMade);
   assert.equal(steve?.after_cents, steveMade - 37157);
   assert.ok(steveMade > 37157);
 });
 
-test('afterReturnsDetail shows Steve owner 70% kept minus return costs', () => {
-  const made = Math.round(126727 * 70 / 30);
+test('afterReturnsDetail shows Steve Payouts rest minus return costs', () => {
+  const made = 500000;
   const note = afterReturnsDetail({
     person: 'Steve',
     role: 'owner',
-    rate_pct: 70,
+    rate_pct: 0,
     made_cents: made,
     returns_cents: 37157,
     return_label_cents: 4009,
     return_refund_cents: 33148,
     after_cents: made - 37157,
   });
-  assert.match(note, /owner 70%/);
+  assert.match(note, /Payouts rest after Paul\/Jacob/);
   assert.match(note, /labels \$40\.09/);
   assert.match(note, /commission on refunds \$331\.48/);
 });
 
-test('madeThisMonthDetail explains Steve November 70% owner share', () => {
-  const made = Math.round(126727 * 70 / 30);
+test('madeThisMonthDetail explains Steve as Payouts rest after Paul and Jacob', () => {
   const note = madeThisMonthDetail({
     person: 'Steve',
     role: 'owner',
-    rate_pct: 70,
-    made_cents: made,
+    rate_pct: 0,
+    made_cents: 500000,
     returns_cents: 37157,
     return_label_cents: 4009,
     return_refund_cents: 33148,
-    after_cents: made - 37157,
+    after_cents: 500000 - 37157,
   });
-  assert.match(note, /Owner 70%/);
-  assert.match(note, /50% split started December/);
+  assert.match(note, /Paul and Jacob/);
+  assert.match(note, /Steve got the rest/);
 });
 
 test('afterReturnsDetail explains positive after when returns came out of commission', () => {

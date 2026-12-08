@@ -350,7 +350,7 @@ export function returnSheetRows(rows: Row[], titles: Map<string, string> = new M
 export type PersonMonthTakeHome = {
   person: string;
   role: 'staff' | 'owner';
-  /** Owner residual rate for notes (70% before Dec 2026, else 50%). */
+  /** Display rate when known; owner rest after Paul/Jacob is not a fixed %. */
   rate_pct: number;
   made_cents: number;
   returns_cents: number;
@@ -366,10 +366,8 @@ export type PersonMonthTakeHome = {
 export function madeThisMonthDetail(row: PersonMonthTakeHome): string {
   const made = Number(row.made_cents) || 0;
   const refunds = Number(row.return_refund_cents) || 0;
-  if (row.role === 'owner' && made > 0) {
-    const rateNote = row.rate_pct >= 70
-      ? `Owner ${row.rate_pct}% of this month's commission base (Paul kept 30%; Steve's 50% split started December).`
-      : `Owner ${row.rate_pct}% of this month's commission base (same pool as Paul/Jacob/Brooke).`;
+  if (row.role === 'owner' && made !== 0) {
+    const rateNote = 'Payouts owner share: each sale\'s profit minus what Paul and Jacob (and Brooke) got — Steve got the rest.';
     return refunds
       ? `${rateNote} Another ${dollars(refunds)} was the owner share of refunded sales (already out of this number).`
       : rateNote;
@@ -404,7 +402,7 @@ export function afterReturnsDetail(row: PersonMonthTakeHome): string {
     return `Made $0 − ${costLine} = ${dollars(after)}.`;
   }
   if (row.role === 'owner') {
-    return `Should have kept owner ${row.rate_pct}% ${dollars(made)} − ${costLine} = ${dollars(after)}.`;
+    return `Should have kept ${dollars(made)} (Payouts rest after Paul/Jacob) − ${costLine} = ${dollars(after)}.`;
   }
   if (after < 0) {
     return `Should have kept ${dollars(made)} − ${costLine} = ${dollars(after)}. Below zero because returns exceeded commission.`;
@@ -428,19 +426,13 @@ export function personMonthTakeHome(wb: BooksWorkbook): PersonMonthTakeHome[] {
     const bi = order.indexOf(b.person);
     return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
   });
-  const paulMade = lines.find((row) => row.person === 'Paul')?.earned_cents || 0;
-  const staffMade = lines.filter((row) => row.role === 'staff').reduce((n, row) => n + (row.earned_cents || 0), 0);
   for (const row of ranked) {
     if (row.role !== 'staff' && row.role !== 'owner') continue;
     const cost = costs.get(row.person);
     const returns = cost?.total_cents || 0;
     let rate_pct = 0;
-    if (row.role === 'owner') {
-      // Infer 70 vs 50 from how earned relates to Paul's 30% (Nov) or staff pool (Dec).
-      if (paulMade > 0 && Math.abs((row.earned_cents || 0) - Math.round(paulMade * 70 / 30)) <= 1) rate_pct = 70;
-      else if (staffMade > 0 && (row.earned_cents || 0) > 0) rate_pct = Math.round(100 * (row.earned_cents || 0) / ((row.earned_cents || 0) + staffMade));
-      else rate_pct = 50;
-    } else if (row.person === 'Paul') rate_pct = 30;
+    if (row.role === 'owner') rate_pct = 0;
+    else if (row.person === 'Paul') rate_pct = 30;
     else if (row.person === 'Jacob') rate_pct = 10;
     else if (row.person === 'Brooke') rate_pct = 10;
     seen.add(row.person);
