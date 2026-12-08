@@ -1,7 +1,9 @@
 import type { Worksheet } from 'exceljs';
 import { pacificDay } from './pacificDay';
 
-export const MONEY_FMT = '$#,##0.00;[Red]($#,##0.00)';
+/** Negatives use a leading minus — never red / parentheses. */
+export const MONEY_FMT = '$#,##0.00;-$#,##0.00';
+export const PLAIN_MONEY_FMT = '$#,##0.00;-$#,##0.00';
 export const DATE_FMT = 'mmm d, yyyy';
 
 export function moneyCell(cents: number | null | undefined) {

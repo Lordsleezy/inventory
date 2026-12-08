@@ -357,6 +357,31 @@ export type PersonMonthTakeHome = {
 };
 
 /**
+ * Column C for After returns: say what came out of commission, especially
+ * when made was $0 and returns still leave them negative (Steve-style).
+ */
+export function afterReturnsDetail(row: PersonMonthTakeHome): string {
+  const made = Number(row.made_cents) || 0;
+  const returns = Number(row.returns_cents) || 0;
+  const labels = Number(row.return_label_cents) || 0;
+  const refunds = Number(row.return_refund_cents) || 0;
+  const after = Number(row.after_cents) || 0;
+  if (!returns) {
+    return made
+      ? 'No return costs taken from commission this month.'
+      : 'No commission and no return costs this month.';
+  }
+  const parts = `labels ${dollars(labels)} + commission on refunds ${dollars(refunds)}`;
+  if (made <= 0) {
+    return `Made $0 this month. Still owes returns (${parts} = ${dollars(returns)}). After returns ${dollars(after)}.`;
+  }
+  if (after < 0) {
+    return `Made ${dollars(made)} − returns ${dollars(returns)} (${parts}). Below zero because returns exceeded commission.`;
+  }
+  return `Made ${dollars(made)} − returns ${dollars(returns)} (${parts}).`;
+}
+
+/**
  * Bottom-of-Profits take-home: each person’s commission earned, return costs
  * (labels + commission on refunds), and earned minus those returns.
  */

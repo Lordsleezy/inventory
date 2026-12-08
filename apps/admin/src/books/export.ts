@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import {
   MONEY_FMT,
+  PLAIN_MONEY_FMT,
   addReportTitle,
   bandRows,
   fitWrappedRowHeights,
@@ -21,7 +22,7 @@ import {
 } from './exportFormat';
 import { verifyExportTies } from './exportChecks';
 import type { BooksWorkbook, Period, ReceivedItem, SalesLine } from './types';
-import { personMonthTakeHome, profitStatement, returnSheetRows, type ProfitLine } from './profitSheet';
+import { afterReturnsDetail, personMonthTakeHome, profitStatement, returnSheetRows, type ProfitLine } from './profitSheet';
 import { COVERAGE, commissionTie, expenseTie, giveawayOverlap, inventoryFlow, missingCostPicture, moneyReasonLabel, reportTiming } from './plainReport';
 import { PAUL_NOV_COMMISSION_TO_STEVE_NOTE } from '../payouts';
 
@@ -335,7 +336,6 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
   const hP = wsP.rowCount;
   styleHeaderRow(wsP, hP, bankHeader.length);
   const bankStart = hP + 1;
-  const PLAIN_MONEY = '$#,##0.00';
   for (const s of p.stores) {
     const row = wsP.addRow([
       s.label,
@@ -344,7 +344,7 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
       moneyCell(s.end_balance_cents),
       moneyCell(s.paid_to_steve_cents),
     ]);
-    for (const c of [2, 3, 4, 5]) row.getCell(c).numFmt = PLAIN_MONEY;
+    for (const c of [2, 3, 4, 5]) row.getCell(c).numFmt = PLAIN_MONEY_FMT;
   }
   const sumStart = p.stores.reduce((n, s) => n + (s.start_balance_cents || 0), 0);
   const sumEnd = p.stores.reduce((n, s) => n + (s.end_balance_cents || 0), 0);
@@ -358,7 +358,7 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
     moneyCell(sumOut),
   ]);
   bankTot.font = { bold: !!1 }; // pragma: allowlist secret
-  for (const c of [2, 3, 4, 5]) bankTot.getCell(c).numFmt = PLAIN_MONEY;
+  for (const c of [2, 3, 4, 5]) bankTot.getCell(c).numFmt = PLAIN_MONEY_FMT;
   for (const s of p.stores) {
     if (!s.note) continue;
     const note = wsP.addRow([`${s.label}: ${s.note}`]);
@@ -384,18 +384,18 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
         [rawReason, String(t.note || '')].filter(Boolean).join(' · '),
       ]);
       row.getCell(1).numFmt = 'mmm d, yyyy';
-      row.getCell(3).numFmt = PLAIN_MONEY;
+      row.getCell(3).numFmt = PLAIN_MONEY_FMT;
     }
   }
   const logged = p.stores.reduce((n, s) => n + (s.transfers || []).reduce((a, t) => a + Math.abs(Number(t.amount_cents || 0)), 0), 0);
   const logTot = wsP.addRow(['Total paid to Steve', '', moneyCell(logged), logged === sumOut ? 'Ties to Paid to Steve' : 'Does not tie to Paid to Steve', '']);
   logTot.font = { bold: !!1 }; // pragma: allowlist secret
-  logTot.getCell(3).numFmt = PLAIN_MONEY;
+  logTot.getCell(3).numFmt = PLAIN_MONEY_FMT;
   if (logStart <= wsP.rowCount) fitWrappedRowHeights(wsP, logStart, wsP.rowCount, payWidths);
   for (let r = bankStart; r <= hP + p.stores.length + 1; r++) {
     for (const c of [2, 3, 4, 5]) {
       const cell = wsP.getRow(r).getCell(c);
-      if (cell.value != null && cell.value !== '') cell.numFmt = PLAIN_MONEY;
+      if (cell.value != null && cell.value !== '') cell.numFmt = PLAIN_MONEY_FMT;
     }
   }
   wsP.addRow([]);
@@ -749,9 +749,11 @@ function writePersonTakeHome(ws: ExcelJS.Worksheet, wb: BooksWorkbook) {
   afterNote.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   const afterStart = ws.rowCount + 1;
   for (const row of people) {
-    const line = ws.addRow([row.person, moneyCell(row.after_cents), '']);
+    const line = ws.addRow([row.person, moneyCell(row.after_cents), afterReturnsDetail(row)]);
     line.getCell(2).numFmt = MONEY_FMT;
+    line.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
     line.font = { bold: !!1 }; // pragma: allowlist secret
+    if (row.returns_cents) line.height = 36;
   }
   const totalMade = people.reduce((n, row) => n + row.made_cents, 0);
   const totalReturns = people.reduce((n, row) => n + row.returns_cents, 0);
