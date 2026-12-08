@@ -1,7 +1,7 @@
 # eBay price list
 
-- `ebay-price-manual-review.xlsx` — Excel spreadsheet
-- `ebay-price-manual-review.csv` — opens in Excel / Numbers / Google Sheets
-- `index.html` — printable grid
+**Print this PDF** (landscape, all columns): `ebay-price-list.pdf`
 
-Fill Keep? / My price / Notes. Does not change prices.
+Also: `ebay-price-manual-review.xlsx` if you want Excel.
+
+Fill the OK / Note columns by hand. Does not change prices.
