@@ -536,7 +536,7 @@ export async function runEbayListingAudit(storeId = STORE_DEFAULT, { onProgress 
   const shipFrom =
     (await getSetting(sb, storeId, "ship_from")) || {
       name: "Open Box Industries",
-      street1: "3121 Penryn Rd",
+      street1: "3125 Penryn Rd",
       street2: "Suite 320",
       city: "Penryn",
       state: "CA",

@@ -4,7 +4,7 @@ import { filterDeliverableEmails } from "./mail.mjs";
 const money = (n) => `$${(Number(n || 0) / 100).toFixed(2)}`;
 const ZONE = "America/Los_Angeles";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-export const STORE_ADDRESS = "3121 Penryn Rd Suite 320, Penryn, CA 95663";
+export const STORE_ADDRESS = "3125 Penryn Rd Suite 320, Penryn, CA 95663";
 export const STORE_PHONE = "(279) 977-0722";
 
 function clock(t) {

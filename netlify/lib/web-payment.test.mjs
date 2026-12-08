@@ -103,7 +103,7 @@ test("pickup confirmation and reminder carry order number, deadline, address and
  const hours={"0":["10:00","18:00"],"3":["11:00","18:30"]};
  for(const kind of ["confirmation","pickup_reminder"]){
   const m=orderEmail(kind,o,{hours});
-  assert.match(m.subject+m.text,/OB-1001/); assert.match(m.text,/3121 Penryn Rd/); assert.match(m.text,/Wednesday: 11 am–6:30 pm/);
+  assert.match(m.subject+m.text,/OB-1001/); assert.match(m.text,/3125 Penryn Rd/); assert.match(m.text,/Wednesday: 11 am–6:30 pm/);
   assert.match(m.text,/Monday: Closed/); assert.match(m.text,/October 7/);
  }
  assert.match(orderEmail("owner",o).subject,/PICKUP/);

@@ -30,7 +30,7 @@ export const DEFAULT_RETURN_POLICY =
 
 export const DEFAULT_FLOOR_CONFIG: FloorConfig = {
   storeName: "Open Box Industries",
-  storeAddress: "3121 Penryn Rd, Penryn, CA 95663",
+  storeAddress: "3125 Penryn Rd Suite 320, Penryn, CA 95663",
   storeEmail: "",
   returnPolicy: DEFAULT_RETURN_POLICY,
   skuStart: 11111,

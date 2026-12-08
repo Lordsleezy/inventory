@@ -95,7 +95,7 @@ async function handle(event) {
       await merchantRequest(`accounts/v1/accounts/${account}/businessInfo?updateMask=address,customerService`, 'PATCH', {
         name: `accounts/${account}/businessInfo`,
         address: {
-          regionCode: 'US', addressLines: ['3121 Penryn Rd'], locality: 'Penryn',
+          regionCode: 'US', addressLines: ['3125 Penryn Rd', 'Suite 320'], locality: 'Penryn',
           administrativeArea: 'CA', postalCode: '95663',
         },
         customerService: {

@@ -11,7 +11,7 @@ test("marketplace.unrestricted defaults true", () => {
 test("store identity defaults to Open Box Industries with no phone field", () => {
   const config = parseFloorConfig({});
   assert.equal(config.storeName, "Open Box Industries");
-  assert.equal(config.storeAddress, "3121 Penryn Rd, Penryn, CA 95663");
+  assert.equal(config.storeAddress, "3125 Penryn Rd Suite 320, Penryn, CA 95663");
   assert.equal(config.storeEmail, "");
   assert.match(config.returnPolicy, /as-is/i);
   assert.equal("storePhone" in config, false);

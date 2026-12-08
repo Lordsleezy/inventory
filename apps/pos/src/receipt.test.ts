@@ -10,7 +10,7 @@ import {
   wrapLine,
 } from "./receipt.ts";
 
-const TEST_ADDRESS = "3121 Penryn Rd, Penryn, CA 95663";
+const TEST_ADDRESS = "3125 Penryn Rd Suite 320, Penryn, CA 95663";
 
 const payload = {
   receiptNo: "HOLD-1",
@@ -35,7 +35,7 @@ test("letter is the wide default; rolls stay narrow", () => {
 test("letter receipt is a full page with 7-day exchange legal", () => {
   const width = charsPerLine("letter");
   const text = receiptText({ ...payload, branding: { address: TEST_ADDRESS } }, width);
-  assert.match(text, /3121 Penryn Rd/);
+  assert.match(text, /3125 Penryn Rd/);
   assert.match(text, /11116/);
   assert.match(text, /7-DAY EXCHANGE ONLY/);
   assert.doesNotMatch(text, /ALL SALES FINAL/);

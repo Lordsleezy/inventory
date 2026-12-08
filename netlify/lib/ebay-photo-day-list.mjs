@@ -279,7 +279,8 @@ async function quoteShipCents(sb, storeId, box) {
     const live = await liveRates({
       shipFrom: {
         name: "Open Box Industries",
-        street1: "3121 Penryn Rd",
+        street1: "3125 Penryn Rd",
+        street2: "Suite 320",
         city: "Penryn",
         state: "CA",
         zip: "95663",

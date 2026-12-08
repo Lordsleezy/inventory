@@ -13,7 +13,7 @@ import type { SaleReceipt } from "./sale.ts";
 
 const config = parseFloorConfig({
   storeName: "Open Box Industries",
-  storeAddress: "3121 Penryn Rd, Penryn, CA 95663",
+  storeAddress: "3125 Penryn Rd Suite 320, Penryn, CA 95663",
   storeEmail: "hello@example.com",
   taxRateBps: 725,
 });
@@ -93,7 +93,7 @@ test("each line includes condition in writing", () => {
 test("store identity comes from config and never includes a phone field", () => {
   const doc = buildCustomerReceipt(receipt(), config);
   assert.equal(doc.storeName, "Open Box Industries");
-  assert.equal(doc.storeAddress, "3121 Penryn Rd, Penryn, CA 95663");
+  assert.equal(doc.storeAddress, "3125 Penryn Rd Suite 320, Penryn, CA 95663");
   assert.equal(doc.storeEmail, "hello@example.com");
   assert.equal("storePhone" in doc, false);
   assert.equal(doc.paymentMethod, "Card");
@@ -104,7 +104,7 @@ test("store identity comes from config and never includes a phone field", () => 
 test("parseFloorConfig defaults Open Box identity and a return policy", () => {
   const parsed = parseFloorConfig({});
   assert.equal(parsed.storeName, "Open Box Industries");
-  assert.equal(parsed.storeAddress, "3121 Penryn Rd, Penryn, CA 95663");
+  assert.equal(parsed.storeAddress, "3125 Penryn Rd Suite 320, Penryn, CA 95663");
   assert.equal(parsed.storeEmail, "");
   assert.match(parsed.returnPolicy, /as-is/i);
 });
