@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { personMonthTakeHome, profitStatement, returnSheetRows } from './books/profitSheet.ts';
+import { afterReturnsDetail, personMonthTakeHome, profitStatement, returnSheetRows } from './books/profitSheet.ts';
 import type { BooksWorkbook, SalesLine } from './books/types.ts';
 
 function sale(partial: Partial<SalesLine>): SalesLine {
@@ -131,4 +131,33 @@ test('personMonthTakeHome is made, returns, then after returns', () => {
     ['Brooke', 40000, 3000, 37000],
     ['Steve', 0, 1200, -1200],
   ]);
+});
+
+test('afterReturnsDetail explains Steve-style zero commission with return debt', () => {
+  const note = afterReturnsDetail({
+    person: 'Steve',
+    made_cents: 0,
+    returns_cents: 37157,
+    return_label_cents: 4009,
+    return_refund_cents: 33148,
+    after_cents: -37157,
+  });
+  assert.match(note, /Made \$0/);
+  assert.match(note, /labels \$40\.09/);
+  assert.match(note, /commission on refunds \$331\.48/);
+  assert.match(note, /-\$371\.57/);
+});
+
+test('afterReturnsDetail explains positive after when returns came out of commission', () => {
+  const note = afterReturnsDetail({
+    person: 'Paul',
+    made_cents: 126727,
+    returns_cents: 22293,
+    return_label_cents: 2405,
+    return_refund_cents: 19888,
+    after_cents: 104434,
+  });
+  assert.match(note, /Made \$1,267\.27/);
+  assert.match(note, /returns \$222\.93/);
+  assert.match(note, /labels \$24\.05/);
 });
