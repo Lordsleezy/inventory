@@ -1,0 +1,156 @@
+{
+  "at": "2026-12-08T19:59:25.323Z",
+  "ok": 7,
+  "fail": 0,
+  "calcId": "267792814017",
+  "results": [
+    {
+      "sku": "11487",
+      "itemId": "820244277949",
+      "probed": [
+        {
+          "long": 0,
+          "bytes": 4501,
+          "ctype": "image/avif",
+          "approx": 1,
+          "tip": "ce8ca818.avif&sig=36c474fd6412de84a654cbf7ed53c47b"
+        },
+        {
+          "long": 4032,
+          "bytes": 2842469,
+          "ctype": "image/jpeg",
+          "tip": "Z-1uroz5.jpeg&sig=e01c79f00457eb02374724204d780e5e"
+        }
+      ],
+      "goodCount": 1,
+      "ok": 1,
+      "via": "floor_only_then_offer"
+    },
+    {
+      "sku": "11333",
+      "itemId": "820256277606",
+      "probed": [
+        {
+          "long": 640,
+          "bytes": 100666,
+          "ctype": "image/jpeg",
+          "tip": "213e74138.jpg&sig=2fc9a8140ab82b7cdc6a5912b4ec77c5"
+        },
+        {
+          "long": 4080,
+          "bytes": 2090624,
+          "ctype": "image/jpeg",
+          "tip": "Z-pcsxc8.jpeg&sig=b166f3cabeb4c7161ebcf06e0b186a18"
+        }
+      ],
+      "goodCount": 2,
+      "ok": 1,
+      "via": "floor_only_then_offer"
+    },
+    {
+      "sku": "12386",
+      "itemId": "820373935202",
+      "probed": [
+        {
+          "long": 3600,
+          "bytes": 1553072,
+          "ctype": "image/jpeg",
+          "tip": "d06fa794b.jpg&sig=a03f3c854701c8a24c84bd420ad961bb"
+        },
+        {
+          "long": 3264,
+          "bytes": 1114273,
+          "ctype": "image/jpeg",
+          "tip": "963433603.jpg&sig=59a9974c28d80c798a6a40baa6e99d6c"
+        }
+      ],
+      "goodCount": 2,
+      "ok": 1,
+      "via": "floor_only_then_offer"
+    },
+    {
+      "sku": "11757",
+      "itemId": "820439327339",
+      "probed": [
+        {
+          "long": 991,
+          "bytes": 57418,
+          "ctype": "image/jpeg",
+          "tip": "9ae85bb72.jpg&sig=9b3e7efd930c4ba12dfef739e91aa87a"
+        },
+        {
+          "long": 3264,
+          "bytes": 2469061,
+          "ctype": "image/jpeg",
+          "tip": "864772906.jpg&sig=8a50ee4af90e9c20baa6286220503502"
+        }
+      ],
+      "goodCount": 2,
+      "ok": 1,
+      "via": "floor_only_then_offer"
+    },
+    {
+      "sku": "99744",
+      "itemId": "820450141492",
+      "probed": [
+        {
+          "long": 1444,
+          "bytes": 190664,
+          "ctype": "image/jpeg",
+          "tip": "cff1bc3be.jpg&sig=94206abb49ddc151ab3a24948c76c086"
+        },
+        {
+          "long": 1523,
+          "bytes": 204410,
+          "ctype": "image/jpeg",
+          "tip": "8968d6028.jpg&sig=1adb1c1bce4112e74f603505e70d1c60"
+        }
+      ],
+      "goodCount": 2,
+      "ok": 1,
+      "via": "floor_only_then_offer"
+    },
+    {
+      "sku": "99749",
+      "itemId": "820450146211",
+      "probed": [
+        {
+          "long": 1523,
+          "bytes": 204410,
+          "ctype": "image/jpeg",
+          "tip": "adcf3286f.jpg&sig=d391c665b0e7b2acca9f0c7b1eec2f8b"
+        },
+        {
+          "long": 500,
+          "bytes": 20370,
+          "ctype": "image/jpeg",
+          "tip": "c48500831.jpg&sig=9db7ead091656915525c0d7bfde46aef"
+        }
+      ],
+      "goodCount": 2,
+      "ok": 1,
+      "via": "floor_only_then_offer"
+    },
+    {
+      "sku": "99750",
+      "itemId": "820450147933",
+      "probed": [
+        {
+          "long": 1523,
+          "bytes": 204410,
+          "ctype": "image/jpeg",
+          "tip": "eb766bfbe.jpg&sig=e7ee13a66190c3faf50eafaddf9af35e"
+        },
+        {
+          "long": 500,
+          "bytes": 20370,
+          "ctype": "image/jpeg",
+          "tip": "ec3a51dd0.jpg&sig=d2dcd3c92d5ec041cf8d6334fe6a698f"
+        }
+      ],
+      "goodCount": 2,
+      "ok": 1,
+      "via": "floor_only_then_offer"
+    }
+  ]
+}

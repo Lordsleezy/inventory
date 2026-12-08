@@ -1,0 +1,37 @@
+{
+  "at": "2026-12-08T20:02:11.125Z",
+  "totalActive": 842,
+  "under20": 154,
+  "freeUnder20": 0,
+  "byShip": {
+    "268528931017|OBI Calculated Floor $4.50|CALC": 28,
+    "267792814017|OBI Calculated Shipping|CALC": 88,
+    "268528923017|OBI Calculated Floor $5.00|CALC": 9,
+    "268528930017|OBI Calculated Floor $6.00|CALC": 25,
+    "268528944017|OBI Calculated Floor $2.50|CALC": 1,
+    "268673325017|OBI Calculated Shipping Copy|CALC": 1,
+    "268528947017|OBI Calculated Floor $3.50|CALC": 1,
+    "268528973017|OBI Calculated Floor $0.50|CALC": 1
+  },
+  "free": [],
+  "freePolicies": [
+    {
+      "id": "267799660017",
+      "name": "OBI Free Shipping",
+      "free": 0,
+      "calculated": 1
+    },
+    {
+      "id": "268001552017",
+      "name": "OBI Free Shipping Copy",
+      "free": 1,
+      "calculated": 0
+    },
+    {
+      "id": "268794046017",
+      "name": "OBI Free Ground Advantage",
+      "free": 1,
+      "calculated": 0
+    }
+  ]
+}

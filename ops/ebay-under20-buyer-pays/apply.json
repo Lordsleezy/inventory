@@ -1,0 +1,62 @@
+{
+  "ok": 1,
+  "fail": 7,
+  "results": [
+    {
+      "ok": 0,
+      "sku": "11487",
+      "itemId": "820244277949",
+      "from": "OBI Free Shipping Copy",
+      "error": "A user error has occurred. The resolution for provided picture(s) does not meet eBay's Picture Policy requirements. Please only use pictures that are at least 500 pixels on the longest side."
+    },
+    {
+      "ok": 0,
+      "sku": "11333",
+      "itemId": "820256277606",
+      "from": "OBI Free Shipping",
+      "error": "A user error has occurred. The resolution for provided picture(s) does not meet eBay's Picture Policy requirements. Please only use pictures that are at least 500 pixels on the longest side."
+    },
+    {
+      "ok": 1,
+      "sku": "11493",
+      "itemId": "820256281039",
+      "via": "inventory",
+      "from": "OBI Free Shipping Copy"
+    },
+    {
+      "ok": 0,
+      "sku": "12386",
+      "itemId": "820373935202",
+      "from": "OBI Free Shipping Copy",
+      "error": "A user error has occurred. The resolution for provided picture(s) does not meet eBay's Picture Policy requirements. Please only use pictures that are at least 500 pixels on the longest side."
+    },
+    {
+      "ok": 0,
+      "sku": "11757",
+      "itemId": "820439327339",
+      "from": "OBI Free Shipping",
+      "error": "A user error has occurred. The resolution for provided picture(s) does not meet eBay's Picture Policy requirements. Please only use pictures that are at least 500 pixels on the longest side."
+    },
+    {
+      "ok": 0,
+      "sku": "99744",
+      "itemId": "820450141492",
+      "from": "OBI Free Shipping",
+      "error": "A user error has occurred. The resolution for provided picture(s) does not meet eBay's Picture Policy requirements. Please only use pictures that are at least 500 pixels on the longest side."
+    },
+    {
+      "ok": 0,
+      "sku": "99749",
+      "itemId": "820450146211",
+      "from": "OBI Free Shipping",
+      "error": "A user error has occurred. The resolution for provided picture(s) does not meet eBay's Picture Policy requirements. Please only use pictures that are at least 500 pixels on the longest side."
+    },
+    {
+      "ok": 0,
+      "sku": "99750",
+      "itemId": "820450147933",
+      "from": "OBI Free Shipping",
+      "error": "A user error has occurred. The resolution for provided picture(s) does not meet eBay's Picture Policy requirements. Please only use pictures that are at least 500 pixels on the longest side."
+    }
+  ]
+}
