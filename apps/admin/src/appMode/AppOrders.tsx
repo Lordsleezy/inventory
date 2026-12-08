@@ -271,7 +271,12 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       await fn();
       await load();
     } catch (e) {
-      setError(shortError(errText(e)));
+      const msg = errText(e);
+      setError(shortError(
+        /verify the item weight/i.test(msg)
+          ? 'Save the item weight on Verify weight first, then upload the label.'
+          : msg,
+      ));
     } finally {
       setBusy('');
     }

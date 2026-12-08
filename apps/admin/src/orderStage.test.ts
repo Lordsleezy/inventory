@@ -53,12 +53,20 @@ test('verify weight comes before needs label and package', () => {
   assert.equal(orderStage({ status: 'paid', fulfillment: 'ship', channel: 'depop' }), 'verifyWeight');
   assert.equal(orderNeedsWeightVerify({
     status: 'paid', fulfillment: 'ship', tracking_number: '9334620845500057475261',
-  }), false);
+  }), !!1);
+  assert.equal(orderStage({
+    status: 'paid', fulfillment: 'ship', channel: 'ebay',
+    marketplace_tracking_number: '9400111899001234567891',
+  }), 'verifyWeight');
   assert.equal(orderStage({
     status: 'paid', fulfillment: 'ship', channel: 'depop', packaged_at: day,
   }), 'packaged');
   assert.equal(orderStage({
     status: 'paid', fulfillment: 'ship', channel: 'depop',
+    label_storage_path: 'labels/depop.pdf', label_origin: 'upload',
+  }), 'verifyWeight');
+  assert.equal(orderStage({
+    status: 'paid', fulfillment: 'ship', channel: 'depop', ...verified,
     label_storage_path: 'labels/depop.pdf', label_origin: 'upload',
   }), 'toShip');
   assert.equal(orderStage({ status: 'paid', fulfillment: 'ship', channel: 'depop', ...verified }), 'needsLabel');

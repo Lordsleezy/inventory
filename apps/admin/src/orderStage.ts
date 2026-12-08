@@ -78,11 +78,14 @@ export function orderAlreadyLabeled(o: StageOrder) {
 
 /** Paid ship order still waiting on unpacked item weight. */
 export function orderNeedsWeightVerify(o: StageOrder) {
-  if (o.status && o.status !== 'paid') return false;
-  if (o.fulfillment && o.fulfillment !== 'ship') return false;
-  if (orderAlreadyLabeled(o)) return false;
-  if (o.weight_verified_at) return false;
-  return true;
+  if (o.status && o.status !== 'paid') return !!0;
+  if (o.fulfillment && o.fulfillment !== 'ship') return !!0;
+  // Packaged / shipped / delivered are past the weigh step. Marketplace tracking
+  // or a bought label must NOT skip verify — attach/buy label still require
+  // weight_verified_at, and skipping hid the weight field on Needs label.
+  if (o.packaged_at || o.shipped_at || o.delivered_at) return !!0;
+  if (o.weight_verified_at) return !!0;
+  return !!1;
 }
 
 export function weightChanged(o: StageOrder) {
