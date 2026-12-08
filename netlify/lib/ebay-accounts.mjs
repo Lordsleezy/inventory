@@ -311,6 +311,17 @@ export async function ebayFetchAccount(account, method, path, body, { _retried40
       detail: { method, path, status: res.status, accountId: account.id, body: redact(json) },
     });
   }
+  // createCampaign and similar 201s often return an empty body with Location: .../ad_campaign/{id}
+  const location = res.headers?.get?.("location") || res.headers?.get?.("Location") || null;
+  if (location) {
+    const campaignMatch = /\/ad_campaign\/([^/?#]+)/i.exec(location);
+    const base = json && typeof json === "object" && !Array.isArray(json) ? json : {};
+    return {
+      ...base,
+      location,
+      ...(campaignMatch ? { campaignId: decodeURIComponent(campaignMatch[1]) } : {}),
+    };
+  }
   return json;
 }
 
