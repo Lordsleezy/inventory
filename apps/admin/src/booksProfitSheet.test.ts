@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterReturnsDetail, personMonthTakeHome, profitStatement, returnSheetRows } from './books/profitSheet.ts';
+import { afterReturnsDetail, madeThisMonthDetail, personMonthTakeHome, profitStatement, returnSheetRows } from './books/profitSheet.ts';
 import type { BooksWorkbook, SalesLine } from './books/types.ts';
 
 function sale(partial: Partial<SalesLine>): SalesLine {
@@ -133,7 +133,7 @@ test('personMonthTakeHome is made, returns, then after returns', () => {
   ]);
 });
 
-test('afterReturnsDetail explains Steve-style zero commission with return debt', () => {
+test('afterReturnsDetail shows Steve should-have-made minus every return cost', () => {
   const note = afterReturnsDetail({
     person: 'Steve',
     made_cents: 0,
@@ -142,10 +142,25 @@ test('afterReturnsDetail explains Steve-style zero commission with return debt',
     return_refund_cents: 33148,
     after_cents: -37157,
   });
-  assert.match(note, /Made \$0/);
+  assert.match(note, /Should have made \$331\.48/);
+  assert.match(note, /Steve's share of refunded sales/);
+  assert.match(note, /=\ \$0 made/);
   assert.match(note, /labels \$40\.09/);
   assert.match(note, /commission on refunds \$331\.48/);
-  assert.match(note, /-\$371\.57/);
+  assert.match(note, /=\ -\$371\.57/);
+});
+
+test('madeThisMonthDetail explains Steve zero as wiped refund share', () => {
+  const note = madeThisMonthDetail({
+    person: 'Steve',
+    made_cents: 0,
+    returns_cents: 37157,
+    return_label_cents: 4009,
+    return_refund_cents: 33148,
+    after_cents: -37157,
+  });
+  assert.match(note, /Should have made \$331\.48/);
+  assert.match(note, /made is \$0/);
 });
 
 test('afterReturnsDetail explains positive after when returns came out of commission', () => {
@@ -157,7 +172,8 @@ test('afterReturnsDetail explains positive after when returns came out of commis
     return_refund_cents: 19888,
     after_cents: 104434,
   });
-  assert.match(note, /Made \$1,267\.27/);
-  assert.match(note, /returns \$222\.93/);
+  assert.match(note, /Should have kept \$1,267\.27/);
   assert.match(note, /labels \$24\.05/);
+  assert.match(note, /commission on refunds \$198\.88/);
+  assert.match(note, /=\ \$1,044\.34/);
 });

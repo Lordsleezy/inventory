@@ -357,8 +357,26 @@ export type PersonMonthTakeHome = {
 };
 
 /**
- * Column C for After returns: say what came out of commission, especially
- * when made was $0 and returns still leave them negative (Steve-style).
+ * Column C for "What each person made": when earned is $0, say what their
+ * refund share would have been before returns wiped it.
+ */
+export function madeThisMonthDetail(row: PersonMonthTakeHome): string {
+  const made = Number(row.made_cents) || 0;
+  const refunds = Number(row.return_refund_cents) || 0;
+  if (made > 0) {
+    return refunds
+      ? `Commission kept on this month's sales. Another ${dollars(refunds)} was their share of refunded sales (already out of this number).`
+      : 'Commission Floor saved on this month\'s sales.';
+  }
+  if (refunds > 0) {
+    return `Should have made ${dollars(refunds)} (${row.person}'s share of refunded sales). Returns took that whole amount, so made is $0.`;
+  }
+  return 'No commission earned on this month\'s sales.';
+}
+
+/**
+ * Column C for After returns: should-have-made minus every return cost.
+ * When made is $0, start from their refund share so the wipe to zero is visible.
  */
 export function afterReturnsDetail(row: PersonMonthTakeHome): string {
   const made = Number(row.made_cents) || 0;
@@ -371,14 +389,17 @@ export function afterReturnsDetail(row: PersonMonthTakeHome): string {
       ? 'No return costs taken from commission this month.'
       : 'No commission and no return costs this month.';
   }
-  const parts = `labels ${dollars(labels)} + commission on refunds ${dollars(refunds)}`;
+  const costLine = `labels ${dollars(labels)} − commission on refunds ${dollars(refunds)}`;
+  if (made <= 0 && refunds > 0) {
+    return `Should have made ${dollars(refunds)} (${row.person}'s share of refunded sales) − commission on refunds ${dollars(refunds)} = $0 made. Then $0 − labels ${dollars(labels)} − commission on refunds ${dollars(refunds)} = ${dollars(after)}.`;
+  }
   if (made <= 0) {
-    return `Made $0 this month. Still owes returns (${parts} = ${dollars(returns)}). After returns ${dollars(after)}.`;
+    return `Made $0 − labels ${dollars(labels)} = ${dollars(after)}.`;
   }
   if (after < 0) {
-    return `Made ${dollars(made)} − returns ${dollars(returns)} (${parts}). Below zero because returns exceeded commission.`;
+    return `Should have kept ${dollars(made)} − ${costLine} = ${dollars(after)}. Below zero because returns exceeded commission.`;
   }
-  return `Made ${dollars(made)} − returns ${dollars(returns)} (${parts}).`;
+  return `Should have kept ${dollars(made)} − ${costLine} = ${dollars(after)}.`;
 }
 
 /**

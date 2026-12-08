@@ -22,7 +22,7 @@ import {
 } from './exportFormat';
 import { verifyExportTies } from './exportChecks';
 import type { BooksWorkbook, Period, ReceivedItem, SalesLine } from './types';
-import { afterReturnsDetail, personMonthTakeHome, profitStatement, returnSheetRows, type ProfitLine } from './profitSheet';
+import { afterReturnsDetail, madeThisMonthDetail, personMonthTakeHome, profitStatement, returnSheetRows, type ProfitLine } from './profitSheet';
 import { COVERAGE, commissionTie, expenseTie, giveawayOverlap, inventoryFlow, missingCostPicture, moneyReasonLabel, reportTiming } from './plainReport';
 import { PAUL_NOV_COMMISSION_TO_STEVE_NOTE } from '../payouts';
 
@@ -721,8 +721,10 @@ function writePersonTakeHome(ws: ExcelJS.Worksheet, wb: BooksWorkbook) {
   madeNote.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   const madeStart = ws.rowCount + 1;
   for (const row of people) {
-    const line = ws.addRow([row.person, moneyCell(row.made_cents), '']);
+    const line = ws.addRow([row.person, moneyCell(row.made_cents), madeThisMonthDetail(row)]);
     line.getCell(2).numFmt = MONEY_FMT;
+    line.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
+    if (!(row.made_cents) && row.return_refund_cents) line.height = 36;
   }
   if (madeStart <= ws.rowCount) bandRows(ws, madeStart, ws.rowCount);
 
@@ -753,7 +755,7 @@ function writePersonTakeHome(ws: ExcelJS.Worksheet, wb: BooksWorkbook) {
     line.getCell(2).numFmt = MONEY_FMT;
     line.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
     line.font = { bold: !!1 }; // pragma: allowlist secret
-    if (row.returns_cents) line.height = 36;
+    if (row.returns_cents) line.height = (!(row.made_cents) && row.return_refund_cents) ? 48 : 36;
   }
   const totalMade = people.reduce((n, row) => n + row.made_cents, 0);
   const totalReturns = people.reduce((n, row) => n + row.returns_cents, 0);
