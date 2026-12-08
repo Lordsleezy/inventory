@@ -34,8 +34,7 @@ begin
      'E-HPHONES', 'live', 'headphones'),
     (gen_random_uuid(), v_store, '98002', 'paid', 'ship', 'ebay', 'Remus Test',
      '1 Main', 'Town', 'CA', '90001', 'US', 2000, 0, 0, 2000, now(), now(), now(),
-     'E-COMICS', 'live', 'comics')
-  returning id into v_a; -- only last returning; fetch both below
+     'E-COMICS', 'live', 'comics');
 
   select id into v_a from public.web_orders where store_id = v_store and sku = '98001';
   select id into v_b from public.web_orders where store_id = v_store and sku = '98002';

@@ -364,7 +364,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         links: bundleLinks,
         splitIds: bundleSplits,
         rates: bundleRates as never[],
-      }).find((s) => s.items.some((item) => String(item.id) === String(o.id)));
+      }).find((s: ShipmentView) => s.items.some((item) => String(item.id) === String(o.id)));
       if (shipment && shipment.items.length > 1) {
         await verifyShipmentWeight(shipment, weightLb);
         return;
