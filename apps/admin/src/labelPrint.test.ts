@@ -439,3 +439,94 @@ test('a letter label keeps the address under the barcode instead of cutting it o
     assert.ok(mark.top >= 0 && mark.top + mark.dh <= shot.height + 2, JSON.stringify(mark));
   }
 });
+
+/** FedEx draws the mail-place barcode as stroked vertical hairlines under the 9622 line. */
+async function fedexHairlineLetterLabel() {
+  const src = await PDFDocument.create();
+  const page = src.addPage([LETTER_W, LETTER_H]);
+  const font = await src.embedFont(StandardFonts.HelveticaBold);
+  page.drawRectangle({
+    x: 36,
+    y: 356,
+    width: 280,
+    height: 400,
+    borderWidth: 2,
+    borderColor: rgb(0, 0, 0),
+  });
+  page.drawText('FEDEX HOME DELIVERY', { x: 48, y: 720, size: 12, font });
+  page.drawText('TRK# 3862 8763 1327', { x: 48, y: 490, size: 11, font });
+  page.drawText('9622 0804 3 (000 000 0000) 0 00 3862 8763 1327', { x: 48, y: 430, size: 8, font });
+  for (let i = 0; i < 40; i += 1) {
+    const x = 48 + i * 5;
+    page.drawLine({
+      start: { x, y: 358 },
+      end: { x, y: 420 },
+      thickness: 0.75,
+      color: rgb(0, 0, 0),
+    });
+  }
+  return src.save();
+}
+
+async function hairlineFloor(bytes: Uint8Array) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  const page = await doc.getPage(1);
+  const op = await page.getOperatorList();
+  const OPS = pdfjs.OPS;
+  let ctm = [1, 0, 0, 1, 0, 0];
+  const stack: number[][] = [];
+  let minY = Infinity;
+  let count = 0;
+  for (let i = 0; i < op.fnArray.length; i += 1) {
+    const fn = op.fnArray[i];
+    const args = op.argsArray[i] as unknown;
+    if (fn === OPS.save || fn === OPS.paintFormXObjectBegin) {
+      stack.push(ctm.slice());
+      if (fn === OPS.paintFormXObjectBegin && Array.isArray(args)) {
+        const matrix = (args as unknown[])[0];
+        if (Array.isArray(matrix) && matrix.length >= 6) ctm = mul(ctm, matrix as number[]);
+      }
+    } else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (fn === OPS.transform && Array.isArray(args)) ctm = mul(ctm, args as number[]);
+    else if (fn === OPS.constructPath && Array.isArray(args)) {
+      const minMax = (args as unknown[])[2];
+      if (Array.isArray(minMax) && minMax.length >= 4) {
+        const corners = [[minMax[0], minMax[1]], [minMax[2], minMax[3]]].map(([x, y]) => {
+          const px = ctm[0] * Number(x) + ctm[2] * Number(y) + ctm[4];
+          const py = ctm[1] * Number(x) + ctm[3] * Number(y) + ctm[5];
+          return [px, py];
+        });
+        const x0 = Math.min(corners[0][0], corners[1][0]);
+        const x1 = Math.max(corners[0][0], corners[1][0]);
+        const y0 = Math.min(corners[0][1], corners[1][1]);
+        const y1 = Math.max(corners[0][1], corners[1][1]);
+        const w = x1 - x0;
+        const h = y1 - y0;
+        if (w * h <= 4 && h > 8) {
+          count += 1;
+          minY = Math.min(minY, y0);
+        }
+      }
+    }
+  }
+  return { count, minY };
+}
+
+test('FedEx mail-place hairline barcode is kept on the 4x6 print', async () => {
+  const outBytes = await buildLabelPdf(await fedexHairlineLetterLabel(), 'label');
+  const out = await PDFDocument.load(outBytes);
+  assert.equal(out.getPages()[0].getWidth(), LABEL_W);
+  assert.equal(out.getPages()[0].getHeight(), LABEL_H);
+  const textDoc = await (await import('pdfjs-dist/legacy/build/pdf.mjs')).getDocument({ data: outBytes.slice(), verbosity: 0 }).promise;
+  const line = (await (await textDoc.getPage(1)).getTextContent()).items
+    .map((item) => ('str' in item ? item.str : ''))
+    .join(' ');
+  assert.match(line, /9622 0804/);
+  assert.match(line, /FEDEX HOME DELIVERY/);
+  const hair = await hairlineFloor(outBytes);
+  assert.ok(hair.count >= 30, `mail-place bars missing: ${hair.count}`);
+  // Bars must sit near the bottom of the 4x6, not get cropped above the 9622 line.
+  assert.ok(hair.minY < SAFE_MARGIN + 36, `mail-place barcode floated too high: y=${hair.minY}`);
+  console.log(`FedEx hairlines ${hair.count} down to y=${hair.minY.toFixed(2)}`);
+});

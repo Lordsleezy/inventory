@@ -178,7 +178,20 @@ async function measurePage(bytes: Uint8Array, pageIndex: number): Promise<Measur
           const [px, py] = transformPoint(ctm, Number(x), Number(y));
           addPoint(box, px, py);
         }
+        // FedEx (and similar) draw the mail-place barcode as stroked hairlines:
+        // vertical bars with zero width in the path bbox. Keep long thin strokes.
+        const w = box.x1 - box.x0;
+        const h = box.y1 - box.y0;
         if (area(box) > 4) pieces.push(box);
+        else if (h > 8 || w > 8) {
+          const pad = 1.5;
+          pieces.push({
+            x0: box.x0 - pad,
+            y0: box.y0 - pad,
+            x1: box.x1 + pad,
+            y1: box.y1 + pad,
+          });
+        }
       }
     } else if (imageOps.has(fn)) {
       const box = emptyBox();
