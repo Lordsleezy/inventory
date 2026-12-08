@@ -1637,7 +1637,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       const data = await commitReceive(client, storeId, {
         p_request: receiveRequest.current, p_fields: fields, p_photos: unitPhotoPaths,
         p_extras: { location: titleOnlyReceive ? null : (selectedLocation || null), manifest: titleOnlyReceive ? null : manifestId || null,
-          dns: !staffMode && doNotShip && !titleOnlyReceive, do_not_list: doNotList, defective: titleOnlyReceive,
+          dns: doNotShip && !titleOnlyReceive, do_not_list: doNotList, defective: titleOnlyReceive,
           channels: staffMode || titleOnlyReceive ? [] : channels, enrichment,
           stock_photo_paths: titleOnlyReceive ? [] : (acceptedStockPhotoPath ? [acceptedStockPhotoPath] : []),
           ebay_category_id: titleOnlyReceive ? null : ebayAspects.categoryId,
@@ -2333,6 +2333,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         form={form}
         update={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}
         doNotList={doNotList} setDoNotList={setDoNotList}
+        doNotShip={doNotShip} dnsRequired={dnsRequired} setDoNotShip={on => { setDns(on); if (on) setChannels([]); }}
         hasPhoto={files.length > 0 || stagedPhotoPaths.length > 0}
         photoPreviews={previews}
         onPhoto={file => {
@@ -2511,7 +2512,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
 
       {!unifiedV2 && !storePhoneMode && <div className="receive-channel-card">
         {!staffMode && <ChannelPicker value={channels} onChange={setChannels} disabled={doNotList || doNotShip} upc={form.noUpc ? '' : (form.upc || current?.upc || '')} />}
-        {!staffMode && <label className="mboard-inline"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={e => { setDns(e.target.checked); if (e.target.checked) setChannels([]); }} /> DNS — Do not ship</label>}
+        <label className="mboard-inline"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={e => { setDns(e.target.checked); if (e.target.checked) setChannels([]); }} /> DNS — Do not ship</label>
         <label className="mboard-inline"><input type="checkbox" checked={doNotList} onChange={e => { setDoNotList(e.target.checked); if (e.target.checked) setChannels([]); }} /> Do not list for sale</label>
         {doNotShip && <small>Store / website pickup only. No marketplace listings.</small>}
       </div>}
@@ -2625,7 +2626,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           {storePhoneMode && <details className="receive-phone-fold"><summary>More options</summary>
           <div className="receive-channel-card">
             {!staffMode && <ChannelPicker value={channels} onChange={setChannels} disabled={doNotList || doNotShip} upc={form.noUpc ? '' : (form.upc || current?.upc || '')} />}
-            {!staffMode && <label className="mboard-inline"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={e => { setDns(e.target.checked); if (e.target.checked) setChannels([]); }} /> DNS — Do not ship</label>}
+            <label className="mboard-inline"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={e => { setDns(e.target.checked); if (e.target.checked) setChannels([]); }} /> DNS — Do not ship</label>
             <label className="mboard-inline"><input type="checkbox" checked={doNotList} onChange={e => { setDoNotList(e.target.checked); if (e.target.checked) setChannels([]); }} /> Do not list for sale</label>
             {doNotShip && <small>Store / website pickup only. No marketplace listings.</small>}
           </div>
@@ -2837,7 +2838,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
 
         {!titleOnlyReceive && <ReceiveSection id="flags" title="Flags" open={sectionOpen('flags')} onOpen={toggleSection}
           status={[doNotShip && 'Do not ship', doNotList && 'Do not list', isDefectiveCondition(form.condition) && 'Defective'].filter(Boolean).join(' · ') || 'None'}>
-          {!staffMode && <label className="rcv-check"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={e => { setDns(e.target.checked); if (e.target.checked) setChannels([]); }} /> Do not ship</label>}
+          <label className="rcv-check"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={e => { setDns(e.target.checked); if (e.target.checked) setChannels([]); }} /> Do not ship</label>
           <label className="rcv-check"><input type="checkbox" checked={doNotList} onChange={e => { const on = e.target.checked; setDoNotList(on); if (on) setChannels([]); }} /> {staffMode ? 'DNL — Do not list' : 'Do not list for sale'}</label>
           <label className="rcv-check"><input type="checkbox" checked={isDefectiveCondition(form.condition)} onChange={e => update('condition', e.target.checked ? SCRATCH : (isDefectiveCondition(form.condition) ? '' : form.condition))} /> Defective</label>
           {needNoteForScratch && <label>Defect note<textarea rows={2} value={form.conditionNote} onChange={e => update('conditionNote', e.target.value)} /></label>}
