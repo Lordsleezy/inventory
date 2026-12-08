@@ -812,7 +812,7 @@ function InventoryBody({ money, inventory, manifested = 0, native, periodWord = 
             {[
               ['Received', move.received_units, move.received_cost_cents],
               ['Sold', move.sold_units, move.sold_cost_cents],
-              ['Given away', move.giveaway_units, move.giveaway_cost_cents],
+              ['Given away (wash)', move.giveaway_units, 0],
               ['Replacements', move.replacement_units, move.replacement_cost_cents],
               ['Moved to Defective', move.defective_units, move.defective_cost_cents],
             ].map(([label, units, cents]) => (
@@ -846,7 +846,7 @@ function InventoryBody({ money, inventory, manifested = 0, native, periodWord = 
           return [row, manifestedRow];
         })}
       </div>
-      <DetailBlock title="GIVEN AWAY" items={(inventory.giveaways || []).map((g) => ({ t: String(g.title), s: `${shortDate(String(g.date))} · SKU ${g.sku} · ${g.given_to}`, r: g.cost_cents == null || g.cost_cents === '' ? 'Missing' : money(Number(g.cost_cents)) }))} />
+      <DetailBlock title="GIVEN AWAY (WASH — COST NOT COUNTED)" items={(inventory.giveaways || []).map((g) => ({ t: String(g.title), s: `${shortDate(String(g.date))} · SKU ${g.sku} · ${g.given_to}`, r: 'Wash' }))} />
       <DetailBlock title="REPLACEMENTS" items={(inventory.replacements || []).map((r) => ({ t: String(r.title), s: `Sale #${r.original_sale_id} · SKU ${r.sku}`, r: r.bad_unit_status === 'returned' ? 'Bad unit back' : String(r.bad_unit_status || '—') }))} />
       <DetailBlock title="RETURNS" items={(o?.returns?.length ? o.returns : inventory.returns || []).map((r) => ({ t: String(r.title || r.sku), s: `${r.channel} · SKU ${r.sku} · Refund ${money(Number(r.refund_cents || 0))}`, r: String(r.status || '') }))} />
     </>

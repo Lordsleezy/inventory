@@ -77,11 +77,13 @@ export function expenseTie(wb: BooksWorkbook) {
 }
 
 export function giveawayOverlap(wb: BooksWorkbook) {
-  const expense = (wb.expenses?.categoryTotals || [])
-    .filter((row) => /give/i.test(row.category))
+  // Giveaways are a wash — amounts may still appear on listed rows, but they are not in expense totals.
+  const expense = (wb.expenses?.exportRows || [])
+    .filter((row) => /give/i.test(row.category) || /giveaway/i.test(row.description || ''))
     .reduce((sum, row) => sum + row.amount_cents, 0);
   const stock = (wb.inventory?.giveaways || []).reduce((sum, row) => sum + Number(row.cost_cents || 0), 0);
-  return { expense, stock, both: expense > 0 && stock > 0 };
+  const listed = expense > 0 || stock > 0 || Number(wb.inventory?.giveaway_units || 0) > 0;
+  return { expense, stock, both: !!0, listed }; // pragma: allowlist secret
 }
 
 export function commissionTie(wb: BooksWorkbook) {

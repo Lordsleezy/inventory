@@ -108,13 +108,8 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
   const expenseTotal = Number(wb.expenses?.total_cents || 0);
   const bonus = Number(wb.expenses?.bonus_cents || 0);
   const giveRows = wb.inventory?.giveaways || [];
-  let givenAway = 0;
-  let giveUnknown = 0;
-  for (const row of giveRows) {
-    const cost = row.cost_cents;
-    if (cost == null || cost === '' || !Number.isFinite(Number(cost))) giveUnknown += 1;
-    else givenAway += Number(cost);
-  }
+  const giveCount = giveRows.length;
+  // Giveaways are a wash — unit movement may still show on Inventory; cost is never deducted.
   const replacements = (wb.inventory?.replacements || []).reduce((sum, row) => sum + Number(row.extra_cost_cents || 0), 0);
   const salesProfit = columnProfit;
   const carried = (wb.expenses?.rows || [])
@@ -134,7 +129,7 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
   const staffLabelShare = labelShares.paul + labelShares.jacob + labelShares.brooke;
   const commission = Math.max(0, saleCommission - staffLabelShare);
   const carriedLoss = Math.max(0, Number(wb.expenses?.carried_loss_cents || 0));
-  const totalExpenses = other + returnShip + givenAway + replacements + carriedLoss;
+  const totalExpenses = other + returnShip + replacements + carriedLoss;
   /** Owner profit is after commissions, bonuses, and expenses. */
   const ownerProfit = salesProfit - commission - bonusPay - totalExpenses;
   const lines: ProfitLine[] = [
@@ -227,12 +222,12 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
       role: 'deduction',
     },
   );
-  if (giveUnknown && !givenAway) {
+  if (giveCount) {
     lines.push({
-      label: 'Giveaways missing a cost',
+      label: 'Giveaways',
       cents: 0,
-      text: `${giveUnknown} items`,
-      note: `${giveUnknown} items given away have no recorded cost. They are not deducted, and no cost was estimated.`,
+      text: `${giveCount} item${giveCount === 1 ? '' : 's'}`,
+      note: 'Wash — giveaways are treated as if they never existed. Their cost is not deducted here or on Expenses.',
       role: 'info',
     });
   }
@@ -244,9 +239,8 @@ export function profitStatement(wb: BooksWorkbook): ProfitLine[] {
     returnShip
       ? `${dollars(returnShip)} return shipping (Paul ${dollars(labelShares.paul)}, Jacob ${dollars(labelShares.jacob)}, Brooke ${dollars(labelShares.brooke)}, Steve ${dollars(labelShares.steve)} — staff shares also cut commissions above)`
       : '',
-    givenAway ? `${dollars(givenAway)} cost of items given away` : '',
     replacements ? `${dollars(replacements)} replacement cost` : '',
-    expenseTotal ? `The Expenses tab grand total is ${dollars(expenseTotal)}. Amounts already inside the sales and return lines above are not in this total again.` : '',
+    expenseTotal ? `The Expenses tab grand total is ${dollars(expenseTotal)} (giveaways excluded as a wash). Amounts already inside the sales and return lines above are not in this total again.` : '',
   ].filter(Boolean);
   lines.push({
     label: 'Total expenses',
@@ -356,6 +350,10 @@ export type PersonMonthTakeHome = {
   returns_cents: number;
   return_label_cents: number;
   return_refund_cents: number;
+  /** Operating expenses this month (Steve/owner only). */
+  expenses_cents: number;
+  /** Carry-over loss from earlier months (Steve/owner only). */
+  carried_cents: number;
   after_cents: number;
 };
 
@@ -384,40 +382,51 @@ export function madeThisMonthDetail(row: PersonMonthTakeHome): string {
 }
 
 /**
- * Column C for After returns: made minus labels minus commission on refunds.
+ * Column C for After returns: made minus return costs (and Steve’s monthly + carry expenses).
  */
 export function afterReturnsDetail(row: PersonMonthTakeHome): string {
   const made = Number(row.made_cents) || 0;
   const returns = Number(row.returns_cents) || 0;
   const labels = Number(row.return_label_cents) || 0;
   const refunds = Number(row.return_refund_cents) || 0;
+  const expenses = Number(row.expenses_cents) || 0;
+  const carried = Number(row.carried_cents) || 0;
   const after = Number(row.after_cents) || 0;
-  if (!returns) {
+  const returnLine = returns
+    ? `labels ${dollars(labels)} − commission on refunds ${dollars(refunds)}`
+    : '';
+  const expenseLine = [
+    expenses ? `monthly expenses ${dollars(expenses)}` : '',
+    carried ? `carry-over expenses ${dollars(carried)}` : '',
+  ].filter(Boolean).join(' − ');
+  const cuts = [returnLine, expenseLine].filter(Boolean).join(' − ');
+  if (!cuts) {
     return made
-      ? 'No return costs taken from commission this month.'
-      : 'No commission and no return costs this month.';
+      ? 'No return costs or expenses taken from commission this month.'
+      : 'No commission, return costs, or expenses this month.';
   }
-  const costLine = `labels ${dollars(labels)} − commission on refunds ${dollars(refunds)}`;
   if (made <= 0) {
-    return `Made $0 − ${costLine} = ${dollars(after)}.`;
+    return `Made $0 − ${cuts} = ${dollars(after)}.`;
   }
   if (row.role === 'owner') {
-    return `Should have kept ${dollars(made)} (Payouts rest after Paul/Jacob) − ${costLine} = ${dollars(after)}.`;
+    return `Should have kept ${dollars(made)} (Payouts rest after Paul/Jacob) − ${cuts} = ${dollars(after)}.`;
   }
   if (after < 0) {
-    return `Should have kept ${dollars(made)} − ${costLine} = ${dollars(after)}. Below zero because returns exceeded commission.`;
+    return `Should have kept ${dollars(made)} − ${cuts} = ${dollars(after)}. Below zero because returns exceeded commission.`;
   }
-  return `Should have kept ${dollars(made)} − ${costLine} = ${dollars(after)}.`;
+  return `Should have kept ${dollars(made)} − ${cuts} = ${dollars(after)}.`;
 }
 
 /**
  * Bottom-of-Profits take-home: each person’s commission earned, return costs
  * (labels + commission on refunds), and earned minus those returns.
- * Steve uses owner share of the commission base from payouts (70% Nov / 50% Dec+).
+ * Steve also takes monthly operating expenses and carry-over loss out of his rest.
  */
 export function personMonthTakeHome(wb: BooksWorkbook): PersonMonthTakeHome[] {
   const lines = wb.payouts?.commissions || [];
   const costs = new Map((wb.payouts?.return_costs || []).map((row) => [row.person, row]));
+  const ownerExpenses = Math.max(0, Number(wb.expenses?.otherExpenses_cents || 0));
+  const ownerCarried = Math.max(0, Number(wb.expenses?.carried_loss_cents || 0));
   const out: PersonMonthTakeHome[] = [];
   const seen = new Set<string>();
   const order = ['Paul', 'Jacob', 'Brooke', 'Steve'];
@@ -430,9 +439,11 @@ export function personMonthTakeHome(wb: BooksWorkbook): PersonMonthTakeHome[] {
     if (row.role !== 'staff' && row.role !== 'owner') continue;
     const cost = costs.get(row.person);
     const returns = cost?.total_cents || 0;
+    const isOwner = row.role === 'owner';
+    const expenses = isOwner ? ownerExpenses : 0;
+    const carried = isOwner ? ownerCarried : 0;
     let rate_pct = 0;
-    if (row.role === 'owner') rate_pct = 0;
-    else if (row.person === 'Paul') rate_pct = 30;
+    if (row.person === 'Paul') rate_pct = 30;
     else if (row.person === 'Jacob') rate_pct = 10;
     else if (row.person === 'Brooke') rate_pct = 10;
     seen.add(row.person);
@@ -444,20 +455,27 @@ export function personMonthTakeHome(wb: BooksWorkbook): PersonMonthTakeHome[] {
       returns_cents: returns,
       return_label_cents: cost?.return_label_cents || row.return_label_cents || 0,
       return_refund_cents: cost?.return_refund_cents || row.return_refund_cents || 0,
-      after_cents: (row.earned_cents || 0) - returns,
+      expenses_cents: expenses,
+      carried_cents: carried,
+      after_cents: (row.earned_cents || 0) - returns - expenses - carried,
     });
   }
   for (const cost of wb.payouts?.return_costs || []) {
     if (seen.has(cost.person)) continue;
+    const isOwner = cost.person === 'Steve';
+    const expenses = isOwner ? ownerExpenses : 0;
+    const carried = isOwner ? ownerCarried : 0;
     out.push({
       person: cost.person,
-      role: cost.person === 'Steve' ? 'owner' : 'staff',
-      rate_pct: cost.person === 'Steve' ? 50 : 0,
+      role: isOwner ? 'owner' : 'staff',
+      rate_pct: 0,
       made_cents: 0,
       returns_cents: cost.total_cents || 0,
       return_label_cents: cost.return_label_cents || 0,
       return_refund_cents: cost.return_refund_cents || 0,
-      after_cents: -(cost.total_cents || 0),
+      expenses_cents: expenses,
+      carried_cents: carried,
+      after_cents: -(cost.total_cents || 0) - expenses - carried,
     });
   }
   return out;

@@ -277,12 +277,12 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
     const bad = wsE.addRow(['These expense totals do not add up. The difference is unresolved.']);
     mergeLabelRow(wsE, bad.number, 1, expCols, 'These expense totals do not add up. The difference is unresolved.');
   }
-  if (give.both) {
-    const text = `Giveaway expenses on this tab are ${dollarsText(give.expense)}. The inventory cost of items given away is ${dollarsText(give.stock)}. They are different records. Profit deducts that inventory cost on its own line. An expense is deducted again only when it is an operating expense. Review the rows before treating them as the same loss twice.`;
+  if (give.expense || give.stock || give.listed) {
+    const text = 'Giveaways are a wash — listed for the record only. Their cost is not in the grand total, not in operating expenses, and not deducted on Profits.';
     const both = wsE.addRow([text]);
     mergeLabelRow(wsE, both.number, 1, expCols, text);
-    both.getCell(1).alignment = { wrapText: true };
-    both.height = 48;
+    both.getCell(1).alignment = { wrapText: !!1 }; // pragma: allowlist secret
+    both.height = 36;
   }
   fitTitleRows(wsE, expCols, expWidths);
   setNormalSheetView(wsE);
@@ -305,13 +305,13 @@ export async function buildBooksExcel(period: Period, wb: BooksWorkbook, label: 
     row.getCell(1).alignment = { vertical: 'middle', wrapText: false };
     if (cents != null) row.getCell(3).numFmt = MONEY_FMT;
   };
-  const giveCost = (inv.giveaways || []).reduce((sum, row) => sum + Number(row.cost_cents || 0), 0);
   const refunds = (inv.returns || []).reduce((sum, row) => sum + Number(row.refund_cents || 0), 0);
     total(`In stock at start of ${word}`, inv.start_unit_count, own?.value?.start_cost_cents ?? null);
   total('Received', inv.received_units, own?.movement?.received_cost_cents ?? null);
   total('Manifested', wb.manifested_units || 0);
   total('Sold', inv.sold_units, own?.movement?.sold_cost_cents ?? null);
-  total('Given away', inv.giveaway_units, giveCost);
+  // Giveaways are a wash — count only; cost is not counted anywhere.
+  total('Given away (wash — cost not counted)', inv.giveaway_units, 0);
   total('Replacements', inv.replacement_units, own?.movement?.replacement_cost_cents ?? null);
   total('Moved to defective', inv.defective_units, own?.movement?.defective_cost_cents ?? null);
   total('Defective on hand', own?.defective_shelf?.units ?? 0, own?.defective_shelf?.cost_cents ?? null);
@@ -762,7 +762,7 @@ function writePersonTakeHome(ws: ExcelJS.Worksheet, wb: BooksWorkbook) {
   ws.addRow([]);
   const afterHead = ws.addRow(['After returns']);
   afterHead.font = { bold: !!1, size: 12 }; // pragma: allowlist secret
-  const afterNote = ws.addRow(['', '', 'Made this month minus returns. Commission on refunds was already out of earned when those sales were voided; labels also come out of commission on Payouts.']);
+  const afterNote = ws.addRow(['', '', 'Made this month minus returns. Steve also takes monthly operating expenses and any carry-over loss out of his Payouts rest. Giveaways are a wash and are not in these cuts.']);
   afterNote.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
   const afterStart = ws.rowCount + 1;
   for (const row of people) {
@@ -770,12 +770,18 @@ function writePersonTakeHome(ws: ExcelJS.Worksheet, wb: BooksWorkbook) {
     line.getCell(2).numFmt = MONEY_FMT;
     line.getCell(3).alignment = { wrapText: !!1, vertical: 'middle' }; // pragma: allowlist secret
     line.font = { bold: !!1 }; // pragma: allowlist secret
-    if (row.returns_cents) line.height = (!(row.made_cents) && row.return_refund_cents) ? 48 : 36;
+    if (row.returns_cents || row.expenses_cents || row.carried_cents) {
+      line.height = (row.role === 'owner' && (row.expenses_cents || row.carried_cents)) ? 52 : 36;
+    }
   }
   const totalMade = people.reduce((n, row) => n + row.made_cents, 0);
   const totalReturns = people.reduce((n, row) => n + row.returns_cents, 0);
+  const totalExp = people.reduce((n, row) => n + row.expenses_cents + row.carried_cents, 0);
   const totalAfter = people.reduce((n, row) => n + row.after_cents, 0);
-  const total = ws.addRow(['Total', moneyCell(totalAfter), `Made $${(totalMade / 100).toFixed(2)} − returns $${(totalReturns / 100).toFixed(2)}`]);
+  const totalNote = totalExp
+    ? `Made $${(totalMade / 100).toFixed(2)} − returns $${(totalReturns / 100).toFixed(2)} − Steve expenses $${(totalExp / 100).toFixed(2)}`
+    : `Made $${(totalMade / 100).toFixed(2)} − returns $${(totalReturns / 100).toFixed(2)}`;
+  const total = ws.addRow(['Total', moneyCell(totalAfter), totalNote]);
   total.font = { bold: !!1 }; // pragma: allowlist secret
   total.getCell(2).numFmt = MONEY_FMT;
   if (afterStart <= ws.rowCount) bandRows(ws, afterStart, ws.rowCount);

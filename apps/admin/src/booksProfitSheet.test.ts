@@ -76,7 +76,7 @@ test('profit is sales after tax is shown, and shipping, fees, refunds, and cost 
   assert.equal(listed[1].inProfit, 'Not yet');
 });
 
-test('in-store card fees stay out, and expenses, commissions, and giveaways come out of profit', () => {
+test('in-store card fees stay out; expenses come out of profit; giveaways are a wash', () => {
   const lines = profitStatement(workbook(
     [sale({ channel: 'In-store', price_cents: 2000, card_fees_cents: 60, cost_cents: 500, profit_cents: 1500, commission_cents: 400 })],
     [],
@@ -93,8 +93,10 @@ test('in-store card fees stay out, and expenses, commissions, and giveaways come
   assert.equal(byLabel.get('Card fees the customer paid')?.role, 'info');
   assert.equal(byLabel.get('Sales contribution')?.cents, 1500);
   assert.equal(byLabel.get('Commissions')?.cents, 400);
-  assert.equal(byLabel.get('Total expenses')?.cents, 250 + 125);
-  assert.equal(byLabel.get('Owner profit')?.cents, 1100 - 375);
+  assert.equal(byLabel.get('Total expenses')?.cents, 250);
+  assert.equal(byLabel.get('Giveaways')?.cents, 0);
+  assert.equal(byLabel.get('Giveaways')?.role, 'info');
+  assert.equal(byLabel.get('Owner profit')?.cents, 1500 - 400 - 250);
   assert.equal(byLabel.get('Net after expenses'), undefined);
   assert.equal(byLabel.get('Bonuses')?.cents, 0);
   assert.match(byLabel.get('Owner profit')?.note || '', /expenses/i);
@@ -112,11 +114,12 @@ test('already-refunded returns are not open on books even if desk status is stil
   assert.equal(byLabel.get('Open returns')?.cents, 1500);
 });
 
-test('personMonthTakeHome uses Steve Payouts rest and keeps Jacob made', () => {
+test('personMonthTakeHome takes monthly + carry expenses out of Steve only', () => {
   const paul = 126727;
   const jacob = 43195;
-  const steveMade = 500000; // rest after Paul/Jacob on each sale (from Payouts)
+  const steveMade = 500000;
   const rows = personMonthTakeHome(workbook([], [], {
+    expenses: { otherExpenses_cents: 267054, carried_loss_cents: 10000 } as unknown as BooksWorkbook['expenses'],
     payouts: {
       commissions: [
         { person: 'Paul', role: 'staff', earned_cents: paul, return_label_cents: 2405, return_refund_cents: 19888, net_earned_cents: paul - 2405, paid_cents: 0, owed_all_time_cents: 0 },
@@ -135,13 +138,15 @@ test('personMonthTakeHome uses Steve Payouts rest and keeps Jacob made', () => {
   const steve = rows.find((row) => row.person === 'Steve');
   const jacobRow = rows.find((row) => row.person === 'Jacob');
   assert.equal(jacobRow?.made_cents, jacob);
+  assert.equal(jacobRow?.expenses_cents, 0);
+  assert.equal(jacobRow?.after_cents, jacob - 7431);
   assert.equal(steve?.role, 'owner');
-  assert.equal(steve?.made_cents, steveMade);
-  assert.equal(steve?.after_cents, steveMade - 37157);
-  assert.ok(steveMade > 37157);
+  assert.equal(steve?.expenses_cents, 267054);
+  assert.equal(steve?.carried_cents, 10000);
+  assert.equal(steve?.after_cents, steveMade - 37157 - 267054 - 10000);
 });
 
-test('afterReturnsDetail shows Steve Payouts rest minus return costs', () => {
+test('afterReturnsDetail shows Steve expenses and carry-over with returns', () => {
   const made = 500000;
   const note = afterReturnsDetail({
     person: 'Steve',
@@ -151,11 +156,14 @@ test('afterReturnsDetail shows Steve Payouts rest minus return costs', () => {
     returns_cents: 37157,
     return_label_cents: 4009,
     return_refund_cents: 33148,
-    after_cents: made - 37157,
+    expenses_cents: 267054,
+    carried_cents: 10000,
+    after_cents: made - 37157 - 267054 - 10000,
   });
   assert.match(note, /Payouts rest after Paul\/Jacob/);
   assert.match(note, /labels \$40\.09/);
-  assert.match(note, /commission on refunds \$331\.48/);
+  assert.match(note, /monthly expenses \$2,670\.54/);
+  assert.match(note, /carry-over expenses \$100\.00/);
 });
 
 test('madeThisMonthDetail explains Steve as Payouts rest after Paul and Jacob', () => {
@@ -167,6 +175,8 @@ test('madeThisMonthDetail explains Steve as Payouts rest after Paul and Jacob', 
     returns_cents: 37157,
     return_label_cents: 4009,
     return_refund_cents: 33148,
+    expenses_cents: 0,
+    carried_cents: 0,
     after_cents: 500000 - 37157,
   });
   assert.match(note, /Paul and Jacob/);
@@ -182,6 +192,8 @@ test('afterReturnsDetail explains positive after when returns came out of commis
     returns_cents: 22293,
     return_label_cents: 2405,
     return_refund_cents: 19888,
+    expenses_cents: 0,
+    carried_cents: 0,
     after_cents: 104434,
   });
   assert.match(note, /Should have kept \$1,267\.27/);

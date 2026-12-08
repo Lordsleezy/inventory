@@ -57,11 +57,17 @@ export function storeCheckoutLabel(e: Row, l?: Row): boolean {
   return false;
 }
 
+/** Giveaways are a wash — listed for the record, never counted as an expense. */
+export function isGiveawayWash(category: string, title = ''): boolean {
+  return /give/i.test(String(category || '')) || /giveaway/i.test(String(title || ''));
+}
+
 function expenseCategory(raw: string, source: string, description: string): string {
   const c = raw.trim();
   const d = description.toLowerCase();
   const src = source.toLowerCase();
   if (c.toLowerCase() === 'bonus' || d.includes('bonus')) return 'Bonus';
+  if (/give/i.test(c) || /giveaway/i.test(d)) return 'Giveaways';
   if (src === 'return' || c.toLowerCase().includes('return')) return 'Returns';
   if (
     c.toLowerCase().includes('promoted')
@@ -90,7 +96,8 @@ export type BuiltExpenses = {
   duplicates: DuplicateNote[];
 };
 
-export function expenseProfitBucket(row: { countsInProfit: boolean; category: string }): 'sale' | 'commission' | 'operating' {
+export function expenseProfitBucket(row: { countsInProfit: boolean; category: string; title?: string }): 'sale' | 'commission' | 'operating' | 'wash' {
+  if (isGiveawayWash(row.category, row.title)) return 'wash';
   if (isBonusCategory(row.category)) return 'commission';
   if (row.countsInProfit) return 'sale';
   return 'operating';
@@ -313,14 +320,15 @@ export function buildExpenses(report: Report, attributedPromotedIds: Set<string>
   const duplicates = detectDuplicates(rows);
 
   const counting = rows.filter((r) => !r.excludeFromTotals);
+  const moneyRows = counting.filter((r) => expenseProfitBucket(r) !== 'wash');
   const byCat = new Map<string, number>();
-  for (const e of counting) byCat.set(e.category, (byCat.get(e.category) || 0) + e.amount_cents);
+  for (const e of moneyRows) byCat.set(e.category, (byCat.get(e.category) || 0) + e.amount_cents);
   const categoryTotals = [...byCat.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([category, amount_cents]) => ({ category, amount_cents }));
 
-  const total_cents = counting.reduce((n, e) => n + e.amount_cents, 0);
-  const reimburse_cents = counting.filter((r) => r.needs_reimbursement).reduce((n, r) => n + r.amount_cents, 0);
-  const bonus_cents = counting.filter((r) => expenseProfitBucket(r) === 'commission').reduce((n, r) => n + r.amount_cents, 0);
-  const otherExpenses_cents = counting.filter((r) => expenseProfitBucket(r) === 'operating').reduce((n, r) => n + r.amount_cents, 0);
+  const total_cents = moneyRows.reduce((n, e) => n + e.amount_cents, 0);
+  const reimburse_cents = moneyRows.filter((r) => r.needs_reimbursement).reduce((n, r) => n + r.amount_cents, 0);
+  const bonus_cents = moneyRows.filter((r) => expenseProfitBucket(r) === 'commission').reduce((n, r) => n + r.amount_cents, 0);
+  const otherExpenses_cents = moneyRows.filter((r) => expenseProfitBucket(r) === 'operating').reduce((n, r) => n + r.amount_cents, 0);
 
   const exportRows: ExpenseLine[] = counting.filter((r) => !r.duplicateFlag).map((r) => ({
     date: r.date,
@@ -331,7 +339,9 @@ export function buildExpenses(report: Report, attributedPromotedIds: Set<string>
     paid_by: r.sourceDisplay || 'Store',
     needs_reimbursement: r.needs_reimbursement ? 'Yes' : 'No',
     source: r.sourceDisplay,
-    treatment: r.kindKey === 'return-label'
+    treatment: expenseProfitBucket(r) === 'wash'
+      ? 'Wash — giveaways are not an expense; cost is not counted anywhere.'
+      : r.kindKey === 'return-label'
       ? 'Split across commissions (Paul / Jacob / Brooke %) and Steve. See Returns tab.'
       : expenseProfitBucket(r) === 'commission'
       ? 'Included in commissions'
