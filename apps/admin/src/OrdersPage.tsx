@@ -311,7 +311,12 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         if (ui.kind === 'picker') setTrackingPick({ orderId: o.id, candidates: ui.candidates });
       } else if (ui.kind === 'hit') setLabelHit({ orderId: o.id, number: ui.number, carrier: ui.carrier });
       await load();
-    } catch (e) { setError(errText(e)); }
+    } catch (e) {
+      const msg = errText(e);
+      setError(/verify the item weight/i.test(msg)
+        ? 'Save the item weight on Verify weight first, then upload the label.'
+        : msg);
+    }
     setBusy(null);
   }
 
