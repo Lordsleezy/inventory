@@ -304,7 +304,8 @@ async function ensureLocation(storeId, { forPickup = false } = {}) {
     locationTypes,
     location: {
       address: {
-        addressLine1: process.env.EBAY_LOCATION_LINE1 || "3121 Penryn Rd",
+        addressLine1: process.env.EBAY_LOCATION_LINE1 || "3125 Penryn Rd",
+        addressLine2: process.env.EBAY_LOCATION_LINE2 || "Suite 320",
         city: process.env.EBAY_LOCATION_CITY || "Penryn",
         stateOrProvince: process.env.EBAY_LOCATION_REGION || "CA",
         postalCode: process.env.EBAY_LOCATION_POSTAL || "95663",
@@ -321,8 +322,13 @@ async function ensureLocation(storeId, { forPickup = false } = {}) {
   const existingTypes = (existing?.locationTypes || []).map((t) => String(t).toUpperCase());
   const needsTypeUpdate =
     forPickup && existing && !existingTypes.includes("STORE");
+  const existingAddr = existing?.location?.address || {};
+  const nextAddr = body.location.address;
   const needsAddressUpdate =
-    existing && existing.location?.address?.postalCode !== body.location.address.postalCode;
+    existing &&
+    (String(existingAddr.postalCode || "") !== String(nextAddr.postalCode || "") ||
+      String(existingAddr.addressLine1 || "") !== String(nextAddr.addressLine1 || "") ||
+      String(existingAddr.addressLine2 || "") !== String(nextAddr.addressLine2 || ""));
   if (needsAddressUpdate || needsTypeUpdate) {
     try {
       await ebayFetch(storeId, "POST", `/sell/inventory/v1/location/${key}/update_location_details`, {

@@ -430,7 +430,7 @@ export async function quoteLabel(sb, storeId, settings, box) {
   const pkg = { length_in: box.length_in, width_in: box.width_in, height_in: box.height_in, weight_lb: box.weight_lb };
   try {
     const from = settings.shipFrom || {
-      name: "Open Box Industries", street1: "3121 Penryn Rd", city: "Penryn", state: "CA", zip: "95663", country: "US", phone: "2799770722",
+      name: "Open Box Industries", street1: "3125 Penryn Rd", street2: "Suite 320", city: "Penryn", state: "CA", zip: "95663", country: "US", phone: "2799770722",
     };
     const live = await liveRates({
       shipFrom: from,

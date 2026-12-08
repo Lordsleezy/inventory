@@ -1192,7 +1192,7 @@ mod tests {
 
   #[test]
   fn writes_sample_receipt_pdf() {
-    let mut text = String::from("FLOOR\n3121 Penryn Rd, Penryn, CA\n\n");
+    let mut text = String::from("FLOOR\n3125 Penryn Rd Suite 320, Penryn, CA\n\n");
     for i in 0..34 {
       text.push_str(&format!("Item {:02}                      $19.99\n", i + 1));
     }
