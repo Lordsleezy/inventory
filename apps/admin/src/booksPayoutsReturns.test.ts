@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { personReturnCosts, onlineRatesFromCfg, splitReturnLabelCents } from './books/returnLabelShare.ts';
+import { personReturnCosts, onlineRatesFromCfg, splitReturnLabelCents, steveOwnerShareForPeriod } from './books/returnLabelShare.ts';
 import { returnCountsInProfit } from './books/profitSheet.ts';
 
 test('personReturnCosts splits labels and refunds across Paul Jacob Brooke Steve', () => {
@@ -36,4 +36,16 @@ test('staff net commission subtracts return labels only; refund share is listed 
   assert.equal(paul?.return_refund_cents, 3000);
   assert.equal(net, 4700);
   assert.equal(splitReturnLabelCents(1000, { paul: 30, jacob: 10, brooke: 10 }).steve, 500);
+});
+
+test('Steve owner share is 70% of Paul\'s base before Dec 2026, else 50% residual', () => {
+  const paul = 126727;
+  const nov = steveOwnerShareForPeriod('2026-11-01', paul, paul + 43195, { paul: 30, jacob: 10, brooke: 10 });
+  assert.equal(nov.rate_pct, 70);
+  assert.equal(nov.cents, Math.round(paul * 70 / 30));
+  assert.ok(nov.cents > 37157);
+
+  const dec = steveOwnerShareForPeriod('2026-12-01', paul, 169922, { paul: 30, jacob: 10, brooke: 10 });
+  assert.equal(dec.rate_pct, 50);
+  assert.equal(dec.cents, 169922);
 });

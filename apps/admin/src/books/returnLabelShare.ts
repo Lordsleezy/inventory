@@ -15,6 +15,48 @@ export function steveReturnLabelPct(rates: ReturnLabelRates): number {
   return Math.max(0, 100 - rates.paul - rates.jacob - rates.brooke);
 }
 
+/** Dec 2026+: Steve 50% (Paul 30 / Jacob 10 / Brooke 10). Before that Steve 70% (Paul 30). */
+export const STEVE_50_PCT_START = '2026-12-01';
+
+/**
+ * Steve's residual % of the same commission base staff earn from
+ * (Paul/Jacob/Brooke %). Staff earned $X at their combined rate → Steve's share scales to his residual %.
+ */
+export function steveOwnerShareCents(
+  staffEarnedTotalCents: number,
+  rates: ReturnLabelRates = DEFAULT_RETURN_LABEL_RATES,
+): number {
+  const staffRates = rates.paul + rates.jacob + rates.brooke;
+  const steveRate = steveReturnLabelPct(rates);
+  if (staffRates <= 0 || steveRate <= 0) return 0;
+  return Math.round(Math.max(0, Number(staffEarnedTotalCents) || 0) * steveRate / staffRates);
+}
+
+/**
+ * Period-aware owner share of the commission base.
+ * Nov 2026 and earlier: Steve 70% vs Paul's 30%. From Dec 2026: residual after cfg staff rates (50%).
+ */
+export function steveOwnerShareForPeriod(
+  periodStart: string,
+  paulEarnedCents: number,
+  staffEarnedTotalCents: number,
+  rates: ReturnLabelRates = DEFAULT_RETURN_LABEL_RATES,
+): { cents: number; rate_pct: number } {
+  const day = String(periodStart || '').slice(0, 10);
+  if (!day || day < STEVE_50_PCT_START) {
+    const paulRate = 30;
+    const steveRate = 70;
+    return {
+      cents: Math.round(Math.max(0, Number(paulEarnedCents) || 0) * steveRate / paulRate),
+      rate_pct: steveRate,
+    };
+  }
+  return {
+    cents: steveOwnerShareCents(staffEarnedTotalCents, rates),
+    rate_pct: steveReturnLabelPct(rates),
+  };
+}
+
 /** Split a seller-paid return label across Paul / Jacob / Brooke / Steve. */
 export function splitReturnLabelCents(totalCents: number, rates: ReturnLabelRates = DEFAULT_RETURN_LABEL_RATES) {
   const total = Math.max(0, Math.round(totalCents || 0));

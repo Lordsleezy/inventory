@@ -6,7 +6,7 @@ import { type PersonBalance } from './payoutLedger.ts';
 import { cutCommission, frozenTickets, ticketsFromReportSales } from './payoutTickets.ts';
 import { buildMoneyMonths, type MoneyOverviewRow, type MoneyMonthSnapshot } from './moneyMonths.ts';
 import { returnCountsInProfit } from './profitSheet.ts';
-import { onlineRatesFromCfg, personReturnCosts } from './returnLabelShare.ts';
+import { onlineRatesFromCfg, personReturnCosts, steveOwnerShareForPeriod } from './returnLabelShare.ts';
 import type {
   BookTotals,
   BooksPayoutContext,
@@ -133,10 +133,27 @@ export function buildPayouts(
     staffLine('Brooke', 'brooke', brookeIds),
   ];
 
+  // Owner share of the same commission base. Nov: Steve 70% vs Paul 30%. Dec+: residual (50%).
+  const paulEarned = commissions.find((c) => c.person === 'Paul')?.earned_cents || 0;
+  const staffEarnedTotal = commissions.reduce((n, c) => n + c.earned_cents, 0);
+  const steveCost = costByPerson.get('Steve');
+  const steveShare = steveOwnerShareForPeriod(period.period_start, paulEarned, staffEarnedTotal, rates);
+  commissions.push({
+    person: 'Steve',
+    role: 'owner',
+    earned_cents: steveShare.cents,
+    return_label_cents: steveCost?.return_label_cents || 0,
+    return_refund_cents: steveCost?.return_refund_cents || 0,
+    net_earned_cents: Math.max(0, steveShare.cents - (steveCost?.return_label_cents || 0)),
+    paid_cents: 0,
+    owed_all_time_cents: 0,
+  });
+
   const stores = buildMoneyMonths(period.period_start, period.period_end, money.overview, money.activityByAccount, money.snapshots);
   const bankPaidTotal_cents = stores.reduce((n, s) => n + s.paid_to_steve_cents, 0);
-  const commission_total_cents = commissions.reduce((n, c) => n + c.earned_cents, 0);
-  const commission_net_total_cents = commissions.reduce((n, c) => n + c.net_earned_cents, 0);
+  const staffOnly = commissions.filter((c) => c.role === 'staff');
+  const commission_total_cents = staffOnly.reduce((n, c) => n + c.earned_cents, 0);
+  const commission_net_total_cents = staffOnly.reduce((n, c) => n + c.net_earned_cents, 0);
 
   return {
     stores,
@@ -145,7 +162,7 @@ export function buildPayouts(
     commission_total_cents,
     commission_net_total_cents,
     return_costs,
-    stillOwed_all_time_cents: commissions.reduce((n, c) => n + c.owed_all_time_cents, 0),
+    stillOwed_all_time_cents: staffOnly.reduce((n, c) => n + c.owed_all_time_cents, 0),
     owner: {
       profit: totals.profit,
       commission: totals.commission,
