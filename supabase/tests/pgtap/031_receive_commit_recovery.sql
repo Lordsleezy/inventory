@@ -45,6 +45,7 @@ select ok((select public.unit_dns(listing_specs) and not shippable from public.u
 select lives_ok($q$select public.receive_commit(current_setting('receive_test.clerk_request')::uuid,'{"p_title":"Fridge","p_upc":"836321007035"}',array[current_setting('receive_test.clerk_photo')],'{"enrichment":{"specs":{"do_not_ship":true}}}')$q$,'clerk can receive never-list appliance with legacy automatic DNS');
 select ok((select public.unit_dns(listing_specs) and not shippable from public.units where store_id=current_setting('receive_test.store')::uuid and title='Fridge'),'server enforces appliance DNS for clerk receive');
 select is((select jsonb_array_length(public.receive_work_status())),3,'clerk can see safe receive status');
+update public.receive_jobs set status='done' where store_id=current_setting('receive_test.store')::uuid and sku=(select sku from public.units where store_id=current_setting('receive_test.store')::uuid and title='Pickup lamp');
 select ok(not has_table_privilege('authenticated','public.receive_commits','SELECT'),'raw receiver payloads are not exposed to clerks');
 select ok(not has_table_privilege('authenticated','public.receive_job_audit','SELECT'),'background before-images are service-only');
 select set_config('request.jwt.claim.role','service_role',true);
