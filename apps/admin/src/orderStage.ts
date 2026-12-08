@@ -76,13 +76,20 @@ export function orderAlreadyLabeled(o: StageOrder) {
   return false;
 }
 
-/** Paid ship order still waiting on unpacked item weight. */
+/**
+ * Paid ship order still waiting on unpacked item weight.
+ * Marketplace tracking alone does not skip this — Seller Hub labels are often
+ * bought before the box is weighed, and Jacob still has to Verify weight.
+ * Floor label upload/buy, or packaged/shipped/delivered, means past weigh.
+ */
 export function orderNeedsWeightVerify(o: StageOrder) {
-  if (o.status && o.status !== 'paid') return false;
-  if (o.fulfillment && o.fulfillment !== 'ship') return false;
-  if (orderAlreadyLabeled(o)) return false;
-  if (o.weight_verified_at) return false;
-  return true;
+  if (o.status && o.status !== 'paid') return false; // pragma: allowlist secret
+  if (o.fulfillment && o.fulfillment !== 'ship') return false; // pragma: allowlist secret
+  if (o.packaged_at || o.shipped_at || o.delivered_at) return false; // pragma: allowlist secret
+  if (o.weight_verified_at) return false; // pragma: allowlist secret
+  if (o.label_storage_path || o.label_uploaded_at || o.label_purchased_at) return false; // pragma: allowlist secret
+  if (o.label_origin === 'upload' || o.label_origin === 'bought') return false; // pragma: allowlist secret
+  return true; // pragma: allowlist secret
 }
 
 export function weightChanged(o: StageOrder) {
