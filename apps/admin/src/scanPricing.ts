@@ -25,8 +25,9 @@ export function estimateShipLabelCents(weightLb: number | null | undefined): num
   return 2499;
 }
 
-const EBAY_RATE = 0.136;
-const EBAY_FIXED_CENTS = 40;
+/** Marketplace fee rate used for listing floors and “buyer pays the fee” gross-up. */
+export const EBAY_RATE = 0.136;
+export const EBAY_FIXED_CENTS = 40;
 const PACKING_CENTS = 200;
 const MIN_PROFIT_CENTS = 500;
 
@@ -154,6 +155,32 @@ export function manifestAskDollars(
 export function ebayFeeCents(askCents: number): number {
   if (!Number.isFinite(askCents) || askCents <= 0) return 0;
   return Math.round(askCents * EBAY_RATE) + EBAY_FIXED_CENTS;
+}
+
+/**
+ * Gross up a handwritten net so the buyer pays ~13.6% + 40¢ marketplace fee.
+ * Result ends in .99 when possible.
+ */
+export function askWithEbayFeePassedThrough(desiredNetCents: number): number {
+  const net = Math.round(Number(desiredNetCents) || 0);
+  if (!(net > 0)) return 0;
+  const raw = Math.ceil((net + EBAY_FIXED_CENTS) / (1 - EBAY_RATE));
+  const dollars = Math.floor(raw / 100);
+  let ask = dollars * 100 + 99;
+  if (ask < raw) ask += 100;
+  return Math.max(599, ask);
+}
+
+/**
+ * Pick an MSRP for list/“was” price: first positive candidate wins
+ * (sheet Retail, Floor msrp, sibling, UPC, then current eBay as last resort).
+ */
+export function pickMsrpCents(...candidates: Array<number | null | undefined>): number | null {
+  for (const c of candidates) {
+    const n = Math.round(Number(c) || 0);
+    if (n > 0) return n;
+  }
+  return null;
 }
 
 /** Ask minus cost minus estimated eBay fees. Null when cost is unknown. */

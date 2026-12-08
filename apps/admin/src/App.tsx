@@ -49,6 +49,8 @@ import { replacementAddback, replacementLine, type Disposition } from './disposi
 import { loadAllPortalExpenses } from './payoutExpenses';
 import { CommissionMath } from './CommissionMath';
 import { setReplacementRows, useReplacementsForSale } from './replacementsStore';
+import { OpsBrickGate } from './OpsBrickGate';
+import { parseOpsBrick, type OpsBrick } from './opsBrick';
 
 const sb = floorCloud();
 const zone = 'America/Los_Angeles';
@@ -383,6 +385,9 @@ export function App() {
   const [reportReadOnly, setReportReadOnly] = useState(false);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const [opsBrick, setOpsBrick] = useState<OpsBrick | null>(null);
+  const [opsBrickError, setOpsBrickError] = useState('');
+  const [opsBrickBusy, setOpsBrickBusy] = useState(!!0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(() => {
     try { return localStorage.getItem('floor_admin_nav_collapsed') === '1'; } catch { return false; }
@@ -551,6 +556,47 @@ export function App() {
     const allowed = deskAllowedPages(deskAccess, deskOpts);
     if (allowed && !allowed.includes(page)) setNav(defaultNavState('home'));
   }, [accessReady, deskAccess, page, safeCashOnly]);
+  useEffect(() => {
+    if (!accessReady || !store || !session) {
+      setOpsBrick(null);
+      return;
+    }
+    let alive = Boolean(1);
+    void (async () => {
+      try {
+        const { data, error: e } = await sb.rpc('portal_active_ops_brick');
+        if (!alive) return;
+        if (e) {
+          // Migration may not be live yet — don't brick Floor on missing RPC.
+          if (/portal_active_ops_brick|PGRST202|404|does not exist/i.test(e.message)) {
+            setOpsBrick(null);
+            return;
+          }
+          setOpsBrickError(e.message);
+          return;
+        }
+        setOpsBrickError('');
+        setOpsBrick(parseOpsBrick(data));
+      } catch (err) {
+        if (alive) setOpsBrickError(errText(err));
+      }
+    })();
+    return () => { alive = Boolean(0); };
+  }, [accessReady, store, session?.user.id]);
+  async function ackOpsBrick() {
+    if (!opsBrick) return;
+    setOpsBrickBusy(Boolean(1));
+    setOpsBrickError('');
+    try {
+      const { error: e } = await sb.rpc('portal_ack_ops_brick', { p_key: opsBrick.key });
+      if (e) throw new Error(e.message);
+      setOpsBrick(null);
+    } catch (err) {
+      setOpsBrickError(errText(err));
+    } finally {
+      setOpsBrickBusy(Boolean(0));
+    }
+  }
   const loadCommon = useCallback(async () => {
     if (!store) return;
     try {
@@ -740,6 +786,16 @@ export function App() {
   if (!session) return <main className="auth"><div className="login"><div className="brand">OPEN BOX <span>INDUSTRIES</span></div><h1>Floor Admin</h1><p>Email for admins, or clock number + PIN for register staff.</p><form onSubmit={e => { e.preventDefault(); void run(async () => { const attempts = staffSignInAttempts(email, password); if (!attempts.length) throw new Error('Enter a valid email, username, or clock number.'); let last: unknown = new Error('Could not sign in.'); for (const attempt of attempts) { const result = await sb.auth.signInWithPassword(attempt); if (!result.error) return; last = result.error; } throw last; }); }}><label>Email or clock number<input type="text" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>Password or PIN<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button disabled={busy}>Sign in</button></form>{error && <p className="error">{error}</p>}</div></main>;
   if (!accessReady) return <main className="auth"><div className="login"><h1>Floor Admin</h1><p>Checking access…</p></div></main>;
   if (!store) return <main className="auth"><div className="login"><h1>Access unavailable</h1><p>This account is not attached to the store as Floor staff or an admin. Ask Paul or Steve to add it.</p><button onClick={() => void sb.auth.signOut({ scope: 'local' })}>Sign out</button>{error && <p className="error">{error}</p>}</div></main>;
+  if (opsBrick) {
+    return (
+      <OpsBrickGate
+        brick={opsBrick}
+        busy={opsBrickBusy}
+        error={opsBrickError}
+        onAck={ackOpsBrick}
+      />
+    );
+  }
 
   const closeouts = <>
     <header style={{ marginTop: 8 }}><div><div className="eyebrow">CLOSEOUTS</div><h2 style={{ fontSize: '1.18rem', margin: 0 }}>Daily &amp; weekly reports</h2><p>Save a day or week with expenses and notes.</p></div><div className="report-actions"><label className="date-control">Report date<input type="date" value={selectedDay} onChange={e => setSelectedDay(e.target.value)} /></label><div className="actions"><button onClick={() => void run(() => openReport('daily'))}>Submit Daily Report</button><button className="secondary" onClick={() => void run(() => openReport('weekly'))}>Submit Weekly Report</button>{reports.length > 0 && <button className="secondary" disabled={busy} onClick={() => void downloadReports(reports, true)}>Download all</button>}</div></div></header>
