@@ -191,6 +191,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   const [openId, setOpenId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [orderQuery, setOrderQuery] = useState('');
   const [labelOrder, setLabelOrder] = useState<WebOrder | null>(null);
   const [trackEvents, setTrackEvents] = useState<Record<string, { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null }[]>>({});
   const [scanOut, setScanOut] = useState(false);
