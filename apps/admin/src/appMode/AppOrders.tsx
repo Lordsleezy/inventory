@@ -38,6 +38,7 @@ import { AppOrdersReplacement } from './AppOrdersReplacement';
 import { durableOrderPhotoFiles, durableOrderVideoFiles, saveOrderPhotos, saveOrderVideos } from '../packOrderPhotos';
 import { packagedInitialsError } from '../packagedInitials';
 import { PackagedInitialsModal } from '../packagedInitialsModal';
+import { orderSegShowsSearch, shipmentMatchesQuery } from '../orderSearch';
 
 type Seg = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
@@ -101,6 +102,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [replacementOpen, setReplacementOpen] = useState(false);
   const [packagedConfirm, setPackagedConfirm] = useState<{ kind: 'order'; order: WebOrder } | { kind: 'shipment'; shipment: ShipmentView } | null>(null);
   const [packagedConfirmError, setPackagedConfirmError] = useState('');
+  const [orderQuery, setOrderQuery] = useState('');
   const packProofInput = useRef<HTMLInputElement>(null);
   const [photoTick, setPhotoTick] = useState(0);
   const labelInput = useRef<HTMLInputElement>(null);
@@ -222,7 +224,11 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     return out;
   }, [buckets, bundleOpts, isAdmin, locations]);
 
-  const shipments = shipmentBuckets[seg] || [];
+  const shipments = useMemo(() => {
+    const list = shipmentBuckets[seg] || [];
+    if (!orderSegShowsSearch(seg)) return list;
+    return list.filter((ship) => shipmentMatchesQuery(ship, orderQuery));
+  }, [shipmentBuckets, seg, orderQuery]);
   const openShipment = useMemo(() => {
     if (!openShipmentId) return null;
     for (const key of Object.keys(shipmentBuckets) as Seg[]) {
@@ -1045,11 +1051,27 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       {seg === 'shipped' && late > 0 && (
         <p className="app-flag">{late} shipped over 10 days and not marked delivered.</p>
       )}
+      {orderSegShowsSearch(seg) && (
+        <div className="app-search orders-stage-search">
+          <input
+            type="search"
+            enterKeyHint="search"
+            placeholder="Search SKU, buyer, order #, tracking"
+            value={orderQuery}
+            onChange={(e) => setOrderQuery(e.target.value)}
+            aria-label="Search orders"
+          />
+        </div>
+      )}
       {error && <p className="app-inline-error">{error}</p>}
       {bundleNote && <p className="app-flag">{bundleNote}</p>}
       <div className={`app-group${selectMode && selectedIds.length >= 2 ? ' has-bundle-bar' : ''}${selectMode && selectedIds.length >= 2 && bundleReady.reason === 'missing_address' ? ' has-ship-to' : ''}`}>
         {!orders && <div className="app-empty-row">Loading…</div>}
-        {orders && shipments.length === 0 && <div className="app-empty-row">None right now</div>}
+        {orders && shipments.length === 0 && (
+          <div className="app-empty-row">
+            {orderSegShowsSearch(seg) && orderQuery.trim() ? 'No matches' : 'None right now'}
+          </div>
+        )}
         {shipments.map((shipment) => {
           const lead = shipment.lead;
           const chName = CHANNEL[(lead.channel || 'website').toLowerCase()] || lead.channel || 'Website';
