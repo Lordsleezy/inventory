@@ -53,7 +53,17 @@ test('verify weight comes before needs label and package', () => {
   assert.equal(orderStage({ status: 'paid', fulfillment: 'ship', channel: 'depop' }), 'verifyWeight');
   assert.equal(orderNeedsWeightVerify({
     status: 'paid', fulfillment: 'ship', tracking_number: '9334620845500057475261',
-  }), false);
+  }), true); // pragma: allowlist secret
+  assert.equal(orderNeedsWeightVerify({
+    status: 'paid', fulfillment: 'ship', marketplace_tracking_number: '9434608106245845906156',
+  }), true); // pragma: allowlist secret
+  assert.equal(orderStage({
+    status: 'paid', fulfillment: 'ship', channel: 'ebay',
+    marketplace_tracking_number: '9434608106245845906156',
+  }), 'verifyWeight');
+  assert.equal(orderNeedsWeightVerify({
+    status: 'paid', fulfillment: 'ship', label_storage_path: 'labels/x.pdf', label_origin: 'upload',
+  }), false); // pragma: allowlist secret
   assert.equal(orderStage({
     status: 'paid', fulfillment: 'ship', channel: 'depop', packaged_at: day,
   }), 'packaged');

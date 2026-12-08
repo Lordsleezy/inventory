@@ -1811,7 +1811,7 @@ export async function syncEbayShipments(storeId, orders, hint = {}) {
   const sb = serviceClient();
   const { data: rows, error } = await sb
     .from("web_orders")
-    .select("id,order_no,tracking_number,label_storage_path,marketplace_tracking_number")
+    .select("id,order_no,tracking_number,label_storage_path,marketplace_tracking_number,weight_verified_at")
     .eq("store_id", storeId)
     .eq("channel", "ebay")
     .eq("status", "paid")
@@ -1823,6 +1823,9 @@ export async function syncEbayShipments(storeId, orders, hint = {}) {
     const order = shipped.find((o) => String(o.orderId) === String(row.order_no));
     const path = fulfillmentPath(order);
     if (!path) continue;
+    // Seller Hub labels often exist before Jacob weighs. Copying tracking early
+    // used to kick the order out of Verify weight into Needs label.
+    if (!row.weight_verified_at) continue;
     const fulfillment = await ebayFetch(storeId, "GET", path, undefined, hint);
     const patch = trackingPatch(fulfillment);
     if (!patch?.tracking_number) continue;
