@@ -212,7 +212,7 @@ function applyPrice(row, settings) {
       ending: settings.ending,
     });
   }
-  // Under $20 must be buyer-pays — never free ship, even when the label is cheap.
+  // Under $30 must be buyer-pays — never free ship, even when the label is cheap.
   const ask = row.price_cents != null ? row.price_cents : row.floor_cents;
   if (!locked(row, "shipping") && row.shipping_mode === "free" && !allowsFreeShipping(ask)) {
     row.shipping_mode = "calculated";

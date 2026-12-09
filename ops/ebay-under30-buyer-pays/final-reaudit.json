@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-09T00:07:05.532Z",
+  "minCents": 3000,
+  "under30": 256,
+  "freeUnder30": 0,
+  "byShip": {
+    "free": 0,
+    "calc": 170,
+    "other": 86
+  },
+  "freeUnderSkus": [],
+  "free30plus": 355,
+  "free30Samples": [
+    {
+      "sku": "11417",
+      "price": 59.99,
+      "listingId": "820244210776"
+    },
+    {
+      "sku": "11450",
+      "price": 91.99,
+      "listingId": "820244186730"
+    },
+    {
+      "sku": "12517",
+      "price": 99.99,
+      "listingId": "820410418350"
+    },
+    {
+      "sku": "11446",
+      "price": 59.99,
+      "listingId": "820244303916"
+    },
+    {
+      "sku": "11469",
+      "price": 240,
+      "listingId": "820358855657"
+    },
+    {
+      "sku": "11779",
+      "price": 62.99,
+      "listingId": "820277893267"
+    },
+    {
+      "sku": "11786",
+      "price": 73.99,
+      "listingId": "820277940062"
+    },
+    {
+      "sku": "11404",
+      "price": 149.99,
+      "listingId": "820450080502"
+    },
+    {
+      "sku": "11447",
+      "price": 59.99,
+      "listingId": "820244304367"
+    },
+    {
+      "sku": "11393",
+      "price": 60,
+      "listingId": "820244177461"
+    },
+    {
+      "sku": "11429",
+      "price": 97.99,
+      "listingId": "820244212145"
+    },
+    {
+      "sku": "12518",
+      "price": 99.99,
+      "listingId": "820410418629"
+    },
+    {
+      "sku": "11424",
+      "price": 42.99,
+      "listingId": "820244250856"
+    },
+    {
+      "sku": "11395",
+      "price": 60,
+      "listingId": "820244255639"
+    },
+    {
+      "sku": "11440",
+      "price": 53.99,
+      "listingId": "820244244575"
+    }
+  ],
+  "sampleBakeStats": {
+    "with_ship_plus_10": 15,
+    "with_ship_plus_5": 0,
+    "with_free_ship_cover": 0,
+    "none": 0,
+    "checked": 15
+  },
+  "storewideBakeFlags": {
+    "ship_plus_10": 455,
+    "ship_plus_5": 464,
+    "free_ship_cover_baked": 555
+  },
+  "note": "No additional blind +$5/+10 remarc. Label bake is already in ebayPriceCents for new lists and prior ship_plus bumps for live free-ship inventory."
+}

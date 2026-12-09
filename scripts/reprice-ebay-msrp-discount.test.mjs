@@ -56,7 +56,7 @@ test("thin MSRP ask deepens toward 30% off while staying profitable", () => {
   assert.equal(plan.elec31, true); // pragma: allowlist secret
 });
 
-test("under $20 and already-deep discounts are left alone", () => {
+test("under $30 and already-deep discounts are left alone", () => {
   assert.equal(
     planMsrpDiscountReprice({ title: "Cable", ask_cents: 1599, msrp_cents: 1999 }),
     null,

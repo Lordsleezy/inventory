@@ -1,0 +1,107 @@
+{
+  "at": "2026-12-08T23:57:28.045Z",
+  "results": [
+    {
+      "sku": "11503",
+      "itemId": "820256315489",
+      "ok": 0,
+      "error": "A user error has occurred. It looks like this listing is for an item you already have on eBay: copper fit Pro air series compression socks size L/XL (820256314946). We don't allow listings for identical items from the sa"
+    },
+    {
+      "sku": "99974",
+      "itemId": "820301173464",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "99973",
+      "itemId": "820301176718",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "99972",
+      "itemId": "820301180116",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "99971",
+      "itemId": "820301180937",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "99966",
+      "itemId": "820301187175",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "99959",
+      "itemId": "820301207738",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "11927",
+      "itemId": "820301225356",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "99978",
+      "itemId": "820301230297",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "12378",
+      "itemId": "820439328028",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "12640",
+      "itemId": "820443155343",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "12682",
+      "itemId": "820450086238",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "12695",
+      "itemId": "820450088743",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "12697",
+      "itemId": "820450089194",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "12680",
+      "itemId": "820450097878",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "12696",
+      "itemId": "820450101085",
+      "ok": 1,
+      "via": "inventory"
+    },
+    {
+      "sku": "99741",
+      "itemId": "820450138008",
+      "ok": 1,
+      "via": "inventory"
+    }
+  ]
+}
