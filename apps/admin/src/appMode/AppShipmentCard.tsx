@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from '../OrdersPage';
-import { displayOrderTitle } from '../orderDisplay';
+import { displayOrderTitle, orderLineQtyLabel } from '../orderDisplay';
 import { orderLocationLine } from '../locationOrder';
 import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify } from '../orderStage';
@@ -143,6 +143,7 @@ export function AppShipmentCard({
           {shipment.items.map((order) => {
             const lineLocLine = orderLocationLine(locations[order.sku]?.[0], locationOptions);
             const photo = listThumbPhoto(photoMap[order.sku] || []);
+            const qtyLabel = orderLineQtyLabel(order.line_qty);
             return (
               <button
                 key={order.id}
@@ -159,8 +160,8 @@ export function AppShipmentCard({
                   placeholder={<span className="app-shipment-line-thumb no-photo">—</span>}
                 />
                 <span className="app-shipment-line-copy">
-                  <span className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}</span>
-                  <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></span>
+                  <span className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}{qtyLabel ? ` ${qtyLabel}` : ''}</span>
+                  <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong>{qtyLabel ? ` ${qtyLabel}` : ''}</span>
                   <span className={`app-order-loc${lineLocLine ? '' : ' missing'}`}>
                     {lineLocLine || 'NO LOCATION'}
                   </span>

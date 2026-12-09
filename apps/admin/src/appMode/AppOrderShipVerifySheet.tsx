@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { WebOrder } from '../OrdersPage';
+import { displayOrderTitle, orderLineQtyLabel } from '../orderDisplay';
 import { decodeBarcodeFile } from '../ReceivePanel';
 
 type Props = {
@@ -18,7 +19,8 @@ export function AppOrderShipVerifySheet({ order, isAdmin, busy, error, onClose, 
   const [manual, setManual] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const title = order.title || order.marketplace_title || 'Order';
+  const title = displayOrderTitle(order.title || order.marketplace_title || 'Order');
+  const qtyLabel = orderLineQtyLabel(order.line_qty);
 
   useEffect(() => { inputRef.current?.focus(); }, [manual]);
 
@@ -34,7 +36,7 @@ export function AppOrderShipVerifySheet({ order, isAdmin, busy, error, onClose, 
       <button type="button" className="app-order-verify-scrim" aria-label="Close" onClick={onClose} />
       <div className="app-order-verify-panel">
         <h2 id="verify-ship-title" className="app-order-verify-title">Scan the label to ship it</h2>
-        <p className="app-order-verify-sub">{title} · SKU {order.sku || '—'}</p>
+        <p className="app-order-verify-sub">{title}{qtyLabel ? ` ${qtyLabel}` : ''} · SKU {order.sku || '—'}{qtyLabel ? ` ${qtyLabel}` : ''}</p>
         <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <input
             ref={inputRef}

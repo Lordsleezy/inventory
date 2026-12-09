@@ -1342,6 +1342,7 @@ async function ingestMultiEbayOrder(storeId, order, seller = {}) {
       match_status: matchStatus,
       marketplace_fee_cents: plan.feeCents,
       marketplace_title: String(plan.title || `eBay order ${orderId}`).slice(0, 250),
+      line_qty: Math.max(1, Math.trunc(Number(plan.qty) || 1)),
       ...(webStatus === "canceled" ? {
         canceled_at: new Date().toISOString(),
         cancel_source: "sold_in_store",
@@ -1574,6 +1575,7 @@ export async function ingestEbayOrder(storeId, order, seller = {}) {
     match_status: matchStatus,
     marketplace_fee_cents: feeCents,
     marketplace_title: String(title).slice(0, 250),
+    line_qty: orderLineQty("ebay", order),
     ...(webStatus === "canceled"
       ? {
           canceled_at: paidAt.toISOString(),

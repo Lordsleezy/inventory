@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from '../OrdersPage';
-import { displayOrderTitle } from '../orderDisplay';
+import { displayOrderTitle, orderLineQtyLabel } from '../orderDisplay';
 import { orderLocationLine } from '../locationOrder';
 import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify, orderChip } from '../orderStage';
@@ -55,6 +55,7 @@ export function AppOrderRow({
   const needsWeight = orderNeedsWeightVerify(order);
   const problem = needsWeight || needsLabel || chip.tone === 'warn';
   const title = displayOrderTitle(order.title || order.marketplace_title);
+  const qtyLabel = orderLineQtyLabel(order.line_qty);
   const buyerName = String(order.buyer_name || '').trim();
   const meta = hideMoney
     ? [trackingTail].filter(Boolean).join(' · ')
@@ -96,8 +97,8 @@ export function AppOrderRow({
           />
           <span className="app-order-copy">
             <span className={`app-order-buyer${buyerName ? '' : ' missing'}`}>{buyerName || 'No buyer name'}</span>
-            <span className="app-order-title">{title}</span>
-            <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku || '—'}</strong></span>
+            <span className="app-order-title">{title}{qtyLabel ? ` ${qtyLabel}` : ''}</span>
+            <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku || '—'}</strong>{qtyLabel ? ` ${qtyLabel}` : ''}</span>
             <span className="app-order-meta">{meta}</span>
             <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'NO LOCATION'}</span>
             {suggestHint && <span className="app-order-suggest">{suggestHint}</span>}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
-import { displayOrderTitle } from '../orderDisplay';
+import { displayOrderTitle, orderLineQtyLabel } from '../orderDisplay';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
@@ -122,7 +122,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   const heroPath = thumbPhoto?.path || null;
   const channelName = CHANNEL[ch] || order.channel || 'Website';
   const buyerName = String(order.buyer_name || '').trim();
-  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}`, channelName, shortDate(order.paid_at || order.created_at)]
+  const qtyLabel = orderLineQtyLabel(order.line_qty);
+  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}${qtyLabel ? ` ${qtyLabel}` : ''}`, channelName, shortDate(order.paid_at || order.created_at)]
     .filter(Boolean)
     .join(' · ');
   const trackNo = showTracking ? (order.tracking_number || order.marketplace_tracking_number) : '';
@@ -237,7 +238,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
             />
           </button>
           <div className="app-order-hero-v2-copy">
-            <h2 className="app-order-hero-v2-title">{displayOrderTitle(order.title || order.marketplace_title)}</h2>
+            <h2 className="app-order-hero-v2-title">{displayOrderTitle(order.title || order.marketplace_title)}{qtyLabel ? ` ${qtyLabel}` : ''}</h2>
             <p className="app-order-hero-v2-meta">{metaLine}</p>
           </div>
         </div>
