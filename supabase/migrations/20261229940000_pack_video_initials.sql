@@ -63,6 +63,9 @@ begin
 end;
 $$;
 
+-- RETURNS TABLE shape changed (added kind); Postgres needs a drop first.
+drop function if exists public.portal_list_order_photos(uuid);
+
 create or replace function public.portal_list_order_photos(p_order uuid)
 returns table (id bigint, path text, kind text, created_at timestamptz)
 language plpgsql
