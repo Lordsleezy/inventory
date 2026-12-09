@@ -116,7 +116,7 @@ begin
     where o.store_id = v_store
       and o.created_at > now() - make_interval(days => greatest(p_days, 1))
       and (o.status in ('paid', 'refunded', 'canceled') or o.paid_at is not null)
-      and coalesce(o.payment_env, '[REDACTED]') <> 'sandbox'
+      and coalesce(o.payment_env, 'live') <> 'sandbox'
       and lower(coalesce(o.order_no, '')) not like 'sandbox%'
       and lower(coalesce(o.ebay_seller_username, '')) <> '[REDACTED]'
       and (
