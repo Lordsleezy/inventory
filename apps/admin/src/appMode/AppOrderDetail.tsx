@@ -371,7 +371,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
         {stage === 'packaged' && (
           <>
             <div className="app-order-status-card">
-              <p className="app-order-status-title">Packaged · {statusStamp(order.packaged_at)}</p>
+              <p className="app-order-status-title">Packaged · {statusStamp(order.packaged_at)}{order.packaged_initials ? ` · ${order.packaged_initials}` : ''}</p>
               <p className="app-order-status-sub">Tap Mark shipped when you hand it off. Tracking then updates on its own.</p>
               {trackNo && (
                 <>

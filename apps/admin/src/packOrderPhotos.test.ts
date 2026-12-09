@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { durableOrderPhotoFiles, orderPhotoFiles, orderPhotoSku } from './packOrderPhotoFiles.ts';
+import {
+  durableOrderPhotoFiles,
+  durableOrderVideoFiles,
+  orderPhotoFiles,
+  orderPhotoSku,
+  orderVideoFiles,
+} from './packOrderPhotoFiles.ts';
+import { PACK_WORKING_VIDEO_MAX_SECONDS } from './packWorkingVideo.ts';
 
 {
   const keep = orderPhotoFiles([
@@ -15,10 +22,25 @@ import { durableOrderPhotoFiles, orderPhotoFiles, orderPhotoSku } from './packOr
   );
 }
 
+{
+  const keep = orderVideoFiles([
+    new File([new Uint8Array([1])], 'a.mp4', { type: 'video/mp4' }),
+    new File([new Uint8Array([1])], 'b.webm', { type: 'video/webm' }),
+    new File([new Uint8Array([1])], 'c.bin', { type: 'application/octet-stream' }),
+    new File([new Uint8Array([1])], 'd.mov', { type: '' }),
+    new File([new Uint8Array([1])], 'e.jpg', { type: 'image/jpeg' }),
+  ]);
+  assert.deepEqual(
+    keep.map((file) => file.name),
+    ['a.mp4', 'b.webm', 'd.mov'],
+  );
+}
+
 assert.equal(orderPhotoSku('11466'), '11466');
 assert.equal(orderPhotoSku('99898'), '99898');
 assert.throws(() => orderPhotoSku('UNMATCHED'), /no SKU/);
 assert.throws(() => orderPhotoSku(''), /no SKU/);
+assert.equal(PACK_WORKING_VIDEO_MAX_SECONDS, 30);
 
 await (async () => {
   const bytes = new Uint8Array(64).fill(7);
@@ -30,6 +52,15 @@ await (async () => {
   assert.equal(copied[0].type, 'image/jpeg');
   assert.equal(copied[0].size, 64);
   assert.deepEqual(new Uint8Array(await copied[0].arrayBuffer()), bytes);
+
+  const videoBytes = new Uint8Array(2048).fill(3);
+  const videos = await durableOrderVideoFiles([
+    new File([videoBytes], 'working.mp4', { type: 'video/mp4' }),
+    new File([new Uint8Array([1])], 'tiny.mp4', { type: 'video/mp4' }),
+  ]);
+  assert.equal(videos.length, 1);
+  assert.equal(videos[0].type, 'video/mp4');
+  assert.equal(videos[0].size, 2048);
 })();
 
 console.log('packOrderPhotos.test.ts: ok');

@@ -1170,6 +1170,39 @@ html.app-mode .app-order-nav-pop button {
   border-radius: 8px;
 }
 
+html.app-mode .app-order-video-timer {
+  color: #9a9a9a;
+}
+
+html.app-mode .packaged-initials-sheet {
+  z-index: 60;
+}
+
+html.app-mode .packaged-initials-panel {
+  background: #1c1c1e;
+  border-top: 1px solid #3a3a3c;
+  color: #fff;
+  box-shadow: none;
+}
+
+html.app-mode .packaged-initials-grab {
+  background: #636366;
+}
+
+html.app-mode .packaged-initials-sub {
+  color: #9a9a9a;
+}
+
+html.app-mode .packaged-initials-input {
+  border-color: #3a3a3c;
+  background: #000;
+  color: #fff;
+}
+
+html.app-mode .packaged-initials-error {
+  color: #ff453a;
+}
+
 html.app-mode .app-order-verify-sheet {
   position: fixed;
   inset: 0;

@@ -1205,8 +1205,24 @@ html.app-mode .unit-edit-amber-dot{display:inline-block;width:7px;height:7px;mar
 .unit-edit-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .unit-edit-photo-grid .unit-edit-photo-open,.unit-edit-photo-grid .unit-edit-photo-add{width:100%;height:auto;aspect-ratio:1}
 .app-order-pack-photos{margin-top:12px}
+.app-order-pack-photos .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .app-order-pack-photos .app-order-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .app-order-pack-photos .app-order-photo-grid-thumb{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#eee}
+.app-order-video-recorder{margin-top:10px}
+.app-order-video-recorder:not(.is-live) .app-order-video-preview{display:none}
+.app-order-video-preview{width:100%;max-height:280px;border-radius:10px;background:#111;object-fit:cover}
+.app-order-video-controls{margin-top:8px;display:grid;gap:8px}
+.app-order-video-timer{margin:0;font-size:14px;color:#444}
+.packaged-initials-sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.packaged-initials-scrim{position:absolute;inset:0;border:0;background:rgba(0,0,0,.45)}
+.packaged-initials-panel{position:relative;width:100%;max-width:420px;background:#fff;border-radius:16px 16px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 28px rgba(0,0,0,.18)}
+.packaged-initials-grab{width:36px;height:4px;border-radius:2px;background:#c8c8c8;margin:0 auto 12px}
+.packaged-initials-title{margin:0 0 6px;font-size:20px;font-weight:700}
+.packaged-initials-sub{margin:0 0 14px;font-size:14px;color:#617182;line-height:1.35}
+.packaged-initials-label{display:grid;gap:6px;margin-bottom:12px}
+.packaged-initials-input{min-height:48px;border-radius:10px;border:1px solid #d0d5dd;padding:0 12px;font-size:22px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.packaged-initials-error{margin:0 0 10px;color:#c62828;font-size:14px}
+.packaged-initials-actions{display:flex;gap:8px;justify-content:flex-end}
 .unit-edit-bottom-actions{display:grid;gap:10px;margin:16px 0}
 html.app-mode .aspect-suggested{color:#30d158;background:rgba(48,209,88,.18)}
 .returns-root-desktop{color:inherit}

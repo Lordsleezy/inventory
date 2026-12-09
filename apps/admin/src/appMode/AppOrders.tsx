@@ -36,6 +36,8 @@ import {
 } from '../orderShipments';
 import { AppOrdersReplacement } from './AppOrdersReplacement';
 import { durableOrderPhotoFiles, saveOrderPhotos } from '../packOrderPhotos';
+import { packagedInitialsError } from '../packagedInitials';
+import { PackagedInitialsModal } from '../packagedInitialsModal';
 
 type Seg = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
@@ -97,6 +99,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [shipToDraft, setShipToDraft] = useState<ShipToDraft>(() => emptyShipTo());
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [replacementOpen, setReplacementOpen] = useState(false);
+  const [packagedConfirm, setPackagedConfirm] = useState<{ kind: 'order'; order: WebOrder } | { kind: 'shipment'; shipment: ShipmentView } | null>(null);
+  const [packagedConfirmError, setPackagedConfirmError] = useState('');
   const packProofInput = useRef<HTMLInputElement>(null);
   const [photoTick, setPhotoTick] = useState(0);
   const labelInput = useRef<HTMLInputElement>(null);
@@ -336,17 +340,34 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     });
   }
 
-  async function markPackaged(o: WebOrder) {
-    await runAction('packaged', async () => {
-      const { error: e } = await client.rpc('portal_mark_order_packaged', { p_order: o.id });
-      if (e) {
-        throw new Error(e.message === 'pack_proof_required'
-          ? 'Upload a pack photo of the unit before marking it packaged.'
-          : e.message === 'weight_required'
-            ? 'Verify the item weight before packaging.'
-            : e.message);
-      }
-    });
+  function requestMarkPackaged(o: WebOrder) {
+    const ch = (o.channel || '').toLowerCase();
+    if ((ch === 'amazon' || ch === 'tiktok') && !o.pack_proof_photo_path) {
+      setError('Amazon/TikTok orders need a pack photo before Packaged.');
+      return;
+    }
+    setError('');
+    setPackagedConfirmError('');
+    setPackagedConfirm({ kind: 'order', order: o });
+  }
+
+  async function markPackaged(o: WebOrder, initials: string) {
+    setBusy('packaged');
+    setError('');
+    setPackagedConfirmError('');
+    try {
+      const { error: e } = await client.rpc('portal_mark_order_packaged', { p_order: o.id, p_initials: initials });
+      if (e) throw new Error(packagedInitialsError(e.message));
+      setPackagedConfirm(null);
+    } catch (err) {
+      const message = shortError(errText(err));
+      setPackagedConfirmError(message);
+      setError(message);
+      return;
+    } finally {
+      setBusy('');
+      await load();
+    }
   }
 
   async function verifyOrderWeight(o: WebOrder, weightLb: number, confirmed = false) {
@@ -409,18 +430,36 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }
 
 
-  async function markShipmentPackaged(shipment: ShipmentView) {
-    await runAction('packaged', async () => {
+  function requestMarkShipmentPackaged(shipment: ShipmentView) {
+    setError('');
+    setPackagedConfirmError('');
+    setPackagedConfirm({ kind: 'shipment', shipment });
+  }
+
+  async function markShipmentPackaged(shipment: ShipmentView, initials: string) {
+    setBusy('packaged');
+    setError('');
+    setPackagedConfirmError('');
+    try {
       for (const order of shipment.items) {
         if (!orderCanMarkPackaged(order) && order.packaged_at) continue;
-        const { error: e } = await client.rpc('portal_mark_order_packaged', { p_order: order.id });
+        const { error: e } = await client.rpc('portal_mark_order_packaged', { p_order: order.id, p_initials: initials });
         if (e) {
           throw new Error(e.message === 'pack_proof_required'
             ? `Upload a pack photo for SKU ${order.sku} before marking the box packaged.`
-            : e.message);
+            : packagedInitialsError(e.message));
         }
       }
-    });
+      setPackagedConfirm(null);
+    } catch (err) {
+      const message = shortError(errText(err));
+      setPackagedConfirmError(message);
+      setError(message);
+      return;
+    } finally {
+      setBusy('');
+      await load();
+    }
   }
 
   async function bundleSelected() {
@@ -779,7 +818,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onBack={() => setOpenShipmentId(null)}
         onSetLocation={(order, code) => void setPickLocation(order, code)}
         onPrintLabel={(dl) => void printLabel(lead, dl)}
-        onMarkPackaged={() => void markShipmentPackaged(openShipment)}
+        onMarkPackaged={() => requestMarkShipmentPackaged(openShipment)}
         onMarkShipped={(barcode, reason) => markShipped(lead, barcode, reason)}
         onMarkDelivered={() => void markShipmentDelivered(openShipment)}
         onStepBack={() => void stepBackShipment(openShipment)}
@@ -829,7 +868,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onBack={() => setOpen(null)}
         onSetLocation={(code) => void setPickLocation(open, code)}
         onPrintLabel={(dl) => void printLabel(open, dl)}
-        onMarkPackaged={() => void markPackaged(open)}
+        onMarkPackaged={() => requestMarkPackaged(open)}
         onVerifyWeight={(lb, confirmed) => void verifyOrderWeight(open, lb, confirmed)}
         onMarkShipped={(barcode, reason) => markShipped(open, barcode, reason)}
         showTracking={seeTracking}
@@ -1000,7 +1039,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 onUpload={(f) => void uploadLabel(lead, f)}
                 onPrint={hasLabel(lead) ? () => void printLabel(lead) : undefined}
                 showPackaged={rowPackaged && shipment.items.some((o) => orderCanMarkPackaged(o))}
-                onPackaged={() => void markShipmentPackaged(shipment)}
+                onPackaged={() => requestMarkShipmentPackaged(shipment)}
                 packagedBusy={busy === 'packaged'}
                 showTakePhotos={seg === 'toShip' || seg === 'packaged'}
                 onTakePhotoFiles={(files) => void onOrderPhotoFiles(lead, files)}
@@ -1040,7 +1079,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               showUpload={seg === 'needsLabel' && isAdmin && orderNeedsLabel(o)}
               onUpload={(f) => void uploadLabel(o, f)}
               showPackaged={seg === 'toShip' && orderCanMarkPackaged(o)}
-              onPackaged={() => void markPackaged(o)}
+              onPackaged={() => requestMarkPackaged(o)}
               packagedBusy={busy === 'packaged'}
               showTakePhotos={seg === 'toShip' || seg === 'packaged'}
               onTakePhotoFiles={(files) => void onOrderPhotoFiles(o, files)}
@@ -1095,6 +1134,22 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           onConfirm={async (barcode, reason) => {
             const ok = await markShipped(shipTarget, barcode, reason);
             if (ok) setShipTarget(null);
+          }}
+        />
+      )}
+      {packagedConfirm && (
+        <PackagedInitialsModal
+          subtitle={
+            packagedConfirm.kind === 'shipment'
+              ? `Box of ${packagedConfirm.shipment.items.length} · type your initials to verify everything works and is good to ship.`
+              : `SKU ${packagedConfirm.order.sku} · type your initials to verify the product works and is good to ship.`
+          }
+          busy={busy === 'packaged'}
+          error={packagedConfirmError}
+          onCancel={() => { if (busy !== 'packaged') { setPackagedConfirm(null); setPackagedConfirmError(''); } }}
+          onConfirm={(initials) => {
+            if (packagedConfirm.kind === 'shipment') void markShipmentPackaged(packagedConfirm.shipment, initials);
+            else void markPackaged(packagedConfirm.order, initials);
           }}
         />
       )}
