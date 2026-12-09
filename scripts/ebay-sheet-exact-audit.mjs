@@ -12,7 +12,7 @@
  *   node --experimental-strip-types scripts/ebay-sheet-exact-audit.mjs --apply
  *   node --experimental-strip-types scripts/ebay-sheet-exact-audit.mjs --apply --skip-promo-end
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { serviceClient } from "../netlify/lib/server.mjs";
 import {
@@ -232,7 +232,10 @@ async function updateMarkdownListingIds(account, promotionId, detail, listingIds
   );
 }
 
-const truth = JSON.parse(readFileSync(path.join(OUT, "sheet-truth-v1.json"), "utf8"));
+const truthPath = existsSync(path.join(OUT, "sheet-truth-v2.json"))
+  ? path.join(OUT, "sheet-truth-v2.json")
+  : path.join(OUT, "sheet-truth-v1.json");
+const truth = JSON.parse(readFileSync(truthPath, "utf8"));
 const sheetRows = truth.rows || [];
 const sheetBySku = new Map(sheetRows.map((r) => [String(r.sku), r]));
 

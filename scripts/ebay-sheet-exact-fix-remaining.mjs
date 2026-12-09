@@ -35,7 +35,10 @@ function dollarsToCents(v) {
   return Math.round(n * 100);
 }
 
-const truth = JSON.parse(readFileSync(path.join(OUT, "sheet-truth-v1.json"), "utf8"));
+const truthPath = existsSync(path.join(OUT, "sheet-truth-v2.json"))
+  ? path.join(OUT, "sheet-truth-v2.json")
+  : path.join(OUT, "sheet-truth-v1.json");
+const truth = JSON.parse(readFileSync(truthPath, "utf8"));
 const sheetRows = truth.rows || [];
 const sb = serviceClient();
 const { data: unitStore } = await sb.from("units").select("store_id").limit(1);

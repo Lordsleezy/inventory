@@ -1,5 +1,5 @@
 {
-  "applied_at": "2026-12-09T04:26:07Z",
+  "applied_at": "2026-12-09T04:35:00Z",
   "sheet_rows": 847,
   "intents": {
     "set_new": 452,
@@ -19,24 +19,17 @@
       "45% off"
     ],
     "inventory_price_sets_ok_v2": 21,
-    "inventory_price_sets_fail_v2": 14,
-    "fail_skus_shipping_package": [
-      "11638",
-      "11639",
-      "11640",
-      "11641",
-      "11642",
-      "11643",
-      "11644",
-      "11645",
-      "11646",
-      "11647",
-      "11648",
-      "11649",
-      "11650",
-      "11651"
-    ],
-    "remove_ebay_withdrawn": 8
+    "inventory_price_sets_fail_v2": 0,
+    "fail_skus_shipping_package": [],
+    "remove_ebay_withdrawn": 8,
+    "bulk_update_price_quantity_ok": 14,
+    "no_offer_already_ok": 5,
+    "no_offer_still_blocked_trading": [
+      "11256",
+      "11275",
+      "11288",
+      "99094"
+    ]
   },
   "audit_v2": {
     "audited": 805,
@@ -45,10 +38,15 @@
     "no_inventory_offer": 9
   },
   "blocked": {
-    "inventory_shipping_package_type": [
-      "11638-11651"
-    ],
-    "trading_rate_limited_for_fallback": 1,
-    "no_inventory_offer": 9
-  }
+    "trading_rate_limited_no_inventory_offer": [
+      "11256",
+      "11275",
+      "11288",
+      "99094"
+    ]
+  },
+  "follow_up": [
+    "11638-11651 fixed via Inventory bulk_update_price_quantity to $89.50 (Browse verified)",
+    "4 trading-era listings still need ReviseFixedPriceItem when hourly Trading limit resets"
+  ]
 }

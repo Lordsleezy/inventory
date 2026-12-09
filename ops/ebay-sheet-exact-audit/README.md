@@ -9,4 +9,6 @@ Full cross-check of handwritten `eBay_prices_738b` (~847 SKUs) against live ikon
 
 `sheet-truth-v2.json` is the canonical digitization after re-reading OK braces that prior OCR missed (especially page 2 / SKUs 11252–11297).
 
+Inventory slim PUT can fail on shipping-package / category aspects; scripts fall back to `bulk_update_price_quantity` (used to finish 11638–11651 at $89.50). Trading-era listings with no Inventory offer still need `ReviseFixedPriceItem` when the hourly Trading limit allows.
+
 See `SUMMARY.json` for apply totals.

@@ -8,7 +8,7 @@
  *   node --experimental-strip-types scripts/ebay-sheet-exact-fix-inventory.mjs
  *   node --experimental-strip-types scripts/ebay-sheet-exact-fix-inventory.mjs --apply
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { serviceClient } from "../netlify/lib/server.mjs";
 import { ebayFetchAccount, loadEbayAccount } from "../netlify/lib/ebay-accounts.mjs";
@@ -69,7 +69,10 @@ async function listPromos(account) {
   return out;
 }
 
-const truth = JSON.parse(readFileSync(path.join(OUT, "sheet-truth-v1.json"), "utf8"));
+const truthPath = existsSync(path.join(OUT, "sheet-truth-v2.json"))
+  ? path.join(OUT, "sheet-truth-v2.json")
+  : path.join(OUT, "sheet-truth-v1.json");
+const truth = JSON.parse(readFileSync(truthPath, "utf8"));
 const sheetRows = truth.rows || [];
 const sb = serviceClient();
 const { data: unitStore } = await sb.from("units").select("store_id").limit(1);
@@ -266,15 +269,39 @@ for (let i = 0; i < mismatches.length; i += 1) {
       (listed.offers || []).find((o) => String(o.status || "").toUpperCase() === "PUBLISHED") ||
       (listed.offers || [])[0];
     if (!match?.offerId) throw new Error("no_inventory_offer");
-    const full = await ebayFetchAccount(account, "GET", `/sell/inventory/v1/offer/${match.offerId}`);
-    const body = slimOfferBody(full, m.listForExact / 100);
-    await ebayFetchAccount(account, "PUT", `/sell/inventory/v1/offer/${match.offerId}`, body);
+    const priceDollars = centsToEbayAmount(m.listForExact);
+    try {
+      const full = await ebayFetchAccount(account, "GET", `/sell/inventory/v1/offer/${match.offerId}`);
+      const body = slimOfferBody(full, m.listForExact / 100);
+      await ebayFetchAccount(account, "PUT", `/sell/inventory/v1/offer/${match.offerId}`, body);
+    } catch (putErr) {
+      // Slim PUT can fail on shipping-package / category aspects; price-only bulk still works.
+      const bulk = await ebayFetchAccount(account, "POST", `/sell/inventory/v1/bulk_update_price_quantity`, {
+        requests: [
+          {
+            sku: m.sku,
+            shipToLocationAvailability: { quantity: 1 },
+            offers: [
+              {
+                offerId: match.offerId,
+                availableQuantity: 1,
+                price: { value: String(priceDollars), currency: "USD" },
+              },
+            ],
+          },
+        ],
+      });
+      const resp = (bulk?.responses || []).find((r) => r.offerId === match.offerId) || (bulk?.responses || [])[0];
+      if (!(resp?.statusCode >= 200 && resp?.statusCode < 300)) {
+        throw putErr;
+      }
+    }
     await sb.from("units").update({ ask_cents: m.expected }).eq("store_id", storeId).eq("sku", m.sku);
     results.push({
       step: "inventory_set",
       sku: m.sku,
       listingId: m.listingId,
-      listSet: centsToEbayAmount(m.listForExact),
+      listSet: priceDollars,
       expectedBuyer: m.expected,
       amountOffDollars: m.amountOffDollars,
       ok: Boolean(1),

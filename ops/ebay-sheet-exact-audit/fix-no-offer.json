@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-09T04:30:07.359Z",
+  "results": [
+    {
+      "sku": "11256",
+      "listingId": "820244216752",
+      "expected": 7735,
+      "intent": "keep_live",
+      "browse": 11900,
+      "browseErr": null,
+      "match": 0,
+      "action": "trading_revise_fail",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11275",
+      "listingId": "820244199713",
+      "expected": 15794,
+      "intent": "keep_live",
+      "browse": 10000,
+      "browseErr": null,
+      "match": 0,
+      "action": "trading_revise_fail",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11288",
+      "listingId": "820244167912",
+      "expected": 2224,
+      "intent": "keep_live",
+      "browse": 8099,
+      "browseErr": null,
+      "match": 0,
+      "action": "trading_revise_fail",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11334",
+      "listingId": "820244259096",
+      "expected": 6999,
+      "intent": "set_new",
+      "browse": 6999,
+      "browseErr": null,
+      "match": 1,
+      "action": "already_ok"
+    },
+    {
+      "sku": "11407",
+      "listingId": "820244308785",
+      "expected": 17499,
+      "intent": "set_new",
+      "browse": 17499,
+      "browseErr": null,
+      "match": 1,
+      "action": "already_ok"
+    },
+    {
+      "sku": "11409",
+      "listingId": "820244292768",
+      "expected": 23199,
+      "intent": "set_new",
+      "browse": 23199,
+      "browseErr": null,
+      "match": 1,
+      "action": "already_ok"
+    },
+    {
+      "sku": "11470",
+      "listingId": "820244209862",
+      "expected": 13999,
+      "intent": "set_new",
+      "browse": 13999,
+      "browseErr": null,
+      "match": 1,
+      "action": "already_ok"
+    },
+    {
+      "sku": "99094",
+      "listingId": "820244210449",
+      "expected": 7599,
+      "intent": "set_new",
+      "browse": 4399,
+      "browseErr": null,
+      "match": 0,
+      "action": "trading_revise_fail",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "99112",
+      "listingId": "820244217131",
+      "expected": 5299,
+      "intent": "keep_live",
+      "browse": 5299,
+      "browseErr": null,
+      "match": 1,
+      "action": "already_ok"
+    }
+  ]
+}

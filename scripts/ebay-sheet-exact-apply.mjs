@@ -8,7 +8,7 @@
  *   node --experimental-strip-types scripts/ebay-sheet-exact-apply.mjs
  *   node --experimental-strip-types scripts/ebay-sheet-exact-apply.mjs --apply
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { serviceClient } from "../netlify/lib/server.mjs";
 import {
@@ -172,7 +172,10 @@ async function setExactPrice(account, token, { sku, listingId, cents }) {
   }
 }
 
-const truth = JSON.parse(readFileSync(path.join(OUT, "sheet-truth-v1.json"), "utf8"));
+const truthPath = existsSync(path.join(OUT, "sheet-truth-v2.json"))
+  ? path.join(OUT, "sheet-truth-v2.json")
+  : path.join(OUT, "sheet-truth-v1.json");
+const truth = JSON.parse(readFileSync(truthPath, "utf8"));
 const sheetRows = truth.rows || [];
 
 const sb = serviceClient();
