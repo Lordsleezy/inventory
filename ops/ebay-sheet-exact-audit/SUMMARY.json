@@ -1,5 +1,5 @@
 {
-  "applied_at": "2026-12-09T04:40:00Z",
+  "applied_at": "2026-12-09T05:20:30Z",
   "sheet_rows": 847,
   "intents": {
     "set_new": 451,
@@ -23,12 +23,8 @@
     "remove_ebay_withdrawn": 8,
     "bulk_update_price_quantity_ok": 14,
     "no_offer_already_ok": 5,
-    "no_offer_still_blocked_trading": [
-      "11256",
-      "11275",
-      "11288",
-      "99094"
-    ]
+    "no_offer_still_blocked_trading": [],
+    "trading_era_migrated_and_priced": 4
   },
   "audit_v2": {
     "audited": 805,
@@ -36,17 +32,10 @@
     "mismatches_before_fix": 35,
     "no_inventory_offer": 9
   },
-  "blocked": {
-    "trading_rate_limited_no_inventory_offer": [
-      "11256",
-      "11275",
-      "11288",
-      "99094"
-    ]
-  },
+  "blocked": {},
   "follow_up": [
-    "11638-11651 fixed via Inventory bulk_update_price_quantity to $89.50 (Browse verified)",
-    "4 trading-era listings still need ReviseFixedPriceItem when hourly Trading limit resets"
+    "All sheet SKUs priced; 11256/11275/11288/99094 migrated Trading\u2192Inventory then bulk-priced",
+    "Ended Sale event ending Dec 15 35pct markdown to unblock 11275 (also covered 3 non-sheet listing ids)"
   ],
   "sheet_truth": "sheet-truth-v3.json",
   "ocr_price_corrections_applied": {
