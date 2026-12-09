@@ -29,6 +29,8 @@ import { BundleShipToForm, emptyShipTo, shipToReady, type ShipToDraft } from './
 import { canManualBundle, canUnbundle, dedupeOrders, listShipments } from './orderShipments';
 import { CaptureFileButton } from './ReceivePanel';
 import { durableOrderPhotoFiles, PackOrderPhotos, saveOrderPhotos } from './packOrderPhotos';
+import { packagedInitialsError } from './packagedInitials';
+import { PackagedInitialsModal } from './packagedInitialsModal';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -51,7 +53,7 @@ export type WebOrder = {
   item_cents: number; shipping_cents: number; tax_cents: number; total_cents: number; payment_env: string | null;
   created_at: string; paid_at: string | null; pickup_deadline: string | null; picked_up_at: string | null; picked_up_by: string | null;
   shipped_at: string | null; delivered_at: string | null;
-  packaged_at?: string | null; packaged_by?: string | null; packaged_by_name?: string | null;
+  packaged_at?: string | null; packaged_by?: string | null; packaged_by_name?: string | null; packaged_initials?: string | null;
   shipped_by_name?: string | null; delivered_by_name?: string | null;
   scanned_out_at?: string | null; scanned_out_by_name?: string | null;
   tracking_number: string | null; tracking_url: string | null; carrier: string | null; service: string | null;
@@ -197,6 +199,8 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   const [bundleSplits, setBundleSplits] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [shipToDraft, setShipToDraft] = useState<ShipToDraft>(() => emptyShipTo());
+  const [packagedConfirm, setPackagedConfirm] = useState<WebOrder | null>(null);
+  const [packagedConfirmError, setPackagedConfirmError] = useState('');
 
   const load = useCallback(async () => {
     // No practical date hide: cover store day-one history (portal still clamps to p_days).
@@ -257,15 +261,28 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     setBusy(null);
   }
 
-  async function markPackaged(o: WebOrder) {
+  function requestMarkPackaged(o: WebOrder) {
     const ch = (o.channel || '').toLowerCase();
     if ((ch === 'amazon' || ch === 'tiktok') && !o.pack_proof_photo_path) {
       setError('Amazon/TikTok orders need a pack photo before Packaged.');
       return;
     }
-    setBusy(o.id + 'packaged'); setError('');
-    const { error: e } = await client.rpc('portal_mark_order_packaged', { p_order: o.id });
-    if (e) setError(e.message === 'pack_proof_required' ? 'Upload a pack photo of the unit before marking it packaged.' : e.message);
+    setError('');
+    setPackagedConfirmError('');
+    setPackagedConfirm(o);
+  }
+
+  async function markPackaged(o: WebOrder, initials: string) {
+    setBusy(o.id + 'packaged'); setError(''); setPackagedConfirmError('');
+    const { error: e } = await client.rpc('portal_mark_order_packaged', { p_order: o.id, p_initials: initials });
+    if (e) {
+      const message = packagedInitialsError(e.message);
+      setPackagedConfirmError(message);
+      setError(message);
+      setBusy(null);
+      return;
+    }
+    setPackagedConfirm(null);
     await load(); setBusy(null);
   }
 
@@ -844,7 +861,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             )}
             <div className="actions">
               {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
-              <button className="primary" disabled={!!busy} onClick={() => void markPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
+              <button className="primary" disabled={!!busy} onClick={() => requestMarkPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
               <CaptureFileButton
                 label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
                 className="secondary"
@@ -896,7 +913,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               {!labeled && buy && <button type="button" disabled={!!busy || o.pack_condition === 'not_as_listed'} onClick={() => setLabelOrder(o)}>Buy label</button>}
               {!labeled && !buy && <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>{busy === o.id + 'upload' ? 'Uploading…' : 'Add label'}</button>}
               {!labeled && !buy && <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />}
-              <button className="primary" disabled={!!busy} onClick={() => void markPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
+              <button className="primary" disabled={!!busy} onClick={() => requestMarkPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
               <CaptureFileButton
                 label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
                 className="secondary"
@@ -919,7 +936,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         )}
         {isPackaged && packOnly && (
           <>
-            <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}</small>
+            <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}{o.packaged_initials ? ` · ${o.packaged_initials}` : ''}</small>
             <div className="actions">
               {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
               <CaptureFileButton
@@ -936,7 +953,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         )}
         {isPackaged && !packOnly && (
           <>
-            <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}{packagedStale(o) ? ' · not marked shipped for 2 days' : ''}</small>
+            <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}{o.packaged_initials ? ` · ${o.packaged_initials}` : ''}{packagedStale(o) ? ' · not marked shipped for 2 days' : ''}</small>
             <div className="actions">
               {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
               <button type="button" className="primary" disabled={!!busy} onClick={() => void markShipped(o)}>{busy === o.id + 'shipped' ? 'Saving…' : 'Mark shipped'}</button>
@@ -1239,6 +1256,15 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         onClose={() => setLabelOrder(null)}
         onPurchased={() => { void load(); }}
         onDone={() => { setLabelOrder(null); void load(); }}
+      />
+    )}
+    {packagedConfirm && (
+      <PackagedInitialsModal
+        subtitle={`SKU ${packagedConfirm.sku} · type your initials to verify the product works and is good to ship.`}
+        busy={busy === packagedConfirm.id + 'packaged'}
+        error={packagedConfirmError}
+        onCancel={() => { if (busy !== packagedConfirm.id + 'packaged') { setPackagedConfirm(null); setPackagedConfirmError(''); } }}
+        onConfirm={(initials) => void markPackaged(packagedConfirm, initials)}
       />
     )}
   </>;

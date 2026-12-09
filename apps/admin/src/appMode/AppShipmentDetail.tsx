@@ -307,7 +307,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
 
         {stage === 'packaged' && (
           <div className="app-order-status-card">
-            <p className="app-order-status-title">Packaged · {statusStamp(lead.packaged_at)}</p>
+            <p className="app-order-status-title">Packaged · {statusStamp(lead.packaged_at)}{lead.packaged_initials ? ` · ${lead.packaged_initials}` : ''}</p>
             <p className="app-order-status-sub">Tap Mark shipped when you hand it off.</p>
             {trackNo && (
               <>

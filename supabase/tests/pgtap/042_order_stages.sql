@@ -71,12 +71,12 @@ select lives_ok(
   'clerk verifies weight before packaging'
 );
 select lives_ok(
-  $q$select public.portal_mark_order_packaged((select id from public.web_orders where sku = '97021'))$q$,
+  $q$select public.portal_mark_order_packaged((select id from public.web_orders where sku = '97021'), 'JB')$q$,
   'clerk can mark the order packaged'
 );
 select is((select packaged_by_name from public.web_orders where sku = '97021'), 'Jacob', 'packaged records who');
 select is(
-  ((public.portal_mark_order_packaged((select id from public.web_orders where sku = '97021'))) ->> 'already')::boolean,
+  ((public.portal_mark_order_packaged((select id from public.web_orders where sku = '97021'), 'JB')) ->> 'already')::boolean,
   true,
   'a second tap does not rewrite the timestamp'
 );

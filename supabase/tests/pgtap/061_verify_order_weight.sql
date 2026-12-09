@@ -90,7 +90,7 @@ select ok(
 );
 
 select throws_ok(
-  $q$select public.portal_mark_order_packaged((select id from public.web_orders where sku = '97040'))$q$,
+  $q$select public.portal_mark_order_packaged((select id from public.web_orders where sku = '97040'), 'JB')$q$,
   'P0001',
   'label_required',
   'packaged still blocked without a label'
