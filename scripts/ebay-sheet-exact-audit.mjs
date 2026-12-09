@@ -232,9 +232,11 @@ async function updateMarkdownListingIds(account, promotionId, detail, listingIds
   );
 }
 
-const truthPath = existsSync(path.join(OUT, "sheet-truth-v2.json"))
-  ? path.join(OUT, "sheet-truth-v2.json")
-  : path.join(OUT, "sheet-truth-v1.json");
+const truthPath = existsSync(path.join(OUT, "sheet-truth-v3.json"))
+  ? path.join(OUT, "sheet-truth-v3.json")
+  : existsSync(path.join(OUT, "sheet-truth-v2.json"))
+    ? path.join(OUT, "sheet-truth-v2.json")
+    : path.join(OUT, "sheet-truth-v1.json");
 const truth = JSON.parse(readFileSync(truthPath, "utf8"));
 const sheetRows = truth.rows || [];
 const sheetBySku = new Map(sheetRows.map((r) => [String(r.sku), r]));
