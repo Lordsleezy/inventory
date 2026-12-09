@@ -26,7 +26,7 @@ export function ReceiveWizard({
   staffMode,
   lookupId, lookupStatus, miss, title, brand, details, source, stockUrl, onWrongPhoto, retailCents, manifestReference,
   form, update, doNotList, setDoNotList, doNotShip, setDoNotShip, dnsRequired = false,
-  hasPhoto, photoPreviews = [], onPhoto, onIdentify,
+  hasPhoto, photoPreviews = [], onPhoto, onIdentify, identifying = !!0, identifyingStatus = '',
   locations, location, setLocation,
   stockMatches, onAddToStock, addingToStock,
   busy, error, onSave, onSaveDefective, onCancel, onClear, onScan, onReject, onAccept,
@@ -55,7 +55,9 @@ export function ReceiveWizard({
   hasPhoto: boolean;
   photoPreviews?: string[];
   onPhoto: (file: File) => void;
-  onIdentify: (file: File, note?: string) => void;
+  onIdentify: (file: File, note?: string) => boolean | void | Promise<boolean | void>;
+  identifying?: boolean;
+  identifyingStatus?: string;
   locations: LocationChoice[];
   location: string;
   setLocation: (code: string) => void;
@@ -204,9 +206,23 @@ export function ReceiveWizard({
   const reference = <ManifestReceiveReference result={manifestReference} />;
   if (step === 'scan') return <ReceiveBarcodeScanner onClose={onCancel} onDetect={onScan} />;
   if (step === 'identify') {
-    return <ReceiveBarcodeScanner mode="photo" banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>} onClose={onCancel} onDetect={() => undefined} onDefective={() => setStep('defective')} onPhoto={(file, note) => {
-      void Promise.resolve(onIdentify(file, note)).then(() => setStep('confirm')).catch(() => undefined);
-    }} />;
+    return <ReceiveBarcodeScanner
+      mode="photo"
+      identifying={identifying}
+      identifyingStatus={identifyingStatus}
+      noteStorageKey="floor-receive-identify-note"
+      banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>}
+      onClose={onCancel}
+      onDetect={() => undefined}
+      onDefective={() => setStep('defective')}
+      onPhoto={(file, note) => {
+        // Only advance when identify actually filled a queue item. Silent early returns
+        // used to set confirm with no lookupId, which remounted the camera and wiped the note.
+        void Promise.resolve(onIdentify(file, note)).then((ok) => {
+          if (ok) setStep('confirm');
+        }).catch(() => undefined);
+      }}
+    />;
   }
   if (step === 'defective') {
     return (

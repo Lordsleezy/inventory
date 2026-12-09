@@ -54,7 +54,7 @@ function cameraErrorMessage(e: unknown) {
   return 'Camera unavailable. Type the digits under the barcode, or tap Tap to start camera.';
 }
 
-export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onPhoto, onDefective, banner }: {
+export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onPhoto, onDefective, banner, identifying = !!0, identifyingStatus = '', noteStorageKey }: {
   onDetect: (code: string) => void;
   onClose: () => void;
   mode?: 'barcode' | 'photo';
@@ -62,6 +62,11 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   /** Photo mode: skip the Gemini scan and save a title as do-not-list defective. */
   onDefective?: () => void;
   banner?: ReactNode;
+  /** Set while No-barcode photo identify is in flight. */
+  identifying?: boolean;
+  identifyingStatus?: string;
+  /** Persist the clerk description across camera remounts during identify. */
+  noteStorageKey?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const detect = useRef(onDetect);
@@ -70,8 +75,21 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   photoMode.current = mode === 'photo';
   const [err, setErr] = useState('');
   const [typed, setTyped] = useState('');
-  const [noteOpen, setNoteOpen] = useState(!!0);
-  const [clerkNote, setClerkNote] = useState('');
+  const [clerkNote, setClerkNote] = useState(() => {
+    if (mode !== 'photo' || !noteStorageKey) return '';
+    try { return sessionStorage.getItem(noteStorageKey) || ''; } catch { return ''; }
+  });
+  const [noteOpen, setNoteOpen] = useState(() => {
+    if (mode !== 'photo' || !noteStorageKey) return !!0;
+    try { return Boolean((sessionStorage.getItem(noteStorageKey) || '').trim()); } catch { return !!0; }
+  });
+  useEffect(() => {
+    if (mode !== 'photo' || !noteStorageKey) return;
+    try {
+      if (clerkNote.trim()) sessionStorage.setItem(noteStorageKey, clerkNote);
+      else sessionStorage.removeItem(noteStorageKey);
+    } catch { /* private mode */ }
+  }, [clerkNote, mode, noteStorageKey]);
   const [torchOn, setTorchOn] = useState(false);
   const [torchOk, setTorchOk] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
@@ -286,6 +304,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   }
 
   function takePhoto() {
+    if (identifying) return;
     const el = video.current;
     if (!el?.videoWidth) { setErr('Camera is not ready yet.'); return; }
     const shot = document.createElement('canvas');
@@ -329,24 +348,28 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
           </button>
         )}
       </div>
-      {mode === 'photo' && noteOpen && (
+            {mode === 'photo' && noteOpen && (
         <div className="receive-scanner-note" role="dialog" aria-label="Item description for AI">
           <label>
-            Description
+            Note for photo identify
             <textarea
               value={clerkNote}
               autoFocus
               rows={4}
               maxLength={400}
-              placeholder="Brand, what it is, color, size — anything that helps identify it"
+              placeholder="PawGiant 40 inch dog fence — brand, what it is, size, color"
               onChange={event => setClerkNote(event.target.value)}
             />
           </label>
+          <p className="receive-scanner-note-hint">This is not a search. Take a photo of the box after you save the note.</p>
           <div className="receive-scanner-note-actions">
             <button type="button" className="secondary" onClick={() => { setClerkNote(''); setNoteOpen(!!0); }}>Clear</button>
-            <button type="button" onClick={() => setNoteOpen(!!0)}>Done</button>
+            <button type="button" onClick={() => setNoteOpen(!!0)}>Done — then take photo</button>
           </div>
         </div>
+      )}
+      {identifying && (
+        <p className="receive-scanner-status" role="status">{identifyingStatus || 'Identifying product… Keep this screen open.'}</p>
       )}
       {banner}
       {starting && !err && !needsTap && <p className="receive-scanner-status" role="status">Starting camera…</p>}
@@ -361,7 +384,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
           {onDefective ? (
             <button type="button" className="receive-scanner-defective" onClick={() => { stopCamera.current?.(!!1); onDefective(); }}>Defective</button>
           ) : <span />}
-          <button type="button" className="receive-scanner-shutter" aria-label="Take photo" onClick={takePhoto} />
+          <button type="button" className="receive-scanner-shutter" aria-label="Take photo" onClick={takePhoto} disabled={identifying} />
           <span />
         </div>
       )}
