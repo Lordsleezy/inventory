@@ -11,10 +11,10 @@ export function roundUpEnding(cents, ending = 99) {
 }
 
 /**
- * Hard store rule: live ask under $20 is always buyer-pays shipping.
- * Free shipping is only allowed at $20.00 and above.
+ * Hard store rule: live ask under $30 is always buyer-pays shipping.
+ * Free shipping is only allowed at $30.00 and above (label baked into ask).
  */
-export const MIN_FREE_SHIP_ASK_CENTS = 2000;
+export const MIN_FREE_SHIP_ASK_CENTS = 3000;
 
 export function allowsFreeShipping(askCents) {
   return Number(askCents) >= MIN_FREE_SHIP_ASK_CENTS;
@@ -25,10 +25,14 @@ export function shippingModeForLabel(labelCents, cutoffCents) {
   return Number(labelCents) <= Number(cutoffCents) ? "free" : "calculated";
 }
 
-/** Label cutoff, then the under-$20 buyer-pays gate. */
+/**
+ * Under $30: always buyer-pays.
+ * $30+: always free shipping (label baked into ask). Label cutoff no longer
+ * keeps expensive packages on calculated once the ask clears $30.
+ */
 export function shippingModeForAskAndLabel(askCents, labelCents, cutoffCents) {
   if (!allowsFreeShipping(askCents)) return "calculated";
-  return shippingModeForLabel(labelCents, cutoffCents);
+  return "free";
 }
 
 /**
