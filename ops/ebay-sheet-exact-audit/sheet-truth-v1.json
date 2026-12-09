@@ -6,16 +6,16 @@
       "n": 1,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
       "sheet_retail_cents": 9999,
       "sheet_floor_cents": 8999,
-      "sheet_live_cents": null,
+      "sheet_live_cents": 8999,
       "sheet_median_cents": null,
-      "intent": "unmarked",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8999
     },
     {
       "sku": "11169",
@@ -176,7 +176,7 @@
       "n": 11,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -184,7 +184,7 @@
       "sheet_floor_cents": 600,
       "sheet_live_cents": 1399,
       "sheet_median_cents": 640,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1399
     },
     {
@@ -193,7 +193,7 @@
       "n": 12,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -201,7 +201,7 @@
       "sheet_floor_cents": 800,
       "sheet_live_cents": 1699,
       "sheet_median_cents": 1000,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1699
     },
     {
@@ -210,7 +210,7 @@
       "n": 13,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -218,7 +218,7 @@
       "sheet_floor_cents": 500,
       "sheet_live_cents": 1299,
       "sheet_median_cents": 865,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1299
     },
     {
@@ -227,7 +227,7 @@
       "n": 14,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -235,7 +235,7 @@
       "sheet_floor_cents": 1000,
       "sheet_live_cents": 1899,
       "sheet_median_cents": 1349,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1899
     },
     {
@@ -244,7 +244,7 @@
       "n": 15,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -252,7 +252,7 @@
       "sheet_floor_cents": 600,
       "sheet_live_cents": 1399,
       "sheet_median_cents": 399,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1399
     },
     {
@@ -261,7 +261,7 @@
       "n": 16,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -269,7 +269,7 @@
       "sheet_floor_cents": 600,
       "sheet_live_cents": 1399,
       "sheet_median_cents": 800,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1399
     },
     {
@@ -278,7 +278,7 @@
       "n": 17,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -286,7 +286,7 @@
       "sheet_floor_cents": 4699,
       "sheet_live_cents": 4699,
       "sheet_median_cents": 1100,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4699
     },
     {
@@ -295,7 +295,7 @@
       "n": 18,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -303,7 +303,7 @@
       "sheet_floor_cents": 1733,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 1699,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1999
     },
     {
@@ -312,7 +312,7 @@
       "n": 19,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -320,7 +320,7 @@
       "sheet_floor_cents": 4699,
       "sheet_live_cents": 4699,
       "sheet_median_cents": 1185,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4699
     },
     {
@@ -329,7 +329,7 @@
       "n": 20,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -337,7 +337,7 @@
       "sheet_floor_cents": 4699,
       "sheet_live_cents": 4699,
       "sheet_median_cents": 1903,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4699
     },
     {
@@ -346,7 +346,7 @@
       "n": 21,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -354,7 +354,7 @@
       "sheet_floor_cents": 6199,
       "sheet_live_cents": 6199,
       "sheet_median_cents": 2000,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 6199
     },
     {
@@ -363,7 +363,7 @@
       "n": 22,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -371,7 +371,7 @@
       "sheet_floor_cents": 3899,
       "sheet_live_cents": 3899,
       "sheet_median_cents": 3000,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3899
     },
     {
@@ -380,7 +380,7 @@
       "n": 23,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -388,7 +388,7 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 3000,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3599
     },
     {
@@ -397,7 +397,7 @@
       "n": 24,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -405,7 +405,7 @@
       "sheet_floor_cents": 3799,
       "sheet_live_cents": 3799,
       "sheet_median_cents": 1000,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3799
     },
     {
@@ -414,7 +414,7 @@
       "n": 25,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -422,7 +422,7 @@
       "sheet_floor_cents": 3799,
       "sheet_live_cents": 4699,
       "sheet_median_cents": 1000,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4699
     },
     {
@@ -431,7 +431,7 @@
       "n": 26,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -439,7 +439,7 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 1549,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3599
     },
     {
@@ -448,7 +448,7 @@
       "n": 27,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -456,7 +456,7 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1799,
       "sheet_median_cents": 1200,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1799
     },
     {
@@ -465,7 +465,7 @@
       "n": 28,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -473,7 +473,7 @@
       "sheet_floor_cents": 2800,
       "sheet_live_cents": 3300,
       "sheet_median_cents": 2949,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3300
     },
     {
@@ -482,7 +482,7 @@
       "n": 29,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -490,7 +490,7 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1999,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1999
     },
     {
@@ -499,7 +499,7 @@
       "n": 30,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -507,7 +507,7 @@
       "sheet_floor_cents": 9599,
       "sheet_live_cents": 8599,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 8599
     },
     {
@@ -516,7 +516,7 @@
       "n": 31,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -524,7 +524,7 @@
       "sheet_floor_cents": 4599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 3850,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3599
     },
     {
@@ -533,7 +533,7 @@
       "n": 32,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -541,7 +541,7 @@
       "sheet_floor_cents": 800,
       "sheet_live_cents": 1699,
       "sheet_median_cents": 250,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1699
     },
     {
@@ -550,7 +550,7 @@
       "n": 33,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -558,7 +558,7 @@
       "sheet_floor_cents": 600,
       "sheet_live_cents": 1399,
       "sheet_median_cents": 548,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1399
     },
     {
@@ -567,7 +567,7 @@
       "n": 34,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -575,7 +575,7 @@
       "sheet_floor_cents": 700,
       "sheet_live_cents": 1599,
       "sheet_median_cents": 724,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 1599
     },
     {
@@ -584,7 +584,7 @@
       "n": 35,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -592,7 +592,7 @@
       "sheet_floor_cents": 200,
       "sheet_live_cents": 999,
       "sheet_median_cents": 1746,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 999
     },
     {
@@ -601,7 +601,7 @@
       "n": 36,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -609,7 +609,7 @@
       "sheet_floor_cents": 4699,
       "sheet_live_cents": 4699,
       "sheet_median_cents": 3149,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4699
     },
     {
@@ -618,7 +618,7 @@
       "n": 37,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -626,7 +626,7 @@
       "sheet_floor_cents": 3899,
       "sheet_live_cents": 3899,
       "sheet_median_cents": 2499,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3899
     },
     {
@@ -635,7 +635,7 @@
       "n": 38,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -643,7 +643,7 @@
       "sheet_floor_cents": 5599,
       "sheet_live_cents": 4599,
       "sheet_median_cents": 1799,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4599
     },
     {
@@ -652,7 +652,7 @@
       "n": 39,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -660,7 +660,7 @@
       "sheet_floor_cents": 3199,
       "sheet_live_cents": 3199,
       "sheet_median_cents": 3100,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3199
     },
     {
@@ -669,7 +669,7 @@
       "n": 40,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -677,7 +677,7 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 3599
     },
     {
@@ -686,7 +686,7 @@
       "n": 41,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -694,7 +694,7 @@
       "sheet_floor_cents": 4699,
       "sheet_live_cents": 4699,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4699
     },
     {
@@ -703,7 +703,7 @@
       "n": 42,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -711,7 +711,7 @@
       "sheet_floor_cents": 8599,
       "sheet_live_cents": 8599,
       "sheet_median_cents": 8599,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 8599
     },
     {
@@ -720,7 +720,7 @@
       "n": 43,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -728,7 +728,7 @@
       "sheet_floor_cents": 4699,
       "sheet_live_cents": 4699,
       "sheet_median_cents": 2250,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4699
     },
     {
@@ -737,7 +737,7 @@
       "n": 44,
       "cond_printed": "New",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -745,8 +745,8 @@
       "sheet_floor_cents": 3899,
       "sheet_live_cents": 3899,
       "sheet_median_cents": 3999,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3899
     },
     {
       "sku": "11253",
@@ -754,7 +754,7 @@
       "n": 45,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -762,8 +762,8 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 2124,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "11254",
@@ -771,7 +771,7 @@
       "n": 46,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -779,8 +779,8 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 1274,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "11255",
@@ -788,7 +788,7 @@
       "n": 47,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -796,8 +796,8 @@
       "sheet_floor_cents": 6199,
       "sheet_live_cents": 6199,
       "sheet_median_cents": 1195,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 6199
     },
     {
       "sku": "11256",
@@ -805,7 +805,7 @@
       "n": 48,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -813,8 +813,8 @@
       "sheet_floor_cents": 7199,
       "sheet_live_cents": 7735,
       "sheet_median_cents": 2999,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 7735
     },
     {
       "sku": "11257",
@@ -822,7 +822,7 @@
       "n": 49,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -830,8 +830,8 @@
       "sheet_floor_cents": 4699,
       "sheet_live_cents": 4699,
       "sheet_median_cents": 1855,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 4699
     },
     {
       "sku": "11258",
@@ -839,7 +839,7 @@
       "n": 50,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -847,8 +847,8 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 1499,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "11259",
@@ -856,7 +856,7 @@
       "n": 51,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -864,8 +864,8 @@
       "sheet_floor_cents": 3199,
       "sheet_live_cents": 3199,
       "sheet_median_cents": 999,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3199
     },
     {
       "sku": "11260",
@@ -873,7 +873,7 @@
       "n": 52,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -881,8 +881,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 2999,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11261",
@@ -890,7 +890,7 @@
       "n": 53,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -898,8 +898,8 @@
       "sheet_floor_cents": 2599,
       "sheet_live_cents": 3899,
       "sheet_median_cents": 1895,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3899
     },
     {
       "sku": "11262",
@@ -907,7 +907,7 @@
       "n": 54,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -915,8 +915,8 @@
       "sheet_floor_cents": 17099,
       "sheet_live_cents": 16099,
       "sheet_median_cents": 3000,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 16099
     },
     {
       "sku": "11263",
@@ -924,7 +924,7 @@
       "n": 55,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -932,8 +932,8 @@
       "sheet_floor_cents": 12500,
       "sheet_live_cents": 19099,
       "sheet_median_cents": 9000,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 19099
     },
     {
       "sku": "11264",
@@ -941,7 +941,7 @@
       "n": 56,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -949,8 +949,8 @@
       "sheet_floor_cents": 3199,
       "sheet_live_cents": 3199,
       "sheet_median_cents": 3199,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3199
     },
     {
       "sku": "11265",
@@ -958,7 +958,7 @@
       "n": 57,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -966,8 +966,8 @@
       "sheet_floor_cents": 1300,
       "sheet_live_cents": 1300,
       "sheet_median_cents": 3100,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1300
     },
     {
       "sku": "11266",
@@ -975,7 +975,7 @@
       "n": 58,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -983,8 +983,8 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1500,
       "sheet_median_cents": 3000,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1500
     },
     {
       "sku": "11267",
@@ -992,7 +992,7 @@
       "n": 59,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1000,7 +1000,7 @@
       "sheet_floor_cents": 47799,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -1009,7 +1009,7 @@
       "n": 60,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1017,8 +1017,8 @@
       "sheet_floor_cents": 1800,
       "sheet_live_cents": 1800,
       "sheet_median_cents": 2250,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1800
     },
     {
       "sku": "11269",
@@ -1026,7 +1026,7 @@
       "n": 61,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1034,8 +1034,8 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1500,
       "sheet_median_cents": 3100,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1500
     },
     {
       "sku": "11270",
@@ -1043,7 +1043,7 @@
       "n": 62,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1051,8 +1051,8 @@
       "sheet_floor_cents": 4199,
       "sheet_live_cents": 3199,
       "sheet_median_cents": 2850,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3199
     },
     {
       "sku": "11271",
@@ -1060,7 +1060,7 @@
       "n": 63,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1068,7 +1068,7 @@
       "sheet_floor_cents": 28599,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -1077,7 +1077,7 @@
       "n": 64,
       "cond_printed": "New",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1085,8 +1085,8 @@
       "sheet_floor_cents": 56999,
       "sheet_live_cents": 32250,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 32250
     },
     {
       "sku": "11274",
@@ -1094,7 +1094,7 @@
       "n": 65,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1102,7 +1102,7 @@
       "sheet_floor_cents": 21599,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -1111,7 +1111,7 @@
       "n": 66,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1119,8 +1119,8 @@
       "sheet_floor_cents": 10000,
       "sheet_live_cents": 15794,
       "sheet_median_cents": 1380,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 15794
     },
     {
       "sku": "11276",
@@ -1128,7 +1128,7 @@
       "n": 67,
       "cond_printed": "Fair",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1136,8 +1136,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 1049,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11277",
@@ -1145,7 +1145,7 @@
       "n": 68,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1153,8 +1153,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 699,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11278",
@@ -1162,7 +1162,7 @@
       "n": 69,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1170,8 +1170,8 @@
       "sheet_floor_cents": 800,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 800,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "11279",
@@ -1179,7 +1179,7 @@
       "n": 70,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1187,8 +1187,8 @@
       "sheet_floor_cents": 4099,
       "sheet_live_cents": 4099,
       "sheet_median_cents": 1422,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 4099
     },
     {
       "sku": "11280",
@@ -1196,7 +1196,7 @@
       "n": 71,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1204,8 +1204,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 1899,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11281",
@@ -1213,7 +1213,7 @@
       "n": 72,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1221,8 +1221,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 600,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11283",
@@ -1230,7 +1230,7 @@
       "n": 73,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1238,8 +1238,8 @@
       "sheet_floor_cents": 1200,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 799,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "11285",
@@ -1247,7 +1247,7 @@
       "n": 74,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1255,8 +1255,8 @@
       "sheet_floor_cents": 6250,
       "sheet_live_cents": 7699,
       "sheet_median_cents": 17748,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 7699
     },
     {
       "sku": "11286",
@@ -1264,7 +1264,7 @@
       "n": 75,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1272,8 +1272,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 754,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11287",
@@ -1281,7 +1281,7 @@
       "n": 76,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1289,8 +1289,8 @@
       "sheet_floor_cents": 8099,
       "sheet_live_cents": 1599,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1599
     },
     {
       "sku": "11288",
@@ -1298,7 +1298,7 @@
       "n": 77,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1306,8 +1306,8 @@
       "sheet_floor_cents": 4012,
       "sheet_live_cents": 2224,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 2224
     },
     {
       "sku": "11289",
@@ -1315,7 +1315,7 @@
       "n": 78,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1323,8 +1323,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 1000,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11290",
@@ -1332,7 +1332,7 @@
       "n": 79,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1340,8 +1340,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 899,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11291",
@@ -1349,7 +1349,7 @@
       "n": 80,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1357,8 +1357,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 1447,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11292",
@@ -1366,7 +1366,7 @@
       "n": 81,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1374,8 +1374,8 @@
       "sheet_floor_cents": 900,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 799,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "11293",
@@ -1383,7 +1383,7 @@
       "n": 82,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1391,8 +1391,8 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1500,
       "sheet_median_cents": 1499,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1500
     },
     {
       "sku": "11294",
@@ -1400,7 +1400,7 @@
       "n": 83,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1408,8 +1408,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 1000,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11295",
@@ -1417,7 +1417,7 @@
       "n": 84,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1425,8 +1425,8 @@
       "sheet_floor_cents": 1500,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 1116,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "11296",
@@ -1434,7 +1434,7 @@
       "n": 85,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1442,8 +1442,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 638,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11297",
@@ -1451,7 +1451,7 @@
       "n": 86,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -1459,8 +1459,8 @@
       "sheet_floor_cents": 3599,
       "sheet_live_cents": 3599,
       "sheet_median_cents": 1488,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3599
     },
     {
       "sku": "11298",
@@ -3780,7 +3780,7 @@
       "n": 223,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3788,8 +3788,8 @@
       "sheet_floor_cents": 7399,
       "sheet_live_cents": 1000,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1000
     },
     {
       "sku": "11620",
@@ -3797,7 +3797,7 @@
       "n": 224,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3805,8 +3805,8 @@
       "sheet_floor_cents": 1799,
       "sheet_live_cents": 710,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 710
     },
     {
       "sku": "11621",
@@ -3814,7 +3814,7 @@
       "n": 225,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3822,8 +3822,8 @@
       "sheet_floor_cents": 1599,
       "sheet_live_cents": 581,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 581
     },
     {
       "sku": "11622",
@@ -3831,7 +3831,7 @@
       "n": 226,
       "cond_printed": "Good",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3839,8 +3839,8 @@
       "sheet_floor_cents": 1599,
       "sheet_live_cents": 518,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 518
     },
     {
       "sku": "11623",
@@ -3848,7 +3848,7 @@
       "n": 227,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3856,8 +3856,8 @@
       "sheet_floor_cents": 1799,
       "sheet_live_cents": 899,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 899
     },
     {
       "sku": "11624",
@@ -3865,7 +3865,7 @@
       "n": 228,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3873,8 +3873,8 @@
       "sheet_floor_cents": 5599,
       "sheet_live_cents": 1124,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1124
     },
     {
       "sku": "11625",
@@ -3882,7 +3882,7 @@
       "n": 229,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3890,8 +3890,8 @@
       "sheet_floor_cents": 7399,
       "sheet_live_cents": 4200,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 4200
     },
     {
       "sku": "11627",
@@ -3899,7 +3899,7 @@
       "n": 230,
       "cond_printed": null,
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3907,8 +3907,8 @@
       "sheet_floor_cents": 8499,
       "sheet_live_cents": 3000,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3000
     },
     {
       "sku": "11628",
@@ -3916,7 +3916,7 @@
       "n": 231,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3924,8 +3924,8 @@
       "sheet_floor_cents": 7399,
       "sheet_live_cents": 7350,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 7350
     },
     {
       "sku": "11631",
@@ -3933,7 +3933,7 @@
       "n": 232,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3941,8 +3941,8 @@
       "sheet_floor_cents": 1499,
       "sheet_live_cents": 1499,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1499
     },
     {
       "sku": "11638",
@@ -3950,7 +3950,7 @@
       "n": 233,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3958,8 +3958,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11639",
@@ -3967,7 +3967,7 @@
       "n": 234,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3975,8 +3975,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11640",
@@ -3984,7 +3984,7 @@
       "n": 235,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -3992,8 +3992,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11641",
@@ -4001,7 +4001,7 @@
       "n": 236,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4009,8 +4009,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11642",
@@ -4018,7 +4018,7 @@
       "n": 237,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4026,8 +4026,8 @@
       "sheet_floor_cents": 12099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11643",
@@ -4035,7 +4035,7 @@
       "n": 238,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4043,8 +4043,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11644",
@@ -4052,7 +4052,7 @@
       "n": 239,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4060,8 +4060,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11645",
@@ -4069,7 +4069,7 @@
       "n": 240,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4077,8 +4077,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11646",
@@ -4086,7 +4086,7 @@
       "n": 241,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4094,8 +4094,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11647",
@@ -4103,7 +4103,7 @@
       "n": 242,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4111,8 +4111,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11648",
@@ -4120,7 +4120,7 @@
       "n": 243,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4128,8 +4128,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11649",
@@ -4137,7 +4137,7 @@
       "n": 244,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4145,8 +4145,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11650",
@@ -4154,7 +4154,7 @@
       "n": 245,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4162,8 +4162,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11651",
@@ -4171,7 +4171,7 @@
       "n": 246,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4179,8 +4179,8 @@
       "sheet_floor_cents": 13099,
       "sheet_live_cents": 8950,
       "sheet_median_cents": null,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 8950
     },
     {
       "sku": "11652",
@@ -4528,7 +4528,7 @@
       "n": 267,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4536,7 +4536,7 @@
       "sheet_floor_cents": 1899,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -4545,7 +4545,7 @@
       "n": 268,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4553,7 +4553,7 @@
       "sheet_floor_cents": 1899,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -4562,7 +4562,7 @@
       "n": 269,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4570,7 +4570,7 @@
       "sheet_floor_cents": 1899,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -4579,7 +4579,7 @@
       "n": 270,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4587,7 +4587,7 @@
       "sheet_floor_cents": 1899,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -4596,7 +4596,7 @@
       "n": 271,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4604,7 +4604,7 @@
       "sheet_floor_cents": 1899,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -4613,7 +4613,7 @@
       "n": 272,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4621,7 +4621,7 @@
       "sheet_floor_cents": 1899,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -4647,7 +4647,7 @@
       "n": 274,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -4655,7 +4655,7 @@
       "sheet_floor_cents": 5999,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
@@ -4885,7 +4885,7 @@
       "n": 288,
       "cond_printed": "Used",
       "cond_handwritten": null,
-      "ok_mark": "",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": "Tramontina circled; wrong BRAND bracket",
@@ -4893,7 +4893,7 @@
       "sheet_floor_cents": 7899,
       "sheet_live_cents": 4450,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": 4450
     },
     {
@@ -5803,7 +5803,7 @@
       "n": 342,
       "cond_printed": "OB",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -5811,8 +5811,8 @@
       "sheet_floor_cents": 3299,
       "sheet_live_cents": 3299,
       "sheet_median_cents": 3299,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 3299
     },
     {
       "sku": "11865",
@@ -8404,7 +8404,7 @@
       "n": 495,
       "cond_printed": "New",
       "cond_handwritten": null,
-      "ok_mark": "||",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -8412,8 +8412,8 @@
       "sheet_floor_cents": 1999,
       "sheet_live_cents": 1999,
       "sheet_median_cents": 2350,
-      "intent": "apply_missing_price",
-      "target_cents": null
+      "intent": "keep_live",
+      "target_cents": 1999
     },
     {
       "sku": "12383",
@@ -11974,7 +11974,7 @@
       "n": 705,
       "cond_printed": "Excellent",
       "cond_handwritten": null,
-      "ok_mark": "reprice",
+      "ok_mark": "X",
       "new_price_cents": null,
       "remove": 0,
       "note": null,
@@ -11982,7 +11982,7 @@
       "sheet_floor_cents": 6199,
       "sheet_live_cents": null,
       "sheet_median_cents": null,
-      "intent": "unmarked",
+      "intent": "keep_live",
       "target_cents": null
     },
     {
