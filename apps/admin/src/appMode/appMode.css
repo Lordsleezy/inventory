@@ -962,6 +962,7 @@ html.app-mode .app-stat-grid {
   border-radius: 12px;
   overflow: hidden;
 }
+html.app-mode .app-stat-grid.cols-2 { grid-template-columns: 1fr 1fr; }
 html.app-mode .app-stat-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
 html.app-mode .app-stat-grid > div {
   background: #1c1c1e;
@@ -972,6 +973,16 @@ html.app-mode .app-stat-grid > div {
 html.app-mode .app-stat-grid span { color: #8e8e93; font-size: 12px; }
 html.app-mode .app-stat-grid strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 html.app-mode .app-stat-grid strong.pos { color: #9a9a9a; }
+html.app-mode .app-stat-grid small {
+  color: #8e8e93;
+  font-size: 11px;
+}
+html.app-mode .live-sales-breakdown {
+  margin: 0 16px 14px;
+}
+html.app-mode .live-sales-breakdown .app-kv {
+  padding: 10px 14px;
+}
 
 html.app-mode .app-channel-tools {
   display: flex;

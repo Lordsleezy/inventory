@@ -1,0 +1,115 @@
+import { liveSalesProfitSummary } from './payouts.ts';
+import { parseShipCostSource } from './shipCostSource.ts';
+
+/** Fields from `portal_sales` needed for Live sales totals. */
+export type LiveSalesBreakdownLine = {
+  id?: number | null;
+  ticket_key?: string | null;
+  sold_at: string;
+  channel?: string | null;
+  title?: string | null;
+  actor_name?: string | null;
+  price_cents?: number | null;
+  tax_cents?: number | null;
+  card_fee_cents?: number | null;
+  cost_cents?: number | null;
+  profit_cents?: number | null;
+  channel_fee_cents?: number | null;
+  ebay_fee_cents?: number | null;
+  processing_fee_cents?: number | null;
+  ship_cost_cents?: number | null;
+  baked_ship_cents?: number | null;
+  ship_cost_source?: string | null;
+  shipping_cents?: number | null;
+  tax_collected_cents?: number | null;
+};
+
+export type LiveSalesTicketRow = {
+  key: string;
+  total: number;
+  profit: number | null;
+  cost: number | null;
+  channel: string;
+  at: string;
+  who: string;
+  title: string;
+};
+
+export type LiveSalesBreakdown = {
+  list: LiveSalesTicketRow[];
+  orders: number;
+  /** Merchandise + tax (matches desk Live Sales). */
+  sales: number;
+  itemCost: number | null;
+  pendingCost: number;
+  profit: number;
+  marketplaceFees: number;
+  cardFees: number;
+  processingFees: number;
+  shippingCost: number;
+  pendingLabelCredit: number;
+  buyerShipping: number;
+  taxCollected: number;
+};
+
+/** Roll portal_sales lines into ticket totals + fee/cost/shipping breakdown. */
+export function liveSalesBreakdown(rows: LiveSalesBreakdownLine[]): LiveSalesBreakdown {
+  const tickets = new Map<string, LiveSalesTicketRow>();
+  let marketplaceFees = 0;
+  let cardFees = 0;
+  let processingFees = 0;
+  let shippingCost = 0;
+  let pendingLabelCredit = 0;
+  let buyerShipping = 0;
+  let taxCollected = 0;
+
+  for (const r of rows) {
+    const id = r.ticket_key || String(r.id ?? r.sold_at);
+    const lineSales = (r.price_cents ?? 0) + (r.tax_cents ?? 0);
+    const existing = tickets.get(id);
+    if (!existing) {
+      tickets.set(id, {
+        key: id,
+        total: lineSales,
+        profit: r.profit_cents ?? null,
+        cost: r.cost_cents ?? null,
+        channel: r.channel || 'floor',
+        at: r.sold_at,
+        who: r.actor_name || '',
+        title: r.title || '',
+      });
+    } else {
+      existing.total += lineSales;
+      if (r.profit_cents == null || existing.profit == null) existing.profit = null;
+      else existing.profit += r.profit_cents;
+      if (r.cost_cents == null || existing.cost == null) existing.cost = null;
+      else existing.cost += r.cost_cents;
+    }
+
+    marketplaceFees += r.channel_fee_cents ?? r.ebay_fee_cents ?? 0;
+    cardFees += r.card_fee_cents ?? 0;
+    processingFees += r.processing_fee_cents ?? 0;
+    shippingCost += r.ship_cost_cents ?? r.baked_ship_cents ?? 0;
+    pendingLabelCredit += parseShipCostSource(r.ship_cost_source).pendingCreditCents;
+    buyerShipping += r.shipping_cents ?? 0;
+    taxCollected += r.tax_collected_cents ?? r.tax_cents ?? 0;
+  }
+
+  const list = [...tickets.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
+  const profitBits = liveSalesProfitSummary(list.map((t) => ({ profitCents: t.profit, cost: t.cost })));
+  return {
+    list,
+    orders: list.length,
+    sales: list.reduce((n, t) => n + t.total, 0),
+    itemCost: profitBits.itemCostCents,
+    pendingCost: profitBits.pendingCost,
+    profit: profitBits.profitCents,
+    marketplaceFees,
+    cardFees,
+    processingFees,
+    shippingCost,
+    pendingLabelCredit,
+    buyerShipping,
+    taxCollected,
+  };
+}
