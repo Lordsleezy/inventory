@@ -5,6 +5,12 @@ export function displayOrderTitle(title: string | null | undefined): string {
   return stripped || raw || 'Item';
 }
 
+/** Packing qty from web_orders.line_qty. Hide ×1 so single-unit rows stay quiet. */
+export function orderLineQtyLabel(qty: number | null | undefined): string {
+  const n = Math.trunc(Number(qty));
+  return Number.isInteger(n) && n > 1 ? `×${n}` : '';
+}
+
 export const SEG_SHORT: Record<string, string> = {
   verifyWeight: 'Verify weight',
   needsLabel: 'Needs label',

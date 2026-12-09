@@ -45,7 +45,7 @@ const CHANNEL_LABEL: Record<string, string> = {
 };
 
 export type WebOrder = {
-  id: string; order_no: string | null; sku: string; title: string; status: string; fulfillment: 'ship' | 'pickup'; channel?: string;
+  id: string; order_no: string | null; sku: string; line_qty?: number | null; title: string; status: string; fulfillment: 'ship' | 'pickup'; channel?: string;
   buyer_name: string | null; buyer_email: string | null; buyer_phone: string | null;
   ship_line1: string | null; ship_line2: string | null; ship_city: string | null; ship_region: string | null; ship_postal: string | null;
   item_cents: number; shipping_cents: number; tax_cents: number; total_cents: number; payment_env: string | null;
