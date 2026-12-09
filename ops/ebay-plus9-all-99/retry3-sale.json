@@ -1,0 +1,144 @@
+{
+  "at": "2026-12-09T22:53:02.484Z",
+  "ok": 0,
+  "fail": 6,
+  "promoLog": [
+    {
+      "id": "1218150727001@EBAY_US",
+      "pause": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 "
+    },
+    {
+      "id": "1218150727001@EBAY_US",
+      "ok": 0,
+      "error": "A valid entry is required for 'marketplaceId'. errorId 38218 | parameters: fieldName=marketplaceId; fieldValue | refs: marketplaceId"
+    },
+    {
+      "id": "1218146367201@EBAY_US",
+      "pause": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 "
+    },
+    {
+      "id": "1218146367201@EBAY_US",
+      "ok": 0,
+      "error": "A valid entry is required for 'marketplaceId'. errorId 38218 | parameters: fieldName=marketplaceId; fieldValue | refs: marketplaceId"
+    },
+    {
+      "id": "1218151282501@EBAY_US",
+      "pause": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 "
+    },
+    {
+      "id": "1218151282501@EBAY_US",
+      "ok": 0,
+      "error": "A valid entry is required for 'marketplaceId'. errorId 38218 | parameters: fieldName=marketplaceId; fieldValue | refs: marketplaceId"
+    },
+    {
+      "id": "1218146366501@EBAY_US",
+      "pause": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 "
+    },
+    {
+      "id": "1218146366501@EBAY_US",
+      "ok": 0,
+      "error": "A valid entry is required for 'marketplaceId'. errorId 38218 | parameters: fieldName=marketplaceId; fieldValue | refs: marketplaceId"
+    },
+    {
+      "id": "1218146384501@EBAY_US",
+      "pause": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 "
+    },
+    {
+      "id": "1218146384501@EBAY_US",
+      "ok": 0,
+      "error": "A valid entry is required for 'marketplaceId'. errorId 38218 | parameters: fieldName=marketplaceId; fieldValue | refs: marketplaceId"
+    },
+    {
+      "id": "1218146376001@EBAY_US",
+      "pause": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 "
+    },
+    {
+      "id": "1218146376001@EBAY_US",
+      "ok": 0,
+      "error": "A valid entry is required for 'marketplaceId'. errorId 38218 | parameters: fieldName=marketplaceId; fieldValue | refs: marketplaceId"
+    },
+    {
+      "id": "1218146372901@EBAY_US",
+      "pause": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 "
+    },
+    {
+      "id": "1218146372901@EBAY_US",
+      "ok": 0,
+      "error": "A valid entry is required for 'marketplaceId'. errorId 38218 | parameters: fieldName=marketplaceId; fieldValue | refs: marketplaceId"
+    }
+  ],
+  "results": [
+    {
+      "sku": "11769",
+      "listingId": "820277833640",
+      "offerId": "326246044011",
+      "qty": 1,
+      "fromCents": 17299,
+      "toCents": 18899,
+      "deltaCents": 1600,
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11769\"},{\"statusCode\":400,\"sku\":\"11769\",\"offerId\":\"326246044011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The price for thi",
+      "_bulkErr": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11769\"},{\"statusCode\":400,\"sku\":\"11769\",\"offerId\":\"326246044011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"sub"
+    },
+    {
+      "sku": "11884",
+      "listingId": "820300558960",
+      "offerId": "334156021011",
+      "qty": 12,
+      "fromCents": 3499,
+      "toCents": 3899,
+      "deltaCents": 400,
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11884\"},{\"statusCode\":400,\"sku\":\"11884\",\"offerId\":\"334156021011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The price for thi",
+      "_bulkErr": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11884\"},{\"statusCode\":400,\"sku\":\"11884\",\"offerId\":\"334156021011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"sub"
+    },
+    {
+      "sku": "12680",
+      "listingId": "820450097878",
+      "offerId": "397352740011",
+      "qty": 1,
+      "fromCents": 16999,
+      "toCents": 18599,
+      "deltaCents": 1600,
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"12680\"},{\"statusCode\":400,\"sku\":\"12680\",\"offerId\":\"397352740011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The price for thi",
+      "_bulkErr": "{\"responses\":[{\"statusCode\":400,\"sku\":\"12680\"},{\"statusCode\":400,\"sku\":\"12680\",\"offerId\":\"397352740011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"sub"
+    },
+    {
+      "sku": "11549",
+      "listingId": "820298837636",
+      "offerId": "334247854011",
+      "qty": 1,
+      "fromCents": 2299,
+      "toCents": 2599,
+      "deltaCents": 300,
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11549\"},{\"statusCode\":400,\"sku\":\"11549\",\"offerId\":\"334247854011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The price for thi",
+      "_bulkErr": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11549\"},{\"statusCode\":400,\"sku\":\"11549\",\"offerId\":\"334247854011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"sub"
+    },
+    {
+      "sku": "12686",
+      "listingId": "820450087178",
+      "offerId": "397344854011",
+      "qty": 1,
+      "fromCents": 22999,
+      "toCents": 25099,
+      "deltaCents": 2100,
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"12686\"},{\"statusCode\":400,\"sku\":\"12686\",\"offerId\":\"397344854011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The price for thi",
+      "_bulkErr": "{\"responses\":[{\"statusCode\":400,\"sku\":\"12686\"},{\"statusCode\":400,\"sku\":\"12686\",\"offerId\":\"397344854011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"sub"
+    },
+    {
+      "sku": "12515",
+      "listingId": "820410420303",
+      "offerId": "374152254011",
+      "qty": 3,
+      "fromCents": 19999,
+      "toCents": 21799,
+      "deltaCents": 1800,
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"12515\"},{\"statusCode\":400,\"sku\":\"12515\",\"offerId\":\"374152254011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The price for thi",
+      "_bulkErr": "{\"responses\":[{\"statusCode\":400,\"sku\":\"12515\"},{\"statusCode\":400,\"sku\":\"12515\",\"offerId\":\"374152254011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"sub"
+    }
+  ]
+}
