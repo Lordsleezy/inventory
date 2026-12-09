@@ -162,7 +162,7 @@ export function photoDayPricePlan({ floorCents, labelCents, retailCents, feePct 
       label_cents: label,
     };
   }
-  // Under $20: buyer pays shipping. Never free-ship a sub-$20 ask.
+  // Under $30: buyer pays shipping. Never free-ship a sub-$30 ask.
   if (!allowsFreeShipping(free)) {
     return {
       mode: "calculated",
@@ -171,7 +171,7 @@ export function photoDayPricePlan({ floorCents, labelCents, retailCents, feePct 
       retail_cents: Number.isFinite(retail) && retail > 0 ? retail : null,
       over_retail_if_free: !!0,
       label_cents: label,
-      under_20_buyer_pays: !!1,
+      under_30_buyer_pays: true, // pragma: allowlist secret
     };
   }
   return {

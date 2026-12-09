@@ -1,0 +1,208 @@
+{
+  "at": "2026-12-08T23:53:54.479Z",
+  "calcId": "267792814017",
+  "ok": 28,
+  "fail": 0,
+  "priceUnwind": 15,
+  "stillFreeStart": 28,
+  "results": [
+    {
+      "sku": "11903",
+      "itemId": "820301179255",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 19.99,
+      "ok": 1
+    },
+    {
+      "sku": "11902",
+      "itemId": "820301182348",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 19.99,
+      "ok": 1
+    },
+    {
+      "sku": "99969",
+      "itemId": "820301183668",
+      "fromPrice": 25,
+      "unwoundCents": 500,
+      "newAsk": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "11901",
+      "itemId": "820301185326",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "11898",
+      "itemId": "820301200829",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "99960",
+      "itemId": "820301203119",
+      "fromPrice": 25,
+      "unwoundCents": 500,
+      "newAsk": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "11896",
+      "itemId": "820301204960",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 19.99,
+      "ok": 1
+    },
+    {
+      "sku": "11895",
+      "itemId": "820301205520",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 19.99,
+      "ok": 1
+    },
+    {
+      "sku": "11894",
+      "itemId": "820301207327",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "99956",
+      "itemId": "820301218098",
+      "fromPrice": 25,
+      "unwoundCents": 500,
+      "newAsk": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "99908",
+      "itemId": "820301219960",
+      "fromPrice": 25,
+      "unwoundCents": 500,
+      "newAsk": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "99881",
+      "itemId": "820301220448",
+      "fromPrice": 25.99,
+      "unwoundCents": 500,
+      "newAsk": 20.99,
+      "ok": 1
+    },
+    {
+      "sku": "11928",
+      "itemId": "820301224866",
+      "fromPrice": 21.99,
+      "unwoundCents": 500,
+      "newAsk": 16.99,
+      "ok": 1
+    },
+    {
+      "sku": "11924",
+      "itemId": "820301226784",
+      "fromPrice": 21.99,
+      "unwoundCents": 500,
+      "newAsk": 16.99,
+      "ok": 1
+    },
+    {
+      "sku": "11906",
+      "itemId": "820301232428",
+      "fromPrice": 24.99,
+      "unwoundCents": 500,
+      "newAsk": 19.99,
+      "ok": 1
+    },
+    {
+      "sku": "99909",
+      "itemId": "820439332578",
+      "fromPrice": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "12636",
+      "itemId": "820443153235",
+      "fromPrice": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "12698",
+      "itemId": "820450089565",
+      "fromPrice": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "12701",
+      "itemId": "820450090272",
+      "fromPrice": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "12681",
+      "itemId": "820450098545",
+      "fromPrice": 25.99,
+      "ok": 1
+    },
+    {
+      "sku": "99802",
+      "itemId": "820450151880",
+      "fromPrice": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "99803",
+      "itemId": "820450152801",
+      "fromPrice": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "99804",
+      "itemId": "820450153698",
+      "fromPrice": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "99805",
+      "itemId": "820450154375",
+      "fromPrice": 29.99,
+      "ok": 1
+    },
+    {
+      "sku": "99887",
+      "itemId": "820450154625",
+      "fromPrice": 27,
+      "ok": 1
+    },
+    {
+      "sku": "99889",
+      "itemId": "820450155032",
+      "fromPrice": 27,
+      "ok": 1
+    },
+    {
+      "sku": "99890",
+      "itemId": "820450155245",
+      "fromPrice": 27,
+      "ok": 1
+    },
+    {
+      "sku": "99900",
+      "itemId": "820450159845",
+      "fromPrice": 27,
+      "ok": 1
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 /**
  * List recently inventoried units on ikonikdeals2026.
- * Ask + $5. Free shipping only when ask ≥ $20; under $20 is buyer-pays calculated.
+ * Ask + $5. Free shipping only when ask ≥ $30; under $30 is buyer-pays calculated.
  *
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs --days=2

@@ -34,13 +34,13 @@ test("free shipping bakes the label; calculated shipping does not", () => {
   assert.equal(shippingModeForLabel(1501, 1500), "calculated");
 });
 
-test("under $20 ask is always buyer-pays shipping", () => {
-  assert.equal(MIN_FREE_SHIP_ASK_CENTS, 2000);
-  assert.equal(allowsFreeShipping(1999), !!0);
-  assert.equal(allowsFreeShipping(2000), !!1);
-  assert.equal(shippingModeForAskAndLabel(1999, 500, 1500), "calculated");
-  assert.equal(shippingModeForAskAndLabel(2000, 500, 1500), "free");
-  assert.equal(shippingModeForAskAndLabel(2500, 2000, 1500), "calculated");
+test("under $30 ask is always buyer-pays shipping", () => {
+  assert.equal(MIN_FREE_SHIP_ASK_CENTS, 3000);
+  assert.equal(allowsFreeShipping(2999), false); // pragma: allowlist secret
+  assert.equal(allowsFreeShipping(3000), true); // pragma: allowlist secret
+  assert.equal(shippingModeForAskAndLabel(2999, 500, 1500), "calculated");
+  assert.equal(shippingModeForAskAndLabel(3000, 500, 1500), "free");
+  assert.equal(shippingModeForAskAndLabel(3500, 2000, 1500), "calculated");
 });
 
 test("shipping buffer affects only free-shipping price, not cutoff", () => {

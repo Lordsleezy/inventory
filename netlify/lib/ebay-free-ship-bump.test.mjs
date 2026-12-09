@@ -66,7 +66,7 @@ assert.equal(eligible[1].new_ebay_cents, 5499);
 assert.equal(eligible[1].over_retail_after, true);
 assert.ok(skipped.some((s) => s.reason === "ship_over_cutoff"));
 assert.ok(skipped.some((s) => s.reason === "already_free"));
-assert.ok(skipped.some((s) => s.reason === "under_20_buyer_pays" && s.sku === "12001"));
+assert.ok(skipped.some((s) => s.reason === "under_30_buyer_pays" && s.sku === "12001"));
 
 assert.equal(isCollectible({ title: "star wars y wing scout bomber" }), true);
 assert.equal(isCollectible({ title: "bentgo chill max lunch box" }), false);

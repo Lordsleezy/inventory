@@ -135,9 +135,9 @@ export function selectEligibleFromAuditRows(rows, { cutoffCents = SHIP_CUTOFF_CE
       continue;
     }
     const newCents = ebayCents + PRICE_BUMP_CENTS;
-    // Under-$20 asks stay buyer-pays. Only promote to free when the bumped ask clears $20.
+    // Under-$30 asks stay buyer-pays. Only promote to free when the bumped ask clears $30.
     if (!allowsFreeShipping(newCents)) {
-      skipped.push({ sku, itemId, reason: "under_20_buyer_pays", ebay_cents: ebayCents, new_cents: newCents });
+      skipped.push({ sku, itemId, reason: "under_30_buyer_pays", ebay_cents: ebayCents, new_cents: newCents });
       continue;
     }
     eligible.push({

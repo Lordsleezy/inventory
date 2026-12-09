@@ -1,0 +1,139 @@
+{
+  "at": "2026-12-08T23:54:28.106Z",
+  "under30": 312,
+  "freeUnder30": 17,
+  "byShip": {
+    "OBI Calculated Floor $4.50": 32,
+    "OBI Calculated Shipping": 218,
+    "OBI Calculated Floor $5.00": 9,
+    "OBI Calculated Floor $6.00": 28,
+    "OBI Calculated Floor $2.50": 1,
+    "OBI Free Shipping Copy": 8,
+    "OBI Calculated Floor $3.00": 1,
+    "OBI Calculated Floor $3.50": 3,
+    "OBI Calculated Shipping Copy": 2,
+    "OBI Calculated Floor $0.50": 1,
+    "OBI Free Shipping": 9
+  },
+  "free": [
+    {
+      "sku": "11503",
+      "itemId": "820256315489",
+      "price": 23.99,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "99974",
+      "itemId": "820301173464",
+      "price": 25,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "99973",
+      "itemId": "820301176718",
+      "price": 25,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "99972",
+      "itemId": "820301180116",
+      "price": 29.99,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "99971",
+      "itemId": "820301180937",
+      "price": 24,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "99966",
+      "itemId": "820301187175",
+      "price": 24,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "99959",
+      "itemId": "820301207738",
+      "price": 24,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "11927",
+      "itemId": "820301225356",
+      "price": 29.99,
+      "name": "OBI Free Shipping Copy",
+      "free": 1
+    },
+    {
+      "sku": "99978",
+      "itemId": "820301230297",
+      "price": 29,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "12378",
+      "itemId": "820439328028",
+      "price": 25.68,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "12640",
+      "itemId": "820443155343",
+      "price": 29.99,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "12682",
+      "itemId": "820450086238",
+      "price": 27.99,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "12695",
+      "itemId": "820450088743",
+      "price": 23.99,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "12697",
+      "itemId": "820450089194",
+      "price": 23.99,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "12680",
+      "itemId": "820450097878",
+      "price": 25,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "12696",
+      "itemId": "820450101085",
+      "price": 23.99,
+      "name": "OBI Free Shipping",
+      "free": 1
+    },
+    {
+      "sku": "99741",
+      "itemId": "820450138008",
+      "price": 24.99,
+      "name": "OBI Free Shipping",
+      "free": 1
+    }
+  ]
+}

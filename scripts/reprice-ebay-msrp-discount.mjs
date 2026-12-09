@@ -21,7 +21,7 @@ const PACE_MS = 700;
 const FEE_PCT = 13.25;
 const PER_ORDER_CENTS = 40;
 const ENDING = 99;
-const MIN_ASK_CENTS = 2000; // leave under $20 alone
+const MIN_ASK_CENTS = 3000; // leave under $30 alone (buyer-pays ship band)
 const MAX_THIN_OFF = 0.2; // only ≤20% off MSRP (or over MSRP)
 const TARGET_KEEP = 0.7; // deepen only to ~30% off — never 60% off
 const MIN_KEEP = 0.5; // hard floor: never below half of retail
@@ -163,11 +163,11 @@ async function main() {
   const units = await loadEbayUnits(sb, storeId);
 
   const patches = [];
-  const skipped = { under_20: 0, no_retail: 0, already_deep: 0, no_cut: 0, already_flagged: 0 };
+  const skipped = { under_30: 0, no_retail: 0, already_deep: 0, no_cut: 0, already_flagged: 0 };
   for (const unit of units) {
     const ask = Math.round(Number(unit.ask_cents) || 0);
     if (!(ask >= MIN_ASK_CENTS)) {
-      skipped.under_20++;
+      skipped.under_30++;
       continue;
     }
     const retail = retailCentsForReprice(unit);
