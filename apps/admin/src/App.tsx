@@ -916,9 +916,9 @@ export function App() {
     </header>
     <div className="desk-headline">
       <div><span>Sales</span><strong>{money(salesDollars)}</strong></div>
+      <div><span>Cost</span><strong>{itemCost === null ? (pendingCostN ? `${pendingCostN} pending` : 'Pending') : money(itemCost)}</strong></div>
       <div><span>Orders</span><strong>{liveShown.length}</strong></div>
       <div><span>Profit</span><strong>{money(profitTotal)}</strong>{pendingCostN > 0 ? <small> · {pendingCostN} need cost</small> : null}</div>
-      <div><span>Item cost</span><strong>{itemCost === null ? (pendingCostN ? `${pendingCostN} pending` : 'Pending') : money(itemCost)}</strong></div>
     </div>
     <div className="desk-groups">
       <section><h2>Costs</h2><ul>
