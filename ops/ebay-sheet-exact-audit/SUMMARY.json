@@ -1,0 +1,49 @@
+{
+  "applied_at": "2026-12-09T03:07:16.567237Z",
+  "sheet_rows": 847,
+  "enforceable_targets": 747,
+  "no_price_target": 92,
+  "actions": {
+    "ended_conflicting_promos": [
+      "Floor 35 percent off",
+      "Floor 25 percent off",
+      "45% off ends Dec 15, 2026"
+    ],
+    "inventory_price_sets_ok": 178,
+    "inventory_price_sets_fail": 9,
+    "remove_dns_floor": 8,
+    "remove_ebay_withdrawn": 8
+  },
+  "verify": {
+    "browse_sample_n": 60,
+    "browse_sample_ok": 59,
+    "bose_12488_browse": "74.99",
+    "note": "list==expected treated as match; amount-off cohort membership alone is not proof the markdown is live (Browse confirmed)."
+  },
+  "blocked": {
+    "inventory_put_fails": [
+      "11785",
+      "11786",
+      "11797",
+      "11798",
+      "11907",
+      "12379",
+      "99729",
+      "99955",
+      "99971"
+    ],
+    "reasons": [
+      "identical item already listed",
+      "picture policy <500px",
+      "Trading API hourly rate limit for fallback"
+    ],
+    "no_inventory_offer": 6,
+    "ocr_missing_new_price_or_unmarked": 92
+  },
+  "policies": [
+    "X / keep_live \u2192 buyer pays sheet live",
+    "|| + New price \u2192 buyer pays handwritten + 13.6% + 40\u00a2 (.99)",
+    "Remove \u2192 Floor Defective/DNS + eBay withdraw",
+    "Ended blanket % markdowns that overrode sheet prices"
+  ]
+}

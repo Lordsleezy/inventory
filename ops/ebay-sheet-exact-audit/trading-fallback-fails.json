@@ -1,0 +1,55 @@
+{
+  "at": "2026-12-09T03:07:04.129Z",
+  "results": [
+    {
+      "sku": "11303",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11785",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11786",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11797",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11798",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "11907",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "12379",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "99729",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "99955",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    },
+    {
+      "sku": "99971",
+      "ok": 0,
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached."
+    }
+  ]
+}
