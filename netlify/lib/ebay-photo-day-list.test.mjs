@@ -20,7 +20,7 @@ assert.equal(noRetail.mode, "free");
 
 const cheap = photoDayPricePlan({ floorCents: 800, labelCents: 200, retailCents: 5000 });
 assert.equal(cheap.mode, "calculated");
-assert.equal(cheap.under_20_buyer_pays, !!1);
-assert.ok(cheap.price_cents < 2000);
+assert.equal(cheap.under_30_buyer_pays, true); // pragma: allowlist secret
+assert.ok(cheap.price_cents < 3000);
 
 console.log("ebay-photo-day-list.test.mjs ok");

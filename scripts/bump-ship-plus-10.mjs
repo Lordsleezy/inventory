@@ -1,7 +1,7 @@
 /**
- * Bring free-ship coverage on asks above $20 up to +$10 total.
+ * Bring free-ship coverage on asks above $30 up to +$10 total.
  * Items that already got +$5 (ship_plus_5_above_20) get another +$5.
- * Items above $20 with no prior ship bump get +$10.
+ * Items above $30 with no prior ship bump get +$10.
  * Idempotent via listing_specs.ship_plus_10_above_20. Syncs eBay to the new ask.
  *
  *   node --experimental-strip-types scripts/bump-ship-plus-10.mjs
@@ -12,7 +12,7 @@ import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
 
 const APPLY = process.argv.includes("--apply");
 const SKIP_EBAY = process.argv.includes("--skip-ebay");
-const THRESHOLD_CENTS = 2000; // above $20
+const THRESHOLD_CENTS = 3000; // above $30
 const TARGET_BUMP_CENTS = 1000; // +$10 total coverage
 const PRIOR_FLAG = "ship_plus_5_above_20";
 const FLAG = "ship_plus_10_above_20";
