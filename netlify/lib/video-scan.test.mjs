@@ -41,6 +41,7 @@ test('a clerk description is sent with the receive photo identify prompt', async
   try {
     const found=await identifyFrames([Buffer.from('speaker still')], {receivePhoto:!!1, clerkNote:'Black Soundcore Boom speaker from electronics pallet'});
     assert.match(prompt, /Clerk note from the person receiving/);
+    assert.match(prompt, /item_type and title/);
     assert.match(prompt, /Black Soundcore Boom speaker from electronics pallet/);
     assert.equal(found.result.brand, 'Soundcore');
   } finally {

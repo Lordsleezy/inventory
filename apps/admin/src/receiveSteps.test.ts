@@ -55,10 +55,11 @@ test('manifest UPC scans auto-set ask at 10% off Unit Retail, not full MSRP', as
   assert.match(panel, /manifestAskDollars/);
 });
 
-test('scanned UPCs stay on confirm; picture scan is only the No barcode entry', async () => {
+test('unknown barcode scans offer a label photo; catalog hits stay on confirm', async () => {
   const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(wizard, /miss && !title \? 'identify'/);
-  assert.match(wizard, /Photo identify is only for the No barcode entry/);
+  assert.match(wizard, /miss && !title \? 'unknown' : 'confirm'/);
+  assert.match(wizard, /Take label photo/);
+  assert.match(wizard, /No catalog match for barcode/);
   assert.match(wizard, /No — scan again/);
   assert.doesNotMatch(wizard, /setStep\('identify'\); \}>No</);
   const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');

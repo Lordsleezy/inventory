@@ -106,7 +106,8 @@ async function scan(upc, scenario) {
   const input = scenario.staff ? page.getByLabel('Type UPC') : page.getByPlaceholder('Scan or type · Enter');
   await input.fill(upc);
   await input.press('Enter');
-  if (scenario.staff) await page.getByText(/Is this it\?/).waitFor();
+  // Catalog hits land on confirm ("Is this it?"); store stickers / clean misses open Unknown item.
+  if (scenario.staff) await page.getByText(/Is this it\?|Unknown item/).waitFor();
   else await page.locator('input[placeholder="0.00"]').waitFor();
   await page.waitForFunction(code => window.__calls.some(call => call.name === 'portal_manifest_receive_reference' && call.args?.p_upc === code), upc);
   return page;
@@ -227,8 +228,12 @@ try {
       const page = await scan(testCase.upc, { staff: isStaff, useFixtureReference: true, storeLabel: testCase.storeLabel });
       await page.locator('.manifest-receive-reference').filter({ hasText: `Manifest retail: ${testCase.price}` }).first().waitFor();
       if (testCase.storeLabel) await page.getByText(/store sticker/i).first().waitFor();
-      if (isStaff) assert.equal(await page.locator('input[placeholder="0.00"]').count(), 0, `${testCase.upc} staff confirm step has no ask field yet`);
-      else assert.equal(await page.locator('input[placeholder="0.00"]').inputValue(), testCase.ask, `${testCase.upc} auto-sets ask at 10% off`);
+      if (isStaff) {
+        assert.equal(await page.locator('input[placeholder="0.00"]').count(), 0, `${testCase.upc} staff confirm/unknown step has no ask field yet`);
+        if (testCase.storeLabel) await page.getByRole('button', { name: 'Take label photo' }).waitFor();
+      } else {
+        assert.equal(await page.locator('input[placeholder="0.00"]').inputValue(), testCase.ask, `${testCase.upc} auto-sets ask at 10% off`);
+      }
       if (testCase.warning) assert.match(await page.locator('.manifest-receive-reference').first().innerText(), new RegExp(testCase.warning));
       if (isStaff) assert.equal(await page.locator('input[placeholder="Leave blank if unknown"]').count(), 0, 'clerk cost control stays hidden');
       await page.close();

@@ -26,3 +26,17 @@ test("electronics MIR lines beat unrelated Costco lines for a speaker photo", ()
   assert.equal(picked.some((row) => row.item_number === "3858210"), !!0);
   assert.equal(picked.some((row) => row.lot_id === "MIR-7102319"), !!1);
 });
+
+test("a dining chair clerk note ranks chair lines above a cabinet vision title", () => {
+  const lines = [
+    { item_number: "111", brand: "Home", description: "CORNER CABINET WHITE", upc_normalized: "111", lot_id: "TRA-1" },
+    { item_number: "222", brand: "Home", description: "DINING CHAIR WALNUT", upc_normalized: "222", lot_id: "TRA-1" },
+  ];
+  const picked = shortlistManifestLines({
+    brand: "Home",
+    title: "Corner Cabinet White",
+    note: "Dining chair walnut seat from the website",
+    lines,
+  });
+  assert.equal(picked[0].item_number, "222");
+});

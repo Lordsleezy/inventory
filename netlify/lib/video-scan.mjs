@@ -73,7 +73,7 @@ export async function identifyFrames(stills,{modelName,maxOutputTokens=1700,rece
     : 'Identify the exact product from these ordinary store photos, including angled counter shots. Read the visible label carefully: brand, product line, scent/flavor/color variant, and printed size or count. Title must identify the specific item, e.g. Febreze Air Mist, Linen & Sky, 8.8 oz. Write a factual one-sentence description and a broad category. Variant is the scent/flavor/color or other labeled variant; size is the printed net content or count, NOT shipping weight. ITM/ART, retailer item number, UPC, SKU and serial are NOT manufacturer model numbers; leave model empty unless clearly labeled MODEL/MODELO/MPN or verified by manufacturer. unit_count is how many retail items are in the package being sold (default 1), not bulbs or parts. Never invent measurements, condition or price. Only offer 2-3 choices if two distinct products are genuinely plausible.';
   const hint=String(clerkNote||"").trim().slice(0,400);
   const guided=hint
-    ? `${prompt}\n\nClerk note from the person receiving (use as a hint when the photo is unclear; prefer what is visible in the photo when they conflict): ${hint}`
+    ? `${prompt}\n\nClerk note from the person receiving (when they pasted a website description or named the item type such as dining chair, that type MUST appear in item_type and title; do not substitute a different furniture/product type from a vague box photo; only ignore the note when the photo clearly shows a different product): ${hint}`
     : prompt;
   const parts=[{text:guided},
     ...stills.map(bytes=>({inlineData:{mimeType:'image/jpeg',data:bytes.toString('base64')}}))];
