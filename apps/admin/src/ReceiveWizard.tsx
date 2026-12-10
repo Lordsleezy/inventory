@@ -253,6 +253,7 @@ export function ReceiveWizard({
           <div className="receive-step-main">
             <h2>Unknown item</h2>
             <p>No catalog match for barcode {upc || 'scanned'}. Photograph the box label to fill brand and title, or enter details by hand.</p>
+            {reference}
           </div>
           <div className="receive-step-nav">
             <button type="button" onClick={() => setStep('identify')}>Take label photo</button>
