@@ -797,10 +797,30 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     });
   }
 
+  // Must render on detail early-returns too — otherwise Mark packaged sets
+  // packagedConfirm but the initials sheet never mounts (looks stuck).
+  const packagedInitialsModal = packagedConfirm ? (
+    <PackagedInitialsModal
+      subtitle={
+        packagedConfirm.kind === 'shipment'
+          ? `Box of ${packagedConfirm.shipment.items.length} · type your initials to verify everything works and is good to ship.`
+          : `SKU ${packagedConfirm.order.sku} · type your initials to verify the product works and is good to ship.`
+      }
+      busy={busy === 'packaged'}
+      error={packagedConfirmError}
+      onCancel={() => { if (busy !== 'packaged') { setPackagedConfirm(null); setPackagedConfirmError(''); } }}
+      onConfirm={(initials) => {
+        if (packagedConfirm.kind === 'shipment') void markShipmentPackaged(packagedConfirm.shipment, initials);
+        else void markPackaged(packagedConfirm.order, initials);
+      }}
+    />
+  ) : null;
+
   if (openShipment) {
     const lead = openShipment.lead;
     const unbundleOk = canUnbundle(openShipment.items).ok;
     return (
+      <>
       <AppShipmentDetail
         client={client}
         shipment={openShipment}
@@ -841,11 +861,14 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         unbundleBusy={busy === 'unbundle'}
         onVerifyWeight={(lb) => void verifyShipmentWeight(openShipment, lb)}
       />
+      {packagedInitialsModal}
+      </>
     );
   }
 
   if (open) {
     return (
+      <>
       <AppOrderDetail
         client={client}
         storeId={storeId}
@@ -898,6 +921,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onRetryLabelExtract={() => void retryLabelExtract(open)}
         onManualTracking={(n, c) => void manualTracking(open, n, c)}
       />
+      {packagedInitialsModal}
+      </>
     );
   }
 
@@ -1137,22 +1162,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           }}
         />
       )}
-      {packagedConfirm && (
-        <PackagedInitialsModal
-          subtitle={
-            packagedConfirm.kind === 'shipment'
-              ? `Box of ${packagedConfirm.shipment.items.length} · type your initials to verify everything works and is good to ship.`
-              : `SKU ${packagedConfirm.order.sku} · type your initials to verify the product works and is good to ship.`
-          }
-          busy={busy === 'packaged'}
-          error={packagedConfirmError}
-          onCancel={() => { if (busy !== 'packaged') { setPackagedConfirm(null); setPackagedConfirmError(''); } }}
-          onConfirm={(initials) => {
-            if (packagedConfirm.kind === 'shipment') void markShipmentPackaged(packagedConfirm.shipment, initials);
-            else void markPackaged(packagedConfirm.order, initials);
-          }}
-        />
-      )}
+      {packagedInitialsModal}
     </>
   );
 }
