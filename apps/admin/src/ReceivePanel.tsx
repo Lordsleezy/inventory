@@ -2391,6 +2391,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         onIdentify={(file, note) => identifyMissPhoto(file, !!0, note || '')}
         identifying={photoIdBusy}
         identifyingStatus={photoIdStatus}
+        noteStorageKey={`floor-receive-identify-note:${storeId}`}
         locations={receiveLocations} location={selectedLocation} setLocation={setSelectedLocation}
         stockMatches={stockMatches}
         onAddToStock={(sku, locationCode) => { const match = stockMatches.find(item => item.sku === sku); if (match) void addToExistingStock(match, locationCode); }}

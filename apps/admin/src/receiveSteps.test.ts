@@ -130,10 +130,14 @@ test('No barcode identify waits for the server and only advances on a real fill'
   assert.match(panel, /photoSessionKey\.current = active\.id/);
   assert.match(panel, /priorPhotoSessionKey/);
   assert.match(panel, /identifyMissPhoto\(raw: File \| null, alreadyStaged = !!0, clerkNote = ''\): Promise<boolean>/);
+  assert.match(panel, /noteStorageKey=\{`floor-receive-identify-note:\$\{storeId\}`\}/);
   const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
-  assert.match(wizard, /if \(ok\) setStep\('confirm'\)/);
   assert.match(wizard, /identifying=\{identifying\}/);
-  assert.doesNotMatch(wizard, /\.then\(\(\) => setStep\('confirm'\)\)/);
+  assert.match(wizard, /noteStorageKey=\{noteStorageKey\}/);
+  // Advance only via the lookupId effect once the queue has a real title — not by setStep in onPhoto.
+  assert.doesNotMatch(wizard, /onIdentify\(file, note\)\)\.then/);
+  assert.match(wizard, /lookupId effect advances once title/);
+  assert.match(wizard, /setStep\(miss && !title \? 'unknown' : 'confirm'\)/);
 });
 
 test('clerks keep the identified manifest, and stock photos are saved on the SKU', async () => {

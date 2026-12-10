@@ -27,6 +27,7 @@ export function ReceiveWizard({
   lookupId, lookupStatus, miss, title, brand, details, source, stockUrl, onWrongPhoto, retailCents, manifestReference,
   form, update, doNotList, setDoNotList, doNotShip, setDoNotShip, dnsRequired = false,
   hasPhoto, photoPreviews = [], onPhoto, onIdentify, identifying = !!0, identifyingStatus = '',
+  noteStorageKey = 'floor-receive-identify-note',
   locations, location, setLocation,
   stockMatches, onAddToStock, addingToStock,
   busy, error, onSave, onSaveDefective, onCancel, onClear, onScan, onReject, onAccept,
@@ -58,6 +59,8 @@ export function ReceiveWizard({
   onIdentify: (file: File, note?: string) => boolean | void | Promise<boolean | void>;
   identifying?: boolean;
   identifyingStatus?: string;
+  /** Persist the No-barcode clerk note across camera remounts (store-scoped). */
+  noteStorageKey?: string;
   locations: LocationChoice[];
   location: string;
   setLocation: (code: string) => void;
@@ -210,17 +213,16 @@ export function ReceiveWizard({
       mode="photo"
       identifying={identifying}
       identifyingStatus={identifyingStatus}
-      noteStorageKey="floor-receive-identify-note"
+      noteStorageKey={noteStorageKey}
       banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>}
       onClose={onCancel}
       onDetect={() => undefined}
       onDefective={() => setStep('defective')}
       onPhoto={(file, note) => {
-        // Only advance when identify actually filled a queue item. Silent early returns
-        // used to set confirm with no lookupId, which remounted the camera and wiped the note.
-        void Promise.resolve(onIdentify(file, note)).then((ok) => {
-          if (ok) setStep('confirm');
-        }).catch(() => undefined);
+        // Do not setStep('confirm') here. identifyMissPhoto updates the queue; the
+        // lookupId effect advances once title/id are real. Manual confirm while
+        // lookupId was still null bounced back to identify and remounted the camera.
+        void Promise.resolve(onIdentify(file, note)).catch(() => undefined);
       }}
     />;
   }
