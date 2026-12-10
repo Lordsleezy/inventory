@@ -8,6 +8,7 @@ import { asNetlifyFunction, floorLog } from "../lib/floor-log.mjs";
 import { json, optionsOk, serviceClient } from "../lib/server.mjs";
 import { receiveAccessFromEvent, staffOwnsReceivedSkus } from "../lib/receive-auth.mjs";
 import { identifyFrames, lookupRetail, tokenCost } from "../lib/video-scan.mjs";
+import { preferNoteIdentity, textConflictsWithNote } from "../lib/clerk-note-identity.mjs";
 import { medianReference, upcOfferPrices } from "../lib/receive-price.mjs";
 import { upcitemdbLookup } from "../lib/upc-lookup.mjs";
 import { receiveBrowsePrices } from "../lib/ebay-catalog.mjs";
@@ -599,7 +600,7 @@ export async function invoke(event) {
       : `Photo identification failed: ${upstream.replace(/Gemini \d+:\s*/, '').slice(0, 160)}. Retry or fill the fields by hand.`;
     return json(status, { ok: false, error: 'photo_identification_failed', message, upstream_error: upstream });
   }
-  const identity = identified.result || {};
+  const identity = preferNoteIdentity(identified.result || {}, clerkNote);
   const brand = String(identity.brand || "").trim();
   const model = photoSpecifics(identity) || specificsFromIdentity(identity);
   const title = completePhotoTitle(identity, brand, model) || listingTitle(brand, model);
@@ -638,6 +639,11 @@ export async function invoke(event) {
     if (!item) return json(200, { ok: true, card: null, identity: { brand, title, model } });
     const card = await costcoReceiveLookup(ctx.sb, ctx.storeId, item, { stripMoney: false });
     if (!card?.merged?.title) return json(200, { ok: true, card: null, identity: { brand, title, model } });
+    const cardText = `${card.merged.title || ""} ${card.merged.brand || ""} ${card.merged.description || ""}`;
+    if (textConflictsWithNote(clerkNote, cardText)) {
+      await floorLog({ level: "info", event: "receive_photo.manifest_pick_rejected_note", message: item, storeId: ctx.storeId, detail: { upc, title, note: clerkNote.slice(0, 120) } });
+      return json(200, { ok: !!1, card: null, identity: { brand, title, model } });
+    }
     card.receive = { ...(card.receive || {}), suggested: true, scanned_code: upc || null };
     if (upc) {
       try {

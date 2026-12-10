@@ -77,7 +77,7 @@ export function ReceiveWizard({
   upc?: string;
   savedNotice?: string;
 }) {
-  const [step, setStep] = useState<ReceiveStepId | 'scan' | 'lookup' | 'identify' | 'defective'>(
+  const [step, setStep] = useState<ReceiveStepId | 'scan' | 'lookup' | 'identify' | 'defective' | 'unknown'>(
     entry === 'identify' ? 'identify' : entry === 'defective' ? 'defective' : (holdForLookup ? 'lookup' : 'scan'),
   );
   const [defectiveTitle, setDefectiveTitle] = useState('');
@@ -119,9 +119,9 @@ export function ReceiveWizard({
     if (lookupStatus === 'loading') { setStep('lookup'); return; }
     if (seen.current === lookupId) return;
     seen.current = lookupId;
-    // Photo identify is only for the No barcode entry. A scanned UPC stays on confirm
-    // and uses Floor manifests / catalog — never bounce into picture scan.
-    setStep('confirm');
+    // Catalog hits stay on confirm. A clean Unknown item can photograph the label
+    // to fill fields while keeping the scanned barcode.
+    setStep(miss && !title ? 'unknown' : 'confirm');
   }, [lookupId, lookupStatus, miss, title, entry, holdForLookup, step]);
 
   function edit(next: ReceiveStepId) {
@@ -248,6 +248,19 @@ export function ReceiveWizard({
       </div>
       {error && <p className="receive-step-error" role="alert">{error}</p>}
       {step === 'lookup' && <p>Looking up the barcode…</p>}
+      {step === 'unknown' && (
+        <div className="receive-step">
+          <div className="receive-step-main">
+            <h2>Unknown item</h2>
+            <p>No catalog match for barcode {upc || 'scanned'}. Photograph the box label to fill brand and title, or enter details by hand.</p>
+          </div>
+          <div className="receive-step-nav">
+            <button type="button" onClick={() => setStep('identify')}>Take label photo</button>
+            <button type="button" onClick={() => { void Promise.resolve(onAccept()).then(() => setStep('title')); }}>Enter by hand</button>
+            <button type="button" onClick={() => { onReject(); onClear(); }}>Scan again</button>
+          </div>
+        </div>
+      )}
       {step === 'confirm' && (
         <div className="receive-step">
           <div className="receive-step-main">
