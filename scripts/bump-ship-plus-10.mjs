@@ -9,6 +9,7 @@
  */
 import { serviceClient } from "../netlify/lib/server.mjs";
 import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
+import { sheetSkuSet, shouldSkipSheetLockedSku } from "../netlify/lib/sheet-price-lock.mjs";
 
 const APPLY = process.argv.includes("--apply");
 const SKIP_EBAY = process.argv.includes("--skip-ebay");
@@ -49,7 +50,13 @@ async function main() {
   const units = await loadUnits(sb, storeId);
 
   const patches = [];
+  const lockedSkus = sheetSkuSet();
+  let sheetSkipped = 0;
   for (const unit of units) {
+    if (shouldSkipSheetLockedSku(unit.sku, { skuSet: lockedSkus })) {
+      sheetSkipped += 1;
+      continue;
+    }
     const ask = Math.round(Number(unit.ask_cents) || 0);
     if (!(ask > THRESHOLD_CENTS)) continue;
     const specs =
@@ -80,6 +87,7 @@ async function main() {
     JSON.stringify(
       {
         mode: APPLY ? "apply" : "dry-run",
+        sheetSkipped,
         patches: patches.length,
         add_5_more: patches.filter((p) => p._meta.addCents === 500).length,
         add_10: patches.filter((p) => p._meta.addCents === 1000).length,

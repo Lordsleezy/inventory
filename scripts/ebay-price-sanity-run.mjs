@@ -12,6 +12,7 @@ import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
 import { parseListingSpecs } from "../netlify/lib/listing-copy.mjs";
 import { productKey } from "../netlify/lib/video-scan.mjs";
 import {
+import { sheetSkuSet, shouldSkipSheetLockedSku } from "../netlify/lib/sheet-price-lock.mjs";
   planPriceSanity,
   skipCollectible,
   cheapestBigBoxCents,
@@ -230,8 +231,13 @@ async function main() {
   }
 
   const patches = [];
-  const skipped = { collectible: 0, ok: 0, no_retail: 0 };
+  const lockedSkus = sheetSkuSet();
+  const skipped = { collectible: 0, ok: 0, no_retail: 0, sheet_lock: 0 };
   for (const unit of units) {
+    if (shouldSkipSheetLockedSku(unit.sku, { skuSet: lockedSkus })) {
+      skipped.sheet_lock++;
+      continue;
+    }
     if (skipCollectible(unit)) {
       skipped.collectible++;
       continue;
