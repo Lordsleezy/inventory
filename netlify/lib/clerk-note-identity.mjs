@@ -11,6 +11,7 @@ const TYPE_GROUPS = [
   ["dresser", "dressers", "nightstand", "nightstands", "chest"],
   ["mirror", "mirrors"],
   ["shelf", "shelves", "bookcase", "bookcases", "bookshelf", "bookshelves"],
+  ["fence", "fences", "gate", "gates", "playpen", "pen", "barrier", "barriers"],
 ];
 
 const TYPE_PHRASES = [
@@ -27,7 +28,15 @@ const TYPE_PHRASES = [
   "night stand",
   "floor lamp",
   "table lamp",
+  "dog fence",
+  "pet fence",
+  "dog gate",
+  "pet gate",
+  "baby gate",
 ];
+
+/** Vision stubs that mean “could not read the box” — prefer a real clerk note. */
+const VAGUE_IDENTITY = /^(furniture(\s+parts?|\s+part\s+set|\s+box|\s+frame)?|parts?|box|item|product|unknown)([,\s].*)?$/i;
 
 function wordsIn(text) {
   return String(text || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [];
@@ -85,22 +94,35 @@ export function textConflictsWithNote(note, text) {
   return !!0;
 }
 
+export function isVagueIdentity(identity) {
+  const current = identity || {};
+  const title = String(current.title || "").trim();
+  const itemType = String(current.item_type || "").trim();
+  if (!title && !itemType) return !!1;
+  if (VAGUE_IDENTITY.test(title) || VAGUE_IDENTITY.test(itemType)) return !!1;
+  return !!0;
+}
+
 /** When vision drifted off a clear clerk product type, keep the note's type in item_type/title. */
 export function preferNoteIdentity(identity, note) {
   const raw = String(note || "").replace(/\s+/g, " ").trim().slice(0, 400);
   const current = identity || {};
   if (raw.length < 8) return current;
   const noteType = noteProductType(raw);
-  if (!noteType) return current;
   const identified = [current.item_type, current.title, current.description].filter(Boolean).join(" ");
   const conflicts = textConflictsWithNote(raw, identified);
-  const hasType = String(current.item_type || "").trim() || identified.toLowerCase().includes(noteType);
-  if (!conflicts && hasType) return current;
-  const title = raw.length <= 160 ? raw : noteType.replace(/\b\w/g, (c) => c.toUpperCase());
+  const hasType = String(current.item_type || "").trim() || (noteType ? identified.toLowerCase().includes(noteType) : !!0);
+  const vague = isVagueIdentity(current);
+  // Keep vision when it already matches the note and is not a vague stub.
+  if (!conflicts && !vague && (hasType || !noteType)) return current;
+  if (!noteType && !vague) return current;
+  const title = raw.length <= 160
+    ? raw
+    : (noteType ? noteType.replace(/\b\w/g, (c) => c.toUpperCase()) : `${raw.slice(0, 157)}…`);
   return {
     ...current,
-    item_type: noteType,
+    item_type: noteType || current.item_type || "",
     title,
-    description: current.description || title,
+    description: (!vague && current.description) ? current.description : title,
   };
 }

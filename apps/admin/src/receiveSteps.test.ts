@@ -79,6 +79,9 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.doesNotMatch(scanner, />OK</);
   assert.doesNotMatch(scanner, /Take picture of item for identification/);
   assert.match(scanner, /Description · added' : 'Description'/);
+  assert.match(scanner, /Note for photo identify/);
+  assert.match(scanner, /This is not a search/);
+  assert.match(scanner, /noteStorageKey/);
   assert.match(scanner, /clerkNote/);
   assert.match(scanner, />Defective</);
   const identifyPanel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
@@ -117,6 +120,24 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(panel, /category: photoText\(json.fill\?\.category \|\| identity\.category\)/);
   assert.match(panel, /description: photoText\(json.fill\?\.description \|\| identity\.description\)/);
   assert.match(panel, /Size: photoText\(identity\.size\)/);
+});
+
+test('No barcode identify waits for the server and only advances on a real fill', async () => {
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /xhr\.timeout = 55000/);
+  assert.match(panel, /Checking Floor manifests/);
+  assert.match(panel, /continue to identify_only/);
+  assert.match(panel, /photoSessionKey\.current = active\.id/);
+  assert.match(panel, /priorPhotoSessionKey/);
+  assert.match(panel, /identifyMissPhoto\(raw: File \| null, alreadyStaged = !!0, clerkNote = ''\): Promise<boolean>/);
+  assert.match(panel, /noteStorageKey=\{`floor-receive-identify-note:\$\{storeId\}`\}/);
+  const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.match(wizard, /identifying=\{identifying\}/);
+  assert.match(wizard, /noteStorageKey=\{noteStorageKey\}/);
+  // Advance only via the lookupId effect once the queue has a real title — not by setStep in onPhoto.
+  assert.doesNotMatch(wizard, /onIdentify\(file, note\)\)\.then/);
+  assert.match(wizard, /lookupId effect advances once title/);
+  assert.match(wizard, /setStep\(miss && !title \? 'unknown' : 'confirm'\)/);
 });
 
 test('clerks keep the identified manifest, and stock photos are saved on the SKU', async () => {

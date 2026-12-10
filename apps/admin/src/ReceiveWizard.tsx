@@ -26,7 +26,8 @@ export function ReceiveWizard({
   staffMode,
   lookupId, lookupStatus, miss, title, brand, details, source, stockUrl, onWrongPhoto, retailCents, manifestReference,
   form, update, doNotList, setDoNotList, doNotShip, setDoNotShip, dnsRequired = false,
-  hasPhoto, photoPreviews = [], onPhoto, onIdentify,
+  hasPhoto, photoPreviews = [], onPhoto, onIdentify, identifying = !!0, identifyingStatus = '',
+  noteStorageKey = 'floor-receive-identify-note',
   locations, location, setLocation,
   stockMatches, onAddToStock, addingToStock,
   busy, error, onSave, onSaveDefective, onCancel, onClear, onScan, onReject, onAccept,
@@ -55,7 +56,11 @@ export function ReceiveWizard({
   hasPhoto: boolean;
   photoPreviews?: string[];
   onPhoto: (file: File) => void;
-  onIdentify: (file: File, note?: string) => void;
+  onIdentify: (file: File, note?: string) => boolean | void | Promise<boolean | void>;
+  identifying?: boolean;
+  identifyingStatus?: string;
+  /** Persist the No-barcode clerk note across camera remounts (store-scoped). */
+  noteStorageKey?: string;
   locations: LocationChoice[];
   location: string;
   setLocation: (code: string) => void;
@@ -204,9 +209,22 @@ export function ReceiveWizard({
   const reference = <ManifestReceiveReference result={manifestReference} />;
   if (step === 'scan') return <ReceiveBarcodeScanner onClose={onCancel} onDetect={onScan} />;
   if (step === 'identify') {
-    return <ReceiveBarcodeScanner mode="photo" banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>} onClose={onCancel} onDetect={() => undefined} onDefective={() => setStep('defective')} onPhoto={(file, note) => {
-      void Promise.resolve(onIdentify(file, note)).then(() => setStep('confirm')).catch(() => undefined);
-    }} />;
+    return <ReceiveBarcodeScanner
+      mode="photo"
+      identifying={identifying}
+      identifyingStatus={identifyingStatus}
+      noteStorageKey={noteStorageKey}
+      banner={<>{reference}{error && <p className="receive-scanner-error" role="alert">{error}</p>}</>}
+      onClose={onCancel}
+      onDetect={() => undefined}
+      onDefective={() => setStep('defective')}
+      onPhoto={(file, note) => {
+        // Do not setStep('confirm') here. identifyMissPhoto updates the queue; the
+        // lookupId effect advances once title/id are real. Manual confirm while
+        // lookupId was still null bounced back to identify and remounted the camera.
+        void Promise.resolve(onIdentify(file, note)).catch(() => undefined);
+      }}
+    />;
   }
   if (step === 'defective') {
     return (

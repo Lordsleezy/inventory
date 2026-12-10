@@ -659,7 +659,8 @@ export async function invoke(event) {
       }
     }
 
-    await floorLog({ level: "info", event: "receive_photo.manifest_pick", message: item, storeId: ctx.storeId, detail: { upc, title } });
+    await floorLog({ level: "info", event: "receive_photo.manifest_pick", message: item, storeId: ctx.storeId,
+      detail: { upc, title, note_len: clerkNote.length } });
     return json(200, { ok: true, card });
   }
 
@@ -673,7 +674,7 @@ export async function invoke(event) {
       missId: body.miss_id || null,
     });
     await floorLog({ level: 'info', event: 'receive_photo.identified', message: title || brand,
-      storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd } });
+      storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length } });
     return json(200, { ok: true,
       identity: { ...identity, brand, model, title, title_complete: titleComplete },
       fill: photoFill(identity, brand, model, titleComplete ? title : ''), timing: { identify_ms: identifyMs }, cost_usd: costUsd });

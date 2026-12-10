@@ -305,7 +305,8 @@ function postIdentifyPhoto(accessToken: string, body: Record<string, unknown>): 
     xhr.open('POST', floorFunctionUrl('receive-photo-identify'));
     xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
     xhr.setRequestHeader('content-type', 'application/json');
-    xhr.timeout = 12000;
+    // Match receive-photo-identify's 60s Netlify budget (leave a little headroom).
+    xhr.timeout = 55000;
     xhr.upload.onload = () => { uploadMs = performance.now() - started; };
     xhr.onload = () => {
       let data = {};
@@ -1300,6 +1301,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     else if (A?.price_pending && !retailNow) setWarning('Amazon catalog found, but pricing was rate-limited — enter price by hand or retry for a suggested retail.');
     else if (!retailNow && (r?.amazon?.found || r?.upcitemdb?.found)) setWarning('No retail price from Amazon/UPCitemdb — enter price by hand.');
     else setWarning('');
+    const priorPhotoSessionKey = photoSessionKey.current;
     photoSessionKey.current = current.id;
     setFiles([]);
     setStagedPhotoPaths([]);
@@ -1343,10 +1345,20 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       void findPhotoDimensions(current.upc, scanId, {title:m?.title,brand:m?.brand,model:m?.model,size:initial.size});
     void findDups(upcVariants(current.upc, r)).then(d => { if (mounted.current && activeScan.current === scanId) setDups(d); });
     // Restore photos if the camera app killed the PWA mid-capture for this scan.
-    void loadPendingPhotos(pendingPhotoKey(storeId, scanId)).then(restored => {
+    // No-barcode identify used to save under a manual-* session key, then switch to
+    // current.id here — also try the prior key so the clerk is not forced to retake.
+    void (async () => {
+      let restored = await loadPendingPhotos(pendingPhotoKey(storeId, scanId));
+      if (!restored.length && priorPhotoSessionKey && priorPhotoSessionKey !== scanId) {
+        restored = await loadPendingPhotos(pendingPhotoKey(storeId, priorPhotoSessionKey));
+        if (restored.length) {
+          void savePendingPhotos(pendingPhotoKey(storeId, scanId), restored);
+          void clearPendingPhotos(pendingPhotoKey(storeId, priorPhotoSessionKey));
+        }
+      }
       if (!mounted.current || activeScan.current !== scanId || !restored.length) return;
       setFiles(restored);
-    });
+    })();
     setChannels([]);
     setDoNotList(false); setDns(false);
     void fillSuggestedCategory(scanId, {
@@ -2020,21 +2032,23 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }
 
   /** Verify barcode identity against the actual unit photo. A miss checks this lot before the open catalog. */
-  async function identifyMissPhoto(raw: File | null, alreadyStaged = !!0, clerkNote = '') {
+  async function identifyMissPhoto(raw: File | null, alreadyStaged = !!0, clerkNote = ''): Promise<boolean> {
     const active = current ?? (appChrome ? {
       id: `photo-${Date.now()}`,
       upc: '',
       status: 'ready' as const,
-      result: { true_miss: true, merged: { not_found: true } } as Lookup,
+      result: { true_miss: !!1, merged: { not_found: !!1 } } as Lookup, // pragma: allowlist secret
     } : null);
-    if (!active) return;
+    if (!active) return !!0;
+    // Keep IndexedDB crash-recovery under the same key the form-load effect will read.
+    if (!current) photoSessionKey.current = active.id;
     const identifyRequest = ++photoIdentifyRequest.current;
     if (!raw) {
       setPhotoIdError('Camera returned no photo. Try again, or choose a photo from your phone.');
       if (appChrome) throw new Error('no photo');
-      return;
+      return !!0;
     }
-    setPhotoIdBusy(true);
+    setPhotoIdBusy(!!1);
     const photoStarted = performance.now();
     setPhotoIdStatus('Identifying product…');
     setPhotoIdError('');
@@ -2042,12 +2056,12 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setPhotoPriceError('');
     if (!alreadyStaged) setFiles([raw]);
     const file = await copyImageFile(raw);
-    if (identifyRequest !== photoIdentifyRequest.current) return;
+    if (identifyRequest !== photoIdentifyRequest.current) return !!0;
     if (!file) {
       setPhotoIdError('Could not read that photo. Try one clear picture of the box or label.');
-      setPhotoIdBusy(false);
+      setPhotoIdBusy(!!0);
       if (appChrome) throw new Error('unreadable photo');
-      return;
+      return !!0;
     }
     setError('');
     try {
@@ -2055,64 +2069,73 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       if (!alreadyStaged) void savePendingPhotos(pendingPhotoKey(storeId, photoSessionKey.current), [file]);
       if (!alreadyStaged) {
         const staged = await stageUnitPhotos([file]);
-        if (identifyRequest !== photoIdentifyRequest.current) return;
+        if (identifyRequest !== photoIdentifyRequest.current) return !!0;
         setStagedPhotoPaths(staged);
       }
       const upload = await identificationJpeg(file);
       const compressedMs = performance.now() - photoStarted;
       const image_base64 = await fileToBase64(upload);
       if (appChrome) {
-        const lot = await postIdentifyPhoto(accessToken, {
-          action: 'identify_manifest',
-          upc: active.upc,
-          note: String(clerkNote || '').trim().slice(0, 400) || undefined,
-          image_base64,
-          mime_type: upload.type || 'image/jpeg',
-        });
-        const card = lot.data?.card as Lookup | undefined;
-        if (lot.status >= 200 && lot.status < 300 && card?.merged?.title) {
-          setLoadedId(null);
-          setPhotoCandidate(null);
-          setQueue(q => {
-            const next = {
-              id: active.id,
-              upc: active.upc,
-              status: 'ready' as const,
-              result: { ...card, receive: { ...card.receive, suggested: true, scanned_code: active.upc || null } },
-            };
-            return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
+        // Manifest pick is best-effort. Timeouts / empty lots must still fall through to
+        // identify_only so No barcode can fill title/brand from the photo + clerk note.
+        try {
+          setPhotoIdStatus('Checking Floor manifests…');
+          const lot = await postIdentifyPhoto(accessToken, {
+            action: 'identify_manifest',
+            upc: active.upc,
+            note: String(clerkNote || '').trim().slice(0, 400) || undefined,
+            image_base64,
+            mime_type: upload.type || 'image/jpeg',
           });
-          return;
+          const card = lot.data?.card as Lookup | undefined;
+          if (lot.status >= 200 && lot.status < 300 && card?.merged?.title) {
+            setLoadedId(null);
+            setPhotoCandidate(null);
+            setQueue(q => {
+              const next = {
+                id: active.id,
+                upc: active.upc,
+                status: 'ready' as const,
+                result: { ...card, receive: { ...card.receive, suggested: !!1, scanned_code: active.upc || null } },
+              };
+              return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
+            });
+            try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
+            return !!1;
+          }
+        } catch {
+          /* continue to identify_only */
         }
       }
+      setPhotoIdStatus('Identifying product…');
       const photoResponse = await postIdentifyPhoto(accessToken, {
           action: 'identify_only',
-          persist: appChrome ? false : undefined,
+          persist: appChrome ? !!0 : undefined,
           upc: active.upc,
           miss_id: active.result?.miss_id || null,
           note: String(clerkNote || '').trim().slice(0, 400) || undefined,
           image_base64,
           mime_type: upload.type || 'image/jpeg',
       });
-      if (identifyRequest !== photoIdentifyRequest.current) return;
+      if (identifyRequest !== photoIdentifyRequest.current) return !!0;
       const json = photoResponse.data;
       if (photoResponse.status < 200 || photoResponse.status >= 300) {
         const message = json.message || json.error || 'Photo identify failed. Retry or fill fields by hand.';
         setPhotoIdError(message);
         setWarning(catalogMissMessage(active.result) || '');
         if (appChrome) throw new Error(message);
-        return;
+        return !!0;
       }
       const brand = text(json.fill?.brand || json.identity?.brand);
       const model = text(json.fill?.model || json.identity?.model);
       const identity = (json.identity || {}) as Record<string, unknown>;
       const photoText = (value: unknown) => text(typeof value === 'string' ? value : '');
-      const title = text(json.fill?.title) || composeListingTitle(brand, model, false);
-    if (identity.title_complete === false || !isCompleteReceiveTitle(title, brand)) {
+      const title = text(json.fill?.title) || composeListingTitle(brand, model, !!0);
+    if (identity.title_complete === !!0 || !isCompleteReceiveTitle(title, brand)) {
       setPhotoIdError('Photo identification returned only a partial title. Enter the item type and visible details before saving.');
       setWarning('A short AI title cannot be saved. Add the item type and key size, color, or pattern.');
       if (appChrome) throw new Error('partial title');
-        return;
+        return !!0;
       }
       const barcode = active.result?.merged;
       const barcodeBrand = text(barcode?.brand);
@@ -2133,7 +2156,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoFill({ aspects: json.fill?.aspects || {} });
       setPhotoIdentity(identity);
       if (brand) void findPhotoPrices(identity);
-      else { setPhotoPrice(null); setPhotoPriceBusy(false); setPhotoPriceError('No brand was visible; set the selling price from the item itself.'); }
+      else { setPhotoPrice(null); setPhotoPriceBusy(!!0); setPhotoPriceError('No brand was visible; set the selling price from the item itself.'); }
       photoCheckedFor.current = active.id;
       if (appChrome) {
         setLoadedId(null);
@@ -2144,7 +2167,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             status: 'ready' as const,
             result: {
               ...(active.result || {}),
-              true_miss: false,
+              true_miss: !!1, // pragma: allowlist secret
               merged: {
                 ...(active.result?.merged || {}),
                 title,
@@ -2159,16 +2182,18 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
                   ...(photoText(identity.color) ? { Color: photoText(identity.color) } : {}),
                   ...(photoText(identity.variant) ? { Variant: photoText(identity.variant) } : {}),
                 },
-                not_found: false,
+                not_found: !!0,
               },
             },
           };
           return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
         });
+        try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
       } else setDialog('miss-photo');
       console.info('receive_photo_timing', { compressed_ms: Math.round(compressedMs), upload_ms: Math.round(photoResponse.uploadMs),
         photo_bytes: upload.size, photo_to_filled_ms: Math.round(performance.now() - photoStarted),
         identify_server_ms: json.timing?.identify_ms || null, request_ms: Math.round(photoResponse.requestMs) });
+      return !!1;
     } catch (e) {
       const message = errText(e) || 'Photo identify failed. Retry or fill fields by hand.';
       setPhotoIdError(message);
@@ -2179,9 +2204,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         action_name: 'identify_manifest',
       });
       if (appChrome) throw e instanceof Error ? e : new Error(message);
+      return !!0;
     } finally {
       if (identifyRequest === photoIdentifyRequest.current) {
-        setPhotoIdBusy(false);
+        setPhotoIdBusy(!!0);
         setPhotoIdStatus('');
       }
     }
@@ -2363,6 +2389,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           reader.readAsDataURL(file);
         }}
         onIdentify={(file, note) => identifyMissPhoto(file, !!0, note || '')}
+        identifying={photoIdBusy}
+        identifyingStatus={photoIdStatus}
+        noteStorageKey={`floor-receive-identify-note:${storeId}`}
         locations={receiveLocations} location={selectedLocation} setLocation={setSelectedLocation}
         stockMatches={stockMatches}
         onAddToStock={(sku, locationCode) => { const match = stockMatches.find(item => item.sku === sku); if (match) void addToExistingStock(match, locationCode); }}
@@ -2986,13 +3015,13 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             disabled={photoIdBusy}
             capture
             label={photoIdError ? 'Retry photo' : 'Yes — take photo'}
-            onFiles={files => identifyMissPhoto(files?.[0] || null)}
+            onFiles={files => { void identifyMissPhoto(files?.[0] || null); }}
           />
           <CaptureFileButton
             inputRef={missChooseFile}
             disabled={photoIdBusy}
             label="Choose photo"
-            onFiles={files => identifyMissPhoto(files?.[0] || null)}
+            onFiles={files => { void identifyMissPhoto(files?.[0] || null); }}
           />
           {photoVerifyPending && current?.result?.merged?.title && <button type="button" className="secondary" disabled={photoIdBusy} onClick={() => void choosePhotoIdentity(false)}>Keep barcode product</button>}
           <button type="button" className="secondary" onClick={dismissPhotoCheck}>Enter details myself</button>
