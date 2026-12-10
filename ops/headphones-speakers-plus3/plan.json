@@ -1,0 +1,421 @@
+{
+  "at": "2026-12-10T00:20:07.400Z",
+  "bumpCents": 300,
+  "n": 28,
+  "ebayListed": 26,
+  "skippedNoAsk": 31,
+  "sample": [
+    {
+      "sku": "12666",
+      "fromCents": 7099,
+      "toCents": 7399,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443156722",
+      "offerId": "394064438011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12639",
+      "fromCents": 12799,
+      "toCents": 13099,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443154449",
+      "offerId": "394062847011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12669",
+      "fromCents": 8999,
+      "toCents": 9299,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443157264",
+      "offerId": "394064853011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12607",
+      "fromCents": 5399,
+      "toCents": 5699,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820439329664",
+      "offerId": "392076509011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12676",
+      "fromCents": 4499,
+      "toCents": 4799,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820450082899",
+      "offerId": "397342372011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12665",
+      "fromCents": 7099,
+      "toCents": 7399,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443156504",
+      "offerId": "394064272011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12484",
+      "fromCents": 5799,
+      "toCents": 6099,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820395214532",
+      "offerId": "372613553011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12518",
+      "fromCents": 5199,
+      "toCents": 5499,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410418629",
+      "offerId": "374153045011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12530",
+      "fromCents": 10799,
+      "toCents": 11099,
+      "listedOn": [],
+      "listingId": null,
+      "offerId": null,
+      "ebayListed": 0
+    },
+    {
+      "sku": "12483",
+      "fromCents": 2799,
+      "toCents": 3099,
+      "listedOn": [],
+      "listingId": null,
+      "offerId": null,
+      "ebayListed": 0
+    }
+  ],
+  "rows": [
+    {
+      "sku": "12666",
+      "fromCents": 7099,
+      "toCents": 7399,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443156722",
+      "offerId": "394064438011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12639",
+      "fromCents": 12799,
+      "toCents": 13099,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443154449",
+      "offerId": "394062847011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12669",
+      "fromCents": 8999,
+      "toCents": 9299,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443157264",
+      "offerId": "394064853011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12607",
+      "fromCents": 5399,
+      "toCents": 5699,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820439329664",
+      "offerId": "392076509011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12676",
+      "fromCents": 4499,
+      "toCents": 4799,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820450082899",
+      "offerId": "397342372011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12665",
+      "fromCents": 7099,
+      "toCents": 7399,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443156504",
+      "offerId": "394064272011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12484",
+      "fromCents": 5799,
+      "toCents": 6099,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820395214532",
+      "offerId": "372613553011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12518",
+      "fromCents": 5199,
+      "toCents": 5499,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410418629",
+      "offerId": "374153045011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12530",
+      "fromCents": 10799,
+      "toCents": 11099,
+      "listedOn": [],
+      "listingId": null,
+      "offerId": null,
+      "ebayListed": 0
+    },
+    {
+      "sku": "12483",
+      "fromCents": 2799,
+      "toCents": 3099,
+      "listedOn": [],
+      "listingId": null,
+      "offerId": null,
+      "ebayListed": 0
+    },
+    {
+      "sku": "12482",
+      "fromCents": 5799,
+      "toCents": 6099,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820395206853",
+      "offerId": "372612185011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12686",
+      "fromCents": 15299,
+      "toCents": 15599,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820450087178",
+      "offerId": "397344854011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12687",
+      "fromCents": 6499,
+      "toCents": 6799,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820450088130",
+      "offerId": "397345069011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12690",
+      "fromCents": 3999,
+      "toCents": 4299,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820450088460",
+      "offerId": "397345342011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12636",
+      "fromCents": 2699,
+      "toCents": 2999,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443153235",
+      "offerId": "394062422011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12536",
+      "fromCents": 7699,
+      "toCents": 7999,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410800249",
+      "offerId": "377937733011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12515",
+      "fromCents": 19099,
+      "toCents": 19399,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410420303",
+      "offerId": "374152254011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12514",
+      "fromCents": 19099,
+      "toCents": 19399,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410417198",
+      "offerId": "374151881011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12672",
+      "fromCents": 6499,
+      "toCents": 6799,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820443157777",
+      "offerId": "394065384011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12529",
+      "fromCents": 15299,
+      "toCents": 15599,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410800029",
+      "offerId": "377937545011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12524",
+      "fromCents": 25299,
+      "toCents": 25599,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410418234",
+      "offerId": "374153510011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12679",
+      "fromCents": 17799,
+      "toCents": 18099,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820450085895",
+      "offerId": "397343479011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12488",
+      "fromCents": 8199,
+      "toCents": 8499,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820395204618",
+      "offerId": "372611255011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12517",
+      "fromCents": 7699,
+      "toCents": 7999,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410418350",
+      "offerId": "374152738011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12502",
+      "fromCents": 6199,
+      "toCents": 6499,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410418842",
+      "offerId": "374149394011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12487",
+      "fromCents": 7699,
+      "toCents": 7999,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820395210551",
+      "offerId": "372612978011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12513",
+      "fromCents": 8999,
+      "toCents": 9299,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410417086",
+      "offerId": "374151634011",
+      "ebayListed": 1
+    },
+    {
+      "sku": "12528",
+      "fromCents": 10299,
+      "toCents": 10599,
+      "listedOn": [
+        "ebay"
+      ],
+      "listingId": "820410417956",
+      "offerId": "374153973011",
+      "ebayListed": 1
+    }
+  ]
+}

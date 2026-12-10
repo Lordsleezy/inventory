@@ -1,0 +1,357 @@
+{
+  "ok": 53,
+  "fail": 1,
+  "results": [
+    {
+      "sku": "12666",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 7099,
+      "toCents": 7399
+    },
+    {
+      "sku": "12639",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 12799,
+      "toCents": 13099
+    },
+    {
+      "sku": "12669",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 8999,
+      "toCents": 9299
+    },
+    {
+      "sku": "12607",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 5399,
+      "toCents": 5699
+    },
+    {
+      "sku": "12676",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 4499,
+      "toCents": 4799
+    },
+    {
+      "sku": "12665",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 7099,
+      "toCents": 7399
+    },
+    {
+      "sku": "12484",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 5799,
+      "toCents": 6099
+    },
+    {
+      "sku": "12518",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 5199,
+      "toCents": 5499
+    },
+    {
+      "sku": "12530",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 10799,
+      "toCents": 11099
+    },
+    {
+      "sku": "12483",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 2799,
+      "toCents": 3099
+    },
+    {
+      "sku": "12482",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 5799,
+      "toCents": 6099
+    },
+    {
+      "sku": "12686",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 15299,
+      "toCents": 15599
+    },
+    {
+      "sku": "12687",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 6499,
+      "toCents": 6799
+    },
+    {
+      "sku": "12690",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 3999,
+      "toCents": 4299
+    },
+    {
+      "sku": "12636",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 2699,
+      "toCents": 2999
+    },
+    {
+      "sku": "12536",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 7699,
+      "toCents": 7999
+    },
+    {
+      "sku": "12515",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 19099,
+      "toCents": 19399
+    },
+    {
+      "sku": "12514",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 19099,
+      "toCents": 19399
+    },
+    {
+      "sku": "12672",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 6499,
+      "toCents": 6799
+    },
+    {
+      "sku": "12529",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 15299,
+      "toCents": 15599
+    },
+    {
+      "sku": "12524",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 25299,
+      "toCents": 25599
+    },
+    {
+      "sku": "12679",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 17799,
+      "toCents": 18099
+    },
+    {
+      "sku": "12488",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 8199,
+      "toCents": 8499
+    },
+    {
+      "sku": "12517",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 7699,
+      "toCents": 7999
+    },
+    {
+      "sku": "12502",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 6199,
+      "toCents": 6499
+    },
+    {
+      "sku": "12487",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 7699,
+      "toCents": 7999
+    },
+    {
+      "sku": "12513",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 8999,
+      "toCents": 9299
+    },
+    {
+      "sku": "12528",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 10299,
+      "toCents": 10599
+    },
+    {
+      "sku": "12666",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 7399
+    },
+    {
+      "sku": "12639",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 13099
+    },
+    {
+      "sku": "12669",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 9299
+    },
+    {
+      "sku": "12607",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 5699
+    },
+    {
+      "sku": "12676",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 4799
+    },
+    {
+      "sku": "12665",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 7399
+    },
+    {
+      "sku": "12484",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 6099
+    },
+    {
+      "sku": "12518",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 5499
+    },
+    {
+      "sku": "12482",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 6099
+    },
+    {
+      "sku": "12686",
+      "step": "ebay",
+      "ok": 0
+    },
+    {
+      "sku": "12687",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 6799
+    },
+    {
+      "sku": "12690",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 4299
+    },
+    {
+      "sku": "12636",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 2999
+    },
+    {
+      "sku": "12536",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 7999
+    },
+    {
+      "sku": "12515",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 19399
+    },
+    {
+      "sku": "12514",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 19399
+    },
+    {
+      "sku": "12672",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 6799
+    },
+    {
+      "sku": "12529",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 15599
+    },
+    {
+      "sku": "12524",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 25599
+    },
+    {
+      "sku": "12679",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 18099
+    },
+    {
+      "sku": "12488",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 8499
+    },
+    {
+      "sku": "12517",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 7999
+    },
+    {
+      "sku": "12502",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 6499
+    },
+    {
+      "sku": "12487",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 7999
+    },
+    {
+      "sku": "12513",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 9299
+    },
+    {
+      "sku": "12528",
+      "step": "ebay_inventory",
+      "ok": 1,
+      "toCents": 10599
+    }
+  ]
+}
