@@ -1,0 +1,698 @@
+{
+  "at": "2026-12-10T00:07:09.116Z",
+  "ok": 111,
+  "fail": 5,
+  "results": [
+    {
+      "sku": "11884",
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11884\"},{\"statusCode\":400,\"sku\":\"11884\",\"offerId\":\"334156021011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The pri"
+    },
+    {
+      "sku": "99945",
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"99945\"},{\"statusCode\":400,\"sku\":\"99945\",\"offerId\":\"359068610011\",\"errors\":[{\"errorId\":25002,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"A user error has occurred. It "
+    },
+    {
+      "sku": "99946",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "359067533011"
+    },
+    {
+      "sku": "12515",
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"12515\"},{\"statusCode\":400,\"sku\":\"12515\",\"offerId\":\"374152254011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The pri"
+    },
+    {
+      "sku": "11549",
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11549\"},{\"statusCode\":400,\"sku\":\"11549\",\"offerId\":\"334247854011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The pri"
+    },
+    {
+      "sku": "11169",
+      "ok": 1,
+      "lockedCents": 7899,
+      "offerId": "320876883011"
+    },
+    {
+      "sku": "11217",
+      "ok": 1,
+      "lockedCents": 4299,
+      "offerId": "320883409011"
+    },
+    {
+      "sku": "11218",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320873732011"
+    },
+    {
+      "sku": "11219",
+      "ok": 1,
+      "lockedCents": 4199,
+      "offerId": "320862393011"
+    },
+    {
+      "sku": "11220",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320883413011"
+    },
+    {
+      "sku": "11222",
+      "ok": 1,
+      "lockedCents": 1999,
+      "offerId": "320874020011"
+    },
+    {
+      "sku": "11223",
+      "ok": 1,
+      "lockedCents": 3599,
+      "offerId": "320862397011"
+    },
+    {
+      "sku": "11224",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320883006011"
+    },
+    {
+      "sku": "11225",
+      "ok": 1,
+      "lockedCents": 9399,
+      "offerId": "320874023011"
+    },
+    {
+      "sku": "11232",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320875570011"
+    },
+    {
+      "sku": "11234",
+      "ok": 1,
+      "lockedCents": 5099,
+      "offerId": "320873733011"
+    },
+    {
+      "sku": "11235",
+      "ok": 1,
+      "lockedCents": 3499,
+      "offerId": "320874024011"
+    },
+    {
+      "sku": "11249",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320882390011"
+    },
+    {
+      "sku": "11250",
+      "ok": 1,
+      "lockedCents": 9399,
+      "offerId": "320883211011"
+    },
+    {
+      "sku": "11251",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320862395011"
+    },
+    {
+      "sku": "11480",
+      "ok": 1,
+      "lockedCents": 2799,
+      "offerId": "320881799011"
+    },
+    {
+      "sku": "11485",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320875568011"
+    },
+    {
+      "sku": "11486",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320882079011"
+    },
+    {
+      "sku": "11487",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320884569011"
+    },
+    {
+      "sku": "11488",
+      "ok": 1,
+      "lockedCents": 2699,
+      "offerId": "320880130011"
+    },
+    {
+      "sku": "11489",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320880753011"
+    },
+    {
+      "sku": "11491",
+      "ok": 1,
+      "lockedCents": 7699,
+      "offerId": "320879916011"
+    },
+    {
+      "sku": "11494",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320883925011"
+    },
+    {
+      "sku": "11495",
+      "ok": 0,
+      "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11495\"},{\"statusCode\":400,\"sku\":\"11495\",\"offerId\":\"320884133011\",\"errors\":[{\"errorId\":25002,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"A user error has occurred. It "
+    },
+    {
+      "sku": "11496",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320880501011"
+    },
+    {
+      "sku": "11497",
+      "ok": 1,
+      "lockedCents": 2699,
+      "offerId": "320882747011"
+    },
+    {
+      "sku": "11498",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320880124011"
+    },
+    {
+      "sku": "11501",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320883213011"
+    },
+    {
+      "sku": "11505",
+      "ok": 1,
+      "lockedCents": 2299,
+      "offerId": "320883600011"
+    },
+    {
+      "sku": "11511",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320883766011"
+    },
+    {
+      "sku": "11516",
+      "ok": 1,
+      "lockedCents": 8999,
+      "offerId": "320874368011"
+    },
+    {
+      "sku": "11517",
+      "ok": 1,
+      "lockedCents": 2699,
+      "offerId": "320880317011"
+    },
+    {
+      "sku": "11518",
+      "ok": 1,
+      "lockedCents": 4499,
+      "offerId": "320880320011"
+    },
+    {
+      "sku": "11519",
+      "ok": 1,
+      "lockedCents": 6499,
+      "offerId": "320880503011"
+    },
+    {
+      "sku": "11521",
+      "ok": 1,
+      "lockedCents": 8999,
+      "offerId": "320882083011"
+    },
+    {
+      "sku": "11523",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320883412011"
+    },
+    {
+      "sku": "11524",
+      "ok": 1,
+      "lockedCents": 2699,
+      "offerId": "320880322011"
+    },
+    {
+      "sku": "11527",
+      "ok": 1,
+      "lockedCents": 2699,
+      "offerId": "320881797011"
+    },
+    {
+      "sku": "11528",
+      "ok": 1,
+      "lockedCents": 2699,
+      "offerId": "320881578011"
+    },
+    {
+      "sku": "11306",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320881016011"
+    },
+    {
+      "sku": "11312",
+      "ok": 1,
+      "lockedCents": 3399,
+      "offerId": "320880751011"
+    },
+    {
+      "sku": "11318",
+      "ok": 1,
+      "lockedCents": 4499,
+      "offerId": "320881013011"
+    },
+    {
+      "sku": "11319",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320882384011"
+    },
+    {
+      "sku": "11324",
+      "ok": 1,
+      "lockedCents": 2799,
+      "offerId": "320882389011"
+    },
+    {
+      "sku": "11328",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320882080011"
+    },
+    {
+      "sku": "11329",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320879920011"
+    },
+    {
+      "sku": "11331",
+      "ok": 1,
+      "lockedCents": 1999,
+      "offerId": "320883601011"
+    },
+    {
+      "sku": "11336",
+      "ok": 1,
+      "lockedCents": 12799,
+      "offerId": "320876075011"
+    },
+    {
+      "sku": "11338",
+      "ok": 1,
+      "lockedCents": 6699,
+      "offerId": "320874791011"
+    },
+    {
+      "sku": "11339",
+      "ok": 1,
+      "lockedCents": 7699,
+      "offerId": "320880319011"
+    },
+    {
+      "sku": "11354",
+      "ok": 1,
+      "lockedCents": 4199,
+      "offerId": "320880755011"
+    },
+    {
+      "sku": "11355",
+      "ok": 1,
+      "lockedCents": 7699,
+      "offerId": "320879917011"
+    },
+    {
+      "sku": "11357",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320884135011"
+    },
+    {
+      "sku": "11362",
+      "ok": 1,
+      "lockedCents": 4199,
+      "offerId": "320880754011"
+    },
+    {
+      "sku": "11363",
+      "ok": 1,
+      "lockedCents": 3399,
+      "offerId": "320883930011"
+    },
+    {
+      "sku": "11369",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320881012011"
+    },
+    {
+      "sku": "11374",
+      "ok": 1,
+      "lockedCents": 8999,
+      "offerId": "320874792011"
+    },
+    {
+      "sku": "99086",
+      "ok": 1,
+      "lockedCents": 2799,
+      "offerId": "320884136011"
+    },
+    {
+      "sku": "99093",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320879725011"
+    },
+    {
+      "sku": "99094",
+      "ok": 1,
+      "lockedCents": 8299,
+      "offerId": "400930074011"
+    },
+    {
+      "sku": "99096",
+      "ok": 1,
+      "lockedCents": 2699,
+      "offerId": "320884338011"
+    },
+    {
+      "sku": "99098",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320876080011"
+    },
+    {
+      "sku": "99109",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320876882011"
+    },
+    {
+      "sku": "99113",
+      "ok": 1,
+      "lockedCents": 3599,
+      "offerId": "320883210011"
+    },
+    {
+      "sku": "99119",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320879918011"
+    },
+    {
+      "sku": "11379",
+      "ok": 1,
+      "lockedCents": 4199,
+      "offerId": "320874369011"
+    },
+    {
+      "sku": "11381",
+      "ok": 1,
+      "lockedCents": 2799,
+      "offerId": "320882081011"
+    },
+    {
+      "sku": "11382",
+      "ok": 1,
+      "lockedCents": 2999,
+      "offerId": "320881015011"
+    },
+    {
+      "sku": "11394",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320881800011"
+    },
+    {
+      "sku": "11395",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320881215011"
+    },
+    {
+      "sku": "11397",
+      "ok": 1,
+      "lockedCents": 4499,
+      "offerId": "320875176011"
+    },
+    {
+      "sku": "11402",
+      "ok": 1,
+      "lockedCents": 8999,
+      "offerId": "320881216011"
+    },
+    {
+      "sku": "11413",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320883926011"
+    },
+    {
+      "sku": "11416",
+      "ok": 1,
+      "lockedCents": 4199,
+      "offerId": "320881217011"
+    },
+    {
+      "sku": "11417",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320874794011"
+    },
+    {
+      "sku": "11424",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320880500011"
+    },
+    {
+      "sku": "11426",
+      "ok": 1,
+      "lockedCents": 3299,
+      "offerId": "320875172011"
+    },
+    {
+      "sku": "11428",
+      "ok": 1,
+      "lockedCents": 6499,
+      "offerId": "320883763011"
+    },
+    {
+      "sku": "11429",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320875173011"
+    },
+    {
+      "sku": "11430",
+      "ok": 1,
+      "lockedCents": 6499,
+      "offerId": "320880504011"
+    },
+    {
+      "sku": "11438",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320883212011"
+    },
+    {
+      "sku": "11440",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320881218011"
+    },
+    {
+      "sku": "11446",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320881798011"
+    },
+    {
+      "sku": "11447",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320881574011"
+    },
+    {
+      "sku": "11450",
+      "ok": 1,
+      "lockedCents": 8999,
+      "offerId": "320880118011"
+    },
+    {
+      "sku": "11452",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320861834011"
+    },
+    {
+      "sku": "11453",
+      "ok": 1,
+      "lockedCents": 10299,
+      "offerId": "320880121011"
+    },
+    {
+      "sku": "11252",
+      "ok": 1,
+      "lockedCents": 4299,
+      "offerId": "320874363011"
+    },
+    {
+      "sku": "11253",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320883215011"
+    },
+    {
+      "sku": "11254",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320883008011"
+    },
+    {
+      "sku": "11255",
+      "ok": 1,
+      "lockedCents": 6799,
+      "offerId": "320883005011"
+    },
+    {
+      "sku": "11256",
+      "ok": 1,
+      "lockedCents": 8499,
+      "offerId": "400930070011"
+    },
+    {
+      "sku": "11257",
+      "ok": 1,
+      "lockedCents": 5199,
+      "offerId": "320875567011"
+    },
+    {
+      "sku": "11258",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320882738011"
+    },
+    {
+      "sku": "11259",
+      "ok": 1,
+      "lockedCents": 3499,
+      "offerId": "320874016011"
+    },
+    {
+      "sku": "11260",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320882387011"
+    },
+    {
+      "sku": "11264",
+      "ok": 1,
+      "lockedCents": 3499,
+      "offerId": "320876077011"
+    },
+    {
+      "sku": "11265",
+      "ok": 1,
+      "lockedCents": 1499,
+      "offerId": "320879731011"
+    },
+    {
+      "sku": "11266",
+      "ok": 1,
+      "lockedCents": 1699,
+      "offerId": "320884137011"
+    },
+    {
+      "sku": "11268",
+      "ok": 1,
+      "lockedCents": 1999,
+      "offerId": "320874793011"
+    },
+    {
+      "sku": "11269",
+      "ok": 1,
+      "lockedCents": 1699,
+      "offerId": "320875177011"
+    },
+    {
+      "sku": "11270",
+      "ok": 1,
+      "lockedCents": 3499,
+      "offerId": "320874795011"
+    },
+    {
+      "sku": "11275",
+      "ok": 1,
+      "lockedCents": 17299,
+      "offerId": "400930072011"
+    },
+    {
+      "sku": "11278",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320884566011"
+    },
+    {
+      "sku": "11279",
+      "ok": 1,
+      "lockedCents": 4499,
+      "offerId": "320882082011"
+    },
+    {
+      "sku": "11283",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320883596011"
+    },
+    {
+      "sku": "11288",
+      "ok": 1,
+      "lockedCents": 2499,
+      "offerId": "400930076011"
+    },
+    {
+      "sku": "11292",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320884567011"
+    },
+    {
+      "sku": "11293",
+      "ok": 1,
+      "lockedCents": 1699,
+      "offerId": "320881011011"
+    },
+    {
+      "sku": "11294",
+      "ok": 1,
+      "lockedCents": 3999,
+      "offerId": "320883411011"
+    },
+    {
+      "sku": "11295",
+      "ok": 1,
+      "lockedCents": 2199,
+      "offerId": "320883410011"
+    }
+  ]
+}

@@ -12,6 +12,7 @@
 import { serviceClient } from "../netlify/lib/server.mjs";
 import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
 import { composeChannelDescription, parseListingSpecs } from "../netlify/lib/listing-copy.mjs";
+import { sheetSkuSet, shouldSkipSheetLockedSku } from "../netlify/lib/sheet-price-lock.mjs";
 
 const APPLY = process.argv.includes("--apply");
 const SKIP_EBAY = process.argv.includes("--skip-ebay");
@@ -287,8 +288,14 @@ async function main() {
 
   const floorPatches = [];
   const ebaySync = [];
+  const lockedSkus = sheetSkuSet();
+  let sheetSkipped = 0;
 
   for (const unit of units) {
+    if (shouldSkipSheetLockedSku(unit.sku, { skuSet: lockedSkus })) {
+      sheetSkipped += 1;
+      continue;
+    }
     if (!sellable.has(unit.state)) continue;
     if (/defective/i.test(String(unit.condition || ""))) continue;
     const elec = findLine(elecByUpc, unit.upc) || findElecByProduct(unit);
@@ -430,6 +437,7 @@ async function main() {
     JSON.stringify(
       {
         mode: APPLY ? "apply" : "dry-run",
+        sheetSkipped,
         floor_patches: floorPatches.length,
         electronics: elecN,
         other_open_box: openN,

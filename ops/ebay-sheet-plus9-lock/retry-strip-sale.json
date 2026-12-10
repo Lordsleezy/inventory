@@ -1,0 +1,58 @@
+{
+  "at": "2026-12-10T00:09:14.741Z",
+  "actions": [
+    {
+      "promotionId": "1218150727001@EBAY_US",
+      "name": "30% off ends Jan 7, 2027",
+      "stripped": [
+        "820410420303"
+      ],
+      "remaining": 2
+    },
+    {
+      "promotionId": "1218146367201@EBAY_US",
+      "name": "Floor MSRP sheet sale 9",
+      "stripped": [
+        "820410420303"
+      ],
+      "remaining": 12
+    },
+    {
+      "promotionId": "1218151282501@EBAY_US",
+      "name": "50% off ends Jan 8, 2027",
+      "stripped": [
+        "820298837636",
+        "820300558960"
+      ],
+      "remaining": 1
+    },
+    {
+      "promotionId": "1218146384501@EBAY_US",
+      "name": "Floor MSRP sheet sale 26 snap",
+      "stripped": [
+        "820298837636"
+      ],
+      "remaining": 7
+    }
+  ],
+  "results": [
+    {
+      "sku": "11884",
+      "ok": 1,
+      "lockedCents": 3899,
+      "ebay": "38.99"
+    },
+    {
+      "sku": "12515",
+      "ok": 1,
+      "lockedCents": 19099,
+      "ebay": "190.99"
+    },
+    {
+      "sku": "11549",
+      "ok": 1,
+      "lockedCents": 1999,
+      "ebay": "19.99"
+    }
+  ]
+}

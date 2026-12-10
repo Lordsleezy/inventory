@@ -13,6 +13,7 @@ import { serviceClient } from "../netlify/lib/server.mjs";
 import { patchEbayListing } from "../netlify/lib/listing-manager.mjs";
 import { parseListingSpecs } from "../netlify/lib/listing-copy.mjs";
 import { ebayPriceCents, ebayFeeCents, fallbackLabelCents, roundUpEnding } from "../netlify/lib/ebay-price.mjs";
+import { sheetSkuSet, shouldSkipSheetLockedSku } from "../netlify/lib/sheet-price-lock.mjs";
 
 const APPLY = process.argv.includes("--apply");
 const SKIP_EBAY = process.argv.includes("--skip-ebay");
@@ -163,8 +164,13 @@ async function main() {
   const units = await loadEbayUnits(sb, storeId);
 
   const patches = [];
-  const skipped = { under_30: 0, no_retail: 0, already_deep: 0, no_cut: 0, already_flagged: 0 };
+  const lockedSkus = sheetSkuSet();
+  const skipped = { under_30: 0, no_retail: 0, already_deep: 0, no_cut: 0, already_flagged: 0, sheet_lock: 0 };
   for (const unit of units) {
+    if (shouldSkipSheetLockedSku(unit.sku, { skuSet: lockedSkus })) {
+      skipped.sheet_lock++;
+      continue;
+    }
     const ask = Math.round(Number(unit.ask_cents) || 0);
     if (!(ask >= MIN_ASK_CENTS)) {
       skipped.under_30++;

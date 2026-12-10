@@ -7,6 +7,8 @@ import {
   PRICE_BUMP_CENTS,
 } from "./ebay-free-ship-bump.mjs";
 
+const emptyLock = new Set();
+
 const { eligible, skipped } = selectEligibleFromAuditRows([
   {
     floor_sku: "11168",
@@ -53,7 +55,24 @@ const { eligible, skipped } = selectEligibleFromAuditRows([
     dims_missing: "no",
     product_name: "cheap soap",
   },
-]);
+], { lockedSkus: emptyLock });
+
+const locked = selectEligibleFromAuditRows(
+  [
+    {
+      floor_sku: "11168",
+      ebay_item_id: "1",
+      shipping_mode: "calculated",
+      shippo_estimate_cents: "978",
+      ebay_price_cents: "8099",
+      dims_missing: "no",
+      product_name: "suitcase",
+    },
+  ],
+  { lockedSkus: new Set(["11168"]) },
+);
+assert.equal(locked.eligible.length, 0);
+assert.ok(locked.skipped.some((s) => s.reason === "sheet_price_lock" && s.sku === "11168"));
 
 assert.equal(SHIP_CUTOFF_CENTS, 1000);
 assert.equal(PRICE_BUMP_CENTS, 1000);

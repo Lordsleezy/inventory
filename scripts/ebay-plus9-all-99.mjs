@@ -11,6 +11,7 @@ import { serviceClient } from "../netlify/lib/server.mjs";
 import { loadEbayAccount, ebayFetchAccount, userTokenForAccount } from "../netlify/lib/ebay-accounts.mjs";
 import { roundUpEnding } from "../netlify/lib/ebay-price.mjs";
 import { reviseFixedPricePriceAndShipping } from "../netlify/lib/ebay-trading.mjs";
+import { sheetSkuSet, shouldSkipSheetLockedSku } from "../netlify/lib/sheet-price-lock.mjs";
 
 const APPLY = process.argv.includes("--apply");
 const PCT = 1.09;
@@ -25,6 +26,7 @@ const { data: unitStore } = await sb.from("units").select("store_id").limit(1);
 const storeId = unitStore[0].store_id;
 const account = await loadEbayAccount(storeId, { username: "ikonikdeals2026" });
 const token = await userTokenForAccount(account);
+const lockedSkus = sheetSkuSet();
 
 const { data: listed } = await sb
   .from("listings")
@@ -39,10 +41,16 @@ const askBy = new Map((units || []).map((u) => [String(u.sku), Math.round(Number
 
 const plan = [];
 let skipped = 0;
+let sheetSkipped = 0;
 let fetchFail = 0;
 let tradingOnly = 0;
 for (let i = 0; i < (listed || []).length; i += 1) {
   const row = listed[i];
+  if (shouldSkipSheetLockedSku(row.sku, { skuSet: lockedSkus })) {
+    sheetSkipped += 1;
+    skipped += 1;
+    continue;
+  }
   const offerId = row.offer_id;
   const listingId = String(row.listing_id || "").replace(/\D/g, "");
   if (!offerId) {
@@ -123,7 +131,7 @@ for (let i = 0; i < (listed || []).length; i += 1) {
     }
   }
   if ((i + 1) % 50 === 0 || i + 1 === listed.length) {
-    console.log(JSON.stringify({ phase: "scan", progress: i + 1, of: listed.length, plan: plan.filter((p) => p.toCents).length, skipped, fetchFail, tradingOnly }));
+    console.log(JSON.stringify({ phase: "scan", progress: i + 1, of: listed.length, plan: plan.filter((p) => p.toCents).length, skipped, sheetSkipped, fetchFail, tradingOnly }));
   }
   await sleep(35);
 }
@@ -139,6 +147,7 @@ writeFileSync(
       listed: (listed || []).length,
       n: actionable.length,
       skipped,
+      sheetSkipped,
       fetchFail,
       sample: actionable.slice(0, 12),
       plan: actionable,
@@ -158,6 +167,7 @@ console.log(
       listed: (listed || []).length,
       n: actionable.length,
       skipped,
+      sheetSkipped,
       fetchFail,
       avgDeltaCents: deltas.length ? Math.round(deltas.reduce((a, b) => a + b, 0) / deltas.length) : 0,
       sumFromCents: sumFrom,

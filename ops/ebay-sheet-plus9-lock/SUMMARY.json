@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-10T00:09:22.093870Z",
+  "policy": "sheet base (fee-gross New for ||, keep-live for X) \u00d7 1.09 \u2192 .99",
+  "sheet_skus": 839,
+  "floor_locked_match": 839,
+  "sku_12482": {
+    "before_cents": 8799,
+    "locked_cents": 5799,
+    "handwritten_new_cents": 4499,
+    "sheet_retail_cents": 7999,
+    "verified_floor_and_ebay": 1
+  },
+  "ebay_apply": {
+    "initial_ok": 1549,
+    "initial_fail": 129,
+    "inventory_retry_ok": 111,
+    "sale_strip_retry_ok": 3
+  },
+  "remaining_blocked_skus": [
+    "11226",
+    "11380",
+    "11384",
+    "11396",
+    "11495",
+    "11504",
+    "11769",
+    "12042",
+    "12419",
+    "12459",
+    "12490",
+    "12501",
+    "12530",
+    "12560",
+    "99945"
+  ],
+  "remaining_reasons": "ended listings, duplicate-title Inventory errors, picture-policy Trading fails \u2014 Floor ask still locked",
+  "why_prices_changed": [
+    "ebay-msrp-sale set list=retail/MSRP with amount-off markdown to handwritten sale",
+    "ebay-plus9-all-99 then multiplied live eBay list (often retail), not sheet Floor/New",
+    "ebay-price-sanity / reprice-ebay-msrp-discount / ship-bake bumps also ignore sheet",
+    "No cron auto-reprice; agent one-shot sweeps + queued free-ship bumps overwrite asks"
+  ],
+  "guards": "plus9 / price-sanity / msrp-discount / manifest-msrp / ship+10 / free-ship-bump skip sheet SKUs unless SHEET_LOCK_OK=1"
+}

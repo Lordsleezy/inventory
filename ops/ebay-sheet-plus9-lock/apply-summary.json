@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-10T00:03:13.175Z",
+  "sheetRows": 839,
+  "planned": 839,
+  "ok": 1549,
+  "fail": 129,
+  "verify": [
+    {
+      "sku": "12482",
+      "lockedCents": 5799,
+      "floorAskCents": 5799,
+      "ebayListCents": 5799,
+      "ok": 1
+    }
+  ],
+  "whyPricesChanged": [
+    "ebay-msrp-sale set list=retail/MSRP with amount-off markdown to handwritten sale",
+    "ebay-plus9-all-99 then multiplied live eBay list (often retail), not sheet Floor/New",
+    "ebay-price-sanity / reprice-ebay-msrp-discount / ship-bake bumps also ignore sheet",
+    "No cron auto-reprice; agent one-shot sweeps + queued free-ship bumps overwrite asks"
+  ]
+}

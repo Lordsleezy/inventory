@@ -10,6 +10,7 @@ import { loadEbayAccount, userTokenForAccount, ebayFetchAccount } from "./ebay-a
 import { marketplaceIdFromEnv } from "./ebay-env.mjs";
 import { reviseFixedPricePriceAndShipping } from "./ebay-trading.mjs";
 import { allowsFreeShipping } from "./ebay-price.mjs";
+import { sheetSkuSet, shouldSkipSheetLockedSku } from "./sheet-price-lock.mjs";
 
 export const BUMP_REQUEST_KEY = "ebay_free_ship_bump_request";
 export const BUMP_RESULT_KEY = "ebay_free_ship_bump_result";
@@ -99,11 +100,16 @@ function splitCsvLine(line) {
   return out;
 }
 
-export function selectEligibleFromAuditRows(rows, { cutoffCents = SHIP_CUTOFF_CENTS } = {}) {
+export function selectEligibleFromAuditRows(rows, { cutoffCents = SHIP_CUTOFF_CENTS, lockedSkus = null } = {}) {
   const eligible = [];
   const skipped = [];
+  const sheetSet = lockedSkus != null ? lockedSkus : sheetSkuSet();
   for (const r of rows || []) {
     const sku = String(r.floor_sku || r.sku || "").trim();
+    if (sku && shouldSkipSheetLockedSku(sku, { skuSet: sheetSet })) {
+      skipped.push({ sku, itemId: String(r.ebay_item_id || r.item_id || "").trim(), reason: "sheet_price_lock" });
+      continue;
+    }
     const itemId = String(r.ebay_item_id || r.item_id || "").trim();
     const mode = String(r.shipping_mode || "").toLowerCase();
     const shipCents = Number(r.shippo_estimate_cents);
