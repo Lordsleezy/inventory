@@ -1,0 +1,83 @@
+{
+  "at": "2026-12-10T00:20:30.557Z",
+  "bumpCents": 300,
+  "planned": 28,
+  "ok": 53,
+  "fail": 0,
+  "skippedNoAsk": 31,
+  "sampleOk": [
+    {
+      "sku": "12666",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 7099,
+      "toCents": 7399
+    },
+    {
+      "sku": "12639",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 12799,
+      "toCents": 13099
+    },
+    {
+      "sku": "12669",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 8999,
+      "toCents": 9299
+    },
+    {
+      "sku": "12607",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 5399,
+      "toCents": 5699
+    },
+    {
+      "sku": "12676",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 4499,
+      "toCents": 4799
+    },
+    {
+      "sku": "12665",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 7099,
+      "toCents": 7399
+    },
+    {
+      "sku": "12484",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 5799,
+      "toCents": 6099
+    },
+    {
+      "sku": "12518",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 5199,
+      "toCents": 5499
+    },
+    {
+      "sku": "12530",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 10799,
+      "toCents": 11099
+    },
+    {
+      "sku": "12483",
+      "step": "floor",
+      "ok": 1,
+      "fromCents": 2799,
+      "toCents": 3099
+    }
+  ],
+  "fails": [],
+  "ebayRetry12686": "ok after strip from 30pct promo",
+  "note": "Floor +$3 on 28 headphones/speakers with asks; 31 clerk stub titles with no ask skipped; eBay synced except one sale-blocked SKU retried OK"
+}
