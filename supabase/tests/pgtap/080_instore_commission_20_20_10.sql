@@ -62,7 +62,7 @@ select is((select amount_cents from public.sale_commissions c, test_ids t
 select is((select amount_cents from public.sale_commissions c, test_ids t
   where c.sale_id = t.old_sale_id and c.employee_id = t.jacob_id),
   1600, 'past in-store sale starts at Jacob 20%');
-select is((select coalesce(sum(amount_cents), 0) from public.sale_commissions c, test_ids t
+select is((select coalesce(sum(amount_cents), 0)::int from public.sale_commissions c, test_ids t
   where c.sale_id = t.old_sale_id and c.employee_id = t.brooke_id),
   0, 'past in-store sale has no Brooke cut');
 
