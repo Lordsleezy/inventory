@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {
   BROOKE_COMMISSION_START_DAY,
   filterPayoutEntriesByDay,
+  payoutMonthEnd,
+  payoutMonthStart,
   saleInBrookeCommissionEra,
   steveBrookeEraEarned,
   steveRemainderRateLabel,
@@ -81,6 +83,21 @@ import {
     '2026-12-11',
   );
   assert.deepEqual(filtered.map((e) => e.n), [1, 2]);
+}
+
+{
+  assert.equal(payoutMonthStart('2026-12-10'), '2026-12-01');
+  assert.equal(payoutMonthEnd('2026-12-10'), '2026-12-31');
+  assert.equal(payoutMonthEnd('2026-02-03'), '2026-02-28');
+}
+
+{
+  const rows = [
+    { at: '2025-01-15T12:00:00-08:00', n: 1 },
+    { at: '2026-12-10T12:00:00-08:00', n: 2 },
+  ];
+  assert.deepEqual(filterPayoutEntriesByDay(rows, null, null).map((e) => e.n), [1, 2]);
+  assert.deepEqual(filterPayoutEntriesByDay(rows, null, '2025-12-31').map((e) => e.n), [1]);
 }
 
 console.log('steveBrookeEra.test.ts: ok');

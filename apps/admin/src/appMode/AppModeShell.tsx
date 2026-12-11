@@ -619,7 +619,12 @@ export function AppModeShell({
           </AppReportsNative>
         )}
         {moneyAccess && morePage === 'payouts' && (
-          <AppReportsNative onBack={leaveMorePage} title="Payouts" action={reportsAction === 'owner' ? 'owner' : undefined} onAction={onReportsAction}>
+          <AppReportsNative
+            onBack={leaveMorePage}
+            title="Payouts"
+            action="calendar"
+            onAction={() => window.dispatchEvent(new Event('floor:payouts-calendar'))}
+          >
             {payoutsSlot || <p className="app-footer-count">Payouts unavailable.</p>}
           </AppReportsNative>
         )}

@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CommissionOverrideControls } from './CommissionOverride';
 import {
-  BROOKE_COMMISSION_START_DAY,
   effectiveCommissionSplit,
   filterPayoutEntriesByDay,
   frozenCutsForTicket,
@@ -11,6 +10,7 @@ import {
   payoutDay,
   payoutHoldForTicket,
   payoutHoldLabel,
+  payoutMonthEnd,
   payoutMonthStart,
   pendingPayoutFilterLabel,
   pendingPayoutLinkLabel,
@@ -78,7 +78,7 @@ export type SteveCard = {
   windowLabel?: string;
 };
 
-export type PayoutScope = 'owed' | 'week' | 'month' | 'all';
+export type PayoutScope = 'owed' | 'day' | 'week' | 'month' | 'all';
 
 function kindLabel(kind: Entry['kind']) {
   if (kind === 'sale') return 'In-store sale';
@@ -193,19 +193,51 @@ function todayLa(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 }
 
-function scopeBounds(scope: PayoutScope): { fromDay: string; toDayInclusive: string | null; label: string } {
-  const today = todayLa();
+function fmtDay(day: string): string {
+  return new Date(`${day}T12:00:00`).toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles',
+  });
+}
+
+function fmtMonth(day: string): string {
+  return new Date(`${day}T12:00:00`).toLocaleDateString('en-US', {
+    month: 'long', year: 'numeric', timeZone: 'America/Los_Angeles',
+  });
+}
+
+/** Bounds for history scopes. All time is unfiltered staff commissions (Steve stays Brooke-era in his own entries). */
+export function scopeBounds(
+  scope: PayoutScope,
+  anchorDay: string,
+): { fromDay: string | null; toDayInclusive: string | null; label: string } {
+  if (scope === 'day') {
+    return { fromDay: anchorDay, toDayInclusive: anchorDay, label: fmtDay(anchorDay) };
+  }
   if (scope === 'week') {
-    const fromDay = steveTrackingWeekStart(today);
-    return { fromDay, toDayInclusive: steveTrackingWeekEnd(fromDay), label: 'This week' };
+    const fromDay = steveTrackingWeekStart(anchorDay);
+    const toDay = steveTrackingWeekEnd(fromDay);
+    const endLabel = fmtDay(toDay).replace(/^[A-Za-z]+ /, '');
+    const current = steveTrackingWeekStart(todayLa()) === fromDay;
+    return {
+      fromDay,
+      toDayInclusive: toDay,
+      label: current ? `This week ${fmtDay(fromDay)}–${endLabel}` : `Week ${fmtDay(fromDay)}–${endLabel}`,
+    };
   }
   if (scope === 'month') {
-    return { fromDay: payoutMonthStart(today), toDayInclusive: today, label: 'This month' };
+    const fromDay = payoutMonthStart(anchorDay);
+    const toDay = payoutMonthEnd(anchorDay);
+    const current = payoutMonthStart(todayLa()) === fromDay;
+    return {
+      fromDay,
+      toDayInclusive: toDay,
+      label: current ? `This month · ${fmtMonth(fromDay)}` : fmtMonth(fromDay),
+    };
   }
   if (scope === 'all') {
-    return { fromDay: BROOKE_COMMISSION_START_DAY, toDayInclusive: null, label: 'All time' };
+    return { fromDay: null, toDayInclusive: null, label: 'All time' };
   }
-  return { fromDay: BROOKE_COMMISSION_START_DAY, toDayInclusive: null, label: 'Owed' };
+  return { fromDay: null, toDayInclusive: null, label: 'Owed' };
 }
 
 function sumSaleAmounts(entries: Entry[]): { earned: number | null; pending: number; sales: number } {
@@ -252,9 +284,90 @@ export function NativePayouts({
   const [costError, setCostError] = useState('');
   const [showEarlier, setShowEarlier] = useState(!!0); // pragma: allowlist secret
   const [scope, setScope] = useState<PayoutScope>('owed');
+  const [anchorDay, setAnchorDay] = useState(todayLa);
+  const [calendarOpen, setCalendarOpen] = useState(!!0); // pragma: allowlist secret
+  const [calendarMode, setCalendarMode] = useState<'day' | 'week' | 'month'>('month');
+  const [calendarDraft, setCalendarDraft] = useState(todayLa);
   const open = cards.find(card => card.person.user_id === openId);
   const steveOpen = openId === STEVE_CARD_ID && steve ? steve : null;
-  const bounds = scopeBounds(scope);
+  const bounds = scopeBounds(scope, anchorDay);
+
+  useEffect(() => {
+    const openCal = () => {
+      setCalendarDraft(anchorDay);
+      setCalendarMode(scope === 'day' || scope === 'week' || scope === 'month' ? scope : 'month');
+      setCalendarOpen(!!1); // pragma: allowlist secret
+    };
+    window.addEventListener('floor:payouts-calendar', openCal);
+    return () => window.removeEventListener('floor:payouts-calendar', openCal);
+  }, [anchorDay, scope]);
+
+  function pickScope(next: PayoutScope) {
+    setOpenId(null);
+    setOpenRow(null);
+    setShowEarlier(!!0); // pragma: allowlist secret
+    setCalendarOpen(!!0); // pragma: allowlist secret
+    if (next === 'week' || next === 'month' || next === 'day') setAnchorDay(todayLa());
+    setScope(next);
+  }
+
+  function applyCalendar() {
+    const day = calendarDraft || todayLa();
+    setAnchorDay(day);
+    setScope(calendarMode);
+    setCalendarOpen(!!0); // pragma: allowlist secret
+    setOpenId(null);
+    setOpenRow(null);
+  }
+
+  const calendarPanel = calendarOpen ? (
+    <div className="native-report-dates" style={{ flexDirection: 'column', gap: 10, marginBottom: 8 }}>
+      <div className="app-segment" role="tablist" aria-label="Calendar range">
+        {([['day', 'Day'], ['week', 'Week'], ['month', 'Month']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={calendarMode === id}
+            className={calendarMode === id ? 'active' : ''}
+            onClick={() => setCalendarMode(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <label>
+        {calendarMode === 'month' ? 'Month' : calendarMode === 'week' ? 'Any day in the week' : 'Day'}
+        <input
+          type={calendarMode === 'month' ? 'month' : 'date'}
+          value={calendarMode === 'month' ? calendarDraft.slice(0, 7) : calendarDraft}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (!v) return;
+            setCalendarDraft(calendarMode === 'month' ? `${v}-01` : v);
+          }}
+        />
+      </label>
+      <button type="button" className="rpt-more" onClick={applyCalendar}>Show this {calendarMode}</button>
+    </div>
+  ) : null;
+
+  const scopeTabs = (
+    <div className="app-segment" role="tablist" aria-label="Payout period">
+      {([['owed', 'Owed'], ['week', 'Week'], ['month', 'Month'], ['all', 'All']] as const).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={scope === id}
+          className={scope === id ? 'active' : ''}
+          onClick={() => pickScope(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 
   async function addCost(sku: string) {
     const raw = window.prompt(`Cost for SKU ${sku} (dollars)`);
@@ -280,16 +393,9 @@ export function NativePayouts({
       groups.set(day, [...(groups.get(day) || []), entry]);
     }
     const sheetBits = sumSaleAmounts(sales);
-    const weekStart = steveTrackingWeekStart(todayLa());
-    const weekEnd = steveTrackingWeekEnd(weekStart);
-    const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', {
-      month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles',
-    });
-    const sheetLabel = scope === 'owed' || scope === 'week'
-      ? `This week ${fmt(weekStart)}–${fmt(weekEnd).replace(/^[A-Za-z]+ /, '')}`
-      : scope === 'month'
-        ? 'This month'
-        : 'All time';
+    const sheetLabel = scope === 'owed'
+      ? scopeBounds('week', todayLa()).label
+      : bounds.label;
     return (
       <div className="rpt-sheet" role="dialog" aria-label="Steve commission breakdown">
         <div className="app-nav">
@@ -474,11 +580,8 @@ export function NativePayouts({
   if (scope !== 'owed') {
     return (
       <div className="native-report-body">
-        <div className="app-segment" role="tablist" aria-label="Payout period">
-          {([['owed', 'Owed'], ['week', 'Week'], ['month', 'Month'], ['all', 'All']] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => setScope(id)}>{label}</button>
-          ))}
-        </div>
+        {scopeTabs}
+        {calendarPanel}
         <div className="native-report-hero">
           <small>{bounds.label} · commissions earned</small>
           <strong>{loading ? <span className="native-skeleton" /> : historyStaffEarned == null ? 'Pending cost' : money(historyStaffEarned)}</strong>
@@ -541,11 +644,8 @@ export function NativePayouts({
 
   return (
     <div className="native-report-body">
-      <div className="app-segment" role="tablist" aria-label="Payout period">
-        {([['owed', 'Owed'], ['week', 'Week'], ['month', 'Month'], ['all', 'All']] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => setScope(id)}>{label}</button>
-        ))}
-      </div>
+      {scopeTabs}
+      {calendarPanel}
       <div className="native-report-hero">
         <small>Owed right now</small>
         <strong>{loading ? <span className="native-skeleton" /> : owedLabel}</strong>

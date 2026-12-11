@@ -484,18 +484,20 @@ export function AppReportsNative({ onBack, children, title = 'Reports', backLabe
   children: ReactNode;
   title?: string;
   backLabel?: string;
-  action?: 'add' | 'download' | 'owner';
+  action?: 'add' | 'download' | 'owner' | 'calendar';
   onAction?: () => void;
 }) {
-  const actionLabel = action === 'add' ? '+' : action === 'download' ? '↓' : action === 'owner' ? 'Owner payout' : null;
-  const actionAria = action === 'add' ? 'Add expense' : action === 'download' ? 'Download report' : action === 'owner' ? 'Owner payout' : undefined;
+  const actionLabel = action === 'add' ? '+' : action === 'download' ? '↓' : action === 'owner' ? 'Owner payout' : action === 'calendar' ? 'cal' : null;
+  const actionAria = action === 'add' ? 'Add expense' : action === 'download' ? 'Download report' : action === 'owner' ? 'Owner payout' : action === 'calendar' ? 'Pick a day, week, or month' : undefined;
   return (
     <div className="app-stack">
       <div className="app-nav">
         <button type="button" onClick={onBack}>‹ {backLabel}</button>
         <div className="app-nav-title">{title}</div>
         {actionLabel
-          ? <button type="button" className={action === 'owner' ? 'app-nav-text-action' : undefined} aria-label={actionAria} onClick={onAction}>{actionLabel}</button>
+          ? <button type="button" className={action === 'owner' ? 'app-nav-text-action' : undefined} aria-label={actionAria} onClick={onAction}>{action === 'calendar' ? (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden={!!1 /* pragma: allowlist secret */}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/></svg>
+          ) : actionLabel}</button>
           : <button type="button" style={{ visibility: 'hidden' }}>·</button>}
       </div>
       <div className="app-embed-soft app-reports">
