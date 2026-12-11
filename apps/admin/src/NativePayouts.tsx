@@ -4,15 +4,19 @@ import { CommissionOverrideControls } from './CommissionOverride';
 import {
   BROOKE_COMMISSION_START_DAY,
   effectiveCommissionSplit,
+  filterPayoutEntriesByDay,
   frozenCutsForTicket,
   isOnline,
   PAUL_NOV_COMMISSION_TO_STEVE_NOTE,
   payoutDay,
   payoutHoldForTicket,
   payoutHoldLabel,
+  payoutMonthStart,
   pendingPayoutFilterLabel,
   pendingPayoutLinkLabel,
   remainingProfit,
+  steveTrackingWeekEnd,
+  steveTrackingWeekStart,
   type OnlineCfg,
   type PayoutHold,
   type Rule,
@@ -70,7 +74,11 @@ export type SteveCard = {
   earnedCents: number | null;
   pending: number;
   entries: Entry[];
+  /** Quiet label under the counter (e.g. This week). */
+  windowLabel?: string;
 };
+
+export type PayoutScope = 'owed' | 'week' | 'month' | 'all';
 
 function kindLabel(kind: Entry['kind']) {
   if (kind === 'sale') return 'In-store sale';
@@ -180,6 +188,43 @@ function rowSubtitle(entry: Entry, personId: string, rules: Rule[], cfg: OnlineC
   return { text: entry.detail, overridden: false };
 }
 
+
+function todayLa(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+}
+
+function scopeBounds(scope: PayoutScope): { fromDay: string; toDayInclusive: string | null; label: string } {
+  const today = todayLa();
+  if (scope === 'week') {
+    const fromDay = steveTrackingWeekStart(today);
+    return { fromDay, toDayInclusive: steveTrackingWeekEnd(fromDay), label: 'This week' };
+  }
+  if (scope === 'month') {
+    return { fromDay: payoutMonthStart(today), toDayInclusive: today, label: 'This month' };
+  }
+  if (scope === 'all') {
+    return { fromDay: BROOKE_COMMISSION_START_DAY, toDayInclusive: null, label: 'All time' };
+  }
+  return { fromDay: BROOKE_COMMISSION_START_DAY, toDayInclusive: null, label: 'Owed' };
+}
+
+function sumSaleAmounts(entries: Entry[]): { earned: number | null; pending: number; sales: number } {
+  let earned: number | null = 0;
+  let pending = 0;
+  let sales = 0;
+  for (const entry of entries) {
+    if (entry.kind !== 'sale' && entry.kind !== 'online') continue;
+    sales += 1;
+    if (entry.amount == null) {
+      pending += 1;
+      earned = null;
+      continue;
+    }
+    if (earned != null) earned += entry.amount;
+  }
+  return { earned, pending, sales };
+}
+
 const STEVE_CARD_ID = 'steve-brooke-era';
 
 export function NativePayouts({
@@ -206,8 +251,10 @@ export function NativePayouts({
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [costError, setCostError] = useState('');
   const [showEarlier, setShowEarlier] = useState(!!0); // pragma: allowlist secret
+  const [scope, setScope] = useState<PayoutScope>('owed');
   const open = cards.find(card => card.person.user_id === openId);
   const steveOpen = openId === STEVE_CARD_ID && steve ? steve : null;
+  const bounds = scopeBounds(scope);
 
   async function addCost(sku: string) {
     const raw = window.prompt(`Cost for SKU ${sku} (dollars)`);
@@ -221,7 +268,10 @@ export function NativePayouts({
   }
 
   if (steveOpen) {
-    const sales = steveOpen.entries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
+    const steveEntries = scope === 'owed'
+      ? filterPayoutEntriesByDay(steveOpen.entries, steveTrackingWeekStart(todayLa()), steveTrackingWeekEnd(steveTrackingWeekStart(todayLa())))
+      : filterPayoutEntriesByDay(steveOpen.entries, bounds.fromDay, bounds.toDayInclusive);
+    const sales = steveEntries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
     const ordered = [...sales].sort((a, b) => b.at.localeCompare(a.at));
     const visible = showEarlier ? ordered : ordered.slice(0, 40);
     const groups = new Map<string, Entry[]>();
@@ -229,9 +279,17 @@ export function NativePayouts({
       const day = payoutDay(entry.at) || entry.at.slice(0, 10);
       groups.set(day, [...(groups.get(day) || []), entry]);
     }
-    const since = new Date(`${BROOKE_COMMISSION_START_DAY}T12:00:00`).toLocaleDateString('en-US', {
-      month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles',
+    const sheetBits = sumSaleAmounts(sales);
+    const weekStart = steveTrackingWeekStart(todayLa());
+    const weekEnd = steveTrackingWeekEnd(weekStart);
+    const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', {
+      month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles',
     });
+    const sheetLabel = scope === 'owed' || scope === 'week'
+      ? `This week ${fmt(weekStart)}–${fmt(weekEnd).replace(/^[A-Za-z]+ /, '')}`
+      : scope === 'month'
+        ? 'This month'
+        : 'All time';
     return (
       <div className="rpt-sheet" role="dialog" aria-label="Steve commission breakdown">
         <div className="app-nav">
@@ -241,14 +299,14 @@ export function NativePayouts({
         </div>
         <p className="rpt-note" style={{ marginTop: 0 }}>Earned · {steveOpen.rateLabel}</p>
         <div className="native-report-hero">
-          <strong>{steveOpen.earnedCents == null ? 'Pending cost' : money(steveOpen.earnedCents)}</strong>
+          <strong>{sheetBits.earned == null ? 'Pending cost' : money(sheetBits.earned)}</strong>
           <span>
-            Since Brooke started ({since})
-            {steveOpen.pending ? ` · ${steveOpen.pending} need cost` : ''}
+            {sheetLabel}
+            {sheetBits.pending ? ` · ${sheetBits.pending} need cost` : ''}
             {` · ${sales.length} sale${sales.length === 1 ? '' : 's'}`}
           </span>
         </div>
-        <p className="rpt-note">Owner remainder after Paul / Jacob / Brooke. Not a payable balance — use Owner payout for all-time weeks.</p>
+        <p className="rpt-note">Owner remainder after Paul / Jacob / Brooke. Tracking only — not a payable balance.</p>
         {[...groups.entries()].map(([day, rows]) => (
           <div key={day}>
             <div className="rpt-day">{new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}</div>
@@ -277,11 +335,14 @@ export function NativePayouts({
   }
 
   if (open) {
-    const sales = open.entries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
-    const holds = pendingHolds(open.entries);
+    const openEntries = scope === 'owed'
+      ? open.entries
+      : filterPayoutEntriesByDay(open.entries, bounds.fromDay, bounds.toDayInclusive);
+    const sales = openEntries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
+    const holds = pendingHolds(openEntries);
     const needs = holds.length;
     const needsTab = pendingPayoutFilterLabel(holds);
-    const shown = open.entries.filter(entry => {
+    const shown = openEntries.filter(entry => {
       if (filter === 'needs') return (entry.kind === 'sale' || entry.kind === 'online') && entry.amount === null;
       if (filter === 'sales') return entry.kind === 'sale' || entry.kind === 'online';
       if (filter === 'payments') return entry.kind === 'payment';
@@ -295,6 +356,7 @@ export function NativePayouts({
       groups.set(day, [...(groups.get(day) || []), entry]);
     }
     const rate = personRate(open.person.user_id, open.person.display_name, rules, cfg).replace(' flat per sale', ' flat');
+    const openSalesBits = sumSaleAmounts(sales);
     return (
       <div className="rpt-sheet" role="dialog" aria-label={`${open.person.display_name} payout breakdown`}>
         <div className="app-nav">
@@ -302,12 +364,14 @@ export function NativePayouts({
           <div className="app-nav-title">{open.person.display_name}</div>
           <button type="button" style={{ visibility: 'hidden' }}>·</button>
         </div>
-        <p className="rpt-note" style={{ marginTop: 0 }}>Owed · {rate}</p>
+        <p className="rpt-note" style={{ marginTop: 0 }}>{scope === 'owed' ? 'Owed' : 'Earned'} · {rate}</p>
         <div className="native-report-hero">
-          <strong>{money(open.balance)}</strong>
-          <span>{owedBits(open.commissionOwed, open.reimburseOwed, sales.length, money)}</span>
+          <strong>{scope === 'owed' ? money(open.balance) : (openSalesBits.earned == null ? 'Pending cost' : money(openSalesBits.earned))}</strong>
+          <span>{scope === 'owed' ? owedBits(open.commissionOwed, open.reimburseOwed, sales.length, money) : `${bounds.label} · ${sales.length} sale${sales.length === 1 ? '' : 's'}`}</span>
         </div>
-        <PayForm person={open.person} balance={open.balance} busy={busy} recordPayment={recordPayment} money={money} showNote />
+        {scope === 'owed' && (
+          <PayForm person={open.person} balance={open.balance} busy={busy} recordPayment={recordPayment} money={money} showNote />
+        )}
         <div className="rpt-filters" role="tablist" aria-label="Breakdown filters">
           {([['all', `All ${sales.length}`], ['needs', needsTab], ['sales', 'Sales'], ['payments', 'Payments']] as const).map(([id, label]) => (
             <button
@@ -390,8 +454,98 @@ export function NativePayouts({
     );
   }
 
+  const historyCards = cards.map((card) => {
+    const entries = filterPayoutEntriesByDay(card.entries, bounds.fromDay, bounds.toDayInclusive);
+    const salesEntries = entries.filter((e) => e.kind === 'sale' || e.kind === 'online');
+    const payments = entries.filter((e) => e.kind === 'payment');
+    const bits = sumSaleAmounts(salesEntries);
+    const paid = payments.reduce((n, e) => n + Math.abs(e.amount || 0), 0);
+    return { card, salesEntries, payments, bits, paid, entries };
+  });
+  const historySteveEntries = steve
+    ? filterPayoutEntriesByDay(steve.entries, bounds.fromDay, bounds.toDayInclusive)
+    : [];
+  const historySteve = sumSaleAmounts(historySteveEntries);
+  const historyStaffEarned = historyCards.every((row) => row.bits.earned != null)
+    ? historyCards.reduce((n, row) => n + (row.bits.earned || 0), 0)
+    : null;
+  const historyPending = historyCards.reduce((n, row) => n + row.bits.pending, 0) + historySteve.pending;
+
+  if (scope !== 'owed') {
+    return (
+      <div className="native-report-body">
+        <div className="app-segment" role="tablist" aria-label="Payout period">
+          {([['owed', 'Owed'], ['week', 'Week'], ['month', 'Month'], ['all', 'All']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => setScope(id)}>{label}</button>
+          ))}
+        </div>
+        <div className="native-report-hero">
+          <small>{bounds.label} · commissions earned</small>
+          <strong>{loading ? <span className="native-skeleton" /> : historyStaffEarned == null ? 'Pending cost' : money(historyStaffEarned)}</strong>
+          <span>{loading ? 'Loading…' : `${historyPending ? `${historyPending} need cost · ` : ''}Steve ${historySteve.earned == null ? 'pending' : money(historySteve.earned)}`}</span>
+        </div>
+        {loading && <p className="rpt-note">Loading balances…</p>}
+        {!loading && historyCards.map(({ card, salesEntries, payments, bits, paid }) => (
+          <section className="rpt-person" key={card.person.user_id}>
+            <div className="rpt-person-top">
+              <span>
+                <strong>{card.person.display_name}</strong>
+                <small>{personRate(card.person.user_id, card.person.display_name, rules, cfg)}</small>
+              </span>
+              <span>
+                <b>{bits.earned == null ? 'Pending' : money(bits.earned)}</b>
+                <small className="rpt-owed">EARNED</small>
+              </span>
+            </div>
+            <p className="rpt-note">
+              {bits.sales} sale{bits.sales === 1 ? '' : 's'}
+              {paid ? ` · paid ${money(paid)}` : ''}
+              {bits.pending ? ` · ${bits.pending} need cost` : ''}
+            </p>
+            <button
+              type="button"
+              className="rpt-break-link"
+              onClick={() => { setOpenId(card.person.user_id); setFilter('all'); setOpenRow(null); setShowEarlier(!!0); /* pragma: allowlist secret */ }}
+            >
+              <span>Breakdown · {salesEntries.length + payments.length}</span>
+              <span className="native-chevron">›</span>
+            </button>
+          </section>
+        ))}
+        {!loading && steve && (
+          <section className="rpt-person" key={`${STEVE_CARD_ID}-hist`}>
+            <div className="rpt-person-top">
+              <span>
+                <strong>Steve</strong>
+                <small>{steve.rateLabel}</small>
+              </span>
+              <span>
+                <b>{historySteve.earned == null ? 'Pending' : money(historySteve.earned)}</b>
+                <small className="rpt-owed">EARNED</small>
+              </span>
+            </div>
+            <p className="rpt-note">{bounds.label}{historySteve.pending ? ` · ${historySteve.pending} need cost` : ''}</p>
+            <button
+              type="button"
+              className="rpt-break-link"
+              onClick={() => { setOpenId(STEVE_CARD_ID); setFilter('all'); setOpenRow(null); setShowEarlier(!!0); /* pragma: allowlist secret */ }}
+            >
+              <span>Breakdown · {historySteveEntries.length} sale{historySteveEntries.length === 1 ? '' : 's'}</span>
+              <span className="native-chevron">›</span>
+            </button>
+          </section>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="native-report-body">
+      <div className="app-segment" role="tablist" aria-label="Payout period">
+        {([['owed', 'Owed'], ['week', 'Week'], ['month', 'Month'], ['all', 'All']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={scope === id} className={scope === id ? 'active' : ''} onClick={() => setScope(id)}>{label}</button>
+        ))}
+      </div>
       <div className="native-report-hero">
         <small>Owed right now</small>
         <strong>{loading ? <span className="native-skeleton" /> : owedLabel}</strong>
@@ -446,7 +600,7 @@ export function NativePayouts({
             </span>
           </div>
           <p className="rpt-note">
-            Since Brooke’s commission started
+            {steve.windowLabel || 'This week'}
             {steve.pending ? ` · ${steve.pending} need cost` : ''}
           </p>
           <button
@@ -454,10 +608,7 @@ export function NativePayouts({
             className="rpt-break-link"
             onClick={() => { setOpenId(STEVE_CARD_ID); setFilter('all'); setOpenRow(null); setShowEarlier(!!0); /* pragma: allowlist secret */ }}
           >
-            <span>
-              Breakdown · {steve.entries.filter((e) => e.kind === 'sale' || e.kind === 'online').length} sale
-              {steve.entries.filter((e) => e.kind === 'sale' || e.kind === 'online').length === 1 ? '' : 's'}
-            </span>
+            <span>Breakdown</span>
             <span className="native-chevron">›</span>
           </button>
         </section>
