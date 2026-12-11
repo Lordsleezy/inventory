@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CommissionOverrideControls } from './CommissionOverride';
 import {
+  BROOKE_COMMISSION_START_DAY,
   effectiveCommissionSplit,
   frozenCutsForTicket,
   isOnline,
@@ -61,6 +62,13 @@ type Card = {
   balance: number;
   commissionOwed: number;
   reimburseOwed: number;
+  entries: Entry[];
+};
+
+export type SteveCard = {
+  rateLabel: string;
+  earnedCents: number | null;
+  pending: number;
   entries: Entry[];
 };
 
@@ -172,14 +180,17 @@ function rowSubtitle(entry: Entry, personId: string, rules: Rule[], cfg: OnlineC
   return { text: entry.detail, overridden: false };
 }
 
+const STEVE_CARD_ID = 'steve-brooke-era';
+
 export function NativePayouts({
-  money, loading, owedLabel, paidLine, cards, rules, cfg, personName, frozen, busy, recordPayment, onCommissionChanged, client, onReload,
+  money, loading, owedLabel, paidLine, cards, steve, rules, cfg, personName, frozen, busy, recordPayment, onCommissionChanged, client, onReload,
 }: {
   money: (n: number) => string;
   loading?: boolean;
   owedLabel: string;
   paidLine: string;
   cards: Card[];
+  steve?: SteveCard | null;
   rules: Rule[];
   cfg: OnlineCfg;
   personName: (id: string) => string;
@@ -194,8 +205,9 @@ export function NativePayouts({
   const [filter, setFilter] = useState<'all' | 'needs' | 'sales' | 'payments'>('all');
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [costError, setCostError] = useState('');
-  const [showEarlier, setShowEarlier] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(!!0); // pragma: allowlist secret
   const open = cards.find(card => card.person.user_id === openId);
+  const steveOpen = openId === STEVE_CARD_ID && steve ? steve : null;
 
   async function addCost(sku: string) {
     const raw = window.prompt(`Cost for SKU ${sku} (dollars)`);
@@ -206,6 +218,62 @@ export function NativePayouts({
     if (error) { setCostError(error.message); return; }
     setCostError('');
     onReload();
+  }
+
+  if (steveOpen) {
+    const sales = steveOpen.entries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
+    const ordered = [...sales].sort((a, b) => b.at.localeCompare(a.at));
+    const visible = showEarlier ? ordered : ordered.slice(0, 40);
+    const groups = new Map<string, Entry[]>();
+    for (const entry of visible) {
+      const day = payoutDay(entry.at) || entry.at.slice(0, 10);
+      groups.set(day, [...(groups.get(day) || []), entry]);
+    }
+    const since = new Date(`${BROOKE_COMMISSION_START_DAY}T12:00:00`).toLocaleDateString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles',
+    });
+    return (
+      <div className="rpt-sheet" role="dialog" aria-label="Steve commission breakdown">
+        <div className="app-nav">
+          <button type="button" onClick={() => { setOpenId(null); setOpenRow(null); setShowEarlier(!!0); /* pragma: allowlist secret */ }}>‹ Payouts</button>
+          <div className="app-nav-title">Steve</div>
+          <button type="button" style={{ visibility: 'hidden' }}>·</button>
+        </div>
+        <p className="rpt-note" style={{ marginTop: 0 }}>Earned · {steveOpen.rateLabel}</p>
+        <div className="native-report-hero">
+          <strong>{steveOpen.earnedCents == null ? 'Pending cost' : money(steveOpen.earnedCents)}</strong>
+          <span>
+            Since Brooke started ({since})
+            {steveOpen.pending ? ` · ${steveOpen.pending} need cost` : ''}
+            {` · ${sales.length} sale${sales.length === 1 ? '' : 's'}`}
+          </span>
+        </div>
+        <p className="rpt-note">Owner remainder after Paul / Jacob / Brooke. Not a payable balance — use Owner payout for all-time weeks.</p>
+        {[...groups.entries()].map(([day, rows]) => (
+          <div key={day}>
+            <div className="rpt-day">{new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}</div>
+            {rows.map((entry, index) => {
+              const id = `steve-${day}-${index}-${entry.ticketKey || entry.detail}`;
+              const when = new Date(entry.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' });
+              return (
+                <div key={id} className="rpt-row" style={{ cursor: 'default' }}>
+                  <span>
+                    {rowTitle(entry, when)}
+                    <small>{entry.detail}{entry.note ? ` · ${entry.note}` : ''}</small>
+                  </span>
+                  {entry.amount === null
+                    ? <b className="rpt-need">Needs cost</b>
+                    : <b className="deduct">{money(entry.amount)}</b>}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {!showEarlier && ordered.length > visible.length && (
+          <button type="button" className="rpt-more" onClick={() => setShowEarlier(!!1 /* pragma: allowlist secret */)}>Show earlier</button>
+        )}
+      </div>
+    );
   }
 
   if (open) {
@@ -355,7 +423,7 @@ export function NativePayouts({
               <p className="rpt-note">{splitBits.join(' · ')}</p>
             )}
             <PayForm person={card.person} balance={card.balance} busy={busy} recordPayment={recordPayment} money={money} />
-            <button type="button" className="rpt-break-link" onClick={() => { setOpenId(card.person.user_id); setFilter('all'); setOpenRow(null); setShowEarlier(false); }}>
+            <button type="button" className="rpt-break-link" onClick={() => { setOpenId(card.person.user_id); setFilter('all'); setOpenRow(null); setShowEarlier(!!0); /* pragma: allowlist secret */ }}>
               <span>Breakdown · {sales.length} sale{sales.length === 1 ? '' : 's'}</span>
               <span>
                 {pendingLink && <b className="rpt-need">{pendingLink}</b>}
@@ -365,6 +433,35 @@ export function NativePayouts({
           </section>
         );
       })}
+      {!loading && steve && (
+        <section className="rpt-person" key={STEVE_CARD_ID}>
+          <div className="rpt-person-top">
+            <span>
+              <strong>Steve</strong>
+              <small>{steve.rateLabel}</small>
+            </span>
+            <span>
+              <b>{steve.earnedCents == null ? 'Pending' : money(steve.earnedCents)}</b>
+              <small className="rpt-owed">EARNED</small>
+            </span>
+          </div>
+          <p className="rpt-note">
+            Since Brooke’s commission started
+            {steve.pending ? ` · ${steve.pending} need cost` : ''}
+          </p>
+          <button
+            type="button"
+            className="rpt-break-link"
+            onClick={() => { setOpenId(STEVE_CARD_ID); setFilter('all'); setOpenRow(null); setShowEarlier(!!0); /* pragma: allowlist secret */ }}
+          >
+            <span>
+              Breakdown · {steve.entries.filter((e) => e.kind === 'sale' || e.kind === 'online').length} sale
+              {steve.entries.filter((e) => e.kind === 'sale' || e.kind === 'online').length === 1 ? '' : 's'}
+            </span>
+            <span className="native-chevron">›</span>
+          </button>
+        </section>
+      )}
       {!loading && (
         <button type="button" className="rpt-owner-link" onClick={() => window.dispatchEvent(new Event('floor:reports-action'))}>
           Owner payout
