@@ -575,7 +575,7 @@ export function AppModeShell({
           </div>
         )}
         {fullAccess && morePage === 'sales' && (
-          <AppLiveSales client={client} money={money} stamp={stamp} onBack={leaveMorePage} />
+          <AppLiveSales client={client} storeId={storeId} money={money} stamp={stamp} onBack={leaveMorePage} />
         )}
         {fullAccess && morePage === 'receipts' && (
           <AppReportsNative onBack={leaveMorePage} title="Receipts">

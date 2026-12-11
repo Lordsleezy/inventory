@@ -17,6 +17,8 @@ import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
 import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
 import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
+import { splitLiveSalesShipping, type ShipEstimateSettings, type ShipPackage } from './cheapestShipEstimate';
+import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from './liveSalesShipPackages';
 import { CommissionOverrideControls, CommissionOverrideMark } from './CommissionOverride';
 import { ExpensesPage, type Expense as StoreExpense } from './ExpensesPage';
 import { ConnectionsPage } from './ConnectionsPage';
@@ -365,6 +367,8 @@ export function App() {
   const [selectedDay, setSelectedDay] = useState(today());
   const [salesScope, setSalesScope] = useState<'all' | 'instore' | 'online' | 'voided'>('all');
   const [live, setLive] = useState<Ticket[]>([]);
+  const [liveShipPkgs, setLiveShipPkgs] = useState<Record<string, ShipPackage>>({});
+  const [liveShipSettings, setLiveShipSettings] = useState<ShipEstimateSettings>({});
   const [voided, setVoided] = useState<VoidedLine[]>([]);
   const [allSales, setAllSales] = useState<Ticket[]>([]);
   const [ebayFees, setEbayFees] = useState(0);
@@ -640,6 +644,35 @@ export function App() {
   useEffect(() => { if (page === 'reports' && nav.reportTab === 'payouts') void loadPayments(); }, [page, nav.reportTab, loadPayments]);
   useEffect(() => { if (page === 'sales' || (page === 'reports' && nav.reportTab === 'profit')) void loadSales(); }, [page, nav.reportTab, loadSales]);
   useEffect(() => { if (page === 'sales' && salesScope === 'voided') void loadVoided(); }, [page, salesScope, loadVoided]);
+  useEffect(() => {
+    if (page !== 'sales' || !store) return;
+    let alive = !!1; // pragma: allowlist secret
+    void (async () => {
+      try {
+        const lines = live.flatMap((t) => t.lines.map((l) => ({
+          sku: l.sku,
+          channel: t.channel,
+          ship_cost_source: l.ship_cost_source ?? t.shipCostSource,
+          ship_cost_cents: l.ship_cost_cents,
+          baked_ship_cents: l.baked_ship_cents,
+        })));
+        const skus = skusNeedingShipEstimate(lines);
+        const [pkgs, settings] = await Promise.all([
+          skus.length ? loadShipPackagesForSkus(sb, skus) : Promise.resolve({} as Record<string, ShipPackage>),
+          loadShipEstimateSettings(sb, store),
+        ]);
+        if (!alive) return;
+        setLiveShipPkgs(pkgs);
+        setLiveShipSettings(settings);
+      } catch {
+        if (alive) {
+          setLiveShipPkgs({});
+          setLiveShipSettings({});
+        }
+      }
+    })();
+    return () => { alive = !!0; }; // pragma: allowlist secret
+  }, [page, store, live]);
   useEffect(() => { if (page === 'reports' && nav.reportTab === 'payouts') void loadPayoutSales(); }, [page, nav.reportTab, loadPayoutSales]);
   useEffect(() => { if (phoneAppShell && moneyAccess) void loadCommon(); }, [phoneAppShell, moneyAccess, loadCommon]);
   useEffect(() => {
@@ -901,8 +934,21 @@ export function App() {
     const marketplaceFees = liveShown.reduce((n, t) => n + t.feeCents, 0);
     const cardFees = liveShown.reduce((n, t) => n + t.processingFeeCents, 0);
     const taxCollected = liveShown.reduce((n, t) => n + t.taxCollectedCents, 0);
-    const shippingCost = liveShown.reduce((n, t) => n + t.shipCostCents, 0);
-    const pendingLabelCredit = liveShown.reduce((n, t) => n + t.pendingLabelCreditCents, 0);
+    const shipSplit = splitLiveSalesShipping(
+      liveShown.flatMap((t) => t.lines.map((l) => ({
+        sku: l.sku,
+        channel: t.channel,
+        ship_cost_cents: l.ship_cost_cents,
+        baked_ship_cents: l.baked_ship_cents,
+        ship_cost_source: l.ship_cost_source ?? t.shipCostSource,
+        ticket_key: t.key,
+      }))),
+      liveShipPkgs,
+      liveShipSettings,
+    );
+    const shippingCost = shipSplit.actualLabelCents;
+    const pendingLabelCredit = shipSplit.pendingLabelCreditCents;
+    const estShippingCost = shipSplit.estShippingCents;
     const buyerShip = liveShown.reduce((n, t) => n + t.shippingCents, 0);
     const liveProfit = liveSalesProfitSummary(liveShown);
     const itemCost = liveProfit.itemCostCents;
@@ -926,6 +972,12 @@ export function App() {
         <li><span>Card fees</span><b>{money(cardFees)}</b></li>
         <li><span>Tax collected</span><b>{money(taxCollected)}</b></li>
         <li><span>Shipping</span><b>{formatLabelWithPending(money, shippingCost, pendingLabelCredit)}</b></li>
+        {estShippingCost > 0 && (
+          <li>
+            <span>Est. shipping</span>
+            <b>{money(estShippingCost)}{shipSplit.estOrderCount > 0 ? ` · ${shipSplit.estOrderCount} unlabeled` : ''}</b>
+          </li>
+        )}
         {buyerShip > 0 && <li><span>Buyer shipping</span><b>{money(buyerShip)}</b></li>}
       </ul></section>
       <section><h2>Payment</h2><ul>

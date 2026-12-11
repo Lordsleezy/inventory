@@ -15,6 +15,8 @@ import { BuildStamp } from '../BuildStamp';
 import { loadOwnerHome } from '../ownerHome';
 import { formatLabelWithPending } from '../shipCostSource';
 import { liveSalesBreakdown, type LiveSalesBreakdownLine } from '../liveSalesBreakdown';
+import type { ShipEstimateSettings, ShipPackage } from '../cheapestShipEstimate';
+import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from '../liveSalesShipPackages';
 import { dayPart, firstName } from '../homeGreeting';
 import { liveSalesWindow } from './liveSalesRange';
 
@@ -352,11 +354,13 @@ function liveChannelLabel(channel: string | null | undefined) {
   return isInStoreChannel(channel) ? 'In store' : (channel || 'online');
 }
 
-export function AppLiveSales({ client, money, stamp, onBack }: {
-  client: SupabaseClient; money: (n: number) => string; stamp: (s: string) => string; onBack: () => void;
+export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
+  client: SupabaseClient; storeId: string; money: (n: number) => string; stamp: (s: string) => string; onBack: () => void;
 }) {
   const [range, setRange] = useState<'today' | 'week' | 'month'>('today');
   const [rows, setRows] = useState<LiveSalesBreakdownLine[]>([]);
+  const [shipPkgs, setShipPkgs] = useState<Record<string, ShipPackage>>({});
+  const [shipSettings, setShipSettings] = useState<ShipEstimateSettings>({});
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -371,15 +375,24 @@ export function AppLiveSales({ client, money, stamp, onBack }: {
         });
         if (e) throw e;
         if (!alive) return;
-        setRows((data || []) as LiveSalesBreakdownLine[]);
+        const nextRows = (data || []) as LiveSalesBreakdownLine[];
+        setRows(nextRows);
+        const skus = skusNeedingShipEstimate(nextRows);
+        const [pkgs, settings] = await Promise.all([
+          skus.length ? loadShipPackagesForSkus(client, skus) : Promise.resolve({} as Record<string, ShipPackage>),
+          storeId ? loadShipEstimateSettings(client, storeId) : Promise.resolve({} as ShipEstimateSettings),
+        ]);
+        if (!alive) return;
+        setShipPkgs(pkgs);
+        setShipSettings(settings);
       } catch (e) {
         if (alive) setError(shortError(errText(e)));
       }
     })();
     return () => { alive = !!0; }; // pragma: allowlist secret
-  }, [client, range]);
+  }, [client, range, storeId]);
 
-  const summary = useMemo(() => liveSalesBreakdown(rows), [rows]);
+  const summary = useMemo(() => liveSalesBreakdown(rows, shipPkgs, shipSettings), [rows, shipPkgs, shipSettings]);
   const cardFees = summary.processingFees || summary.cardFees;
   const costLabel = summary.itemCost == null
     ? (summary.pendingCost ? `${summary.pendingCost} pending` : '—')
@@ -415,6 +428,15 @@ export function AppLiveSales({ client, money, stamp, onBack }: {
           <span>Shipping labels</span>
           <strong>{formatLabelWithPending(money, summary.shippingCost, summary.pendingLabelCredit)}</strong>
         </div>
+        {summary.estShippingCost > 0 && (
+          <div className="app-kv">
+            <span>Est. shipping</span>
+            <strong>
+              {money(summary.estShippingCost)}
+              {summary.estShippingOrders > 0 ? ` · ${summary.estShippingOrders} unlabeled` : ''}
+            </strong>
+          </div>
+        )}
         {summary.buyerShipping > 0 && (
           <div className="app-kv"><span>Buyer shipping</span><strong>{money(summary.buyerShipping)}</strong></div>
         )}
