@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import {
+  addPayoutDays,
   BROOKE_COMMISSION_START_DAY,
   filterPayoutEntriesByDay,
   payoutMonthEnd,
   payoutMonthStart,
   saleInBrookeCommissionEra,
   steveBrookeEraEarned,
+  steveMainCounterFromDay,
   steveRemainderRateLabel,
   steveTrackingWeekEnd,
   steveTrackingWeekStart,
@@ -60,7 +62,8 @@ import {
   const amounts: Record<string, number | null> = { a: 5000, b: 2500, c: null };
   const summary = steveBrookeEraEarned(sales, (sale) => (sale.key in amounts ? amounts[sale.key]! : 0));
   assert.equal(summary.pending, 1);
-  assert.equal(summary.earnedCents, null);
+  // Known sales still count; the null-cost row is only in pending (same as staff owed).
+  assert.equal(summary.earnedCents, 7500);
   assert.equal(summary.entries.length, 3);
 
   const week = steveBrookeEraEarned(
@@ -70,6 +73,56 @@ import {
   );
   assert.equal(week.entries.length, 1);
   assert.equal(week.earnedCents, 2500);
+}
+
+{
+  assert.equal(addPayoutDays('2026-12-11', 1), '2026-12-12');
+  const weekStart = '2026-12-05';
+  // Still owing → stay on Saturday week.
+  assert.equal(
+    steveMainCounterFromDay({
+      weekStart,
+      jacobId: 'jacob',
+      brookeId: 'brooke',
+      jacobCommissionOwed: 0,
+      brookeCommissionOwed: 1200,
+      payments: [
+        { employee_id: 'jacob', paid_at: '2026-12-11T18:00:00-08:00' },
+        { employee_id: 'brooke', paid_at: '2026-12-11T18:05:00-08:00' },
+      ],
+    }),
+    weekStart,
+  );
+  // Both paid down → main counter starts the day after the later payment day.
+  assert.equal(
+    steveMainCounterFromDay({
+      weekStart,
+      jacobId: 'jacob',
+      brookeId: 'brooke',
+      jacobCommissionOwed: 0,
+      brookeCommissionOwed: 0,
+      payments: [
+        { employee_id: 'jacob', paid_at: '2026-12-11T18:00:00-08:00' },
+        { employee_id: 'brooke', paid_at: '2026-12-11T18:05:00-08:00' },
+      ],
+    }),
+    '2026-12-12',
+  );
+  // Paid earlier in the week → still within week, after that day.
+  assert.equal(
+    steveMainCounterFromDay({
+      weekStart,
+      jacobId: 'jacob',
+      brookeId: 'brooke',
+      jacobCommissionOwed: 0,
+      brookeCommissionOwed: 0,
+      payments: [
+        { employee_id: 'jacob', paid_at: '2026-12-08T12:00:00-08:00' },
+        { employee_id: 'brooke', paid_at: '2026-12-07T12:00:00-08:00' },
+      ],
+    }),
+    '2026-12-09',
+  );
 }
 
 {

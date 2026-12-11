@@ -71,11 +71,15 @@ type Card = {
 
 export type SteveCard = {
   rateLabel: string;
-  earnedCents: number | null;
+  /** Known remainder; missing-cost sales stay in pending (same as staff owed). */
+  earnedCents: number;
   pending: number;
   entries: Entry[];
   /** Quiet label under the counter (e.g. This week). */
   windowLabel?: string;
+  /** Owed-tab window (may start after Jacob+Brooke paid). */
+  mainFromDay?: string;
+  mainToDay?: string;
 };
 
 export type PayoutScope = 'owed' | 'day' | 'week' | 'month' | 'all';
@@ -240,8 +244,8 @@ export function scopeBounds(
   return { fromDay: null, toDayInclusive: null, label: 'Owed' };
 }
 
-function sumSaleAmounts(entries: Entry[]): { earned: number | null; pending: number; sales: number } {
-  let earned: number | null = 0;
+function sumSaleAmounts(entries: Entry[]): { earned: number; pending: number; sales: number } {
+  let earned = 0;
   let pending = 0;
   let sales = 0;
   for (const entry of entries) {
@@ -249,10 +253,9 @@ function sumSaleAmounts(entries: Entry[]): { earned: number | null; pending: num
     sales += 1;
     if (entry.amount == null) {
       pending += 1;
-      earned = null;
       continue;
     }
-    if (earned != null) earned += entry.amount;
+    earned += entry.amount;
   }
   return { earned, pending, sales };
 }
@@ -381,8 +384,10 @@ export function NativePayouts({
   }
 
   if (steveOpen) {
+    const owedFrom = steveOpen.mainFromDay || steveTrackingWeekStart(todayLa());
+    const owedTo = steveOpen.mainToDay || steveTrackingWeekEnd(steveTrackingWeekStart(todayLa()));
     const steveEntries = scope === 'owed'
-      ? filterPayoutEntriesByDay(steveOpen.entries, steveTrackingWeekStart(todayLa()), steveTrackingWeekEnd(steveTrackingWeekStart(todayLa())))
+      ? filterPayoutEntriesByDay(steveOpen.entries, owedFrom, owedTo)
       : filterPayoutEntriesByDay(steveOpen.entries, bounds.fromDay, bounds.toDayInclusive);
     const sales = steveEntries.filter(entry => entry.kind === 'sale' || entry.kind === 'online');
     const ordered = [...sales].sort((a, b) => b.at.localeCompare(a.at));
@@ -394,7 +399,7 @@ export function NativePayouts({
     }
     const sheetBits = sumSaleAmounts(sales);
     const sheetLabel = scope === 'owed'
-      ? scopeBounds('week', todayLa()).label
+      ? (steveOpen.windowLabel || scopeBounds('week', todayLa()).label)
       : bounds.label;
     return (
       <div className="rpt-sheet" role="dialog" aria-label="Steve commission breakdown">
@@ -405,7 +410,7 @@ export function NativePayouts({
         </div>
         <p className="rpt-note" style={{ marginTop: 0 }}>Earned · {steveOpen.rateLabel}</p>
         <div className="native-report-hero">
-          <strong>{sheetBits.earned == null ? 'Pending cost' : money(sheetBits.earned)}</strong>
+          <strong>{money(sheetBits.earned)}</strong>
           <span>
             {sheetLabel}
             {sheetBits.pending ? ` · ${sheetBits.pending} need cost` : ''}
@@ -472,7 +477,7 @@ export function NativePayouts({
         </div>
         <p className="rpt-note" style={{ marginTop: 0 }}>{scope === 'owed' ? 'Owed' : 'Earned'} · {rate}</p>
         <div className="native-report-hero">
-          <strong>{scope === 'owed' ? money(open.balance) : (openSalesBits.earned == null ? 'Pending cost' : money(openSalesBits.earned))}</strong>
+          <strong>{scope === 'owed' ? money(open.balance) : money(openSalesBits.earned)}</strong>
           <span>{scope === 'owed' ? owedBits(open.commissionOwed, open.reimburseOwed, sales.length, money) : `${bounds.label} · ${sales.length} sale${sales.length === 1 ? '' : 's'}`}</span>
         </div>
         {scope === 'owed' && (
@@ -572,9 +577,7 @@ export function NativePayouts({
     ? filterPayoutEntriesByDay(steve.entries, bounds.fromDay, bounds.toDayInclusive)
     : [];
   const historySteve = sumSaleAmounts(historySteveEntries);
-  const historyStaffEarned = historyCards.every((row) => row.bits.earned != null)
-    ? historyCards.reduce((n, row) => n + (row.bits.earned || 0), 0)
-    : null;
+  const historyStaffEarned = historyCards.reduce((n, row) => n + row.bits.earned, 0);
   const historyPending = historyCards.reduce((n, row) => n + row.bits.pending, 0) + historySteve.pending;
 
   if (scope !== 'owed') {
@@ -584,8 +587,8 @@ export function NativePayouts({
         {calendarPanel}
         <div className="native-report-hero">
           <small>{bounds.label} · commissions earned</small>
-          <strong>{loading ? <span className="native-skeleton" /> : historyStaffEarned == null ? 'Pending cost' : money(historyStaffEarned)}</strong>
-          <span>{loading ? 'Loading…' : `${historyPending ? `${historyPending} need cost · ` : ''}Steve ${historySteve.earned == null ? 'pending' : money(historySteve.earned)}`}</span>
+          <strong>{loading ? <span className="native-skeleton" /> : money(historyStaffEarned)}</strong>
+          <span>{loading ? 'Loading…' : `${historyPending ? `${historyPending} need cost · ` : ''}Steve ${money(historySteve.earned)}`}</span>
         </div>
         {loading && <p className="rpt-note">Loading balances…</p>}
         {!loading && historyCards.map(({ card, salesEntries, payments, bits, paid }) => (
@@ -596,7 +599,7 @@ export function NativePayouts({
                 <small>{personRate(card.person.user_id, card.person.display_name, rules, cfg)}</small>
               </span>
               <span>
-                <b>{bits.earned == null ? 'Pending' : money(bits.earned)}</b>
+                <b>{money(bits.earned)}</b>
                 <small className="rpt-owed">EARNED</small>
               </span>
             </div>
@@ -623,7 +626,7 @@ export function NativePayouts({
                 <small>{steve.rateLabel}</small>
               </span>
               <span>
-                <b>{historySteve.earned == null ? 'Pending' : money(historySteve.earned)}</b>
+                <b>{money(historySteve.earned)}</b>
                 <small className="rpt-owed">EARNED</small>
               </span>
             </div>
@@ -695,7 +698,7 @@ export function NativePayouts({
               <small>{steve.rateLabel}</small>
             </span>
             <span>
-              <b>{steve.earnedCents == null ? 'Pending' : money(steve.earnedCents)}</b>
+              <b>{money(steve.earnedCents)}</b>
               <small className="rpt-owed">EARNED</small>
             </span>
           </div>

@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, steveBrookeEraEarned, steveRemainderRateLabel, steveTrackingWeekStart, steveTrackingWeekEnd, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, steveBrookeEraEarned, steveMainCounterFromDay, steveRemainderRateLabel, steveTrackingWeekStart, steveTrackingWeekEnd, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
 import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { splitLiveSalesShipping, type ShipEstimateSettings, type ShipPackage } from './cheapestShipEstimate';
 import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from './liveSalesShipPackages';
@@ -1409,9 +1409,22 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
   const todayLa = new Date().toLocaleDateString('en-CA', { timeZone: zone });
   const steveWeekFrom = steveTrackingWeekStart(todayLa);
   const steveWeekTo = steveTrackingWeekEnd(steveWeekFrom);
+  const jacobSplit = owedSplits.find((c) => c.person.user_id === cfg.slots?.jacob);
+  const brookeSplit = owedSplits.find((c) => c.person.user_id === cfg.slots?.brooke)
+    || owedSplits.find((c) => /\bbrooke\b/i.test(c.person.display_name));
+  const steveMainFrom = (!jacobSplit || !brookeSplit)
+    ? steveWeekFrom
+    : steveMainCounterFromDay({
+      weekStart: steveWeekFrom,
+      jacobId: jacobSplit.person.user_id,
+      brookeId: brookeSplit.person.user_id,
+      jacobCommissionOwed: jacobSplit.commissionOwed,
+      brookeCommissionOwed: brookeSplit.commissionOwed,
+      payments,
+    });
   const steveAll = steveBrookeEraEarned(allSales, steveAmountFor);
-  const steveWeek = steveBrookeEraEarned(allSales, steveAmountFor, {
-    fromDay: steveWeekFrom,
+  const steveMain = steveBrookeEraEarned(allSales, steveAmountFor, {
+    fromDay: steveMainFrom,
     toDayInclusive: steveWeekTo,
   });
   const mapSteveEntries = (rows: typeof steveAll.entries) => rows.map(e => ({
@@ -1424,12 +1437,15 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
   }));
   const steveCard = {
     rateLabel: steveRemainderRateLabel(rules, cfg),
-    earnedCents: steveWeek.earnedCents,
-    pending: steveWeek.pending,
+    earnedCents: steveMain.earnedCents,
+    pending: steveMain.pending,
     entries: mapSteveEntries(steveAll.entries),
+    mainFromDay: steveMainFrom,
+    mainToDay: steveWeekTo,
     windowLabel: (() => {
       const fmt = (d: string) => new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00Z`));
       const endDay = fmt(steveWeekTo).replace(/^[A-Za-z]+ /, '');
+      if (steveMainFrom > steveWeekFrom) return `Since Jacob & Brooke paid · through ${endDay}`;
       return `This week ${fmt(steveWeekFrom)}–${endDay}`;
     })(),
   };
