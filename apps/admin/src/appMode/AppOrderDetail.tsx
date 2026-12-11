@@ -368,6 +368,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           </section>
         )}
 
+        <PackOrderPhotos client={client} storeId={storeId} order={order} refreshKey={photoRefreshKey} showButton={stage === 'toShip' || stage === 'packaged'} />
+
         {stage === 'packaged' && (
           <>
             <div className="app-order-status-card">
@@ -454,7 +456,6 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           </form>
         )}
 
-        <PackOrderPhotos client={client} storeId={storeId} order={order} refreshKey={photoRefreshKey} showButton={stage === 'toShip' || stage === 'packaged'} />
 
         {error && <p className="app-inline-error">{error}</p>}
 

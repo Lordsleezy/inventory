@@ -40,6 +40,7 @@ export function CaptureFileButton({
   disabled,
   capture,
   multiple,
+  accept = 'image/*',
   inputRef,
   onFiles,
 }: {
@@ -48,6 +49,8 @@ export function CaptureFileButton({
   disabled?: boolean;
   capture?: boolean;
   multiple?: boolean;
+  /** Defaults to photos. Pass video/* for working-video capture. */
+  accept?: string;
   inputRef?: RefObject<HTMLInputElement | null>;
   onFiles: (files: FileList | null) => void | Promise<void>;
 }) {
@@ -56,7 +59,7 @@ export function CaptureFileButton({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={accept}
         multiple={multiple || undefined}
         capture={capture ? 'environment' : undefined}
         disabled={disabled}
