@@ -7,6 +7,21 @@ function isDropshipSku(sku) {
   return /^DS-\d+$/i.test(String(sku || "").trim());
 }
 
+/** Floor says listed on eBay, but the item id is not in ActiveList (ended/sold out). */
+export function staleEbayListed({ listings = [], activeItemIds = [] } = {}) {
+  const live = new Set((activeItemIds || []).map((id) => String(id)));
+  return (listings || [])
+    .filter((row) => row?.channel === "ebay" && row?.status === "listed" && row?.listing_id)
+    .filter((row) => !isDropshipSku(row.sku))
+    .filter((row) => !live.has(String(row.listing_id)))
+    .map((row) => ({
+      sku: String(row.sku),
+      listing_id: String(row.listing_id),
+      channel: "ebay",
+    }))
+    .sort((a, b) => a.sku.localeCompare(b.sku));
+}
+
 export function reconcileFindings({ units = [], sales = [], orders = [], listings = [] } = {}) {
   const soldSkus = new Set();
   for (const sale of sales) {
@@ -25,7 +40,10 @@ export function reconcileFindings({ units = [], sales = [], orders = [], listing
   const soldButAvailable = [];
   for (const sku of soldSkus) {
     const unit = bySku.get(sku);
-    if (unit && unit.state === "available") {
+    // Stocked multi-qty stays available after a partial sale — that is not a double-sell.
+    const qty = Number(unit?.qty_on_hand);
+    const stockedOk = unit?.is_stocked && Number.isFinite(qty) && qty > 0;
+    if (unit && unit.state === "available" && !stockedOk) {
       const sale = sales.find((row) => String(row.sku) === sku && !row.voided_at);
       const order = orders.find((row) => String(row.sku) === sku && row.status !== "canceled" && row.status !== "refunded");
       soldButAvailable.push({
@@ -72,6 +90,13 @@ export function reconcileAlertText(findings) {
     lines.push("Marked sold in Floor but a listing row is still live:");
     for (const row of findings.soldStillListed) {
       lines.push(`- ${row.sku} ${row.title} on ${row.channel}${row.listing_id ? ` (${row.listing_id})` : ""}`);
+    }
+    lines.push("");
+  }
+  if (findings.staleEbayListed?.length) {
+    lines.push("Floor still says eBay-listed, but ActiveList does not have the item (ended / completed):");
+    for (const row of findings.staleEbayListed) {
+      lines.push(`- ${row.sku} eBay ${row.listing_id}`);
     }
     lines.push("");
   }
