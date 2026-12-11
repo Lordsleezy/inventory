@@ -43,6 +43,9 @@ type Props = {
   showTakePhotos?: boolean;
   onTakePhotoFiles?: (files: FileList | null) => void;
   photosBusy?: boolean;
+  showWorkingVideo?: boolean;
+  onWorkingVideoFiles?: (files: FileList | null) => void;
+  videoBusy?: boolean;
   showMarkShipped?: boolean;
   onMarkShipped?: () => void;
   showUnbundle?: boolean;
@@ -58,6 +61,7 @@ export function AppShipmentCard({
   shipment, client, photoMap, photoUrls, locations, locationOptions = [], money, channelName, trackingTail,
   onOpen, onOpenShipment, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy,
+  showWorkingVideo, onWorkingVideoFiles, videoBusy,
   showMarkShipped, onMarkShipped, showUnbundle, onUnbundle, unbundleBusy,
   expanded, onToggleExpand, hideMoney = false,
 }: Props) {
@@ -81,6 +85,7 @@ export function AppShipmentCard({
     || (showUpload && onUpload)
     || (showPackaged && onPackaged)
     || (showTakePhotos && onTakePhotoFiles)
+    || (showWorkingVideo && onWorkingVideoFiles)
     || (showMarkShipped && onMarkShipped)
     || (showUnbundle && onUnbundle),
   );
@@ -184,8 +189,20 @@ export function AppShipmentCard({
                 className="app-order-action-outline app-order-take-photos-btn"
                 capture
                 multiple
-                disabled={photosBusy}
+                disabled={photosBusy || videoBusy}
                 onFiles={onTakePhotoFiles}
+              />
+            </span>
+          )}
+          {showWorkingVideo && onWorkingVideoFiles && (
+            <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
+              <CaptureFileButton
+                label={videoBusy ? 'Saving…' : 'Working video'}
+                className="app-order-action-outline app-order-working-video-btn"
+                accept="video/*"
+                capture
+                disabled={photosBusy || videoBusy}
+                onFiles={onWorkingVideoFiles}
               />
             </span>
           )}

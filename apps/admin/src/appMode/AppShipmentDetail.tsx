@@ -16,6 +16,7 @@ import { LabelTrackingProblem } from '../LabelTrackingProblem';
 import { formatTrackingDisplay } from '../trackingNormalize';
 import { AppOrderStageLine } from './AppOrderStageLine';
 import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
+import { PackOrderPhotos } from '../packOrderPhotos';
 import type { ShipmentView } from './AppShipmentCard';
 
 const CHANNEL: Record<string, string> = {
@@ -36,6 +37,8 @@ function statusStamp(iso?: string | null) {
 
 export type AppShipmentDetailProps = {
   client: SupabaseClient;
+  storeId: string;
+  photoRefreshKey?: number;
   shipment: ShipmentView;
   money: (n: number) => string;
   isAdmin: boolean;
@@ -78,7 +81,7 @@ export type AppShipmentDetailProps = {
 /** Full shipment page for a manual bundle — same black/white flow as a single order. */
 export function AppShipmentDetail(props: AppShipmentDetailProps) {
   const {
-    client, shipment, isAdmin, showTracking = false, busy, error,
+    client, storeId, photoRefreshKey = 0, shipment, isAdmin, showTracking = false, busy, error, // pragma: allowlist secret
     locations, locationOptions, photoMap, photoUrls,
     trackingDraft, onTrackingDraft, onBack, onSetLocation,
     onPrintLabel, onMarkPackaged, onMarkShipped, onMarkDelivered, onStepBack,
@@ -378,6 +381,23 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
               {busy === 'tracking' ? 'Saving…' : 'Save tracking'}
             </button>
           </form>
+        )}
+
+        {(stage === 'toShip' || stage === 'packaged') && (
+          <section className="app-shipment-pack-media">
+            {shipment.items.map((order) => (
+              <div key={order.id} className="app-shipment-pack-media-item">
+                <p className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></p>
+                <PackOrderPhotos
+                  client={client}
+                  storeId={storeId}
+                  order={order}
+                  refreshKey={photoRefreshKey}
+                  showButton
+                />
+              </div>
+            ))}
+          </section>
         )}
 
         {error && <p className="app-inline-error">{error}</p>}

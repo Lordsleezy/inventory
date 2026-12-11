@@ -28,7 +28,7 @@ import { LabelTrackingProblem } from './LabelTrackingProblem';
 import { BundleShipToForm, emptyShipTo, shipToReady, type ShipToDraft } from './BundleShipToForm';
 import { canManualBundle, canUnbundle, dedupeOrders, listShipments } from './orderShipments';
 import { CaptureFileButton } from './ReceivePanel';
-import { durableOrderPhotoFiles, PackOrderPhotos, saveOrderPhotos } from './packOrderPhotos';
+import { durableOrderPhotoFiles, durableOrderVideoFiles, PackOrderPhotos, saveOrderPhotos, saveOrderVideos } from './packOrderPhotos';
 import { packagedInitialsError } from './packagedInitials';
 import { PackagedInitialsModal } from './packagedInitialsModal';
 
@@ -351,6 +351,20 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       const list = await durableOrderPhotoFiles(files);
       if (!list.length) throw new Error('No photo came through. Try Take photos again.');
       await saveOrderPhotos(client, storeId, o, list);
+      setPhotoTick((prev) => ({ ...prev, [o.id]: (prev[o.id] || 0) + 1 }));
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function uploadOrderVideos(o: WebOrder, files: FileList | null) {
+    setBusy(o.id + 'videos'); setError('');
+    try {
+      const list = await durableOrderVideoFiles(files);
+      if (!list.length) throw new Error('No video came through. Try Working video again.');
+      await saveOrderVideos(client, storeId, o, list);
       setPhotoTick((prev) => ({ ...prev, [o.id]: (prev[o.id] || 0) + 1 }));
     } catch (err) {
       setError(errText(err));
@@ -870,6 +884,14 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                 disabled={!!busy}
                 onFiles={(files) => { void uploadOrderPhotos(o, files); }}
               />
+              <CaptureFileButton
+                label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
+                className="secondary"
+                accept="video/*"
+                capture
+                disabled={!!busy}
+                onFiles={(files) => { void uploadOrderVideos(o, files); }}
+              />
             </div>
             <p className="hint">Print the label, then mark it packaged. Scan it out from Packaged when it is picked up.</p>
           </>
@@ -922,6 +944,14 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                 disabled={!!busy}
                 onFiles={(files) => { void uploadOrderPhotos(o, files); }}
               />
+              <CaptureFileButton
+                label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
+                className="secondary"
+                accept="video/*"
+                capture
+                disabled={!!busy}
+                onFiles={(files) => { void uploadOrderVideos(o, files); }}
+              />
               {orderCanStepBack(o) && (
                 <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>
                   {busy === o.id + 'step-back' ? 'Saving…' : orderStepBackActionLabel(o)}
@@ -947,6 +977,14 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                 disabled={!!busy}
                 onFiles={(files) => { void uploadOrderPhotos(o, files); }}
               />
+              <CaptureFileButton
+                label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
+                className="secondary"
+                accept="video/*"
+                capture
+                disabled={!!busy}
+                onFiles={(files) => { void uploadOrderVideos(o, files); }}
+              />
             </div>
             <p className="hint">Use Scan out pickup when someone picks the packages up.</p>
           </>
@@ -964,6 +1002,14 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                 multiple
                 disabled={!!busy}
                 onFiles={(files) => { void uploadOrderPhotos(o, files); }}
+              />
+              <CaptureFileButton
+                label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
+                className="secondary"
+                accept="video/*"
+                capture
+                disabled={!!busy}
+                onFiles={(files) => { void uploadOrderVideos(o, files); }}
               />
               <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>Move back one step</button>
             </div>

@@ -35,7 +35,7 @@ import {
   suggestBundleGroups,
 } from '../orderShipments';
 import { AppOrdersReplacement } from './AppOrdersReplacement';
-import { durableOrderPhotoFiles, saveOrderPhotos } from '../packOrderPhotos';
+import { durableOrderPhotoFiles, durableOrderVideoFiles, saveOrderPhotos, saveOrderVideos } from '../packOrderPhotos';
 import { packagedInitialsError } from '../packagedInitials';
 import { PackagedInitialsModal } from '../packagedInitialsModal';
 
@@ -609,6 +609,19 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     });
   }
 
+  async function onOrderVideoFiles(o: WebOrder, list: FileList | null) {
+    const files = await durableOrderVideoFiles(list);
+    if (!files.length) {
+      setError('No video came through. Try Working video again.');
+      return;
+    }
+    await runAction('videos', async () => {
+      const result = await saveOrderVideos(client, storeId, o, files);
+      setPhotoTick((n) => n + 1);
+      if (!result.saved) throw new Error('Video did not save.');
+    });
+  }
+
   async function uploadPackProof(o: WebOrder, file: File) {
     if (!file.type.startsWith('image/') && file.type !== '') {
       setError('Choose an image for pack proof.');
@@ -823,6 +836,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       <>
       <AppShipmentDetail
         client={client}
+        storeId={storeId}
+        photoRefreshKey={photoTick}
         shipment={openShipment}
         money={money}
         isAdmin={isAdmin}
@@ -1069,6 +1084,9 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 showTakePhotos={seg === 'toShip' || seg === 'packaged'}
                 onTakePhotoFiles={(files) => void onOrderPhotoFiles(lead, files)}
                 photosBusy={busy === 'photos'}
+                showWorkingVideo={seg === 'toShip' || seg === 'packaged'}
+                onWorkingVideoFiles={(files) => void onOrderVideoFiles(lead, files)}
+                videoBusy={busy === 'videos'}
                 showMarkShipped={seg === 'packaged'}
                 onMarkShipped={() => { setError(''); setShipTarget(lead); }}
                 showUnbundle={isAdmin && unbundleOk}
@@ -1109,6 +1127,9 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               showTakePhotos={seg === 'toShip' || seg === 'packaged'}
               onTakePhotoFiles={(files) => void onOrderPhotoFiles(o, files)}
               photosBusy={busy === 'photos'}
+              showWorkingVideo={seg === 'toShip' || seg === 'packaged'}
+              onWorkingVideoFiles={(files) => void onOrderVideoFiles(o, files)}
+              videoBusy={busy === 'videos'}
               showMarkShipped={seg === 'packaged'}
               onMarkShipped={() => { setError(''); setShipTarget(o); }}
               selectMode={selectMode}
