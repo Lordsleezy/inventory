@@ -23,6 +23,7 @@ import { FixTitlesPage } from './FixTitlesPage';
 import { hydratePhotoUrlCache, listThumbPathsFromOriginals, persistPhotoUrlCache, signPhotoUrls } from './unitPhotos';
 import { UnitListThumb } from './UnitListThumb';
 import { locationMenuLabel, sortLocationChoices, type LocationChoice } from './locationPlace';
+import { inventoryListStatus } from './inventoryListStatus';
 
 type Row = GroupedInventory & {
   sku: string; brand: string; model: string; title: string; condition: string | null;
@@ -51,6 +52,8 @@ type Props = {
 
 /** Unit-list subtabs, in this order. Everything after them is an admin tool. */
 const LIST_TABS: [InventoryTab, string][] = [['in-stock', 'In stock'], ['listed', 'Listed'], ['not-ready', 'Not ready'], ['sold', 'Sold'], ['needs-check', 'Needs check'], ['no-location', 'No location'], ['dns', 'DNS'], ['defective', 'Defective'], ['never-list', 'Never list']];
+/** Associates: browse stock + sold; search still finds any SKU via inventoryListStatus. */
+const STAFF_LIST_TABS: [InventoryTab, string][] = [['in-stock', 'In stock'], ['sold', 'Sold']];
 const CARD_TABS: Partial<Record<InventoryTab, InventoryBucket>> = { total: 'total', listed: 'listed', 'not-listed': 'not_listed', 'not-ready': 'not_ready', dns: 'dns', defective: 'defective' };
 const TOOL_TABS: [InventoryTab, string][] = [['left-store', 'Replaced / given away'], ['merge-duplicates', 'Merge duplicates'], ['fix-titles', 'Fix titles'], ['receive', 'Receive'], ['lookup-test', 'Lookup test'], ['products', 'Products'], ['measure-mat', 'Measure mat']];
 const MISSING_LABEL: Record<string, string> = { spec: 'weight & box', upc: 'UPC', specifics: 'item specifics', category_review: 'category review' };
@@ -100,19 +103,22 @@ export function InventoryPage({
   const [noLocationCount, setNoLocationCount] = useState(0);
   const staffTabs = associateBrowseOnly;
   const listTab = staffTabs
-    ? (tab === 'receive' ? null : 'in-stock')
+    ? (tab === 'receive' ? null : tab === 'sold' ? 'sold' : 'in-stock')
     : ((LIST_TABS.some(([id]) => id === tab) || CARD_TABS[tab] || tab === 'unfinished') ? tab : null);
   const queue = listTab === 'unfinished' && !associateBrowseOnly && attentionSection !== 'all' ? attentionSection : null;
   const counts = useAttentionCounts(client, listTab === 'unfinished' && !associateBrowseOnly, refresh);
   // Status only narrows In stock; the other subtabs have a fixed status.
   const cardBucket = listTab ? CARD_TABS[listTab] : undefined;
-  const pStatus = staffTabs && listTab === 'in-stock' ? 'in_stock' : listTab === 'never-list' ? 'inventory_never_list' : cardBucket ? inventoryBucketStatus(cardBucket) : listTab === 'no-location' ? 'in_stock' : listTab === 'sold' ? 'sold' : listTab === 'defective' ? 'defective' : listTab === 'dns' ? 'dns' : listTab === 'unfinished' ? 'all' : listTab === 'needs-check' ? 'needs_check' : status;
+  const tabStatus = staffTabs && listTab === 'in-stock' ? 'in_stock' : listTab === 'never-list' ? 'inventory_never_list' : cardBucket ? inventoryBucketStatus(cardBucket) : listTab === 'no-location' ? 'in_stock' : listTab === 'sold' ? 'sold' : listTab === 'defective' ? 'defective' : listTab === 'dns' ? 'dns' : listTab === 'unfinished' ? 'all' : listTab === 'needs-check' ? 'needs_check' : status;
+  // Typed search looks across every state so a sold SKU still resolves without switching tabs.
+  const pStatus = inventoryListStatus(tabStatus, query);
   const pUnfinished = listTab === 'unfinished';
+  // Associates still open sold units; the server withholds sold prices / cost.
   const hideMoney = associateBrowseOnly && listTab === 'sold';
   const effectiveLocation = listTab === 'no-location' ? 'unassigned' : location;
 
   useEffect(() => {
-    if (staffTabs && tab !== 'in-stock' && tab !== 'receive') onTab('in-stock');
+    if (staffTabs && tab !== 'in-stock' && tab !== 'sold' && tab !== 'receive') onTab('in-stock');
   }, [staffTabs, tab, onTab]);
 
   useEffect(() => {
@@ -185,7 +191,7 @@ export function InventoryPage({
   const pickTab = (t: InventoryTab) => { setOffset(0); setList(null); onTab(t); };
   const total = list?.totals.row_count ?? list?.totals.unit_count ?? 0;
   return <>
-    <header><div><div className="eyebrow">FLOOR INVENTORY</div><h1>Inventory</h1><p>{listTab === 'in-stock' ? (staffTabs ? 'Units in stock.' : 'For-sale units on hand. Click a unit to edit details, price, cost, package size, and photos.') : listTab === 'dns' ? 'Store / website pickup only. Never listed on eBay, Amazon, TikTok Shop, Depop or Mercari.' : listTab === 'sold' ? (associateBrowseOnly ? 'Sold units by SKU.' : 'Sold units and what they sold for.') : listTab === 'defective' ? 'Not-for-sale units and anything graded Defective. These only need a brand.' : listTab === 'needs-check' ? 'Complete units with no channel checked yet. Open one and tick eBay, Amazon or TikTok Shop.' : listTab === 'unfinished' && queue === 'missing-cost' ? 'What we paid for each unit. Sold units are first. Saving a cost updates that sale’s payout.' : listTab === 'unfinished' ? 'For-sale units missing a photo, price, or other required info.' : tab === 'left-store' ? 'Units that left the store without a sale: replacements sent to customers and items given away. Their cost counts against profit and expenses.' : tab === 'receive' ? 'Scan a UPC to look up product data, then receive with a real photo.' : tab === 'lookup-test' ? 'Read-only UPC accuracy test — Amazon vs UPCitemdb. Does not create inventory.' : tab === 'products' ? 'Shared UPC product database — edits stick for future scans. Price/condition stay on each unit.' : tab === 'measure-mat' ? 'Printable 50 mm scale mat for Receive photo measuring.' : ''}</p></div></header>
+    <header><div><div className="eyebrow">FLOOR INVENTORY</div><h1>Inventory</h1><p>{listTab === 'in-stock' ? (staffTabs ? 'Units in stock. Search finds any SKU, including sold.' : 'For-sale units on hand. Click a unit to edit details, price, cost, package size, and photos.') : listTab === 'dns' ? 'Store / website pickup only. Never listed on eBay, Amazon, TikTok Shop, Depop or Mercari.' : listTab === 'sold' ? (associateBrowseOnly ? 'Sold units by SKU. Search also finds them from In stock.' : 'Sold units and what they sold for.') : listTab === 'defective' ? 'Not-for-sale units and anything graded Defective. These only need a brand.' : listTab === 'needs-check' ? 'Complete units with no channel checked yet. Open one and tick eBay, Amazon or TikTok Shop.' : listTab === 'unfinished' && queue === 'missing-cost' ? 'What we paid for each unit. Sold units are first. Saving a cost updates that sale’s payout.' : listTab === 'unfinished' ? 'For-sale units missing a photo, price, or other required info.' : tab === 'left-store' ? 'Units that left the store without a sale: replacements sent to customers and items given away. Their cost counts against profit and expenses.' : tab === 'receive' ? 'Scan a UPC to look up product data, then receive with a real photo.' : tab === 'lookup-test' ? 'Read-only UPC accuracy test — Amazon vs UPCitemdb. Does not create inventory.' : tab === 'products' ? 'Shared UPC product database — edits stick for future scans. Price/condition stay on each unit.' : tab === 'measure-mat' ? 'Printable 50 mm scale mat for Receive photo measuring.' : ''}</p></div></header>
     {!staffTabs && (listTab ?? tab) !== 'receive' && <>
       <ListingIssuesPanel variant="bar" client={client} onOpen={sku => { setSelected(sku); setSelectedMissing([]); }} />
       <ReceiveIssueLinks client={client} onOpen={sku => { setSelected(sku); setSelectedMissing([]); }} />
@@ -195,9 +201,9 @@ export function InventoryPage({
       setQuery(''); setLocation('all');
       pickTab(bucket === 'not_listed' ? 'not-listed' : bucket === 'not_ready' ? 'not-ready' : bucket);
     }} />
-    {!staffTabs && <div className="inventory-tabs">
-      {[...LIST_TABS, ...TOOL_TABS].map(([id, text]) => <button type="button" key={id} className={(listTab ?? tab) === id ? 'active' : ''} onClick={() => pickTab(id)}>{text}{id === 'no-location' && <small className="inventory-tab-count">{noLocationCount}</small>}</button>)}
-    </div>}
+    <div className="inventory-tabs">
+      {(staffTabs ? STAFF_LIST_TABS : [...LIST_TABS, ...TOOL_TABS]).map(([id, text]) => <button type="button" key={id} className={(listTab ?? tab) === id ? 'active' : ''} onClick={() => pickTab(id)}>{text}{id === 'no-location' && <small className="inventory-tab-count">{noLocationCount}</small>}</button>)}
+    </div>
     {listTab === 'unfinished' && !associateBrowseOnly && (
       <div className="inventory-tabs report-tabs online-channel-tabs">
         <button type="button" className={!queue ? 'active' : ''} onClick={() => { setOffset(0); setList(null); onAttentionSection('all'); }}>All unfinished</button>
@@ -231,16 +237,19 @@ export function InventoryPage({
     </div>
     <section className="panel inventory-panel">
       {loading && <p className="hint">Loading inventory…</p>}
-      {!loading && list?.items.length === 0 && <div className="empty">{staffTabs ? 'No in-stock units match.' : listTab === 'in-stock' && query.trim() ? 'No for-sale units match. Not-for-sale and defective units are under Defective.' : 'No units match this filter.'}</div>}
+      {!loading && list?.items.length === 0 && <div className="empty">{query.trim() ? 'No units match that search.' : staffTabs && listTab === 'in-stock' ? 'No in-stock units match.' : listTab === 'in-stock' ? 'No for-sale units match. Not-for-sale and defective units are under Defective.' : 'No units match this filter.'}</div>}
       {list?.items.map((u, idx) => { if(u.group_id && (u.group_total || 0) > 1) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={canDelete} money={money} onOpen={(sku,missing)=>{setSelected(sku);setSelectedMissing(missing||[])}} searchQuery={query} onChanged={()=>{setRefresh(n=>n+1);onCostChanged()}} />;
-      return <button type="button" className="inventory-row" key={u.sku} disabled={hideMoney} onClick={() => { if (!hideMoney) {setSelected(u.sku);setSelectedMissing(u.missing||[]);} }}>
+      const showAsSold = listTab === 'sold' || u.state === 'sold';
+      return <button type="button" className="inventory-row" key={u.sku} onClick={() => { setSelected(u.sku); setSelectedMissing(u.missing||[]); }}>
         <span className="inventory-photo"><UnitListThumb client={client} photoPath={u.photo_path} urls={urls} onUrl={(p, url) => mergeUrls({ [p]: url })} eager={idx < 16} placeholder="No photo" /></span>
         <span className="inventory-identity"><strong>{name(u)}</strong><small>SKU {u.sku}{u.title && u.title !== name(u) ? ` · ${u.title}` : ''}</small></span>
-        <span className="inventory-meta">{u.condition || 'No grade'}<small>{u.not_for_sale ? 'Not for sale' : listTab === 'sold' && u.sold_at ? `Sold ${stamp(u.sold_at)}` : label(u.state)}{(u.is_stocked || (u.qty_on_hand ?? 1) > 1) && <b className="stock-quantity-badge">×{listTab === 'sold' ? (u.sold_qty ?? 0) : u.qty_on_hand}</b>}</small>{listTab === 'unfinished' && !!u.missing?.length && <small className="inventory-missing">{missingText(u.missing)}</small>}</span>
+        <span className="inventory-meta">{u.condition || 'No grade'}<small>{u.not_for_sale ? 'Not for sale' : showAsSold && u.sold_at ? `Sold ${stamp(u.sold_at)}` : label(u.state)}{(u.is_stocked || (u.qty_on_hand ?? 1) > 1) && <b className="stock-quantity-badge">×{showAsSold ? (u.sold_qty ?? 0) : u.qty_on_hand}</b>}</small>{listTab === 'unfinished' && !!u.missing?.length && <small className="inventory-missing">{missingText(u.missing)}</small>}</span>
         <span className="inventory-location">{u.locations ? [...locationOptions].sort((a, b) => b.code.length - a.code.length).reduce((text, location) => text.split(location.code).join(locationMenuLabel(location)), u.locations) : 'Unassigned'}</span>
-        {hideMoney ? <span className="inventory-money" /> : listTab === 'sold'
+        {hideMoney || (associateBrowseOnly && showAsSold)
+          ? <span className="inventory-money" />
+          : showAsSold
           ? <span className="inventory-money"><strong>{u.sold_price_cents == null ? '—' : money(u.sold_price_cents)}</strong><small className={u.acquisition_cost_cents == null ? 'inventory-missing' : undefined}>{u.acquisition_cost_cents == null ? 'Cost missing' : `Cost ${money(u.acquisition_cost_cents)}`}</small></span>
-          : <span className="inventory-money">{listTab === 'not-ready' && !!u.missing?.length && <small className="inventory-missing">{inventoryMissingText(u.missing)}</small>}<strong>{u.ask_cents == null ? 'No price' : money(u.ask_cents)}</strong>{!associateBrowseOnly && <small className={u.acquisition_cost_cents == null ? 'inventory-missing' : undefined}>{u.acquisition_cost_cents == null ? 'Cost missing' : `Cost ${money(u.acquisition_cost_cents)}`}</small>}</span>}
+          : <span className="inventory-money">{listTab === 'not-ready' && !!u.missing?.length && <small className="inventory-missing">{inventoryMissingText(u.missing)}</small>}<strong>{u.ask_cents == null ? 'No price' : money(u.ask_cents)}</strong>{!associateBrowseOnly && <small className={u.acquisition_cost_cents == null ? 'inventory-missing' : undefined}>{u.acquisition_cost_cents == null ? 'Cost missing' : `Cost ${money(u.acquisition_cost_cents)}`}</small></span>}
       </button>; })}
     </section>
     {total > 24 && <div className="inventory-pagination"><button className="secondary" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - 24))}>Previous</button><span>{offset + 1}–{Math.min(offset + 24, total)} of {total}</span><button className="secondary" disabled={offset + 24 >= total || loading} onClick={() => setOffset(offset + 24)}>Next</button></div>}
