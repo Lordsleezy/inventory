@@ -400,7 +400,8 @@ export type SteveBrookeEraSale = {
 };
 
 export type SteveEarnedWindow = {
-  earnedCents: number | null;
+  /** Known remainder only; missing-cost sales are counted in pending, not here (same as staff owed). */
+  earnedCents: number;
   pending: number;
   entries: SteveBrookeEraSale[];
 };
@@ -414,7 +415,7 @@ export function steveBrookeEraEarned(
   const fromDay = opts?.fromDay || BROOKE_COMMISSION_START_DAY;
   const toDay = opts?.toDayInclusive || null;
   const entries: SteveBrookeEraSale[] = [];
-  let earnedCents: number | null = 0;
+  let earnedCents = 0;
   let pending = 0;
   for (const sale of sales) {
     if (!saleInBrookeCommissionEra(sale)) continue;
@@ -432,10 +433,9 @@ export function steveBrookeEraEarned(
     });
     if (amount == null) {
       pending += 1;
-      earnedCents = null;
       continue;
     }
-    if (earnedCents != null) earnedCents += amount;
+    earnedCents += amount;
   }
   entries.sort((a, b) => b.at.localeCompare(a.at));
   return { earnedCents, pending, entries };
@@ -487,6 +487,49 @@ export function payoutDay(at: string): string {
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return dateOnly?.[1] || "";
   return parsed.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+}
+
+/** Add calendar days to a YYYY-MM-DD (noon-UTC stub, same as week helpers). */
+export function addPayoutDays(day: string, delta: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d, 12));
+  utc.setUTCDate(utc.getUTCDate() + delta);
+  return utc.toISOString().slice(0, 10);
+}
+
+/**
+ * Owed-tab Steve counter: Saturday week start, but once Jacob and Brooke are both
+ * paid down (commission owed ≤ 0 and each has a payment), start the day after their
+ * latest payment day so the main card zeros after a staff payout. Week/Month/All ignore this.
+ */
+export function steveMainCounterFromDay(opts: {
+  weekStart: string;
+  jacobId?: string | null;
+  brookeId?: string | null;
+  jacobCommissionOwed: number;
+  brookeCommissionOwed: number;
+  payments: { employee_id: string; paid_at: string }[];
+}): string {
+  const weekStart = opts.weekStart;
+  const jacobId = opts.jacobId;
+  const brookeId = opts.brookeId;
+  if (!jacobId || !brookeId) return weekStart;
+  if (opts.jacobCommissionOwed > 0 || opts.brookeCommissionOwed > 0) return weekStart;
+  const lastDay = (id: string) => {
+    let best: string | null = null;
+    for (const payment of opts.payments) {
+      if (payment.employee_id !== id) continue;
+      const day = payoutDay(payment.paid_at);
+      if (day && (!best || day > best)) best = day;
+    }
+    return best;
+  };
+  const jacobDay = lastDay(jacobId);
+  const brookeDay = lastDay(brookeId);
+  if (!jacobDay || !brookeDay) return weekStart;
+  const settled = jacobDay > brookeDay ? jacobDay : brookeDay;
+  const after = addPayoutDays(settled, 1);
+  return after > weekStart ? after : weekStart;
 }
 
 /**
