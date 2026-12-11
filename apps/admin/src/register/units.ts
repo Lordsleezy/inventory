@@ -61,6 +61,8 @@ const SELECT = `${BASE_COLUMNS}, qty_on_hand`;
 function toUnit(row: Record<string, unknown>): RegisterUnit {
   const clean = stripCostFromUnit(row);
   const qty = row.qty_on_hand;
+  // Missing qty (legacy one-of-ones) means 1. Explicit 0 is out of stock — never sell it.
+  const qtyOnHand = typeof qty === 'number' ? qty : 1;
   return {
     sku: String(clean.sku ?? ''),
     title: String(clean.title ?? ''),
@@ -70,9 +72,13 @@ function toUnit(row: Record<string, unknown>): RegisterUnit {
     condition: clean.condition ? String(clean.condition) : null,
     askCents: typeof clean.ask_cents === 'number' ? clean.ask_cents : null,
     state: String(clean.state ?? 'available'),
-    qtyOnHand: typeof qty === 'number' && qty > 0 ? qty : 1,
+    qtyOnHand,
     photoUrl: null,
   };
+}
+
+function inStock(unit: RegisterUnit): boolean {
+  return unit.state === 'available' && unit.qtyOnHand > 0;
 }
 
 function escapeIlike(value: string): string {
@@ -86,17 +92,19 @@ export async function loadAvailableUnits(limit = 80): Promise<RegisterUnit[]> {
     .from('units_pos')
     .select(SELECT)
     .eq('state', 'available')
+    .gt('qty_on_hand', 0)
     .order('sku', { ascending: false })
     .limit(limit);
-  if (!first.error) return (first.data ?? []).map(row => toUnit(row as Record<string, unknown>));
+  if (!first.error) return (first.data ?? []).map(row => toUnit(row as Record<string, unknown>)).filter(inStock);
   const fallback = await sb
     .from('units_pos')
     .select(BASE_COLUMNS)
     .eq('state', 'available')
+    .gt('qty_on_hand', 0)
     .order('sku', { ascending: false })
     .limit(limit);
   if (fallback.error) throw fallback.error;
-  return (fallback.data ?? []).map(row => toUnit(row as Record<string, unknown>));
+  return (fallback.data ?? []).map(row => toUnit(row as Record<string, unknown>)).filter(inStock);
 }
 
 /** Server-side search for scan / typeahead. Prefer exact SKU, then ilike. */
@@ -115,18 +123,26 @@ export async function queryAvailableUnits(query: string, limit = 16): Promise<Re
     .from('units_pos')
     .select(SELECT)
     .eq('state', 'available')
+    .gt('qty_on_hand', 0)
     .eq('sku', canonical)
     .maybeSingle();
-  if (!exact.error && exact.data) return [toUnit(exact.data as Record<string, unknown>)];
+  if (!exact.error && exact.data) {
+    const unit = toUnit(exact.data as Record<string, unknown>);
+    return inStock(unit) ? [unit] : [];
+  }
 
   if (exact.error) {
     const exactFallback = await sb
       .from('units_pos')
       .select(BASE_COLUMNS)
       .eq('state', 'available')
+      .gt('qty_on_hand', 0)
       .eq('sku', canonical)
       .maybeSingle();
-    if (!exactFallback.error && exactFallback.data) return [toUnit(exactFallback.data as Record<string, unknown>)];
+    if (!exactFallback.error && exactFallback.data) {
+      const unit = toUnit(exactFallback.data as Record<string, unknown>);
+      return inStock(unit) ? [unit] : [];
+    }
   }
 
   const pattern = `%${escapeIlike(q)}%`;
@@ -134,26 +150,28 @@ export async function queryAvailableUnits(query: string, limit = 16): Promise<Re
     .from('units_pos')
     .select(SELECT)
     .eq('state', 'available')
+    .gt('qty_on_hand', 0)
     .or(`sku.ilike.${pattern},title.ilike.${pattern},brand.ilike.${pattern},model.ilike.${pattern},upc.ilike.${pattern}`)
     .order('sku', { ascending: false })
     .limit(limit);
-  if (!fuzzy.error) return (fuzzy.data ?? []).map(row => toUnit(row as Record<string, unknown>));
+  if (!fuzzy.error) return (fuzzy.data ?? []).map(row => toUnit(row as Record<string, unknown>)).filter(inStock);
 
   const fuzzyFallback = await sb
     .from('units_pos')
     .select(BASE_COLUMNS)
     .eq('state', 'available')
+    .gt('qty_on_hand', 0)
     .or(`sku.ilike.${pattern},title.ilike.${pattern},brand.ilike.${pattern},model.ilike.${pattern}`)
     .order('sku', { ascending: false })
     .limit(limit);
   if (fuzzyFallback.error) throw fuzzyFallback.error;
-  return (fuzzyFallback.data ?? []).map(row => toUnit(row as Record<string, unknown>));
+  return (fuzzyFallback.data ?? []).map(row => toUnit(row as Record<string, unknown>)).filter(inStock);
 }
 
 /** Local filter kept for any already-loaded rows (Refresh warm list). */
 export function searchUnits(units: RegisterUnit[], query: string): RegisterUnit[] {
   const q = query.trim().toLowerCase();
-  const rows = units.filter(u => u.state === 'available');
+  const rows = units.filter(inStock);
   if (!q) return rows;
   return rows.filter(u =>
     [u.sku, u.title, u.brand, u.model, u.category].some(v => String(v || '').toLowerCase().includes(q)));
