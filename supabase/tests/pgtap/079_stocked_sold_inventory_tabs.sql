@@ -49,7 +49,7 @@ select lives_ok(
     current_setting('test.sku'), 'ebay', 9900, 1, 'ebay', 'ebay:flex-3',
     null, null, null, null, null, 0, null
   )$q$,
-  'sell the last Flex and leave the SKU available for restock'
+  'sell the last Flex (stocked qty 0 becomes sold / out of stock)'
 );
 
 select is(
@@ -65,8 +65,8 @@ select is(
      from public.units
     where store_id = current_setting('test.store')::uuid
       and sku = current_setting('test.sku')),
-  'available',
-  'sold-out stocked SKU stays available so receive can refill it'
+  'sold',
+  'sold-out stocked SKU is sold (out of stock); receive can still revive it'
 );
 
 select is(
