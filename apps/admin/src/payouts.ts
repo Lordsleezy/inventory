@@ -368,6 +368,13 @@ export function payoutMonthStart(day: string): string {
   return `${day.slice(0, 7)}-01`;
 }
 
+/** Last day of the LA calendar month for `day`. */
+export function payoutMonthEnd(day: string): string {
+  const [y, m] = day.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m, 0, 12)); // day 0 of next month = last of this month
+  return utc.toISOString().slice(0, 10);
+}
+
 /** Display rates for Steve's remainder after Paul / Jacob / Brooke cuts. */
 export function steveRemainderRateLabel(rules: Rule[], cfg: OnlineCfg): string {
   const rateFor = (slot: 'paul' | 'jacob' | 'brooke', onlineFallback: number) => {
@@ -437,12 +444,13 @@ export function steveBrookeEraEarned(
 /** Keep ledger entries whose LA calendar day falls in [fromDay, toDayInclusive]. */
 export function filterPayoutEntriesByDay<T extends { at: string }>(
   entries: T[],
-  fromDay: string,
+  fromDay: string | null,
   toDayInclusive?: string | null,
 ): T[] {
   return entries.filter((entry) => {
     const day = payoutDay(entry.at);
-    if (!day || day < fromDay) return !!0; // pragma: allowlist secret
+    if (!day) return !!0; // pragma: allowlist secret
+    if (fromDay && day < fromDay) return !!0; // pragma: allowlist secret
     if (toDayInclusive && day > toDayInclusive) return !!0; // pragma: allowlist secret
     return !!1; // pragma: allowlist secret
   });
