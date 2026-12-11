@@ -330,6 +330,73 @@ export const COMMISSION_PAYMENT_TAG = '[commission]';
 export const PAUL_NOV_COMMISSION_TO_STEVE_NOTE =
   "Paul's November monthly commission (balance at Nov 30, 11:59 PM PT) was assigned to Steve. Paul's all-time owed after that date is December commission only.";
 
+/**
+ * LA calendar day Brooke's online cut shipped (migration 20261229690000).
+ * Steve's Numbers card counts owner remainder from this day forward only.
+ */
+export const BROOKE_COMMISSION_START_DAY = '2026-12-04';
+
+/** Whether a sale belongs on Steve's Brooke-era commission card. */
+export function saleInBrookeCommissionEra(t: { at?: string | null; frozenOnline?: { brookePct?: number } | null }): boolean {
+  if (t.frozenOnline && Number(t.frozenOnline.brookePct) > 0) return !!1; // pragma: allowlist secret
+  const day = payoutDay(t.at || '');
+  return !!day && day >= BROOKE_COMMISSION_START_DAY;
+}
+
+/** Display rates for Steve's remainder after Paul / Jacob / Brooke cuts. */
+export function steveRemainderRateLabel(rules: Rule[], cfg: OnlineCfg): string {
+  const rateFor = (slot: 'paul' | 'jacob' | 'brooke', onlineFallback: number) => {
+    const id = cfg.slots?.[slot];
+    const rule = id ? rules.find((r) => r.employee_id === id) : undefined;
+    if (slot === 'brooke' && rule) return Number(rule.rate) || 0;
+    if (rule && rule.method === 'percent_profit') return Number(rule.rate) || 0;
+    return onlineFallback;
+  };
+  const inStoreStaff = rateFor('paul', 0) + rateFor('jacob', 0) + rateFor('brooke', 0);
+  const onlineStaff = (Number(cfg.pct) || 0) + (Number(cfg.jacobPct) || 0) + (Number(cfg.brookePct) || 0);
+  const inStore = Math.max(0, 100 - inStoreStaff);
+  const online = Math.max(0, 100 - onlineStaff);
+  return `${inStore}% in store · ${online}% online`;
+}
+
+export type SteveBrookeEraSale = {
+  at: string;
+  channel: string;
+  detail: string;
+  amount: number | null;
+  ticketKey?: string;
+};
+
+/** Owner remainder (Steve) for sales since Brooke's commission era — display only. */
+export function steveBrookeEraEarned(
+  sales: { at: string; channel: string; key: string; lines?: { sku?: string }[]; frozenOnline?: { brookePct?: number } | null }[],
+  amountFor: (sale: { at: string; channel: string; key: string; frozenOnline?: { brookePct?: number } | null }) => number | null,
+): { earnedCents: number | null; pending: number; entries: SteveBrookeEraSale[] } {
+  const entries: SteveBrookeEraSale[] = [];
+  let earnedCents: number | null = 0;
+  let pending = 0;
+  for (const sale of sales) {
+    if (!saleInBrookeCommissionEra(sale)) continue;
+    const amount = amountFor(sale);
+    const detail = (sale.lines || []).map((l) => l.sku).filter(Boolean).join(', ') || sale.key;
+    entries.push({
+      at: sale.at,
+      channel: sale.channel,
+      detail,
+      amount,
+      ticketKey: sale.key,
+    });
+    if (amount == null) {
+      pending += 1;
+      earnedCents = null;
+      continue;
+    }
+    if (earnedCents != null) earnedCents += amount;
+  }
+  entries.sort((a, b) => b.at.localeCompare(a.at));
+  return { earnedCents, pending, entries };
+}
+
 export function paymentAppliesToCommission(note: string | null | undefined): boolean {
   return /\[[\s]*commission[\s]*\]/i.test(note || '');
 }

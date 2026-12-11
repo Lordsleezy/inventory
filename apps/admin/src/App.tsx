@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, steveBrookeEraEarned, steveRemainderRateLabel, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
 import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { splitLiveSalesShipping, type ShipEstimateSettings, type ShipPackage } from './cheapestShipEstimate';
 import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from './liveSalesShipPackages';
@@ -1368,10 +1368,61 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
         : <div className="native-report-group">{ownerSummary.weeks.map(w => <div className="native-report-row" key={w.weekStart}><span>{weekLabel(w.weekStart, w.weekEnd)}<small>{w.saleCount} sale{w.saleCount === 1 ? '' : 's'}{w.pendingCost ? ` · ${w.pendingCost} need cost` : ''}{w.commissionCents ? ` · commissions ${money(w.commissionCents)}` : ''}</small></span><b>{w.ownerCents == null ? 'Pending' : money(w.ownerCents)}</b></div>)}</div>}
     </div>;
   }
+  const steveEra = steveBrookeEraEarned(allSales, (sale) => {
+    const t = allSales.find(x => x.key === sale.key);
+    if (!t) return null;
+    const ticket = {
+      ...t,
+      lines: t.lines.map(l => ({
+        sku: l.sku,
+        price_cents: l.price_cents,
+        cost_cents: l.cost_cents,
+        shipping_cents: l.shipping_cents,
+        channel_fee_cents: l.channel_fee_cents,
+        ship_cost_cents: l.ship_cost_cents,
+        processing_fee_cents: l.processing_fee_cents,
+        tax_owed_cents: l.tax_owed_cents,
+      })),
+      commissionOverride: t.commissionOverride,
+      shipCostSource: t.shipCostSource,
+      shipCostCents: t.shipCostCents,
+      absorbFees: t.absorbFees,
+      at: t.at,
+      channel: t.channel,
+      frozenOnline: t.frozenOnline,
+    };
+    // Prefer frozen remainder when every staff cut is frozen for this ticket.
+    if (frozen && frozenTickets.has(t.key)) {
+      const p = profit({ ...ticket, shippingCents: t.shippingCents, profitCents: t.profitCents });
+      if (p === null) return null;
+      let commission = 0;
+      for (const rule of rules) {
+        const k = `${t.key}|${rule.employee_id}`;
+        const cut = frozen.has(k) ? frozen.get(k) ?? null : 0;
+        if (cut === null) return null;
+        commission += cut || 0;
+      }
+      return p - commission;
+    }
+    return remainingProfit(ticket, rules, cfg);
+  });
+  const steveCard = {
+    rateLabel: steveRemainderRateLabel(rules, cfg),
+    earnedCents: steveEra.earnedCents,
+    pending: steveEra.pending,
+    entries: steveEra.entries.map(e => ({
+      at: e.at,
+      kind: (e.channel && cfg.channels.includes((e.channel || '').toLowerCase()) ? 'online' : 'sale') as 'sale' | 'online',
+      amount: e.amount,
+      detail: e.detail,
+      note: e.channel || undefined,
+      ticketKey: e.ticketKey,
+    })),
+  };
   const paidLine = paidSplit.reimbursePaid
     ? `Paid so far: ${money(paidSplit.commissionPaid)} commission · ${money(paidSplit.reimbursePaid)} reimbursements`
     : `Paid so far: ${money(paidSplit.commissionPaid)} commission`;
-  if (native) return <NativePayouts money={money} loading={loading} owedLabel={money(commissionBalanceOwed + reimburseBalanceOwed)} paidLine={paidLine} cards={owedSplits} rules={rules} cfg={cfg} personName={personName} frozen={frozen} busy={busy} recordPayment={recordPayment} onCommissionChanged={onCommissionChanged} client={sb} onReload={onReload || (() => {})} />;
+  if (native) return <NativePayouts money={money} loading={loading} owedLabel={money(commissionBalanceOwed + reimburseBalanceOwed)} paidLine={paidLine} cards={owedSplits} steve={steveCard} rules={rules} cfg={cfg} personName={personName} frozen={frozen} busy={busy} recordPayment={recordPayment} onCommissionChanged={onCommissionChanged} client={sb} onReload={onReload || (() => {})} />;
   return <>
     <header><div><div className="eyebrow">TEAM EARNINGS</div><h1>Payouts</h1><p>Store profit is sale price + buyer-paid shipping − every fee − shipping label − cost. Commissions are paid on commission profit: {cfg.absorbFees ? 'the store absorbs channel and card fees, so only the shipping label and cost come off' : 'channel fees, card fees, label and cost all come off on new sales (past frozen sales keep the absorb rule they were frozen with)'}. Mercari out-of-pocket labels count on the sale like other shipping costs; reimbursement is separate on Expenses. Commissions are frozen per sale. Each payment covers reimbursements outstanding that day, then commission — check “Apply to commission” to skip reimbursements. Later reimbursements stay unpaid. Refunded commission is already taken out of the balance owed. Payment history is never rewritten. {PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p></div></header>
     <div className="stats payout-stats">
