@@ -1,10 +1,15 @@
 import { liveSalesProfitSummary } from './payouts.ts';
-import { parseShipCostSource } from './shipCostSource.ts';
+import {
+  splitLiveSalesShipping,
+  type ShipEstimateSettings,
+  type ShipPackage,
+} from './cheapestShipEstimate.ts';
 
 /** Fields from `portal_sales` needed for Live sales totals. */
 export type LiveSalesBreakdownLine = {
   id?: number | null;
   ticket_key?: string | null;
+  sku?: string | null;
   sold_at: string;
   channel?: string | null;
   title?: string | null;
@@ -46,20 +51,26 @@ export type LiveSalesBreakdown = {
   marketplaceFees: number;
   cardFees: number;
   processingFees: number;
+  /** Bought shipping labels only (ebay / shippo / manual). */
   shippingCost: number;
+  /** Cheapest estimate for unlabeled ship orders (display only). */
+  estShippingCost: number;
+  estShippingOrders: number;
   pendingLabelCredit: number;
   buyerShipping: number;
   taxCollected: number;
 };
 
 /** Roll portal_sales lines into ticket totals + fee/cost/shipping breakdown. */
-export function liveSalesBreakdown(rows: LiveSalesBreakdownLine[]): LiveSalesBreakdown {
+export function liveSalesBreakdown(
+  rows: LiveSalesBreakdownLine[],
+  pkgBySku: Record<string, ShipPackage> = {},
+  shipSettings: ShipEstimateSettings = {},
+): LiveSalesBreakdown {
   const tickets = new Map<string, LiveSalesTicketRow>();
   let marketplaceFees = 0;
   let cardFees = 0;
   let processingFees = 0;
-  let shippingCost = 0;
-  let pendingLabelCredit = 0;
   let buyerShipping = 0;
   let taxCollected = 0;
 
@@ -89,12 +100,11 @@ export function liveSalesBreakdown(rows: LiveSalesBreakdownLine[]): LiveSalesBre
     marketplaceFees += r.channel_fee_cents ?? r.ebay_fee_cents ?? 0;
     cardFees += r.card_fee_cents ?? 0;
     processingFees += r.processing_fee_cents ?? 0;
-    shippingCost += r.ship_cost_cents ?? r.baked_ship_cents ?? 0;
-    pendingLabelCredit += parseShipCostSource(r.ship_cost_source).pendingCreditCents;
     buyerShipping += r.shipping_cents ?? 0;
     taxCollected += r.tax_collected_cents ?? r.tax_cents ?? 0;
   }
 
+  const ship = splitLiveSalesShipping(rows, pkgBySku, shipSettings);
   const list = [...tickets.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
   const profitBits = liveSalesProfitSummary(list.map((t) => ({ profitCents: t.profit, cost: t.cost })));
   return {
@@ -107,8 +117,10 @@ export function liveSalesBreakdown(rows: LiveSalesBreakdownLine[]): LiveSalesBre
     marketplaceFees,
     cardFees,
     processingFees,
-    shippingCost,
-    pendingLabelCredit,
+    shippingCost: ship.actualLabelCents,
+    estShippingCost: ship.estShippingCents,
+    estShippingOrders: ship.estOrderCount,
+    pendingLabelCredit: ship.pendingLabelCreditCents,
     buyerShipping,
     taxCollected,
   };
