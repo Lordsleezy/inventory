@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   channelMayNeedShipLabel,
-  isEstimatedShipSource,
   isRealLabelShipSource,
   type ShipEstimateSettings,
   type ShipPackage,
@@ -23,7 +22,7 @@ export function skusNeedingShipEstimate(
   for (const line of lines) {
     if (!channelMayNeedShipLabel(line.channel)) continue;
     if (isRealLabelShipSource(line.ship_cost_source)) continue;
-    if (isEstimatedShipSource(line.ship_cost_source)) continue;
+    // Include estimated/baked lines so we can replace ledger quotes with zone-6 cheapest.
     const sku = String(line.sku || '').trim();
     if (sku) out.add(sku);
   }

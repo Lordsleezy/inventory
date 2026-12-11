@@ -94,7 +94,7 @@ import { liveSalesBreakdown } from './liveSalesBreakdown.ts';
   assert.equal(summary.processingFees, 150);
   // Bought labels only (a + c); estimated (e) and weight guess (d) are separate.
   assert.equal(summary.shippingCost, 900 + 500);
-  assert.equal(summary.estShippingCost, 1800 + 1365);
+  assert.equal(summary.estShippingCost, 1800 + 650);
   assert.equal(summary.estShippingOrders, 2);
   assert.equal(summary.pendingLabelCredit, 110);
   assert.equal(summary.buyerShipping, 600);
