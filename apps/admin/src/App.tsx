@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, steveBrookeEraEarned, steveRemainderRateLabel, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
+import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, steveBrookeEraEarned, steveRemainderRateLabel, steveTrackingWeekStart, steveTrackingWeekEnd, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
 import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { splitLiveSalesShipping, type ShipEstimateSettings, type ShipPackage } from './cheapestShipEstimate';
 import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from './liveSalesShipPackages';
@@ -828,9 +828,10 @@ export function App() {
             closeouts={closeouts}
             expenses={<ExpensesPage client={sb} money={money} expenses={expenses} staff={staff} ownerId={onlineCfg.employeeId || defaultReimbursementId} onChanged={loadCommon} embedded native />}
             renderSplit={({ start, end, profitCents }) => <ProfitSplit start={start} end={end} profitCents={profitCents} sales={allSales} rules={activeRules} cfg={onlineCfg} frozen={frozen} expenses={expenses} personName={personName} money={money} />}
-            payouts={<PayoutsPage allSales={allSales} ebayFees={ebayFees} staff={staff} rules={activeRules} payments={payments} adjustments={payoutAdjustments} expenses={expenses} frozen={frozen} cfg={onlineCfg} personName={personName} busy={busy} recordPayment={recordPayment} onCommissionChanged={setTicketOverride} native loading={reportsLoading} onReload={() => { void loadPayoutSales(); }} />}
+            payouts={null}
           />
         ) : null}
+        payoutsSlot={moneyAccess ? (<PayoutsPage allSales={allSales} ebayFees={ebayFees} staff={staff} rules={activeRules} payments={payments} adjustments={payoutAdjustments} expenses={expenses} frozen={frozen} cfg={onlineCfg} personName={personName} busy={busy} recordPayment={recordPayment} onCommissionChanged={setTicketOverride} native loading={reportsLoading} onReload={() => { void loadPayoutSales(); }} />) : null}
         onReportsOpen={() => { setReportsLoading(true); void Promise.all([loadCommon(), loadPayments(), loadPayoutSales(), loadSales()]).finally(() => setReportsLoading(false)); }}
         reportsAction={nav.reportTab === 'expenses' ? 'add' : nav.reportTab === 'daily' || nav.reportTab === 'sales-tax' ? 'download' : undefined}
         onReportsAction={() => { if (nav.reportTab === 'daily') { if (reports.length) void downloadReports(reports, true); } else window.dispatchEvent(new Event('floor:reports-action')); }}
@@ -1368,7 +1369,7 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
         : <div className="native-report-group">{ownerSummary.weeks.map(w => <div className="native-report-row" key={w.weekStart}><span>{weekLabel(w.weekStart, w.weekEnd)}<small>{w.saleCount} sale{w.saleCount === 1 ? '' : 's'}{w.pendingCost ? ` · ${w.pendingCost} need cost` : ''}{w.commissionCents ? ` · commissions ${money(w.commissionCents)}` : ''}</small></span><b>{w.ownerCents == null ? 'Pending' : money(w.ownerCents)}</b></div>)}</div>}
     </div>;
   }
-  const steveEra = steveBrookeEraEarned(allSales, (sale) => {
+  const steveAmountFor = (sale: { at: string; channel: string; key: string; frozenOnline?: { brookePct?: number } | null }) => {
     const t = allSales.find(x => x.key === sale.key);
     if (!t) return null;
     const ticket = {
@@ -1391,7 +1392,6 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       channel: t.channel,
       frozenOnline: t.frozenOnline,
     };
-    // Prefer frozen remainder when every staff cut is frozen for this ticket.
     if (frozen && frozenTickets.has(t.key)) {
       const p = profit({ ...ticket, shippingCents: t.shippingCents, profitCents: t.profitCents });
       if (p === null) return null;
@@ -1405,19 +1405,33 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       return p - commission;
     }
     return remainingProfit(ticket, rules, cfg);
+  };
+  const todayLa = new Date().toLocaleDateString('en-CA', { timeZone: zone });
+  const steveWeekFrom = steveTrackingWeekStart(todayLa);
+  const steveWeekTo = steveTrackingWeekEnd(steveWeekFrom);
+  const steveAll = steveBrookeEraEarned(allSales, steveAmountFor);
+  const steveWeek = steveBrookeEraEarned(allSales, steveAmountFor, {
+    fromDay: steveWeekFrom,
+    toDayInclusive: steveWeekTo,
   });
+  const mapSteveEntries = (rows: typeof steveAll.entries) => rows.map(e => ({
+    at: e.at,
+    kind: (e.channel && cfg.channels.includes((e.channel || '').toLowerCase()) ? 'online' : 'sale') as 'sale' | 'online',
+    amount: e.amount,
+    detail: e.detail,
+    note: e.channel || undefined,
+    ticketKey: e.ticketKey,
+  }));
   const steveCard = {
     rateLabel: steveRemainderRateLabel(rules, cfg),
-    earnedCents: steveEra.earnedCents,
-    pending: steveEra.pending,
-    entries: steveEra.entries.map(e => ({
-      at: e.at,
-      kind: (e.channel && cfg.channels.includes((e.channel || '').toLowerCase()) ? 'online' : 'sale') as 'sale' | 'online',
-      amount: e.amount,
-      detail: e.detail,
-      note: e.channel || undefined,
-      ticketKey: e.ticketKey,
-    })),
+    earnedCents: steveWeek.earnedCents,
+    pending: steveWeek.pending,
+    entries: mapSteveEntries(steveAll.entries),
+    windowLabel: (() => {
+      const fmt = (d: string) => new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00Z`));
+      const endDay = fmt(steveWeekTo).replace(/^[A-Za-z]+ /, '');
+      return `This week ${fmt(steveWeekFrom)}–${endDay}`;
+    })(),
   };
   const paidLine = paidSplit.reimbursePaid
     ? `Paid so far: ${money(paidSplit.commissionPaid)} commission · ${money(paidSplit.reimbursePaid)} reimbursements`

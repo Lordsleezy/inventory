@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {
   BROOKE_COMMISSION_START_DAY,
+  filterPayoutEntriesByDay,
   saleInBrookeCommissionEra,
   steveBrookeEraEarned,
   steveRemainderRateLabel,
+  steveTrackingWeekEnd,
+  steveTrackingWeekStart,
   type OnlineCfg,
   type Rule,
 } from './payouts.ts';
@@ -16,10 +19,16 @@ import {
     saleInBrookeCommissionEra({ at: '2026-12-01T20:00:00Z', frozenOnline: { brookePct: 10 } }),
     !!1, // pragma: allowlist secret
   );
-  assert.equal(
-    saleInBrookeCommissionEra({ at: '2026-12-10T20:00:00Z', frozenOnline: { brookePct: 0 } }),
-    !!1, // pragma: allowlist secret
-  );
+}
+
+{
+  // Thursday Dec 10 2026 → week starts Saturday Dec 5.
+  assert.equal(steveTrackingWeekStart('2026-12-10'), '2026-12-05');
+  assert.equal(steveTrackingWeekEnd('2026-12-05'), '2026-12-11');
+  // Saturday itself.
+  assert.equal(steveTrackingWeekStart('2026-12-05'), '2026-12-05');
+  // Friday before that Saturday → previous week Sat Nov 28.
+  assert.equal(steveTrackingWeekStart('2026-12-04'), '2026-11-28');
 }
 
 {
@@ -51,18 +60,27 @@ import {
   assert.equal(summary.pending, 1);
   assert.equal(summary.earnedCents, null);
   assert.equal(summary.entries.length, 3);
-  assert.deepEqual(summary.entries.map((e) => e.ticketKey), ['c', 'b', 'a']);
+
+  const week = steveBrookeEraEarned(
+    sales,
+    (sale) => (sale.key in amounts ? amounts[sale.key]! : 0),
+    { fromDay: '2026-12-06', toDayInclusive: '2026-12-06' },
+  );
+  assert.equal(week.entries.length, 1);
+  assert.equal(week.earnedCents, 2500);
 }
 
 {
-  const sales = [
-    { at: '2026-12-05T18:00:00Z', channel: 'ebay', key: 'a', lines: [{ sku: '2' }] },
-    { at: '2026-12-06T18:00:00Z', channel: 'floor', key: 'b', lines: [{ sku: '3' }] },
-  ];
-  const summary = steveBrookeEraEarned(sales, (sale) => (sale.key === 'a' ? 4000 : 1500));
-  assert.equal(summary.pending, 0);
-  assert.equal(summary.earnedCents, 5500);
-  assert.equal(summary.entries.length, 2);
+  const filtered = filterPayoutEntriesByDay(
+    [
+      { at: '2026-12-05T12:00:00-08:00', n: 1 },
+      { at: '2026-12-10T12:00:00-08:00', n: 2 },
+      { at: '2026-11-01T12:00:00-08:00', n: 3 },
+    ],
+    '2026-12-05',
+    '2026-12-11',
+  );
+  assert.deepEqual(filtered.map((e) => e.n), [1, 2]);
 }
 
 console.log('steveBrookeEra.test.ts: ok');

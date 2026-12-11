@@ -33,6 +33,7 @@ export type MoreId =
   | 'mercari'
   | 'connections'
   | 'reports'
+  | 'payouts'
   | 'withdrawals'
   | 'books'
   | 'manifests'
@@ -106,6 +107,7 @@ function OwnerMoreHome({
     { id: 'manifests', label: 'Manifests' },
     { id: 'locations', label: 'Locations' },
     { id: 'reports', label: 'Numbers' },
+    { id: 'payouts', label: 'Payouts' },
     { id: 'books', label: 'Reports' },
     { id: 'withdrawals', label: 'Safe' },
     { id: 'cameras', label: 'Cameras' },
@@ -187,6 +189,10 @@ export function AppMoreHome({
             </button>
             <button type="button" className="app-more-link" onClick={() => setPage('reports')}>
               <span className="app-more-left"><Icon tone="#30d158" />Numbers</span>
+              <span className="app-chevron">›</span>
+            </button>
+            <button type="button" className="app-more-link" onClick={() => setPage('payouts')}>
+              <span className="app-more-left"><Icon tone="#bf5af2" />Payouts</span>
               <span className="app-chevron">›</span>
             </button>
             <button type="button" className="app-more-link" onClick={() => setPage('books')}>

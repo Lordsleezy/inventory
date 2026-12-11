@@ -58,8 +58,10 @@ type Props = {
   busy: boolean;
   onCommissionChanged: (ticketKey: string, next: CommissionOverride | null) => void;
   settingsSlot?: React.ReactNode;
-  /** Full ReportsPage (profit / shipping / expenses / payouts / returns). */
+  /** Numbers (profit / fees / expenses / tax / sold). */
   reportsSlot?: React.ReactNode;
+  /** Standalone Payouts (owed + week/month/all-time). */
+  payoutsSlot?: React.ReactNode;
   onReportsOpen?: () => void;
   reportsAction?: 'add' | 'download' | 'owner';
   onReportsAction?: () => void;
@@ -176,6 +178,7 @@ export function AppModeShell({
   onCommissionChanged: _onCommissionChanged,
   settingsSlot,
   reportsSlot,
+  payoutsSlot,
   onReportsOpen,
   reportsAction,
   onReportsAction,
@@ -193,12 +196,12 @@ export function AppModeShell({
     if (!fullAccess && !ownerAccess) return 'inventory';
     const page = parseNavFromLocation().page;
     if (fullAccess && page === 'returns') return 'returns';
-    if (moneyAccess && ['reports', 'books', 'withdrawals', 'manifests'].includes(page)) return 'more';
+    if (moneyAccess && ['reports', 'payouts', 'books', 'withdrawals', 'manifests'].includes(page)) return 'more';
     return 'inventory';
   });
   const [itemSku, setItemSku] = useState<string | null>(null);
   const [itemMissing, setItemMissing] = useState<string[]>([]);
-  const [morePage, setMorePage] = useState<MoreId | null>(() => moneyAccess && ['reports', 'books', 'withdrawals', 'manifests'].includes(parseNavFromLocation().page) ? parseNavFromLocation().page as MoreId : null);
+  const [morePage, setMorePage] = useState<MoreId | null>(() => moneyAccess && ['reports', 'payouts', 'books', 'withdrawals', 'manifests'].includes(parseNavFromLocation().page) ? parseNavFromLocation().page as MoreId : null);
   /** When a page was opened from Other, Back returns there instead of More home. */
   const [moreReturnTo, setMoreReturnTo] = useState<MoreId | null>(null);
   const [booksDetail, setBooksDetail] = useState(false);
@@ -225,7 +228,7 @@ export function AppModeShell({
   const scrollPos = useRef<Record<string, number>>({});
   const reportsOpenRef = useRef(onReportsOpen);
   reportsOpenRef.current = onReportsOpen;
-  useEffect(() => { if (morePage === 'reports') reportsOpenRef.current?.(); }, [morePage]);
+  useEffect(() => { if (morePage === 'reports' || morePage === 'payouts') reportsOpenRef.current?.(); }, [morePage]);
 
   useEffect(() => {
     document.documentElement.classList.add('app-mode', 'dark');
@@ -613,6 +616,11 @@ export function AppModeShell({
         {moneyAccess && morePage === 'reports' && (
           <AppReportsNative onBack={leaveMorePage} title="Numbers" action={reportsAction} onAction={onReportsAction}>
             {reportsSlot || <p className="app-footer-count">Numbers unavailable.</p>}
+          </AppReportsNative>
+        )}
+        {moneyAccess && morePage === 'payouts' && (
+          <AppReportsNative onBack={leaveMorePage} title="Payouts" action={reportsAction === 'owner' ? 'owner' : undefined} onAction={onReportsAction}>
+            {payoutsSlot || <p className="app-footer-count">Payouts unavailable.</p>}
           </AppReportsNative>
         )}
         {moneyAccess && morePage === 'withdrawals' && (

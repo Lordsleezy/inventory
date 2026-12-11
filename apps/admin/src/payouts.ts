@@ -332,7 +332,7 @@ export const PAUL_NOV_COMMISSION_TO_STEVE_NOTE =
 
 /**
  * LA calendar day Brooke's online cut shipped (migration 20261229690000).
- * Steve's Numbers card counts owner remainder from this day forward only.
+ * History / all-time Steve views still use this floor.
  */
 export const BROOKE_COMMISSION_START_DAY = '2026-12-04';
 
@@ -341,6 +341,31 @@ export function saleInBrookeCommissionEra(t: { at?: string | null; frozenOnline?
   if (t.frozenOnline && Number(t.frozenOnline.brookePct) > 0) return !!1; // pragma: allowlist secret
   const day = payoutDay(t.at || '');
   return !!day && day >= BROOKE_COMMISSION_START_DAY;
+}
+
+/**
+ * Saturday (YYYY-MM-DD, LA) that starts Steve's personal tracking week.
+ * Counter on Payouts resets each Saturday; not used in Books/reports.
+ */
+export function steveTrackingWeekStart(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d, 12));
+  // UTC weekday equals LA calendar weekday for noon-Z stubs used elsewhere.
+  const back = (utc.getUTCDay() + 1) % 7; // days since Saturday
+  utc.setUTCDate(utc.getUTCDate() - back);
+  return utc.toISOString().slice(0, 10);
+}
+
+export function steveTrackingWeekEnd(weekStart: string): string {
+  const [y, m, d] = weekStart.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d, 12));
+  utc.setUTCDate(utc.getUTCDate() + 6);
+  return utc.toISOString().slice(0, 10);
+}
+
+/** First day of the LA calendar month for `day`. */
+export function payoutMonthStart(day: string): string {
+  return `${day.slice(0, 7)}-01`;
 }
 
 /** Display rates for Steve's remainder after Paul / Jacob / Brooke cuts. */
@@ -367,16 +392,28 @@ export type SteveBrookeEraSale = {
   ticketKey?: string;
 };
 
-/** Owner remainder (Steve) for sales since Brooke's commission era — display only. */
+export type SteveEarnedWindow = {
+  earnedCents: number | null;
+  pending: number;
+  entries: SteveBrookeEraSale[];
+};
+
+/** Owner remainder (Steve) for sales in an optional day window — display only. */
 export function steveBrookeEraEarned(
   sales: { at: string; channel: string; key: string; lines?: { sku?: string }[]; frozenOnline?: { brookePct?: number } | null }[],
   amountFor: (sale: { at: string; channel: string; key: string; frozenOnline?: { brookePct?: number } | null }) => number | null,
-): { earnedCents: number | null; pending: number; entries: SteveBrookeEraSale[] } {
+  opts?: { fromDay?: string; toDayInclusive?: string },
+): SteveEarnedWindow {
+  const fromDay = opts?.fromDay || BROOKE_COMMISSION_START_DAY;
+  const toDay = opts?.toDayInclusive || null;
   const entries: SteveBrookeEraSale[] = [];
   let earnedCents: number | null = 0;
   let pending = 0;
   for (const sale of sales) {
     if (!saleInBrookeCommissionEra(sale)) continue;
+    const day = payoutDay(sale.at);
+    if (!day || day < fromDay) continue;
+    if (toDay && day > toDay) continue;
     const amount = amountFor(sale);
     const detail = (sale.lines || []).map((l) => l.sku).filter(Boolean).join(', ') || sale.key;
     entries.push({
@@ -395,6 +432,20 @@ export function steveBrookeEraEarned(
   }
   entries.sort((a, b) => b.at.localeCompare(a.at));
   return { earnedCents, pending, entries };
+}
+
+/** Keep ledger entries whose LA calendar day falls in [fromDay, toDayInclusive]. */
+export function filterPayoutEntriesByDay<T extends { at: string }>(
+  entries: T[],
+  fromDay: string,
+  toDayInclusive?: string | null,
+): T[] {
+  return entries.filter((entry) => {
+    const day = payoutDay(entry.at);
+    if (!day || day < fromDay) return !!0; // pragma: allowlist secret
+    if (toDayInclusive && day > toDayInclusive) return !!0; // pragma: allowlist secret
+    return !!1; // pragma: allowlist secret
+  });
 }
 
 export function paymentAppliesToCommission(note: string | null | undefined): boolean {
