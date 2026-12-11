@@ -13,6 +13,7 @@ import { MissingCostList } from './MissingCostList';
 import { hydratePhotoUrlCache, listThumbPathsFromOriginals, persistPhotoUrlCache, signPhotoUrls } from '../unitPhotos';
 import { UnitListThumb } from '../UnitListThumb';
 import { locationMenuLabel, sortLocationChoices, type LocationChoice } from '../locationPlace';
+import { inventoryListStatus } from '../inventoryListStatus';
 
 /** Same stock subtabs as desktop Inventory. */
 type Filter = 'in_stock' | 'sold' | 'unfinished' | 'needs_check' | 'no_location' | 'missing_cost' | 'ebay_fix' | 'defective' | 'dns' | 'never_list' | InventoryBucket;
@@ -238,7 +239,9 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = false, m
       setError('');
       void (async () => {
         try {
-          const status = filter === 'unfinished' ? 'all' : filter === 'no_location' ? 'in_stock' : filter === 'never_list' ? 'inventory_never_list' : filter in INVENTORY_BUCKET_LABELS ? inventoryBucketStatus(filter as InventoryBucket) : filter;
+          const tabStatus = filter === 'unfinished' ? 'all' : filter === 'no_location' ? 'in_stock' : filter === 'never_list' ? 'inventory_never_list' : filter in INVENTORY_BUCKET_LABELS ? inventoryBucketStatus(filter as InventoryBucket) : filter;
+          // Typed search looks across every state so sold SKUs still resolve without switching tabs.
+          const status = inventoryListStatus(tabStatus, query);
           const unfinished = filter === 'unfinished';
           const { data, error: e } = await client.rpc('receive_inventory_list', {
             p_query: query, p_status: status, p_unfinished: unfinished,
@@ -446,6 +449,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = false, m
             .split(',')[0]?.trim();
           const bulkPick = filter === 'no_location' && noLocSelecting;
           const checked = noLocSelected.has(u.sku);
+          const showAsSold = filter === 'sold' || u.state === 'sold';
           const soldDay = u.sold_at ? new Date(u.sold_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
           const prevDay = arr[idx - 1]?.sold_at ? new Date(arr[idx - 1].sold_at as string).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
           return (
@@ -479,22 +483,23 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = false, m
                 {staffMode ? (
                   <>
                     <small className="app-sku-line"><span className="lbl">SKU</span> <strong>{u.sku}</strong></small>
-                    {filter !== 'sold' && <small className="app-row-cond">{u.not_for_sale ? 'Not for sale' : u.condition || 'No grade'}{bay ? ` · ${bay}` : ''}</small>}
+                    {!showAsSold && <small className="app-row-cond">{u.not_for_sale ? 'Not for sale' : u.condition || 'No grade'}{bay ? ` · ${bay}` : ''}</small>}
+                    {showAsSold && u.sold_at ? <small className="app-row-cond">Sold {stamp(u.sold_at)}</small> : null}
                   </>
                 ) : (
                   <small>
                     {u.sku} · {u.not_for_sale ? 'Not for sale' : u.condition || 'No grade'}{bay ? ` · ${bay}` : ''}
-                    {filter === 'sold' && u.sold_at ? <> · Sold {stamp(u.sold_at)}</> : null}
-                    {(u.is_stocked || (u.qty_on_hand ?? 1) > 1) && <b className="stock-quantity-badge">×{filter === 'sold' ? (u.sold_qty ?? 0) : u.qty_on_hand}</b>}
+                    {showAsSold && u.sold_at ? <> · Sold {stamp(u.sold_at)}</> : null}
+                    {(u.is_stocked || (u.qty_on_hand ?? 1) > 1) && <b className="stock-quantity-badge">×{showAsSold ? (u.sold_qty ?? 0) : u.qty_on_hand}</b>}
                     {fullAccess && u.acquisition_cost_cents === null ? <> · <span className="warn">Cost missing</span></> : null}
                     {filter !== 'not_ready' && warn ? <> · <span className="warn">{warn}</span></> : null}
                   </small>
                 )}
                 {missing && !staffMode && <small className="inventory-missing inv-missing-line">{missing}</small>}
               </span>
-              {staffMode && filter === 'sold' && u.sold_at
+              {staffMode && showAsSold && u.sold_at
                 ? <span className="app-row-when">{new Date(u.sold_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-                : filter === 'sold'
+                : showAsSold
                 ? fullAccess && <span className="app-row-price">{u.sold_price_cents == null ? '—' : money(u.sold_price_cents)}</span>
                 : <span className="app-row-price">{u.ask_cents == null ? '—' : money(u.ask_cents)}</span>}
               {!staffMode && <span className="app-chevron" aria-hidden>›</span>}
