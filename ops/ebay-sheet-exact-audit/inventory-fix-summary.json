@@ -1,0 +1,605 @@
+{
+  "summary": {
+    "at": "2026-12-09T04:25:27.165Z",
+    "audited": 805,
+    "preMismatches": 35,
+    "fixOk": 21,
+    "fixFail": 14,
+    "postOk": 35,
+    "postFail": 0,
+    "remaining": [],
+    "noOffer": 9
+  },
+  "results": [
+    {
+      "step": "inventory_set",
+      "sku": "11253",
+      "listingId": "820244180258",
+      "listSet": "19.99",
+      "expectedBuyer": 1999,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11254",
+      "listingId": "820244180684",
+      "listSet": "19.99",
+      "expectedBuyer": 1999,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11258",
+      "listingId": "820244174807",
+      "listSet": "19.99",
+      "expectedBuyer": 1999,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11262",
+      "listingId": "820256264244",
+      "listSet": "160.99",
+      "expectedBuyer": 16099,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11263",
+      "listingId": "820256265017",
+      "listSet": "190.99",
+      "expectedBuyer": 19099,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11270",
+      "listingId": "820244211502",
+      "listSet": "31.99",
+      "expectedBuyer": 3199,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11272",
+      "listingId": "820244260998",
+      "listSet": "322.50",
+      "expectedBuyer": 32250,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11278",
+      "listingId": "820244185327",
+      "listSet": "19.99",
+      "expectedBuyer": 1999,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11283",
+      "listingId": "820244185482",
+      "listSet": "19.99",
+      "expectedBuyer": 1999,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11287",
+      "listingId": "820374004377",
+      "listSet": "15.99",
+      "expectedBuyer": 1599,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11292",
+      "listingId": "820244184593",
+      "listSet": "19.99",
+      "expectedBuyer": 1999,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11295",
+      "listingId": "820244172781",
+      "listSet": "19.99",
+      "expectedBuyer": 1999,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11617",
+      "listingId": "820253053566",
+      "listSet": "10.00",
+      "expectedBuyer": 1000,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11620",
+      "listingId": "820253053143",
+      "listSet": "7.10",
+      "expectedBuyer": 710,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11621",
+      "listingId": "820253052992",
+      "listSet": "5.81",
+      "expectedBuyer": 581,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11622",
+      "listingId": "820253052785",
+      "listSet": "5.18",
+      "expectedBuyer": 518,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11623",
+      "listingId": "820253052608",
+      "listSet": "8.99",
+      "expectedBuyer": 899,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11624",
+      "listingId": "820253052465",
+      "listSet": "11.24",
+      "expectedBuyer": 1124,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11625",
+      "listingId": "820253052321",
+      "listSet": "42.00",
+      "expectedBuyer": 4200,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11627",
+      "listingId": "820253094386",
+      "listSet": "30.00",
+      "expectedBuyer": 3000,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11628",
+      "listingId": "820253052211",
+      "listSet": "73.50",
+      "expectedBuyer": 7350,
+      "amountOffDollars": 0,
+      "ok": 1
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11638",
+      "listingId": "820256287773",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11639",
+      "listingId": "820256288108",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11640",
+      "listingId": "820256288361",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11641",
+      "listingId": "820256289236",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11642",
+      "listingId": "820256289671",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11643",
+      "listingId": "820256290028",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11644",
+      "listingId": "820256290456",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11645",
+      "listingId": "820256290824",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11646",
+      "listingId": "820256291152",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11647",
+      "listingId": "820256292172",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11648",
+      "listingId": "820256293667",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11649",
+      "listingId": "820256295170",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11650",
+      "listingId": "820256296347",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    },
+    {
+      "step": "inventory_set",
+      "sku": "11651",
+      "listingId": "820256296979",
+      "ok": 0,
+      "error": "A user error has occurred. Please provide a valid Shipping Package type. errorId 25002 | parameters: 0=err:216314 | Fix: Add width, height, and depth on the unit so eBay has package size for a large appliance."
+    }
+  ],
+  "post": [
+    {
+      "sku": "11253",
+      "expected": 1999,
+      "listCents": 1999,
+      "computedBuyer": 1999,
+      "ok": 1
+    },
+    {
+      "sku": "11254",
+      "expected": 1999,
+      "listCents": 1999,
+      "computedBuyer": 1999,
+      "ok": 1
+    },
+    {
+      "sku": "11258",
+      "expected": 1999,
+      "listCents": 1999,
+      "computedBuyer": 1999,
+      "ok": 1
+    },
+    {
+      "sku": "11262",
+      "expected": 16099,
+      "listCents": 16099,
+      "computedBuyer": 16099,
+      "ok": 1
+    },
+    {
+      "sku": "11263",
+      "expected": 19099,
+      "listCents": 19099,
+      "computedBuyer": 19099,
+      "ok": 1
+    },
+    {
+      "sku": "11270",
+      "expected": 3199,
+      "listCents": 3199,
+      "computedBuyer": 3199,
+      "ok": 1
+    },
+    {
+      "sku": "11272",
+      "expected": 32250,
+      "listCents": 32250,
+      "computedBuyer": 32250,
+      "ok": 1
+    },
+    {
+      "sku": "11278",
+      "expected": 1999,
+      "listCents": 1999,
+      "computedBuyer": 1999,
+      "ok": 1
+    },
+    {
+      "sku": "11283",
+      "expected": 1999,
+      "listCents": 1999,
+      "computedBuyer": 1999,
+      "ok": 1
+    },
+    {
+      "sku": "11287",
+      "expected": 1599,
+      "listCents": 1599,
+      "computedBuyer": 1599,
+      "ok": 1
+    },
+    {
+      "sku": "11292",
+      "expected": 1999,
+      "listCents": 1999,
+      "computedBuyer": 1999,
+      "ok": 1
+    },
+    {
+      "sku": "11295",
+      "expected": 1999,
+      "listCents": 1999,
+      "computedBuyer": 1999,
+      "ok": 1
+    },
+    {
+      "sku": "11617",
+      "expected": 1000,
+      "listCents": 1000,
+      "computedBuyer": 1000,
+      "ok": 1
+    },
+    {
+      "sku": "11620",
+      "expected": 710,
+      "listCents": 710,
+      "computedBuyer": 710,
+      "ok": 1
+    },
+    {
+      "sku": "11621",
+      "expected": 581,
+      "listCents": 581,
+      "computedBuyer": 581,
+      "ok": 1
+    },
+    {
+      "sku": "11622",
+      "expected": 518,
+      "listCents": 518,
+      "computedBuyer": 518,
+      "ok": 1
+    },
+    {
+      "sku": "11623",
+      "expected": 899,
+      "listCents": 899,
+      "computedBuyer": 899,
+      "ok": 1
+    },
+    {
+      "sku": "11624",
+      "expected": 1124,
+      "listCents": 1124,
+      "computedBuyer": 1124,
+      "ok": 1
+    },
+    {
+      "sku": "11625",
+      "expected": 4200,
+      "listCents": 4200,
+      "computedBuyer": 4200,
+      "ok": 1
+    },
+    {
+      "sku": "11627",
+      "expected": 3000,
+      "listCents": 3000,
+      "computedBuyer": 3000,
+      "ok": 1
+    },
+    {
+      "sku": "11628",
+      "expected": 7350,
+      "listCents": 7350,
+      "computedBuyer": 7350,
+      "ok": 1
+    },
+    {
+      "sku": "11638",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11639",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11640",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11641",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11642",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11643",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11644",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11645",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11646",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11647",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11648",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11649",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11650",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    },
+    {
+      "sku": "11651",
+      "expected": 8950,
+      "listCents": 8950,
+      "computedBuyer": 8950,
+      "ok": 1
+    }
+  ],
+  "noOffer": [
+    {
+      "sku": "11256",
+      "listingId": "820244216752",
+      "expected": 7735,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "11275",
+      "listingId": "820244199713",
+      "expected": 15794,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "11288",
+      "listingId": "820244167912",
+      "expected": 2224,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "11334",
+      "listingId": "820244259096",
+      "expected": 6999,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "11407",
+      "listingId": "820244308785",
+      "expected": 17499,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "11409",
+      "listingId": "820244292768",
+      "expected": 23199,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "11470",
+      "listingId": "820244209862",
+      "expected": 13999,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "99094",
+      "listingId": "820244210449",
+      "expected": 7599,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    },
+    {
+      "sku": "99112",
+      "listingId": "820244217131",
+      "expected": 5299,
+      "error": "This Offer is not available. errorId 25713 | Fix: Floor will delete stale unpublished offers for this SKU and publish a new offer."
+    }
+  ]
+}

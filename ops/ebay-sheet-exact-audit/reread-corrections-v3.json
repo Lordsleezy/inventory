@@ -1,0 +1,55 @@
+{
+  "n": 5,
+  "corrections": [
+    {
+      "sku": "11336",
+      "old_intent": "set_new",
+      "new_intent": "set_new",
+      "old_new": 7999,
+      "new_new": 9999,
+      "old_target": 7999,
+      "new_target": 9999,
+      "note": null
+    },
+    {
+      "sku": "99790",
+      "old_intent": "set_new",
+      "new_intent": "keep_live",
+      "old_new": 3199,
+      "new_new": null,
+      "old_target": 3199,
+      "new_target": 3199,
+      "note": "incorrect New 31.99 cleared; keep sheet live 31.99"
+    },
+    {
+      "sku": "99704",
+      "old_intent": "set_new",
+      "new_intent": "set_new",
+      "old_new": 3444,
+      "new_new": 6999,
+      "old_target": 3444,
+      "new_target": 6999,
+      "note": null
+    },
+    {
+      "sku": "12379",
+      "old_intent": "set_new",
+      "new_intent": "set_new",
+      "old_new": 1099,
+      "new_new": 1999,
+      "old_target": 1099,
+      "new_target": 1999,
+      "note": null
+    },
+    {
+      "sku": "12392",
+      "old_intent": "set_new",
+      "new_intent": "set_new",
+      "old_new": 2999,
+      "new_new": 2499,
+      "old_target": 2999,
+      "new_target": 2499,
+      "note": null
+    }
+  ]
+}
