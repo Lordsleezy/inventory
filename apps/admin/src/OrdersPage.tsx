@@ -238,6 +238,35 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       return;
     }
     setBusy(o.id + 'weight'); setError('');
+    const peerIds = new Set<string>([String(o.id)]);
+    for (const link of bundleLinks) {
+      if (String(link.order_id) === String(o.id)) peerIds.add(String(link.peer_id));
+      if (String(link.peer_id) === String(o.id)) peerIds.add(String(link.order_id));
+    }
+    const openPeers = (orders || []).filter((row) => peerIds.has(String(row.id))
+      && row.status === 'paid'
+      && row.fulfillment === 'ship'
+      && !row.canceled_at
+      && !row.packaged_at
+      && !row.shipped_at
+      && !row.delivered_at);
+    if (openPeers.length > 1) {
+      const { error: shipErr } = await client.rpc('portal_verify_shipment_weight', {
+        p_ids: openPeers.map((row) => row.id),
+        p_weight_lb: lb,
+      });
+      if (shipErr) setError(shipErr.message);
+      else {
+        setWeightDrafts((prev) => {
+          const next = { ...prev };
+          for (const row of openPeers) delete next[row.id];
+          return next;
+        });
+        await load();
+      }
+      setBusy(null);
+      return;
+    }
     const { error: e } = await client.rpc('portal_verify_order_weight', {
       p_order: o.id, p_weight_lb: lb, p_confirmed: confirmed,
     });

@@ -370,7 +370,32 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     }
   }
 
-  async function verifyOrderWeight(o: WebOrder, weightLb: number, confirmed = false) {
+  async function verifyOrderWeight(o: WebOrder, weightLb: number, confirmed = Boolean()) {
+    // Linked open lines share one box: solo verify left peers on Needs label and
+    // staff phones dropped those peers from Verify weight.
+    const peerIds = new Set<string>([String(o.id)]);
+    for (const link of bundleLinks) {
+      if (String(link.order_id) === String(o.id)) peerIds.add(String(link.peer_id));
+      if (String(link.peer_id) === String(o.id)) peerIds.add(String(link.order_id));
+    }
+    const openPeers = (orders || []).filter((row) => peerIds.has(String(row.id))
+      && row.status === 'paid'
+      && row.fulfillment === 'ship'
+      && !row.canceled_at
+      && !row.packaged_at
+      && !row.shipped_at
+      && !row.delivered_at);
+    if (openPeers.length > 1) {
+      const shipment = listShipments(openPeers, {
+        links: bundleLinks,
+        splitIds: bundleSplits,
+        rates: bundleRates as never[],
+      }).find((s: ShipmentView) => s.items.some((item) => String(item.id) === String(o.id)));
+      if (shipment && shipment.items.length > 1) {
+        await verifyShipmentWeight(shipment, weightLb);
+        return;
+      }
+    }
     setBusy('weight');
     setError('');
     try {
