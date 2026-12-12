@@ -3,8 +3,10 @@ import {
   addPayoutDays,
   BROOKE_COMMISSION_START_DAY,
   filterPayoutEntriesByDay,
+  payout,
   payoutMonthEnd,
   payoutMonthStart,
+  remainingProfit,
   saleInBrookeCommissionEra,
   steveBrookeEraEarned,
   steveMainCounterFromDay,
@@ -13,6 +15,7 @@ import {
   steveTrackingWeekStart,
   type OnlineCfg,
   type Rule,
+  type TicketLike,
 } from './payouts.ts';
 
 {
@@ -50,6 +53,40 @@ import {
     slots: { paul: 'paul', jacob: 'jacob', brooke: 'brooke' },
   };
   assert.equal(steveRemainderRateLabel(rules, cfg), '50% in store · 50% online');
+}
+
+{
+  // When the store absorbs fees, Steve's remainder must use the same base as Paul
+  // (50% vs 30%), not fee-adjusted report profit that squeezes Steve toward Paul.
+  const rules: Rule[] = [
+    { employee_id: 'paul', method: 'percent_profit', rate: 0 },
+    { employee_id: 'jacob', method: 'percent_profit', rate: 0 },
+    { employee_id: 'brooke', method: 'percent_profit', rate: 0 },
+    { employee_id: 'steve', method: 'percent_profit', rate: 0 },
+  ];
+  const cfg: OnlineCfg = {
+    channels: ['ebay'],
+    pct: 30,
+    jacobPct: 10,
+    brookePct: 10,
+    employeeId: 'paul',
+    slots: { paul: 'paul', jacob: 'jacob', brooke: 'brooke' },
+    absorbFees: !!1, // pragma: allowlist secret
+  };
+  const ticket: TicketLike = {
+    subtotal: 4000,
+    cost: 900,
+    channel: 'ebay',
+    feeCents: 587,
+    shipCostCents: 722,
+    shippingCents: 0,
+    absorbFees: !!1, // pragma: allowlist secret
+  };
+  const paul = payout(ticket, rules[0], cfg);
+  const steve = remainingProfit(ticket, rules, cfg);
+  assert.equal(paul, 713); // 30% of 2378 (fees absorbed)
+  assert.equal(steve, 1189); // 50% of same base — ~20pp above Paul, not squeezed to ~602
+  assert.ok((steve || 0) > (paul || 0));
 }
 
 {
