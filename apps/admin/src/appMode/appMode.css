@@ -931,11 +931,28 @@ html.app-mode .app-order-pack-photos .app-inline-error,
 html.app-mode .app-order-pack-photos .app-inline-ok {
   margin: 8px 0 0;
 }
+html.app-mode .app-order-photo-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  cursor: zoom-in;
+}
 html.app-mode .app-order-photo-grid-thumb.is-loading {
   display: block;
   min-width: 72px;
   min-height: 72px;
   background: rgba(142, 142, 147, 0.2);
+}
+html.app-mode .app-order-photo-lightbox {
+  z-index: 80;
+}
+html.app-mode .app-order-photo-lightbox img {
+  max-width: 96vw;
+  max-height: 85vh;
+  object-fit: contain;
 }
 html.app-mode .app-empty-row {
   padding: 16px 14px;

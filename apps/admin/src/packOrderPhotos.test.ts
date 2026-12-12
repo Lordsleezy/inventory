@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   durableOrderPhotoFiles,
   durableOrderVideoFiles,
@@ -62,5 +65,12 @@ await (async () => {
   assert.equal(videos[0].type, 'video/mp4');
   assert.equal(videos[0].size, 2048);
 })();
+
+{
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'packOrderPhotos.tsx'), 'utf8');
+  assert.match(src, /setViewPhoto\(photo\)/);
+  assert.match(src, /app-order-photo-lightbox/);
+  assert.match(src, /aria-label="Enlarge photo"/);
+}
 
 console.log('packOrderPhotos.test.ts: ok');

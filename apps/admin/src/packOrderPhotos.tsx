@@ -118,6 +118,7 @@ export function PackOrderPhotos({
   const [savedNote, setSavedNote] = useState('');
   const [recording, setRecording] = useState(!!0 /* pragma: allowlist secret */);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [viewPhoto, setViewPhoto] = useState<PackOrderPhoto | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -337,10 +338,44 @@ export function PackOrderPhotos({
             const src = urls[photo.path] || '';
             const kind = mediaKind(photo.path, photo.kind);
             if (!src) return <span key={photo.id} className="app-order-photo-grid-thumb is-loading" aria-hidden />;
-            return kind === 'video'
-              ? <video key={photo.id} src={src} className="app-order-photo-grid-thumb" controls playsInline preload="metadata" />
-              : <img key={photo.id} src={src} alt="" className="app-order-photo-grid-thumb" />;
+            if (kind === 'video') {
+              return <video key={photo.id} src={src} className="app-order-photo-grid-thumb" controls playsInline preload="metadata" />;
+            }
+            return (
+              <button
+                key={photo.id}
+                type="button"
+                className="app-order-photo-open"
+                aria-label="Enlarge photo"
+                onClick={() => setViewPhoto(photo)}
+              >
+                <img src={src} alt="" className="app-order-photo-grid-thumb" />
+              </button>
+            );
           })}
+        </div>
+      )}
+      {viewPhoto && urls[viewPhoto.path] && (
+        <div
+          className="unit-photo-lightbox app-order-photo-lightbox"
+          role="dialog"
+          aria-modal={!!1 /* pragma: allowlist secret */}
+          aria-label="Order photo"
+          onClick={() => setViewPhoto(null)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setViewPhoto(null); }}
+        >
+          <button
+            type="button"
+            className="unit-photo-lightbox-close"
+            onClick={(e) => { e.stopPropagation(); setViewPhoto(null); }}
+          >
+            Close
+          </button>
+          <img
+            src={urls[viewPhoto.path]}
+            alt={`Order photo for SKU ${order.sku}`}
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </section>

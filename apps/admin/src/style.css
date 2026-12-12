@@ -1208,7 +1208,10 @@ html.app-mode .unit-edit-amber-dot{display:inline-block;width:7px;height:7px;mar
 .app-order-pack-photos{margin-top:12px}
 .app-order-pack-photos .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .app-order-pack-photos .app-order-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.app-order-pack-photos .app-order-photo-grid-thumb{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#eee}
+.app-order-pack-photos .app-order-photo-open{display:block;padding:0;border:0;background:transparent;border-radius:8px;cursor:zoom-in;width:100%}
+.app-order-pack-photos .app-order-photo-grid-thumb{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#eee;display:block}
+.app-order-photo-lightbox{z-index:80}
+.app-order-photo-lightbox img{max-width:min(96vw,920px);max-height:85vh;width:auto;height:auto;object-fit:contain;border-radius:8px}
 .app-order-video-recorder{margin-top:10px}
 .app-order-video-recorder:not(.is-live) .app-order-video-preview{display:none}
 .app-order-video-preview{width:100%;max-height:280px;border-radius:10px;background:#111;object-fit:cover}
