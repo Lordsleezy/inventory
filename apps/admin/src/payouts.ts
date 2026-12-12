@@ -585,14 +585,20 @@ export function paymentAllocation(
   return { reimbursePaid, commissionPaid, reimburseOwed: open };
 }
 
-/** Owner share: fee-adjusted profit minus every commission cut. Null if unsettled. */
+/**
+ * Steve / owner remainder after Paul / Jacob / Brooke cuts.
+ * Uses the same commission-profit base as `payout` (including fee-absorb), so the
+ * labeled remainder rate (e.g. 50% online vs Paul's 30%) matches dollar share.
+ * Null if unsettled.
+ */
 export function remainingProfit(t: TicketLike, rules: Rule[], cfg: OnlineCfg): number | null {
-  const p = profit(t);
+  const absorb = ticketAbsorbFees(t, cfg);
+  const p = commissionProfit(t, absorb);
   if (p === null) return null;
   const cuts = rules.map(r => payout(t, r, cfg));
   if (cuts.some(x => x === null)) return null;
   const commissions = cuts.reduce<number>((n, x) => n + (x || 0), 0);
-  // Commissions only take from non-negative commission base; owner share can still reflect a loss.
+  // Same base as staff cuts; remainder can still be negative when cuts exceed base.
   return p - commissions;
 }
 

@@ -15,7 +15,7 @@ import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
 import { ClientErrorReporter } from './clientLog';
-import { displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, steveBrookeEraEarned, steveMainCounterFromDay, steveRemainderRateLabel, steveTrackingWeekStart, steveTrackingWeekEnd, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
+import { commissionProfit, displayPaymentNote, effectiveCommissionSplit, frozenCommissionBase, frozenCutsForTicket, inStoreOverrideRate, isBonusCategory, isOnline, NO_ONLINE, ownerPayoutSummary, PAUL_NOV_COMMISSION_TO_STEVE_NOTE, paymentAllocation, payout, payoutCardIncludesSale, payoutHoldForTicket, payoutHoldLabel, profit, reimbursementStillOwed, remainingProfit, reportProfitCents, liveSalesProfitSummary, steveBrookeEraEarned, steveMainCounterFromDay, steveRemainderRateLabel, steveTrackingWeekStart, steveTrackingWeekEnd, withCommissionPaymentTag, type CommissionOverride, type OnlineCfg, type PayoutHold, type Rule } from './payouts';
 import { ebayNeedsShippingLabel, formatLabelWithPending, parseShipCostSource } from './shipCostSource';
 import { splitLiveSalesShipping, type ShipEstimateSettings, type ShipPackage } from './cheapestShipEstimate';
 import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from './liveSalesShipPackages';
@@ -1393,7 +1393,9 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       frozenOnline: t.frozenOnline,
     };
     if (frozen && frozenTickets.has(t.key)) {
-      const p = profit({ ...ticket, shippingCents: t.shippingCents, profitCents: t.profitCents });
+      // Same commission-profit base staff cuts use (fee-absorb included), not fee-adjusted report profit.
+      const absorb = typeof t.absorbFees === 'boolean' ? t.absorbFees : !!cfg.absorbFees;
+      const p = commissionProfit({ ...ticket, shippingCents: t.shippingCents, profitCents: t.profitCents }, absorb);
       if (p === null) return null;
       let commission = 0;
       for (const rule of rules) {

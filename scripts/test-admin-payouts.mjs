@@ -264,6 +264,13 @@ test("fees OFF keeps the current rule exactly", () => {
 test("store profit still shows every fee when commissions ignore them", () => {
   assert.equal(profit(ebay), 4700);
 });
+test("Steve remainder uses absorb commission base (not fee-adjusted profit)", () => {
+  // Commission base 6200 with absorb; Paul 30% = 1860, Jacob+Brooke 0 here → Steve 4340.
+  // Fee-adjusted profit is only 4700, so the old leftover math would underpay Steve.
+  const absorbCfg = { ...cfgEbay, absorbFees: !!1, jacobPct: 0, brookePct: 0 }; // pragma: allowlist secret
+  assert.equal(remainingProfit(ebay, [rules[0]], absorbCfg), 6200 - 1860);
+  assert.notEqual(remainingProfit(ebay, [rules[0]], absorbCfg), profit(ebay) - 1860);
+});
 test("card fee leftover only: in-store card sale with a net card fee", () => {
   const card = { subtotal: 20000, cost: 5000, channel: "floor", processingFeeCents: 168 }; // 1.68 left after the surcharge
   assert.equal(commissionProfit(card), 14832);
