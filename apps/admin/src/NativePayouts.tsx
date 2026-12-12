@@ -578,6 +578,9 @@ export function NativePayouts({
     : [];
   const historySteve = sumSaleAmounts(historySteveEntries);
   const historyStaffEarned = historyCards.reduce((n, row) => n + row.bits.earned, 0);
+  // Headline = everyone (Paul/Jacob/Brooke + Steve). Staff-only looked like “overall profit”
+  // cut in half because Steve’s remainder sat only in the subtitle.
+  const historyOverallEarned = historyStaffEarned + historySteve.earned;
   const historyPending = historyCards.reduce((n, row) => n + row.bits.pending, 0) + historySteve.pending;
 
   if (scope !== 'owed') {
@@ -586,9 +589,9 @@ export function NativePayouts({
         {scopeTabs}
         {calendarPanel}
         <div className="native-report-hero">
-          <small>{bounds.label} · commissions earned</small>
-          <strong>{loading ? <span className="native-skeleton" /> : money(historyStaffEarned)}</strong>
-          <span>{loading ? 'Loading…' : `${historyPending ? `${historyPending} need cost · ` : ''}Steve ${money(historySteve.earned)}`}</span>
+          <small>{bounds.label} · overall earned</small>
+          <strong>{loading ? <span className="native-skeleton" /> : money(historyOverallEarned)}</strong>
+          <span>{loading ? 'Loading…' : `${historyPending ? `${historyPending} need cost · ` : ''}Staff ${money(historyStaffEarned)} · Steve ${money(historySteve.earned)}`}</span>
         </div>
         {loading && <p className="rpt-note">Loading balances…</p>}
         {!loading && historyCards.map(({ card, salesEntries, payments, bits, paid }) => (
