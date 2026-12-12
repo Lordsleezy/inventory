@@ -28,10 +28,11 @@ test("effective retail uses highest under-$100 reference (street retail counts)"
   assert.equal(effectiveRetailCents({ msrp_cents: null, listing_specs: {} }), null);
 });
 
-test("electronics used under $100 uses 30% off; open box stays 10% off", () => {
+test("electronics used is 30% off at any MSRP; open box stays 10% off", () => {
   assert.equal(manifestAskCents(9999, { mode: "electronics", condition: "Used - Good" }), 6999);
   assert.equal(manifestAskCents(9999, { mode: "electronics", condition: "Open box" }), 8999);
-  assert.equal(manifestAskCents(39999, { mode: "electronics", condition: "Used - Good" }), 35999);
+  assert.equal(manifestAskCents(39999, { mode: "electronics", condition: "Used - Good" }), 27999);
+  assert.equal(manifestAskCents(16999, { mode: "electronics", condition: "Used - Good" }), 11899);
   assert.ok(isUsedCondition("Used - Good"));
   assert.ok(isUsedCondition("Excellent"));
   assert.equal(isUsedCondition("Open box"), false);
