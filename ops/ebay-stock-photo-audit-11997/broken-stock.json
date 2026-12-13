@@ -1,0 +1,271 @@
+[
+  {
+    "url": "https://www.amazon.com/1987-DOUBLE-SIGNED-1-10-BILLY-MUMY-MIGUEL-FERRER-vf/dp/B0786QDV4B",
+    "status": 404,
+    "skus": [
+      "11204"
+    ],
+    "ct": "text/html;charset=utf-8"
+  },
+  {
+    "url": "https://www.ebay.com/p/1879154199",
+    "status": 403,
+    "skus": [
+      "11216"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/1300094118",
+    "status": 403,
+    "skus": [
+      "11219",
+      "11220"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/144302312",
+    "status": 403,
+    "skus": [
+      "11224"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/2255250595",
+    "status": 403,
+    "skus": [
+      "11256"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/11103118275",
+    "status": 403,
+    "skus": [
+      "11299"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/23070913133",
+    "status": 403,
+    "skus": [
+      "11299"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.costco.com/p/-/cuisinart-custom-select-2-slice-toaster/4000198305",
+    "status": 429,
+    "skus": [
+      "11309"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "https://www.costco.com/p/-/elements-set-of-2-rechargeable-bug-repelling-fans/4201000774",
+    "status": 429,
+    "skus": [
+      "11378",
+      "11517"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "https://www.ebay.com/p/28011548649",
+    "status": 403,
+    "skus": [
+      "11453"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.lowes.com/pd/Fortessa-Lloyd-20-Piece-Set-Flatware-Stainless-Steel/8268445",
+    "status": 403,
+    "skus": [
+      "11469"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.costco.com/p/-/miu-11-piece-vegetable-chopper-slicer/4000438169",
+    "status": 429,
+    "skus": [
+      "11518"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "https://www.costco.com/p/-/vitapair-c-pdrn-radiance-serum-101-fl-oz-2-pack/4201011731",
+    "status": 429,
+    "skus": [
+      "11779"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "https://www.ebay.com/p/23048137665",
+    "status": 403,
+    "skus": [
+      "99095"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.lowes.com/pd/Jazwares-Boy-s-Toddler-Miles-Morales-Deluxe-Costume-Spider-Man-Costumes-2T/7715167",
+    "status": 403,
+    "skus": [
+      "99717"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "sibling:99728:[store]/99728/stock-[store].jpg",
+    "error": "fetch failed",
+    "skus": [
+      "99724"
+    ]
+  },
+  {
+    "url": "sibling:99728:[store]/99728/stock-[store].jpg",
+    "error": "fetch failed",
+    "skus": [
+      "99724"
+    ]
+  },
+  {
+    "url": "https://www.costco.com/p/-/kristin-ess-hair-signature-styling-set-3-in-1-ceramic-flat-iron/4000368553",
+    "status": 429,
+    "skus": [
+      "11353"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "https://www.costco.com/p/-/artika-bowen-solar-led-address-wall-light/4000421002",
+    "status": 429,
+    "skus": [
+      "11434"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "https://www.ebay.com/p/11044880353",
+    "status": 403,
+    "skus": [
+      "11505"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/24032403470",
+    "status": 403,
+    "skus": [
+      "11505"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/20020121362",
+    "status": 403,
+    "skus": [
+      "11511"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.costco.com/p/-/design-optics-by-foster-grant-811-fashion-cateye-reading-glasses-3-pack/4000382852",
+    "status": 429,
+    "skus": [
+      "11660",
+      "11661",
+      "11664"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "sibling:99796:[store]/99796/stock-[store].jpg",
+    "error": "fetch failed",
+    "skus": [
+      "11407"
+    ]
+  },
+  {
+    "url": "https://www.costco.com/p/-/cora-100-organic-cotton-topsheet-liners-160ct/100983990",
+    "status": 429,
+    "skus": [
+      "11705"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "https://www.costco.com/p/-/manyo-pure-cleansing-oil-676-fl-oz-2-pack/4201001624",
+    "status": 429,
+    "skus": [
+      "11777"
+    ],
+    "ct": "text/html; charset=utf-8"
+  },
+  {
+    "url": "sibling:99714:[store]/99714/stock-[store].jpg",
+    "error": "fetch failed",
+    "skus": [
+      "99709"
+    ]
+  },
+  {
+    "url": "sibling:99710:[store]/99710/stock-[store].jpg",
+    "error": "fetch failed",
+    "skus": [
+      "99709"
+    ]
+  },
+  {
+    "url": "sibling:99710:[store]/99710/stock-[store].jpg",
+    "error": "fetch failed",
+    "skus": [
+      "99709"
+    ]
+  },
+  {
+    "url": "sibling:11347:[store]/11347/stock-[store].jpg",
+    "error": "fetch failed",
+    "skus": [
+      "99730"
+    ]
+  },
+  {
+    "url": "https://www.ebay.com/p/27037876964",
+    "status": 403,
+    "skus": [
+      "99883"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/232108949",
+    "status": 403,
+    "skus": [
+      "11252"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.ebay.com/p/9050893881",
+    "status": 403,
+    "skus": [
+      "11358"
+    ],
+    "ct": "text/html"
+  },
+  {
+    "url": "https://www.costco.com/p/-/duracell-d-alkaline-batteries-14-count/100322549",
+    "status": 429,
+    "skus": [
+      "99100"
+    ],
+    "ct": "text/html; charset=utf-8"
+  }
+]

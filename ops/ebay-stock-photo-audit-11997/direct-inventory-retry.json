@@ -1,0 +1,62 @@
+[
+  {
+    "sku": "11445",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "11660",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "11661",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "11664",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "11643",
+    "ok": "no",
+    "images": 1,
+    "error": "Cannot revise listing. The item cannot be listed or modified. The title and/or description may contain improper words, or the listing or seller may be in violation of eBay policy. errorId 25019 | parameters: 0=It looks like you're listing multiple cards, but you have selected the"
+  },
+  {
+    "sku": "99792",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "99862",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "99927",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "11444",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  },
+  {
+    "sku": "11447",
+    "ok": "yes",
+    "images": 1,
+    "published": "yes"
+  }
+]
