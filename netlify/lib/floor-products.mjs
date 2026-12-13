@@ -15,9 +15,10 @@ function num(v) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** Compose listing title = brand + item specifics. */
-export function listingTitle(brand, model, unbranded = false) {
-  const b = unbranded ? "Unbranded" : clean(brand) || "";
+/** Compose listing title = brand + item specifics. Placeholder brands stay off the title. */
+export function listingTitle(brand, model, unbranded = !!0) {
+  const raw = unbranded ? "" : clean(brand) || "";
+  const b = /^(unbranded|generic|unknown|n\/?a|none|null|no brand)$/i.test(raw) ? "" : raw;
   const m = clean(model) || "";
   return [b, m].filter(Boolean).join(" ");
 }
