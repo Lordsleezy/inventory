@@ -18,6 +18,7 @@ type FormSlice = {
   brand: string; title: string; ask: string; cost: string; quantity: string;
   length: string; width: string; height: string; weight: string; condition: string; unbranded: boolean;
   productDepth: string; productWidth: string; productHeight: string; productWeight: string;
+  notes: string;
 };
 
 type Stock = { sku: string; title: string; quantity: number; condition: string | null; is_stocked: boolean };
@@ -47,7 +48,7 @@ export function ReceiveWizard({
   retailCents: number | null;
   manifestReference: ReturnType<typeof useManifestReceiveReference>;
   form: FormSlice;
-  update: (key: 'brand' | 'title' | 'ask' | 'cost' | 'quantity' | 'length' | 'width' | 'height' | 'weight' | 'condition' | 'productDepth' | 'productWidth' | 'productHeight' | 'productWeight', value: string) => void;
+  update: (key: 'brand' | 'title' | 'ask' | 'cost' | 'quantity' | 'length' | 'width' | 'height' | 'weight' | 'condition' | 'productDepth' | 'productWidth' | 'productHeight' | 'productWeight' | 'notes', value: string) => void;
   doNotList: boolean;
   setDoNotList: (on: boolean) => void;
   doNotShip: boolean;
@@ -491,6 +492,16 @@ export function ReceiveWizard({
                 <span>{label}</span><strong>{value}</strong>
               </button>
             ))}
+            <label className="receive-review-notes">
+              <span>Notes</span>
+              <textarea
+                rows={3}
+                value={form.notes || ''}
+                placeholder="Anything listing AI / pack should know (missing parts, scuffs, what’s in the box…)"
+                enterKeyHint="done"
+                onChange={(event) => update('notes', event.target.value)}
+              />
+            </label>
           </div>
           <div className="receive-step-nav">
             <button type="button" onClick={() => setStep('location')}>Back</button>
