@@ -16,7 +16,8 @@ import {
   listAmazonOffer,
 } from "./amazon.mjs";
 import { createAmazonCatalogListing } from "./amazon-create.mjs";
-import { amazonImageLocatorPatches, stockFirstRows, tiktokMainImagePayload } from "./listing-image-payloads.mjs";
+import { amazonImageLocatorPatches, tiktokMainImagePayload } from "./listing-image-payloads.mjs";
+import { cameraFirstRows } from "./ebay-listing-identity.mjs";
 import { ebayFetch, listEbayAccounts, loadEbayAccount, listSku, withdrawSku, photoUrls } from "./ebay.mjs";
 import { resolveEbayAccount, userTokenForAccount } from "./ebay-accounts.mjs";
 import { getMyEbaySellingActive, getSellerListActive, reviseTradingFixedPrice } from "./ebay-trading.mjs";
@@ -97,7 +98,7 @@ async function unitPhotos(storeId, sku) {
     .select("path, source, sort_order, is_primary")
     .eq("store_id", storeId)
     .eq("sku", sku);
-  const paths = stockFirstRows(data)
+  const paths = cameraFirstRows(data)
     .map((r) => r.path)
     .filter((p) => p && !String(p).includes("/official-") && !/ai[-_]?gen/i.test(String(p)));
   if (!paths.length) {

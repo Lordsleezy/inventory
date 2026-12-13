@@ -1,0 +1,212 @@
+{
+  "at": "2026-12-13T00:44:28.835Z",
+  "results": [
+    {
+      "sku": "11397",
+      "why": "Camera is PRO STEAM box; stock was PRO MASTER / other irons (sold twin 11396 had MASTER STEAM station stock)",
+      "withdraw": {
+        "sku": "11397",
+        "offerId": "320875176011",
+        "accountId": "7f0fe1c7-ad7c-4d47-90b0-f08456610f93"
+      },
+      "otherChannels": [],
+      "deletedStock": {
+        "n": 4,
+        "error": null
+      },
+      "cameraKept": 1,
+      "unitUpdate": {
+        "error": null,
+        "state": "available",
+        "listed_on": []
+      }
+    },
+    {
+      "sku": "11516",
+      "why": "Camera is PRO STEAM 1975346; stock was ULTIMATE Made in Germany",
+      "withdraw": {
+        "sku": "11516",
+        "offerId": "320874368011",
+        "accountId": "7f0fe1c7-ad7c-4d47-90b0-f08456610f93"
+      },
+      "otherChannels": [],
+      "deletedStock": {
+        "n": 4,
+        "error": null
+      },
+      "cameraKept": 1,
+      "unitUpdate": {
+        "error": null,
+        "state": "available",
+        "listed_on": []
+      }
+    },
+    {
+      "sku": "11692",
+      "why": "Camera is 3 ceramic skillets; stock was 4-piece sauce pot set — cancelled order Tri Le",
+      "withdraw": {
+        "sku": "11692",
+        "offerId": "324674648011",
+        "accountId": "7f0fe1c7-ad7c-4d47-90b0-f08456610f93"
+      },
+      "otherChannels": [
+        {
+          "channel": "depop",
+          "status": "listed",
+          "listing_id": "https://www.depop.com/products/ikonikdeal6-tramontina-tri-ply-pan-set-tramontina-dd42/"
+        }
+      ],
+      "deletedStock": {
+        "n": 4,
+        "error": null
+      },
+      "cameraKept": 1,
+      "unitUpdate": {
+        "error": null,
+        "state": "available",
+        "listed_on": [
+          "depop"
+        ]
+      }
+    },
+    {
+      "sku": "11753",
+      "why": "Same pot-set stock URL as 11692; camera is 3 skillets",
+      "withdraw": {
+        "sku": "11753",
+        "offerId": "326218677011",
+        "accountId": "7f0fe1c7-ad7c-4d47-90b0-f08456610f93"
+      },
+      "otherChannels": [
+        {
+          "channel": "depop",
+          "status": "listed",
+          "listing_id": "https://www.depop.com/products/ik6nikdeals-tramontina-tri-ply-3-piece-fry-pan-76be/"
+        }
+      ],
+      "deletedStock": {
+        "n": 2,
+        "error": null
+      },
+      "cameraKept": 1,
+      "unitUpdate": {
+        "error": null,
+        "state": "available",
+        "listed_on": [
+          "depop"
+        ]
+      }
+    },
+    {
+      "sku": "11711",
+      "why": "Camera is 3 skillets; stock was single pan + steamer accessory kit",
+      "withdraw": {
+        "sku": "11711",
+        "offerId": "324673315011",
+        "accountId": "7f0fe1c7-ad7c-4d47-90b0-f08456610f93"
+      },
+      "otherChannels": [
+        {
+          "channel": "depop",
+          "status": "listed",
+          "listing_id": "https://www.depop.com/products/ikoaikdeals-tramontina-non-stick-3-pan-9001/"
+        }
+      ],
+      "deletedStock": {
+        "n": 2,
+        "error": null
+      },
+      "cameraKept": 1,
+      "unitUpdate": {
+        "error": null,
+        "state": "available",
+        "listed_on": [
+          "depop"
+        ]
+      }
+    }
+  ],
+  "relist": [
+    {
+      "sku": "11397",
+      "ok": 0,
+      "error": "SKU 11397 is excluded from eBay listing."
+    },
+    {
+      "sku": "11516",
+      "ok": 0,
+      "error": "SKU 11516 is excluded from eBay listing."
+    },
+    {
+      "sku": "11692",
+      "ok": 1,
+      "listingId": "820473346923"
+    },
+    {
+      "sku": "11753",
+      "ok": 1,
+      "listingId": "820473347134"
+    },
+    {
+      "sku": "11711",
+      "ok": 1,
+      "listingId": "820473347341"
+    }
+  ],
+  "stillLiveAfterWithdraw": [],
+  "verify": [
+    {
+      "sku": "11397",
+      "picCount": 0,
+      "firstPic": "",
+      "cameraPrimary": "YES",
+      "stockLeft": 0,
+      "depop": null
+    },
+    {
+      "sku": "11516",
+      "picCount": 0,
+      "firstPic": "",
+      "cameraPrimary": "YES",
+      "stockLeft": 0,
+      "depop": null
+    },
+    {
+      "sku": "11692",
+      "picCount": 0,
+      "firstPic": "",
+      "cameraPrimary": "YES",
+      "stockLeft": 0,
+      "depop": {
+        "status": "listed",
+        "needsRemoval": "NO"
+      }
+    },
+    {
+      "sku": "11753",
+      "picCount": 0,
+      "firstPic": "",
+      "cameraPrimary": "YES",
+      "stockLeft": 0,
+      "depop": {
+        "status": "listed",
+        "needsRemoval": "NO"
+      }
+    },
+    {
+      "sku": "11711",
+      "picCount": 0,
+      "firstPic": "",
+      "cameraPrimary": "YES",
+      "stockLeft": 0,
+      "depop": {
+        "status": "listed",
+        "needsRemoval": "NO"
+      }
+    }
+  ],
+  "soldAlready": {
+    "sku": "11396",
+    "note": "Rowents Pro Steam Iron sold 2026-12-08 with MASTER STEAM station stock as primary; camera was PRO STEAM iron. Already shipped/sold — fixed twins 11397/11516."
+  }
+}
