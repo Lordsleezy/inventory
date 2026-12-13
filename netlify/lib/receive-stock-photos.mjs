@@ -98,6 +98,9 @@ export async function collectReceiveStockUrls(sb, storeId, { upc = "", itemNumbe
   }
   const fromCostco = [...new Set(found)].slice(0, 6);
   if (fromCostco.length) return fromCostco;
+  // Title-only fuzzy search mixes lookalikes (cone vs spiral topiary). Auto-attach
+  // only when a barcode or retailer item number can anchor the product.
+  if (!code && !item) return [];
   const query = [brand, title].filter(Boolean).join(" ").trim();
   if (query.length < 8) return [];
   try {
