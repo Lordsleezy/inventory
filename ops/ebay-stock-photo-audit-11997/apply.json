@@ -1,0 +1,870 @@
+{
+  "fixed11997": {
+    "deletedStock": [
+      2168,
+      2166,
+      2167,
+      2169
+    ],
+    "cameraPrimary": 2071
+  },
+  "oralB": [
+    {
+      "sku": "11764",
+      "deleted": 4,
+      "camera": 1183
+    },
+    {
+      "sku": "11765",
+      "deleted": 4,
+      "camera": 1184
+    },
+    {
+      "sku": "11766",
+      "deleted": 4,
+      "camera": 1185
+    }
+  ],
+  "deletedHtmlBroken": {
+    "rows": 248,
+    "skus": 152,
+    "skuListCount": 152
+  },
+  "ebayRevised": [
+    {
+      "sku": "11764",
+      "reason": "oralb_wrong_stock",
+      "images": 1
+    },
+    {
+      "sku": "11765",
+      "reason": "oralb_wrong_stock",
+      "images": 1
+    },
+    {
+      "sku": "11766",
+      "reason": "oralb_wrong_stock",
+      "images": 1
+    },
+    {
+      "sku": "11168",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "11201",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11204",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11216",
+      "reason": "html_or_broken_stock",
+      "images": 2
+    },
+    {
+      "sku": "11219",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11224",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11227",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11234",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11235",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11256",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11260",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11285",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11299",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11306",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11309",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11315",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11319",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11327",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11338",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11347",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11378",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11381",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11382",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11390",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11395",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11453",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11469",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "11470",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "11488",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11491",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11498",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11503",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11517",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11518",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11519",
+      "reason": "html_or_broken_stock",
+      "images": 3
+    },
+    {
+      "sku": "11524",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11548",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11616",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11724",
+      "reason": "html_or_broken_stock",
+      "images": 2
+    },
+    {
+      "sku": "11778",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11779",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99093",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "99094",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "99095",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "99097",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99098",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99108",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "99109",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99112",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99119",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99710",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99714",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99717",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99724",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99725",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99729",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99753",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11208",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11210",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11217",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11233",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11250",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11288",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11294",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11295",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11300",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11313",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11353",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11398",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11428",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11434",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11438",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11490",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11501",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11505",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11511",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11523",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11537",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11539",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11665",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11671",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11699",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11767",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11768",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11774",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99087",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "99116",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99708",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99735",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99754",
+      "reason": "html_or_broken_stock",
+      "images": 3
+    },
+    {
+      "sku": "99829",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99831",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11213",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11229",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11237",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11278",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11291",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11296",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11304",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11312",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11375",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11407",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11506",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11615",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11622",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11700",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11701",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11705",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11707",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11728",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11777",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99709",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99713",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99728",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99730",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99760",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "99789",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99796",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99857",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99880",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99883",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99888",
+      "reason": "html_or_broken_stock",
+      "images": 5
+    },
+    {
+      "sku": "99928",
+      "reason": "html_or_broken_stock",
+      "images": 2
+    },
+    {
+      "sku": "11218",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11252",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11254",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11358",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11394",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11399",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11416",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11502",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99100",
+      "reason": "html_or_broken_stock",
+      "images": 4
+    },
+    {
+      "sku": "99113",
+      "reason": "html_or_broken_stock",
+      "images": 2
+    },
+    {
+      "sku": "99726",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99798",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11220",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11279",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11305",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "11450",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99114",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99701",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    },
+    {
+      "sku": "99703",
+      "reason": "html_or_broken_stock",
+      "images": 1
+    }
+  ],
+  "ebayFail": [
+    {
+      "sku": "11445",
+      "error": "category_not_ready: [{\"field\": \"Department\", \"issue\": \"missing required field\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "11660",
+      "error": "category_not_ready: [{\"field\": \"Department\", \"issue\": \"missing required field\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "11661",
+      "error": "category_not_ready: [{\"field\": \"Department\", \"issue\": \"missing required field\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "11664",
+      "error": "category_not_ready: [{\"field\": \"Department\", \"issue\": \"missing required field\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "11643",
+      "error": "Cannot revise listing. The item cannot be listed or modified. The title and/or description may contain improper words, or the listing or seller may be in violat"
+    },
+    {
+      "sku": "99792",
+      "error": "category_not_ready: [{\"field\": null, \"issue\": \"category taxonomy stale\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "99862",
+      "error": "category_not_ready: [{\"field\": null, \"issue\": \"category taxonomy stale\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "99927",
+      "error": "category_not_ready: [{\"field\": null, \"issue\": \"category taxonomy stale\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "11444",
+      "error": "category_not_ready: [{\"field\": \"Department\", \"issue\": \"missing required field\", \"channel\": \"ebay\"}]"
+    },
+    {
+      "sku": "11447",
+      "error": "category_not_ready: [{\"field\": \"Department\", \"issue\": \"missing required field\", \"channel\": \"ebay\"}]"
+    }
+  ],
+  "errors": [],
+  "directInventoryRetry": [
+    {
+      "sku": "11445",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "11660",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "11661",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "11664",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "11643",
+      "ok": "no",
+      "images": 1,
+      "error": "Cannot revise listing. The item cannot be listed or modified. The title and/or description may contain improper words, or the listing or seller may be in violation of eBay policy. errorId 25019 | parameters: 0=It looks like you're listing multiple cards, but you have selected the"
+    },
+    {
+      "sku": "99792",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "99862",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "99927",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "11444",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    },
+    {
+      "sku": "11447",
+      "ok": "yes",
+      "images": 1,
+      "published": "yes"
+    }
+  ],
+  "endedForPolicy": [
+    "11643"
+  ],
+  "ebayRevisedFinal": 154,
+  "ebayStillBlocked": []
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "sku": "11445",
+    "ok": "no",
+    "itemId": "item:3392",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "11660",
+    "ok": "no",
+    "itemId": "item:7757",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "11661",
+    "ok": "no",
+    "itemId": "item:7598",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "11664",
+    "ok": "no",
+    "itemId": "item:7211",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "11643",
+    "ok": "no",
+    "itemId": "item:0028",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "99792",
+    "ok": "no",
+    "itemId": "item:5169",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "99862",
+    "ok": "no",
+    "itemId": "item:3839",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "99927",
+    "ok": "no",
+    "itemId": "item:3792",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "11444",
+    "ok": "no",
+    "itemId": "item:2950",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  },
+  {
+    "sku": "11447",
+    "ok": "no",
+    "itemId": "item:4367",
+    "images": 1,
+    "error": "Inventory-based listing management is not currently supported by this tool. Please refer to the tool used to create this listing. This operation is not allowed for inventory items."
+  }
+]
