@@ -306,6 +306,36 @@ test("a different color is not used as the stock photo", () => {
   assert.deepEqual(images, []);
 });
 
+test("unbranded topiary search does not mix cone and spiral lookalikes", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Unbranded",
+    title: "Artificial Topiary Tree, Green",
+    hits: [
+      { title: "2-Pack Artificial Cypress Topiary Trees Outdoor Indoor", image: "https://images.thdstatic.com/cone.jpg", url: "https://www.homedepot.com/p/cone" },
+      { title: "Spiral Artificial Topiary Tree in Pot", image: "https://images.thdstatic.com/spiral.jpg", url: "https://www.homedepot.com/p/spiral" },
+      { title: "Spiral Artificial Topiary Tree lifestyle", image: "https://images.thdstatic.com/spiral2.jpg", url: "https://www.homedepot.com/p/spiral" },
+      { title: "Artificial Topiary Tree Green Boxwood Ball", image: "https://images.thdstatic.com/ball.jpg", url: "https://www.homedepot.com/p/ball" },
+    ],
+  });
+  assert.deepEqual(images, []);
+});
+
+test("search hits keep only the best matching product page", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Philips Sonicare",
+    title: "Sonicare ProtectiveClean 4100 Rechargeable Electric Toothbrush",
+    hits: [
+      { title: "Philips Sonicare ProtectiveClean 4100 Rechargeable Electric Toothbrush", image: "https://images.philips.com/4100-a.jpg", url: "https://www.usa.philips.com/c-p/4100" },
+      { title: "Philips Sonicare ProtectiveClean 4100 Rechargeable Electric Toothbrush White", image: "https://images.philips.com/4100-b.jpg", url: "https://www.usa.philips.com/c-p/4100" },
+      { title: "Philips Sonicare ProtectiveClean 6100 Rechargeable Electric Toothbrush", image: "https://images.philips.com/6100.jpg", url: "https://www.usa.philips.com/c-p/6100" },
+    ],
+  });
+  assert.deepEqual(images, [
+    "https://images.philips.com/4100-a.jpg",
+    "https://images.philips.com/4100-b.jpg",
+  ]);
+});
+
 test("another product's size is not saved as this item's box", () => {
   const card = buildCostcoReceive({
     line: { ...line, description: "FOSTER GRANT 668 READING GLASSES", brand: "Foster Grant", upc_normalized: "0193033762301" },
