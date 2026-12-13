@@ -127,9 +127,22 @@ function locked(draft, field) {
   return Array.isArray(draft?.locks) && draft.locks.includes(field);
 }
 
+function titleBrand(brand) {
+  const value = String(brand || "").replace(/\s+/g, " ").trim();
+  if (!value || /^(unbranded|generic|unknown|n\/?a|none|null|no brand)$/i.test(value)) return "";
+  return value;
+}
+
+function stripLeadingUnbranded(value) {
+  return String(value || "").replace(/^\s*unbranded\b[\s,;:/-]*/i, "").replace(/\s+/g, " ").trim();
+}
+
 function autoTitle(unit) {
-  if (unit.ebay_title) return clipTitle(unit.ebay_title);
-  const name = [unit.brand, unit.model].filter((p) => String(p || "").trim()).join(" ").trim() || unit.title || `SKU ${unit.sku}`;
+  if (unit.ebay_title) return clipTitle(stripLeadingUnbranded(unit.ebay_title));
+  const brand = titleBrand(unit.brand);
+  const model = stripLeadingUnbranded(unit.model);
+  const title = stripLeadingUnbranded(unit.title);
+  const name = [brand, model].filter(Boolean).join(" ").trim() || title || `SKU ${unit.sku}`;
   return clipTitle([name, unit.condition].filter(Boolean).join(" — "));
 }
 
