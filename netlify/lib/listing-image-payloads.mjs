@@ -1,20 +1,28 @@
 const isHttps = value => typeof value === 'string' && /^https:\/\//i.test(value);
 
-/** Stock catalog images first, then actual unit photos. The real-photo guard keeps
- * the API callers from accidentally replacing an open-box listing with catalog-only art. */
+/** Actual unit photos first, then catalog stock. Prevents mismatched stock from
+ * leading the gallery; still keeps a real unit photo when stock is present. */
 export function orderedListingImages(stockUrls, unitUrls, limit = 9) {
   const own = [...new Set((unitUrls || []).filter(isHttps))];
   if (!own.length) throw new Error('actual_unit_photo_required');
-  const all = [...new Set([...(stockUrls || []).filter(isHttps), ...own])];
+  const all = [...new Set([...own, ...(stockUrls || []).filter(isHttps)])];
   const selected = all.slice(0, Math.max(1, Number(limit) || 9));
-  if (!selected.some(url => own.includes(url))) selected[selected.length - 1] = own[0];
+  if (!selected.some(url => own.includes(url))) selected[0] = own[0];
   return selected;
 }
 
-/** Stock rows first, then the photos taken of the unit, each group in its saved order. */
+/** @deprecated Prefer cameraFirstRows — kept for scripts that still attach stock. */
 export function stockFirstRows(rows) {
   return [...(rows || [])].sort((a, b) => {
     const rank = (row) => row?.source === "stock" ? 0 : 1;
+    return rank(a) - rank(b) || Number(a?.sort_order || 0) - Number(b?.sort_order || 0);
+  });
+}
+
+/** Camera/receive unit photos first, then catalog stock, each group in saved order. */
+export function cameraFirstRows(rows) {
+  return [...(rows || [])].sort((a, b) => {
+    const rank = (row) => (row?.source === "camera" || row?.source === "receive" ? 0 : 1);
     return rank(a) - rank(b) || Number(a?.sort_order || 0) - Number(b?.sort_order || 0);
   });
 }

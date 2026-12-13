@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amazonImageLocatorPatches, orderedListingImages, stockFirstRows, tiktokMainImagePayload } from './listing-image-payloads.mjs';
+import { amazonImageLocatorPatches, cameraFirstRows, orderedListingImages, stockFirstRows, tiktokMainImagePayload } from './listing-image-payloads.mjs';
 
-test("stock photos stay ahead of the unit photo when a listing is built", () => {
+test("camera photos lead when a listing gallery is built", () => {
+  const ordered = cameraFirstRows([
+    { path: "unit.jpg", source: "camera", sort_order: 0 },
+    { path: "stock-b.jpg", source: "stock", sort_order: 1 },
+    { path: "stock-a.jpg", source: "stock", sort_order: 0 },
+  ]);
+  assert.deepEqual(ordered.map((row) => row.path), ["unit.jpg", "stock-a.jpg", "stock-b.jpg"]);
+});
+
+test("stockFirstRows still groups catalog ahead of camera for legacy attach scripts", () => {
   const ordered = stockFirstRows([
     { path: "unit.jpg", source: "camera", sort_order: 0 },
     { path: "stock-b.jpg", source: "stock", sort_order: 1 },
@@ -11,20 +20,20 @@ test("stock photos stay ahead of the unit photo when a listing is built", () => 
   assert.deepEqual(ordered.map((row) => row.path), ["stock-a.jpg", "stock-b.jpg", "unit.jpg"]);
 });
 
-test('marketplace photos keep stock first, retain a real unit photo, dedupe and honor channel limit', () => {
+test('marketplace photos keep unit first, retain stock after, dedupe and honor channel limit', () => {
   assert.deepEqual(orderedListingImages(['https://stock/1', 'https://stock/2'],
-    ['https://unit/1', 'https://unit/2'], 3), ['https://stock/1', 'https://stock/2', 'https://unit/1']);
-  assert.deepEqual(orderedListingImages(['https://stock/1'], ['https://stock/1', 'https://unit/1']),
-    ['https://stock/1', 'https://unit/1']);
+    ['https://unit/1', 'https://unit/2'], 3), ['https://unit/1', 'https://unit/2', 'https://stock/1']);
+  assert.deepEqual(orderedListingImages(['https://stock/1', 'https://stock/2'], ['https://unit/1']),
+    ['https://unit/1', 'https://stock/1', 'https://stock/2']);
   assert.throws(() => orderedListingImages(['https://stock/1'], []), /actual_unit_photo_required/);
 });
 
 test('Amazon photo patch replaces ordered slots and deletes stale trailing slots', () => {
-  const patches = amazonImageLocatorPatches(['https://stock/1', 'https://unit/1'], 'ATVPDKIKX0DER');
+  const patches = amazonImageLocatorPatches(['https://unit/1', 'https://stock/1'], 'ATVPDKIKX0DER');
   assert.equal(patches.length, 9);
   assert.equal(patches[0].path, '/attributes/main_product_image_locator');
-  assert.equal(patches[0].value[0].media_location, 'https://stock/1');
-  assert.equal(patches[1].value[0].media_location, 'https://unit/1');
+  assert.equal(patches[0].value[0].media_location, 'https://unit/1');
+  assert.equal(patches[1].value[0].media_location, 'https://stock/1');
   assert.equal(patches[2].op, 'delete');
 });
 
