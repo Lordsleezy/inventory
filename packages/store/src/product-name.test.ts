@@ -108,4 +108,12 @@ test("displayProductTitle collapses Phillips Phillips and brand+model doubles", 
     displayProductTitle({ title: "Acme LED Desk Lamp", brand: "Acme" }),
     "Acme LED Desk Lamp",
   );
+  assert.equal(
+    displayProductTitle({ title: "Artificial Topiary Tree, Green", brand: "Unbranded" }),
+    "Artificial Topiary Tree, Green",
+  );
+  assert.equal(
+    displayProductTitle({ title: "Unbranded Counter Stool Bar Chairs, Black", brand: "Unbranded" }),
+    "Counter Stool Bar Chairs, Black",
+  );
 });

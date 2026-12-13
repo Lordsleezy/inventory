@@ -76,6 +76,13 @@ function collapseDuplicateWords(value: string): string {
   return unique.join(" ");
 }
 
+/** Placeholder brands stay on the unit record but never lead a customer-facing title. */
+export function displayBrand(brand: string | null | undefined): string {
+  const value = String(brand ?? "").replace(/\s+/g, " ").trim();
+  if (!value || /^(unbranded|generic|unknown|n\/?a|none|null|no brand)$/i.test(value)) return "";
+  return value;
+}
+
 /**
  * One display title for inventory / orders / returns lists.
  * Prefers stored title, strips a duplicated brand, else builds brand + model without doubling.
@@ -87,9 +94,11 @@ export function displayProductTitle(input: {
   model?: string | null;
   fallback?: string;
 }): string {
-  const brand = String(input.brand ?? "").replace(/\s+/g, " ").trim();
+  const brand = displayBrand(input.brand);
   const model = String(input.model ?? "").replace(/\s+/g, " ").trim();
-  const title = collapseDuplicateWords(String(input.title ?? ""));
+  const title = collapseDuplicateWords(
+    String(input.title ?? "").replace(/^\s*unbranded\b[\s,;:/-]*/i, "").trim(),
+  );
   const fallback = input.fallback || "Untitled";
 
   if (title) {
@@ -137,14 +146,16 @@ export function cleanProductIdentity(input: {
     brand = inferBrand(`${rawTitle} ${description}`, description, rawTitle);
   }
   if (!brand) reasons.push("brand_needs_review");
+  const titleBrand = displayBrand(brand);
+  if (brand && !titleBrand) reasons.push("placeholder_brand");
   const titleSource = brandIsSeller(rawBrand) ? withoutBrand(rawTitle, rawBrand) : rawTitle;
-  let model = cleanWords(withoutBrand(titleSource, brand));
-  if (!model) model = cleanWords(withoutBrand(rawModel, brand));
+  let model = cleanWords(withoutBrand(withoutBrand(titleSource, brand), "Unbranded"));
+  if (!model) model = cleanWords(withoutBrand(withoutBrand(rawModel, brand), "Unbranded"));
   if (!model) reasons.push("model_missing");
   const priorModel = cleanWords(withoutBrand(rawModel, brand));
   if (priorModel && priorModel !== model) reasons.push("model_rebuilt_from_title");
   if (looksLikeBareModelCode(model)) reasons.push("model_code_needs_review");
-  let title = cleanWords([brand, model].filter(Boolean).join(" ") || rawTitle);
+  let title = cleanWords([titleBrand, model].filter(Boolean).join(" ") || withoutBrand(rawTitle, "Unbranded"));
   title = limitTitle(title);
   if (title.split(/\s+/).filter(Boolean).length < 3) reasons.push("title_too_short");
   const titleTerms = new Set(title.toLowerCase().split(/\W+/).filter(Boolean));

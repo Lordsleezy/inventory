@@ -6,7 +6,8 @@ import { itemSpecificsFromLookup } from "./amazon.mjs";
 test("listingTitle is brand + model", () => {
   assert.equal(listingTitle("Oral-B", "Replacement Brush Heads 10 Pack"), "Oral-B Replacement Brush Heads 10 Pack");
   assert.equal(listingTitle("", "Widget"), "Widget");
-  assert.equal(listingTitle("Acme", "", true), "Unbranded");
+  assert.equal(listingTitle("Acme", "", !!1), "");
+  assert.equal(listingTitle("Unbranded", "Artificial Topiary Tree, Green"), "Artificial Topiary Tree, Green");
 });
 
 test("productToMerged drops digit model codes", () => {
