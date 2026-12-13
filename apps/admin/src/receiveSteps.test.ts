@@ -155,3 +155,18 @@ test('eBay category and specifics never get a Receive screen', () => {
     hasDims: true, hasStockMatch: false,
   }), ['confirm', 'photo', 'condition', 'price', 'location', 'review']);
 });
+
+test('review screen has a notes box that saves into p_notes for AI listing', async () => {
+  const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.match(wizard, /receive-review-notes/);
+  assert.match(wizard, /update\('notes'/);
+  assert.match(wizard, /Anything listing AI \/ pack should know/);
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /form\.notes\.trim\(\)/);
+  assert.match(panel, /p_notes: notes \|\| null/);
+  const enrich = await readFile(new URL('../../../netlify/functions/video-scan-enrich-background.mjs', import.meta.url), 'utf8');
+  assert.match(enrich, /clerkNotes/);
+  assert.match(enrich, /listingBodyWithNotes/);
+  assert.match(enrich, /Clerk receive notes/);
+  assert.match(enrich, /researchWithNotes/);
+});

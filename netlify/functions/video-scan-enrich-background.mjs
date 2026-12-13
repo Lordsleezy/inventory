@@ -10,6 +10,14 @@ const dimensionKeys=['product_height_in','product_width_in','product_depth_in','
 function measure(value){const n=Number(value);return Number.isFinite(n)&&n>0&&n<10000?Math.round(n*100)/100:null}
 function cleanModel(value){const model=String(value||'').trim();return /\d/.test(model)&&!/^\d{5,}$/.test(model)?model:''}
 function goodDescription(value,title){const text=String(value||'').trim();return text.length>String(title||'').length+25?text:''}
+function listingBodyWithNotes(base,clerkNotes){
+  const body=String(base||'').trim();
+  if(!body)return null;
+  const notes=String(clerkNotes||'').trim();
+  if(!notes)return body;
+  if(body.toLowerCase().includes(notes.toLowerCase().slice(0,40)))return body;
+  return `${body}\n\nNotes: ${notes}`;
+}
 
 export async function invoke(event) {
   const payload=JSON.parse(event.body||'{}');
@@ -45,13 +53,17 @@ export async function invoke(event) {
       ebayAspects=await loadStoredAspects(mapped.ebayCategoryId);
       if(!ebayAspects.length)ebayAspects=await refreshCategoryAspects(mapped.ebayCategoryId);
     }catch(error){console.warn('video_scan_ebay_taxonomy_unavailable',job.id,String(error.message||error).slice(0,160))}
+    const existing=await sb.from('units').select('*').eq('store_id',job.store_id).eq('sku',job.sku).single();
+    if(existing.error)throw existing.error;
+    const clerkNotes=String(existing.data.defect_notes||'').trim();
+    const researchWithNotes=clerkNotes
+      ? {text:`Clerk receive notes (authoritative — read and incorporate into description and condition_notes; do not contradict or omit): ${clerkNotes}\n\n${research.text||''}`,sources:research.sources||[]}
+      : research;
     const detail=await enrichVideo(bytes,job.video_path?.endsWith('.webm')?'video/webm':'video/mp4',identity,
-      {stills,research,ebayAspects:ebayAspects.filter(row=>row.required||row.recommended)
+      {stills,research:researchWithNotes,ebayAspects:ebayAspects.filter(row=>row.required||row.recommended)
         .map(row=>({name:row.name,required:row.required,allowed:row.allowed.slice(0,12)}))});
     const latest=await sb.from('video_scan_jobs').select('result,input_tokens,output_tokens,search_queries').eq('id',job.id).single();
     if(latest.error)throw latest.error;
-    const existing=await sb.from('units').select('*').eq('store_id',job.store_id).eq('sku',job.sku).single();
-    if(existing.error)throw existing.error;
     const found=detail.result;
     const desc=goodDescription(found.description,identity.title)||goodDescription(existing.data.ai_description,identity.title);
     // AI descriptions/specifics remain unchanged. Measurements require actual catalog data.
@@ -93,8 +105,8 @@ export async function invoke(event) {
       /\b(camera|dslr|mirrorless|camcorder|gopro|webcam)\b/i.test(`${identity.title||''} ${category||''}`);
     const patch={category,
       condition:existing.data.condition||found.condition||null,
-      defect_notes:existing.data.defect_notes||found.condition_notes||null,
-      ai_description:desc||null,listing_body:goodDescription(existing.data.listing_body,identity.title)||desc||null,
+      defect_notes:clerkNotes||found.condition_notes||null,
+      ai_description:desc||null,listing_body:listingBodyWithNotes(goodDescription(existing.data.listing_body,identity.title)||desc,clerkNotes),
       upc:validUpc,upc_rejected:upcIssue?scannedUpc:specificsIssue?specificsUpc:existing.data.upc_rejected||null,
       mfr_serial:existing.data.mfr_serial||found.mfr_serial||null,
       ebay_title:String(found.ebay_title||existing.data.ebay_title||'').replace(/\b\d{7}\b/g,'').replace(/\s+/g,' ').trim(),
