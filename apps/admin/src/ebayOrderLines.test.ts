@@ -112,3 +112,34 @@ test('amount-only partial refunds sum paymentSummary refunds', () => {
     { scope: 'amount', skus: [] },
   );
 });
+
+test('a dollar partial on lineItems.refunds is amount scope, not a line void', () => {
+  // eBay often stamps PARTIALLY_REFUNDED with refunds[] on the only line.
+  // That is a price concession, not "cancel this SKU / restock".
+  assert.deepEqual(
+    refundScope({
+      orderPaymentStatus: 'PARTIALLY_REFUNDED',
+      cancelStatus: { cancelState: 'NONE_REQUESTED' },
+      lineItems: [{
+        sku: '12547',
+        lineItemCost: { value: '50.0' },
+        total: { value: '50.0' },
+        lineItemFulfillmentStatus: 'NOT_STARTED',
+        refunds: [{ amount: { value: '10.0' }, refundId: '5213203201' }],
+      }],
+      paymentSummary: { refunds: [{ amount: { value: '8.65' } }] },
+    }),
+    { scope: 'amount', skus: [] },
+  );
+  assert.deepEqual(
+    refundScope({
+      orderPaymentStatus: 'PARTIALLY_REFUNDED',
+      lineItems: [{
+        sku: '12547',
+        lineItemCost: { value: '50.0' },
+        refunds: [{ amount: { value: '50.0' } }],
+      }],
+    }),
+    { scope: 'lines', skus: ['12547'] },
+  );
+});
