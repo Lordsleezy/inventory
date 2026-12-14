@@ -319,8 +319,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
       <div className="ds-shop-head">
         <h2 className="ds-shop-title">Browse CJ</h2>
         <p className="dropship-muted">
-          Item = CJ buy cost. Ship = CJ freight to 90210. All-in = item + ship. Sell = eBay active comps (or
-          margin floor). Make = after fees. Numbers stay blank until quotes land — no fake $4.99 / $15.
+          Item = CJ buy. Ship/All-in use quoted CJ freight when available, otherwise a ~$4.97 US parcel
+          estimate (marked est). Sell uses eBay comps when quoted. Tap Refresh quotes to lock real freight.
         </p>
         {quoteNote ? <p className="dropship-muted">{quoteNote}</p> : null}
       </div>
@@ -446,16 +446,12 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                   <span className="ds-card-cost">
                     Item {money(item.item_cents ?? item.cost_cents ?? 0)}
                     {' · '}
-                    Ship{' '}
-                    {item.ship_missing || !(Number(item.ship_cents ?? item.shipping_cents) > 0)
-                      ? '—'
-                      : money(item.ship_cents ?? item.shipping_cents ?? 0)}
-                    {item.freight_method ? ` (${item.freight_method})` : ''}
+                    Ship {money(item.ship_cents ?? item.shipping_cents ?? 0)}
+                    {item.ship_estimated ? ' est' : ''}
+                    {item.freight_method && !item.ship_estimated ? ` (${item.freight_method})` : ''}
                     {' · '}
-                    All-in{' '}
-                    {item.ship_missing || !(Number(item.ship_cents ?? item.shipping_cents) > 0)
-                      ? '—'
-                      : money(item.all_in_cents ?? (item.cost_cents || 0) + (item.shipping_cents || 0))}
+                    All-in {money(item.all_in_cents ?? (item.cost_cents || 0) + (item.ship_cents || item.shipping_cents || 0))}
+                    {item.ship_estimated ? ' est' : ''}
                   </span>
                   {item.suggested_price_cents != null && item.profit_cents != null ? (
                     <span className={item.ebay_ok ? 'ds-card-make' : 'ds-card-warn'}>
@@ -468,7 +464,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                     </span>
                   ) : (
                     <span className="ds-card-warn">
-                      {item.ebay_skip || 'Refresh quotes for freight + comps'}
+                      {item.ebay_skip || 'No clear eBay margin'}
                       {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
                     </span>
                   )}
