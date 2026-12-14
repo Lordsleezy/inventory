@@ -18,6 +18,8 @@ export const DEFAULT_HUNTER = {
   return_reserve_bps: 500,
   // US warehouse: prefer ≤7d handling; never stage anything over 14d.
   max_ships_in_days: 14,
+  // When CJ list rows omit freight, assume ~$4.99 US warehouse parcel for all-in math.
+  default_us_ship_cents: 499,
   us_warehouse_only: true,
   stock_buffer: 3,
   exclusions: ["fragile", "plugged_in", "kids", "cosmetics", "consumables", "oversized", "branded"],
@@ -32,6 +34,25 @@ export const DEFAULT_HUNTER = {
     amazon: { pct: 15, flat_cents: 0, verify: true, enabled: false },
   },
 };
+
+
+/**
+ * All-in CJ cost: item + known ship, or item + default US ship estimate when freight missing.
+ */
+export function allInCostCents(item, settings = DEFAULT_HUNTER) {
+  const cost = Number(item.cost_cents ?? item.costCents ?? 0);
+  const listedShip = Number(item.shipping_cents ?? item.shippingCents ?? 0);
+  const us = Boolean(item.ships_from_us || item.shipsFromUs);
+  const defaultShip = Math.max(0, Number(settings.default_us_ship_cents ?? DEFAULT_HUNTER.default_us_ship_cents ?? 499) || 0);
+  const ship = listedShip > 0 ? listedShip : us ? defaultShip : 0;
+  const shipEstimated = !(listedShip > 0) && us && defaultShip > 0;
+  return {
+    item_cents: cost,
+    ship_cents: ship,
+    all_in_cents: cost + ship,
+    ship_estimated: shipEstimated,
+  };
+}
 
 /**
  * Suggest a retail price that clears margin rules for a channel.
@@ -115,9 +136,8 @@ export function evaluateItem(item, channel, settings = DEFAULT_HUNTER) {
     }
   }
 
-  const cost = Number(item.cost_cents ?? item.costCents ?? 0);
-  const ship = Number(item.shipping_cents ?? item.shippingCents ?? 0);
-  const landed = Number(item.landed_cents ?? cost + ship);
+  const allIn = allInCostCents(item, settings);
+  const landed = allIn.all_in_cents;
   if (landed <= 0) return skip("missing cost");
 
   const price = suggestPriceCents(landed, channel, settings);
@@ -131,16 +151,19 @@ export function evaluateItem(item, channel, settings = DEFAULT_HUNTER) {
   const marginBps = Math.round((profit / price) * 10000);
 
   reasons.push(
-    `Landed $${(landed / 100).toFixed(2)} → ask $${(price / 100).toFixed(2)} on ${channel}`,
+    `All-in $${(landed / 100).toFixed(2)}${allIn.ship_estimated ? " (ship est.)" : ""} → ask $${(price / 100).toFixed(2)} on ${channel}`,
     `Est. profit $${(profit / 100).toFixed(2)} (${(marginBps / 100).toFixed(1)}%) after fees + ${(Number(settings.return_reserve_bps) / 100).toFixed(0)}% reserve`,
     `US warehouse, ships ~${shipsIn}d, stock ${stock}`,
   );
 
   return {
-    ok: true,
+    ok: !!1,
     channel,
     suggested_price_cents: price,
     landed_cents: landed,
+    item_cents: allIn.item_cents,
+    ship_cents: allIn.ship_cents,
+    ship_estimated: allIn.ship_estimated,
     fee_cents: feeCents,
     reserve_cents: reserveCents,
     profit_cents: profit,

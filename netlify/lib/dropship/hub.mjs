@@ -1,5 +1,5 @@
 import { serviceClient } from "../server.mjs";
-import { evaluateItem, DEFAULT_HUNTER } from "./hunter.mjs";
+import { evaluateItem, allInCostCents, DEFAULT_HUNTER } from "./hunter.mjs";
 
 export const HUB_CHANNELS = ["ebay", "website", "tiktok", "amazon", "etsy"];
 
@@ -55,11 +55,16 @@ export async function browseCatalog(storeId, opts = {}) {
   const selectedMap = await loadSelectionMap(storeId, ids);
 
   const items = (data || []).map((row) => {
+    const allIn = allInCostCents(row, settings);
     const ev = evaluateItem(row, "ebay", settings);
     return {
       ...row,
       ebay_ok: !!ev.ok,
       ebay_skip: ev.ok ? null : ev.reason,
+      item_cents: allIn.item_cents,
+      ship_cents: allIn.ship_cents,
+      all_in_cents: allIn.all_in_cents,
+      ship_estimated: allIn.ship_estimated,
       suggested_price_cents: ev.ok ? ev.suggested_price_cents : null,
       profit_cents: ev.ok ? ev.profit_cents : null,
       margin_bps: ev.ok ? ev.margin_bps : null,
