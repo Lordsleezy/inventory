@@ -148,7 +148,7 @@ export async function listHubSelections(storeId, opts = {}) {
   const { data, error } = await sb
     .from("dropship_hub_selections")
     .select(
-      "id, catalog_item_id, channels, status, note, updated_at, catalog:supplier_catalog_items(id, title, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, stock_qty, processing_days, supplier)",
+      "id, catalog_item_id, channels, status, note, draft, updated_at, catalog:supplier_catalog_items(id, title, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, stock_qty, processing_days, supplier)",
     )
     .eq("store_id", storeId)
     .eq("status", status)
@@ -185,6 +185,8 @@ export async function stageHubSelections(storeId, body, userId = null) {
     });
   }
 
+  const draftsIn =
+    body.drafts && typeof body.drafts === "object" && !Array.isArray(body.drafts) ? body.drafts : {};
   const now = new Date().toISOString();
   const rows = ids.map((catalog_item_id) => ({
     store_id: storeId,
@@ -192,6 +194,7 @@ export async function stageHubSelections(storeId, body, userId = null) {
     channels,
     status: "staged",
     note: body.note != null ? String(body.note).slice(0, 500) : null,
+    draft: normalizeHubDraft(draftsIn[catalog_item_id] ?? body.draft),
     updated_at: now,
     created_by: userId,
   }));
@@ -199,9 +202,30 @@ export async function stageHubSelections(storeId, body, userId = null) {
   const { data, error } = await sb
     .from("dropship_hub_selections")
     .upsert(rows, { onConflict: "store_id,catalog_item_id" })
-    .select("id, catalog_item_id, channels, status");
+    .select("id, catalog_item_id, channels, status, draft");
   if (error) throw error;
   return { ok: !!1, staged: (data || []).length, selections: data || [] };
+}
+
+/** Sanitize listing draft from Review & stage. */
+export function normalizeHubDraft(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const out = {};
+  const title = raw.title != null ? String(raw.title).trim().slice(0, 80) : "";
+  if (title) out.title = title;
+  const description = raw.description != null ? String(raw.description).trim().slice(0, 4000) : "";
+  if (description) out.description = description;
+  const condition = raw.condition != null ? String(raw.condition).trim().slice(0, 40) : "";
+  if (condition) out.condition = condition;
+  const category = raw.category != null ? String(raw.category).trim().slice(0, 80) : "";
+  if (category) out.category = category;
+  const brand = raw.brand != null ? String(raw.brand).trim().slice(0, 80) : "";
+  if (brand) out.brand = brand;
+  const returnsNote = raw.returns_note != null ? String(raw.returns_note).trim().slice(0, 200) : "";
+  if (returnsNote) out.returns_note = returnsNote;
+  const sell = Number(raw.sell_cents);
+  if (Number.isFinite(sell) && sell > 0) out.sell_cents = Math.round(sell);
+  return out;
 }
 
 export async function updateHubSelectionChannels(storeId, selectionId, channels) {

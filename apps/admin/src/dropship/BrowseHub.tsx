@@ -91,20 +91,52 @@ function channelChip(
   const settings = desk?.settings || {};
   const verified = settings.cj_blind_shipping_verified === !!1;
   if (id === 'ebay') {
-    if (!desk?.ebay_channel_on) return { label: 'Channel off', tone: 'lock' };
     if (!verified) return { label: 'Locked', tone: 'lock' };
+    if (!desk?.ebay_channel_on) return { label: 'Stage only', tone: 'stage' };
     return { label: 'Ready', tone: 'ok' };
   }
   if (id === 'website') {
-    if (!desk?.website_channel_on) return { label: 'Channel off', tone: 'lock' };
+    if (!desk?.website_channel_on) return { label: 'Stage only', tone: 'stage' };
     return { label: 'Ready', tone: 'ok' };
   }
-  if (id === 'tiktok') {
-    if (!desk?.tiktok_channel_on) return { label: 'Stage only', tone: 'stage' };
-    return { label: 'Stage only', tone: 'stage' };
-  }
+  if (id === 'tiktok') return { label: 'Stage only', tone: 'stage' };
   if (id === 'amazon') return { label: 'Stage only', tone: 'stage' };
   return { label: 'Stage only', tone: 'stage' };
+}
+
+type ListingDraft = {
+  title: string;
+  description: string;
+  sell_dollars: string;
+  condition: string;
+  category: string;
+  brand: string;
+  returns_note: string;
+};
+
+function defaultDescription(item: CatalogItem) {
+  const days = shipDaysLabel(item);
+  const bits = [
+    item.title || 'Item',
+    'New condition.',
+    item.ships_from_us ? 'Ships from a US warehouse.' : null,
+    days ? `Estimated handling about ${days} before tracking.` : null,
+    'Sold by Open Box Industries.',
+  ].filter(Boolean);
+  return bits.join(' ');
+}
+
+function draftFromItem(item: CatalogItem, returnPolicy: string): ListingDraft {
+  return {
+    title: (item.title || '').slice(0, 80),
+    description: defaultDescription(item),
+    sell_dollars:
+      item.suggested_price_cents != null ? (item.suggested_price_cents / 100).toFixed(2) : '',
+    condition: 'New',
+    category: item.category || '',
+    brand: '',
+    returns_note: returnPolicy,
+  };
 }
 
 export function BrowseHub({
@@ -132,6 +164,8 @@ export function BrowseHub({
   const [lastPushed, setLastPushed] = useState(0);
   const [quoteNote, setQuoteNote] = useState('');
   const [quotingIds, setQuotingIds] = useState<Record<string, boolean>>({});
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, ListingDraft>>({});
   const quoteGenRef = useRef(0);
 
   const loadBrowse = useCallback(
@@ -325,22 +359,103 @@ export function BrowseHub({
     setSelected(next);
   };
 
+  const returnPolicyDefault =
+    (desk?.settings as any)?.return_policies?.ebay?.label ||
+    (desk?.settings as any)?.return_policies?.ebay?.name ||
+    '30 Day Buyer Pays';
+
+  const openReview = () => {
+    const nextDrafts: Record<string, ListingDraft> = { ...drafts };
+    for (const item of selectedForStores) {
+      if (!nextDrafts[item.id]) nextDrafts[item.id] = draftFromItem(item, String(returnPolicyDefault));
+    }
+    setDrafts(nextDrafts);
+    setFocusId(selectedForStores[0]?.id || selectedIds[0] || null);
+    setStep('stores');
+  };
+
+  const patchDraft = (id: string, patch: Partial<ListingDraft>) => {
+    setDrafts((prev) => {
+      const base =
+        prev[id] ||
+        draftFromItem(
+          selectedForStores.find((it) => it.id === id) ||
+            ({
+              id,
+              title: '',
+              image_url: null,
+              cost_cents: 0,
+              shipping_cents: 0,
+              landed_cents: 0,
+              ships_from_us: !!1,
+              stock_qty: 0,
+              processing_days: null,
+              ebay_ok: !!1,
+              ebay_skip: null,
+              suggested_price_cents: null,
+              profit_cents: null,
+              selection: null,
+            } as CatalogItem),
+          String(returnPolicyDefault),
+        );
+      return { ...prev, [id]: { ...base, ...patch } };
+    });
+  };
+
+  const draftsPayload = () => {
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const id of selectedIds) {
+      const d = drafts[id];
+      if (!d) continue;
+      const sell = Math.round(Number(d.sell_dollars) * 100);
+      out[id] = {
+        title: d.title,
+        description: d.description,
+        condition: d.condition,
+        category: d.category,
+        brand: d.brand,
+        returns_note: d.returns_note,
+        sell_cents: Number.isFinite(sell) && sell > 0 ? sell : undefined,
+      };
+    }
+    return out;
+  };
+
+  const stageSelected = async (chs: string[]) => {
+    await call('stage_hub', {
+      catalog_item_ids: selectedIds,
+      channels: chs.length ? chs : ['ebay'],
+      drafts: draftsPayload(),
+    });
+    setLastPushed(selectedIds.length);
+    setSelected({});
+    setDrafts({});
+    setFocusId(null);
+    await loadHub();
+    onChanged();
+    setStep('done');
+  };
+
   if (step === 'stores') {
-    const focus = selectedForStores[0];
+    const focus =
+      selectedForStores.find((it) => it.id === focusId) || selectedForStores[0] || null;
+    const draft = focus
+      ? drafts[focus.id] || draftFromItem(focus, String(returnPolicyDefault))
+      : null;
     const settings = desk?.settings || {};
     const verified = settings.cj_blind_shipping_verified === !!1;
-    const returnPolicy =
-      settings.return_policies?.ebay?.label ||
-      settings.return_policies?.ebay?.name ||
-      '30 Day Buyer Pays';
     const focusDays = focus ? shipDaysLabel(focus) : null;
-    const focusShip = focus
-      ? Number(focus.quoted_ship_cents ?? focus.shipping_cents ?? focus.ship_cents) || 0
+    const quotedShip = focus
+      ? Number(focus.quoted_ship_cents ?? focus.shipping_cents) || 0
       : 0;
+    const estShip = focus ? Number(focus.ship_cents) || 0 : 0;
+    const focusShip = quotedShip > 0 ? quotedShip : estShip;
+    const shipQuoted = quotedShip > 0 || Boolean(focus?.ship_quoted);
     const focusItem = focus ? Number(focus.item_cents ?? focus.cost_cents) || 0 : 0;
-    const focusAllIn = focus
-      ? Number(focus.all_in_cents) || focusItem + focusShip
-      : 0;
+    const focusAllIn = focusShip > 0 ? focusItem + focusShip : Number(focus?.all_in_cents) || 0;
+    const sellCents = draft ? Math.round(Number(draft.sell_dollars) * 100) : 0;
+    const makeCents =
+      Number.isFinite(sellCents) && sellCents > 0 && focusAllIn > 0 ? sellCents - focusAllIn : null;
 
     return (
       <div className="ds-shop ds-review">
@@ -350,7 +465,7 @@ export function BrowseHub({
           </button>
           <h2 className="ds-shop-title">Review &amp; stage</h2>
           <p className="dropship-muted">
-            Check the listing, pick channels, jump into settings — then stage to the hub.
+            Edit title, price, description — everything here saves onto the hub draft when you stage.
           </p>
           <div className="ds-steps" aria-hidden>
             <span className="ds-step done">1 Browse</span>
@@ -367,8 +482,10 @@ export function BrowseHub({
             ) : (
               <div className="ds-preview-img empty" />
             )}
-            <h3 className="ds-preview-title">{focus?.title || 'Selected item'}</h3>
-            {focus?.category ? <div className="ds-preview-cat">{focus.category}</div> : null}
+            <h3 className="ds-preview-title">{draft?.title || focus?.title || 'Selected item'}</h3>
+            {(draft?.category || focus?.category) ? (
+              <div className="ds-preview-cat">{draft?.category || focus?.category}</div>
+            ) : null}
             <div className="ds-preview-rows">
               <div>
                 <span>Item</span>
@@ -378,6 +495,7 @@ export function BrowseHub({
                 <span>Ship</span>
                 <b>
                   {focusShip > 0 ? money(focusShip) : '—'}
+                  {focusShip > 0 && !shipQuoted ? ' est.' : ''}
                   {focus?.freight_method ? ` · ${focus.freight_method}` : ''}
                 </b>
               </div>
@@ -388,13 +506,16 @@ export function BrowseHub({
               <div>
                 <span>Sell / Make</span>
                 <b>
-                  {focus?.suggested_price_cents != null ? money(focus.suggested_price_cents) : '—'}
-                  {focus?.profit_cents != null ? ` · ${money(focus.profit_cents)}` : ''}
+                  {sellCents > 0 ? money(sellCents) : '—'}
+                  {makeCents != null ? ` · ${money(makeCents)}` : ''}
                 </b>
               </div>
               <div>
                 <span>Ship time</span>
-                <b>{focusDays || '—'}{focusDays ? ' (CJ freight)' : ''}</b>
+                <b>
+                  {focusDays || '—'}
+                  {focusDays ? (shipQuoted ? ' (CJ freight)' : ' (list)') : ''}
+                </b>
               </div>
               <div>
                 <span>Stock</span>
@@ -406,13 +527,21 @@ export function BrowseHub({
             </div>
             {selectedForStores.length > 1 ? (
               <div className="ds-thumb-strip ds-thumb-strip-wide">
-                {selectedForStores.slice(0, 12).map((item) =>
-                  item.image_url ? (
-                    <img key={item.id} src={item.image_url} alt="" className="ds-thumb" title={item.title} />
-                  ) : (
-                    <div key={item.id} className="ds-thumb empty" />
-                  ),
-                )}
+                {selectedForStores.slice(0, 12).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`ds-thumb-btn ${focus?.id === item.id ? 'on' : ''}`}
+                    onClick={() => setFocusId(item.id)}
+                    title={item.title}
+                  >
+                    {item.image_url ? (
+                      <img src={item.image_url} alt="" className="ds-thumb" />
+                    ) : (
+                      <div className="ds-thumb empty" />
+                    )}
+                  </button>
+                ))}
               </div>
             ) : null}
             <p className="dropship-muted">
@@ -422,35 +551,95 @@ export function BrowseHub({
           </section>
 
           <section className="ds-panel ds-listing-panel">
-            <div className="ds-panel-label">Listing review</div>
-            <dl className="ds-listing-dl">
-              <div>
-                <dt>Title</dt>
-                <dd>{focus?.title || '—'}</dd>
+            <div className="ds-panel-label">Edit listing</div>
+            {focus && draft ? (
+              <div className="ds-edit-form">
+                <label className="ds-field">
+                  <span>Title</span>
+                  <input
+                    className="dropship-input"
+                    value={draft.title}
+                    maxLength={80}
+                    onChange={(e) => patchDraft(focus.id, { title: e.target.value })}
+                  />
+                </label>
+                <label className="ds-field">
+                  <span>Sell price ($)</span>
+                  <input
+                    className="dropship-input"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={draft.sell_dollars}
+                    onChange={(e) => patchDraft(focus.id, { sell_dollars: e.target.value })}
+                  />
+                </label>
+                <label className="ds-field">
+                  <span>Condition</span>
+                  <select
+                    className="dropship-input"
+                    value={draft.condition}
+                    onChange={(e) => patchDraft(focus.id, { condition: e.target.value })}
+                  >
+                    <option>New</option>
+                    <option>New with box</option>
+                    <option>Open box</option>
+                    <option>Used - Like New</option>
+                    <option>Used - Good</option>
+                  </select>
+                </label>
+                <label className="ds-field">
+                  <span>Category</span>
+                  <input
+                    className="dropship-input"
+                    value={draft.category}
+                    onChange={(e) => patchDraft(focus.id, { category: e.target.value })}
+                  />
+                </label>
+                <label className="ds-field">
+                  <span>Brand</span>
+                  <input
+                    className="dropship-input"
+                    value={draft.brand}
+                    placeholder="Unbranded / brand name"
+                    onChange={(e) => patchDraft(focus.id, { brand: e.target.value })}
+                  />
+                </label>
+                <label className="ds-field">
+                  <span>Description</span>
+                  <textarea
+                    className="dropship-input ds-textarea"
+                    rows={5}
+                    value={draft.description}
+                    onChange={(e) => patchDraft(focus.id, { description: e.target.value })}
+                  />
+                </label>
+                <label className="ds-field">
+                  <span>Returns note</span>
+                  <input
+                    className="dropship-input"
+                    value={draft.returns_note}
+                    onChange={(e) => patchDraft(focus.id, { returns_note: e.target.value })}
+                  />
+                </label>
+                <div className="ds-field readonly">
+                  <span>Shipping (CJ)</span>
+                  <b>
+                    {focusShip > 0
+                      ? `${money(focusShip)}${shipQuoted ? '' : ' est.'}${
+                          focus.freight_method ? ` · ${focus.freight_method}` : ''
+                        }${focusDays ? ` · ${focusDays}` : ''}`
+                      : 'Not quoted — Refresh quotes on browse'}
+                  </b>
+                </div>
+                <div className="ds-field readonly">
+                  <span>SKU</span>
+                  <b>DS-… assigned on publish</b>
+                </div>
               </div>
-              <div>
-                <dt>Condition</dt>
-                <dd>New</dd>
-              </div>
-              <div>
-                <dt>Shipping</dt>
-                <dd>
-                  {focusShip > 0
-                    ? `CJ freight ${money(focusShip)}${focus?.freight_method ? ` (${focus.freight_method})` : ''}${
-                        focusDays ? ` · ${focusDays}` : ''
-                      }`
-                    : 'Freight not quoted yet — go back and Refresh quotes'}
-                </dd>
-              </div>
-              <div>
-                <dt>Returns</dt>
-                <dd>{String(returnPolicy)}</dd>
-              </div>
-              <div>
-                <dt>SKU</dt>
-                <dd>DS-… assigned on publish</dd>
-              </div>
-            </dl>
+            ) : (
+              <p className="dropship-muted">Select an item to edit.</p>
+            )}
             {!verified ? (
               <div className="ds-banner warn">
                 <div>
@@ -530,17 +719,7 @@ export function BrowseHub({
             className="dropship-btn outline"
             disabled={!!busy}
             onClick={() =>
-              run('save later', async () => {
-                await call('stage_hub', {
-                  catalog_item_ids: selectedIds,
-                  channels: channelList.length ? channelList : ['ebay'],
-                });
-                setLastPushed(selectedIds.length);
-                setSelected({});
-                await loadHub();
-                onChanged();
-                setStep('done');
-              })
+              run('save later', () => stageSelected(channelList.length ? channelList : ['ebay']))
             }
           >
             Save for later
@@ -549,16 +728,7 @@ export function BrowseHub({
             type="button"
             className="dropship-btn ds-primary"
             disabled={!!busy || !selectedIds.length || !channelList.length}
-            onClick={() =>
-              run('push hub', async () => {
-                await call('stage_hub', { catalog_item_ids: selectedIds, channels: channelList });
-                setLastPushed(selectedIds.length);
-                setSelected({});
-                await loadHub();
-                onChanged();
-                setStep('done');
-              })
-            }
+            onClick={() => run('push hub', () => stageSelected(channelList))}
           >
             Stage to hub
           </button>
@@ -833,7 +1003,7 @@ export function BrowseHub({
             <span className="dropship-muted"> · All-in ~{money(cjTotal)}</span>
             {estProfit > 0 ? <span className="dropship-muted"> · profit ~{money(estProfit)}</span> : null}
           </div>
-          <button type="button" className="dropship-btn ds-primary" onClick={() => setStep('stores')}>
+          <button type="button" className="dropship-btn ds-primary" onClick={openReview}>
             Add to stores →
           </button>
         </div>
