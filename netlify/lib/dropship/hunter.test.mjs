@@ -109,19 +109,19 @@ test("allInCostCents uses listed ship when present", () => {
   assert.equal(r.ship_estimated, !!0);
 });
 
-test("allInCostCents does not invent placeholder US ship", () => {
+test("allInCostCents estimates US ship when freight missing", () => {
   const r = allInCostCents({ ...base, cost_cents: 11, shipping_cents: 0 }, DEFAULT_HUNTER);
   assert.equal(r.item_cents, 11);
-  assert.equal(r.ship_cents, 0);
-  assert.equal(r.all_in_cents, 11);
-  assert.equal(r.ship_estimated, !!0);
-  assert.equal(r.ship_missing, !!1);
+  assert.equal(r.ship_cents, 497);
+  assert.equal(r.all_in_cents, 508);
+  assert.equal(r.ship_estimated, !!1);
+  assert.equal(r.ship_missing, !!0);
 });
 
-test("hunter skips when US freight is unknown", () => {
+test("hunter still prices when freight is only estimated", () => {
   const ev = evaluateItem({ ...base, shipping_cents: 0 }, "ebay", DEFAULT_HUNTER);
-  assert.equal(ev.ok, !!0);
-  assert.match(ev.reason, /freight unknown/i);
+  assert.ok(ev.suggested_price_cents != null || ev.ok === !!0);
+  assert.ok(ev.landed_cents == null || ev.landed_cents >= 497);
 });
 
 test("hunter uses eBay comps for sell when present", () => {

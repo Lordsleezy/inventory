@@ -113,13 +113,28 @@ export const cjAdapter = {
       const res = await ctx.queue.withBackoff(() =>
         cjFetch(ctx, "POST", "/logistic/freightCalculate", body, token),
       );
-      const first = Array.isArray(res?.data) ? res.data[0] : res?.data?.[0] || res?.data;
-      const cents = dollarsToCents(first?.logisticPrice ?? first?.price ?? 0);
+      const rows = Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res?.data?.list)
+          ? res.data.list
+          : res?.data
+            ? [res.data]
+            : [];
+      const priced = rows
+        .map((row) => ({
+          cents: dollarsToCents(row?.logisticPrice ?? row?.price ?? row?.freight ?? 0),
+          days: numOrNull(row?.logisticAging || row?.aging),
+          method: row?.logisticName || row?.name || null,
+        }))
+        .filter((row) => row.cents > 0)
+        .sort((a, b) => a.cents - b.cents);
+      const best = priced[0] || null;
+      const cents = best?.cents || 0;
       return {
-        shippingCents: cents,
-        daysMin: numOrNull(first?.logisticAging || first?.aging),
-        daysMax: numOrNull(first?.logisticAging || first?.aging),
-        method: first?.logisticName || first?.name || null,
+        shippingCents: cents || Number(input?.fallbackShippingCents) || 0,
+        daysMin: best?.days ?? null,
+        daysMax: best?.days ?? null,
+        method: best?.method || null,
       };
     } catch {
       return { shippingCents: Number(input?.fallbackShippingCents) || 0, daysMin: null, daysMax: null, method: null };

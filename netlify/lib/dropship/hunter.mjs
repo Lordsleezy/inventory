@@ -18,8 +18,9 @@ export const DEFAULT_HUNTER = {
   return_reserve_bps: 500,
   // US warehouse: prefer ≤7d handling; never stage anything over 14d.
   max_ships_in_days: 14,
-  // Prefer real CJ freight on the row. 0 = do not invent ship for all-in/Make.
-  default_us_ship_cents: 0,
+  // Typical CJ US warehouse GOFO parcel when freightCalculate has not run yet.
+  // Browse shows this as All-in est; Refresh quotes replaces it with real freight.
+  default_us_ship_cents: 497,
   us_warehouse_only: !!1,
   stock_buffer: 3,
   exclusions: ["fragile", "plugged_in", "kids", "cosmetics", "consumables", "oversized", "branded"],
@@ -37,10 +38,9 @@ export const DEFAULT_HUNTER = {
 
 
 /**
- * All-in CJ cost: item + real freight when present.
- * default_us_ship_cents is off (0) so we never invent $4.99 placeholders.
+ * All-in CJ cost: item + listed freight, else typical US warehouse parcel estimate.
+ * Estimated ship is labeled in the UI; Refresh quotes overwrites with CJ freight.
  */
-
 export function allInCostCents(item, settings = DEFAULT_HUNTER) {
   const cost = Number(item.cost_cents ?? item.costCents ?? 0);
   const listedShip = Number(item.shipping_cents ?? item.shippingCents ?? 0);
@@ -152,6 +152,7 @@ export function evaluateItem(item, channel, settings = DEFAULT_HUNTER) {
   const landed = allIn.all_in_cents;
   if (landed <= 0) return skip("missing cost");
   if (allIn.ship_missing) return skip("freight unknown — tap Refresh quotes");
+  // When ship is only an estimate, still compute Sell/Make so All-in is usable.
 
   const comps = compMedianCents(item);
   const costBased = suggestPriceCents(landed, channel, settings);

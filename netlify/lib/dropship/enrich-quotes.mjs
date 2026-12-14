@@ -120,6 +120,9 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
         if (detail?.costCents > 0) {
           patch.cost_cents = detail.costCents;
         }
+        if (detail?.shippingCents > 0) {
+          floor.product_shipping_cents = detail.shippingCents;
+        }
         if (detail?.stockQty != null) patch.stock_qty = detail.stockQty;
         if (detail?.weightOz != null) patch.weight_oz = detail.weightOz;
         if (detail?.processingDays != null) patch.processing_days = detail.processingDays;
@@ -133,11 +136,16 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
           address: { country: "US", postal: zip },
           fallbackShippingCents: null,
         });
-        const ship = Number(est?.shippingCents) || 0;
+        let ship = Number(est?.shippingCents) || 0;
+        let method = est?.method || null;
+        if (!(ship > 0) && Number(floor.product_shipping_cents) > 0) {
+          ship = Number(floor.product_shipping_cents);
+          method = method || "listed";
+        }
         if (ship > 0) {
           patch.shipping_cents = ship;
           floor.freight_cents = ship;
-          floor.freight_method = est.method || null;
+          floor.freight_method = method;
           floor.freight_zip = zip;
           floor.freight_at = new Date().toISOString();
           delete floor.freight_error;
