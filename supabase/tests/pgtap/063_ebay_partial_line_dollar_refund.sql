@@ -15,6 +15,11 @@ begin
     (v_paul, s, 'Paul', 'owner');
   perform public.seed_store_settings(s, 'Partial line refund store');
   perform public.pgtap_sync_owner_portal_admins(s);
+  insert into public.store_settings (store_id, key, value) values
+    (s, 'online_channels', '["website","ebay","mercari"]'),
+    (s, 'online_payout_pct', '25'),
+    (s, 'online_payout_employee_id', to_jsonb(v_paul::text))
+  on conflict (store_id, key) do update set value = excluded.value;
   insert into public.sku_ledger (sku, issued_at, store_id) values ('12547', now(), s);
   insert into public.units (sku, store_id, title, state, qty_on_hand, ask_cents, acquisition_cost_cents, received_at, updated_at)
   values ('12547', s, 'Kudos diapers', 'sold', 1, 6499, 900, now(), now());
@@ -26,8 +31,11 @@ begin
   )
   select s, sku, id, 'ebay', '25-15522-21685', 'paid', 'ship', price_cents, 0, 0, price_cents
   from public.sales where store_id = s and sku = '12547';
+  perform public.payout_snapshot_sale(id) from public.sales where store_id = s;
   perform set_config('partial_line.store', s::text, true);
 end $$;
+
+select set_config('request.jwt.claim.role', 'service_role', true);
 
 select lives_ok(
   $q$select public.floor_reconcile_ebay_line_refund(
