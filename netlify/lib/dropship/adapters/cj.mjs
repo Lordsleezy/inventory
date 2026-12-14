@@ -95,24 +95,39 @@ export const cjAdapter = {
   },
 
   async shippingEstimate(ctx, input) {
-    // Prefer freight inquiry when we have vid + zip; fall back to listed shipping.
+    // CJ requires variant id (vid). Optional storageIdList pins US warehouse stock.
+    const vid = input?.supplierVariantId || null;
+    if (!vid) {
+      return {
+        shippingCents: Number(input?.fallbackShippingCents) || 0,
+        daysMin: null,
+        daysMax: null,
+        method: null,
+        error: "vid_required",
+      };
+    }
     try {
       const token = await ensureAccessToken(ctx);
+      const storageId = input?.warehouseId || input?.storageId || null;
       const body = {
-        startCountryCode: "US",
+        startCountryCode: input?.startCountryCode || "US",
         endCountryCode: input?.address?.country || "US",
-        products: [
-          {
-            quantity: input?.quantity || 1,
-            vid: input?.supplierVariantId || undefined,
-            sku: input?.sku || undefined,
-          },
-        ],
+        products: [{ quantity: input?.quantity || 1, vid }],
         zip: input?.address?.postal || undefined,
       };
+      if (storageId) body.storageIdList = [String(storageId)];
       const res = await ctx.queue.withBackoff(() =>
         cjFetch(ctx, "POST", "/logistic/freightCalculate", body, token),
       );
+      if (res && res.success === !!0 && res.code && res.code !== 200) {
+        return {
+          shippingCents: Number(input?.fallbackShippingCents) || 0,
+          daysMin: null,
+          daysMax: null,
+          method: null,
+          error: String(res.message || res.code).slice(0, 160),
+        };
+      }
       const rows = Array.isArray(res?.data)
         ? res.data
         : Array.isArray(res?.data?.list)
@@ -122,22 +137,38 @@ export const cjAdapter = {
             : [];
       const priced = rows
         .map((row) => ({
-          cents: dollarsToCents(row?.logisticPrice ?? row?.price ?? row?.freight ?? 0),
+          cents: dollarsToCents(row?.logisticPrice ?? row?.totalPostageFee ?? row?.price ?? row?.freight ?? 0),
           days: numOrNull(row?.logisticAging || row?.aging),
           method: row?.logisticName || row?.name || null,
         }))
         .filter((row) => row.cents > 0)
         .sort((a, b) => a.cents - b.cents);
       const best = priced[0] || null;
-      const cents = best?.cents || 0;
+      if (!best) {
+        return {
+          shippingCents: Number(input?.fallbackShippingCents) || 0,
+          daysMin: null,
+          daysMax: null,
+          method: null,
+          error: "cj_freight_empty",
+          options: rows.length,
+        };
+      }
       return {
-        shippingCents: cents || Number(input?.fallbackShippingCents) || 0,
-        daysMin: best?.days ?? null,
-        daysMax: best?.days ?? null,
-        method: best?.method || null,
+        shippingCents: best.cents,
+        daysMin: best.days,
+        daysMax: best.days,
+        method: best.method,
+        options: priced.length,
       };
-    } catch {
-      return { shippingCents: Number(input?.fallbackShippingCents) || 0, daysMin: null, daysMax: null, method: null };
+    } catch (err) {
+      return {
+        shippingCents: Number(input?.fallbackShippingCents) || 0,
+        daysMin: null,
+        daysMax: null,
+        method: null,
+        error: String(err?.message || err).slice(0, 160),
+      };
     }
   },
 
@@ -426,7 +457,14 @@ function mapProductDetail(data, variantId) {
     imageUrl: (Array.isArray(data.productImage) ? data.productImage[0] : data.bigImage) || null,
     costCents: cost,
     shippingCents: 0,
-    warehouseId: warehouse.areaId != null ? String(warehouse.areaId) : warehouse.stockId || null,
+    warehouseId:
+      warehouse.storageId != null
+        ? String(warehouse.storageId)
+        : warehouse.areaId != null
+          ? String(warehouse.areaId)
+          : warehouse.stockId != null
+            ? String(warehouse.stockId)
+            : null,
     warehouseCountry: "US",
     warehouseCity: warehouse.city || warehouse.areaEn || null,
     warehouseRegion: warehouse.state || warehouse.province || warehouse.region || null,

@@ -70,6 +70,8 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
   const sb = serviceClient();
   const limit = Math.min(30, Math.max(1, Number(opts.limit) || 12));
   const force = Boolean(opts.force);
+  // Freight first — comps are optional (slow / separate). Default off so Ship fills fast.
+  const includeComps = opts.includeComps === !!1 || opts.comps === !!1;
   const zip = String(opts.zip || DEFAULT_FREIGHT_ZIP).replace(/\D/g, "").slice(0, 10) || DEFAULT_FREIGHT_ZIP;
   const ids = Array.isArray(opts.ids) ? opts.ids.filter(Boolean).slice(0, limit) : [];
 
@@ -98,7 +100,8 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
     const freightAt = floor.freight_at ? Date.parse(floor.freight_at) : 0;
     const compsAt = floor.comp_at ? Date.parse(floor.comp_at) : 0;
     const needFreight = force || !(Number(row.shipping_cents) > 0) || freightAt < staleBefore;
-    const needComps = force || !floor.comp_median_cents || compsAt < staleBefore;
+    const needComps =
+      includeComps && (force || !floor.comp_median_cents || compsAt < staleBefore);
 
     if (!needFreight && !needComps) {
       out.push({ id: row.id, skipped: "fresh" });
@@ -110,28 +113,35 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
     let sku = raw.sku || null;
 
     try {
+      let warehouseId = floor.warehouse_id || null;
       if (needFreight || !vid) {
         const detail = await adapter.getProduct(ctx, row.supplier_product_id, vid);
-        if (detail?.supplierVariantId) {
-          vid = detail.supplierVariantId;
-          floor.vid = vid;
-          patch.supplier_variant_id = vid;
+        if (!detail) {
+          floor.freight_error = "cj_product_unavailable";
+          floor.freight_at = new Date().toISOString();
+        } else {
+          if (detail.supplierVariantId) {
+            vid = detail.supplierVariantId;
+            floor.vid = vid;
+            patch.supplier_variant_id = vid;
+          }
+          if (detail.costCents > 0) patch.cost_cents = detail.costCents;
+          if (detail.shippingCents > 0) floor.product_shipping_cents = detail.shippingCents;
+          if (detail.warehouseId) {
+            warehouseId = detail.warehouseId;
+            floor.warehouse_id = warehouseId;
+          }
+          if (detail.stockQty != null) patch.stock_qty = detail.stockQty;
+          if (detail.weightOz != null) patch.weight_oz = detail.weightOz;
+          if (detail.processingDays != null) patch.processing_days = detail.processingDays;
         }
-        if (detail?.costCents > 0) {
-          patch.cost_cents = detail.costCents;
-        }
-        if (detail?.shippingCents > 0) {
-          floor.product_shipping_cents = detail.shippingCents;
-        }
-        if (detail?.stockQty != null) patch.stock_qty = detail.stockQty;
-        if (detail?.weightOz != null) patch.weight_oz = detail.weightOz;
-        if (detail?.processingDays != null) patch.processing_days = detail.processingDays;
       }
 
-      if (needFreight && (vid || sku)) {
+      if (needFreight && vid) {
         const est = await adapter.shippingEstimate(ctx, {
           supplierVariantId: vid,
           sku,
+          warehouseId,
           quantity: 1,
           address: { country: "US", postal: zip },
           fallbackShippingCents: null,
@@ -150,9 +160,12 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
           floor.freight_at = new Date().toISOString();
           delete floor.freight_error;
         } else {
-          floor.freight_error = "cj_freight_zero";
+          floor.freight_error = est?.error || "cj_freight_zero";
           floor.freight_at = new Date().toISOString();
         }
+      } else if (needFreight && !vid) {
+        floor.freight_error = floor.freight_error || "vid_missing";
+        floor.freight_at = new Date().toISOString();
       }
 
       if (needComps) {
@@ -180,6 +193,7 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
         cost_cents: patch.cost_cents ?? row.cost_cents,
         comp_median_cents: floor.comp_median_cents ?? null,
         freight_method: floor.freight_method ?? null,
+        freight_error: floor.freight_error ?? null,
       });
     } catch (err) {
       out.push({ id: row.id, error: String(err?.message || err).slice(0, 240) });

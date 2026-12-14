@@ -130,3 +130,32 @@ test("createCjContext attaches queue", () => {
   assert.ok(ctx.queue);
   assert.equal(ctx.queue.pointsRemaining, 1000);
 });
+
+test("mapProductDetail prefers storageId for warehouseId", () => {
+  const item = __test.mapProductDetail(
+    {
+      pid: "p",
+      productNameEn: "Thing",
+      variants: [
+        {
+          vid: "v9",
+          nowPrice: "3.00",
+          inventory: [
+            {
+              countryCode: "US",
+              totalInventoryNum: 5,
+              storageId: "STOR-77",
+              areaId: 2,
+              city: "Los Angeles",
+              state: "CA",
+              zip: "90001",
+            },
+          ],
+        },
+      ],
+    },
+    "v9",
+  );
+  assert.equal(item.warehouseId, "STOR-77");
+  assert.equal(item.supplierVariantId, "v9");
+});

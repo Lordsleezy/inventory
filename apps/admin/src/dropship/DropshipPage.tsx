@@ -80,6 +80,7 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
         body: JSON.stringify({ action, ...body }),
       });
       const json = await res.json().catch(() => ({}));
+      // 202 = background enrich queued
       if (!res.ok) throw new Error(json.error || json.message || `http_${res.status}`);
       return json;
     },
