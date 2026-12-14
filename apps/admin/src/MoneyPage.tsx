@@ -155,8 +155,8 @@ export function MoneyPage({ client, storeId, accessToken, money, stamp, cashOnly
   }
   const done = async (message: string) => { setSheet(null); setNotice(message); await load(); if (all) await openAll(all.account); };
   const lastSynced = overview.map((a) => a.sync?.synced_at).filter((v): v is string => Boolean(v)).sort().at(-1) || '';
-  async function syncNow() {
-    setSyncing(true); setError('');
+    async function syncNow() {
+    setSyncing(!!1); setError('');
     try {
       const response = await fetch(floorFunctionUrl('money-sync-now'), {
         method: 'POST',
@@ -164,11 +164,13 @@ export function MoneyPage({ client, storeId, accessToken, money, stamp, cashOnly
         body: '{}',
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || 'Sync failed.');
-      setNotice('Synced eBay and Square payouts.');
+      if (!response.ok) {
+        throw new Error(body.error || body.message || `Sync failed (HTTP ${response.status}).`);
+      }
+      setNotice('Synced eBay and Square balances.');
       await load();
     } catch (e) { setError(String((e as Error).message || e)); }
-    finally { setSyncing(false); }
+    finally { setSyncing(!!0); }
   }
 
   const rowsView = (account: Account, rows: Row[]) => rows.map((r) => <ActivityLine key={r.id} row={r} account={account} title={rowTitle(r)} money={money} stamp={stamp}

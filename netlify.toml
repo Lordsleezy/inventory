@@ -190,6 +190,9 @@ schedule = "*/5 * * * *"
 timeout = 30
 
 # Reconcile real eBay marketplace fees and Square processing fees onto sales. Hourly is sufficient for report freshness.
+[functions."money-sync-now"]
+  timeout = 60
+
 [functions."channel-fee-sync"]
   schedule = "0 * * * *"
 timeout = 60
