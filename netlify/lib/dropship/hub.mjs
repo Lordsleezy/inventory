@@ -63,16 +63,21 @@ export async function browseCatalog(storeId, opts = {}) {
     const allIn = allInCostCents(scored, settings);
     const ev = evaluateItem(scored, "ebay", settings);
     const { raw: _raw, ...publicRow } = row;
+    const quotedShip = Number(row.shipping_cents) > 0 ? Number(row.shipping_cents) : null;
     return {
       ...publicRow,
       ebay_ok: !!ev.ok,
       ebay_skip: ev.ok ? null : ev.reason || null,
       item_cents: allIn.item_cents,
+      // Display + math: prefer real CJ freight; estimate only for margin math when still quoting.
       ship_cents: allIn.ship_cents,
-      all_in_cents: allIn.all_in_cents,
+      quoted_ship_cents: quotedShip,
+      all_in_cents: quotedShip != null ? allIn.item_cents + quotedShip : allIn.all_in_cents,
       ship_estimated: allIn.ship_estimated,
       ship_missing: allIn.ship_missing,
+      ship_quoted: quotedShip != null,
       freight_method: floor.freight_method || null,
+      freight_error: floor.freight_error || null,
       comp_median_cents: floor.comp_median_cents ?? null,
       comp_count: floor.comp_count ?? null,
       // Keep market ask / make even when margin fails so the desk shows real comps.

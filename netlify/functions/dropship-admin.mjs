@@ -1,4 +1,4 @@
-import { staffFromEvent, serviceClient, json, corsHeaders } from "../lib/server.mjs";
+import { staffFromEvent, serviceClient, json, corsHeaders, requireEnv } from "../lib/server.mjs";
 import { netlifyHandler } from "../lib/floor-log.mjs";
 import { saveApiKey } from "../lib/dropship/credentials.mjs";
 import { openAdapter, listAdapters } from "../lib/dropship/adapters/index.mjs";
@@ -291,12 +291,34 @@ async function dropshipAdmin(event) {
 
   if (action === "enrich_quotes") {
     try {
-      return json(200, await enrichCatalogQuotes(storeId, {
-        ids: body.ids || body.catalog_item_ids || [],
-        limit: body.limit,
+      const ids = body.ids || body.catalog_item_ids || [];
+      const payload = {
+        store_id: storeId,
+        ids,
+        limit: body.limit || (Array.isArray(ids) && ids.length ? ids.length : 12),
         force: body.force,
         zip: body.zip,
-      }));
+        includeComps: body.includeComps,
+      };
+      // Default: background so 12× getProduct+freight does not 504 the portal.
+      // Pass sync:!!1 only for tiny debug batches.
+      if (body.sync === !!1) {
+        return json(200, await enrichCatalogQuotes(storeId, payload));
+      }
+      const base = (process.env.URL || "https://inventoryobi.netlify.app").replace(/\/$/, "");
+      const res = await fetch(`${base}/.netlify/functions/dropship-enrich-quotes-background`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${requireEnv("SUPABASE_SERVICE_ROLE")}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok && res.status !== 202) {
+        const text = await res.text().catch(() => "");
+        return json(502, { error: "enrich_dispatch_failed", status: res.status, detail: text.slice(0, 200) });
+      }
+      return json(202, { ok: !!1, queued: !!1, count: Array.isArray(ids) ? ids.length : 0 });
     } catch (err) {
       return json(400, { error: err.message, code: err.code || "enrich_failed" });
     }

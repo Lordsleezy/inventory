@@ -13,7 +13,10 @@ type CatalogItem = {
   all_in_cents?: number;
   ship_estimated?: boolean;
   ship_missing?: boolean;
+  ship_quoted?: boolean;
+  quoted_ship_cents?: number | null;
   freight_method?: string | null;
+  freight_error?: string | null;
   comp_median_cents?: number | null;
   comp_count?: number | null;
   price_from_comps?: boolean;
@@ -79,7 +82,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
 
   const loadBrowse = useCallback(
     async (nextOffset = 0, query = q, cat = category, { enrich = !!0 }: { enrich?: boolean } = {}) => {
-      const r = await call('browse_catalog', {
+      const browseBody = {
         q: query,
         offset: nextOffset,
         limit: 48,
@@ -87,39 +90,47 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
         pricedOnly: !!1,
         maxShipDays: 14,
         category: cat || undefined,
-      });
+      };
+      const r = await call('browse_catalog', browseBody);
       let nextItems: CatalogItem[] = r.items || [];
       setItems(nextItems);
       setTotal(r.total || 0);
       setOffset(nextOffset);
 
-      // Pull real CJ freight + eBay active comps for this page (skips fresh rows server-side).
+      // Queue real CJ freightCalculate in the background, then poll until rows have shipping_cents.
       if (enrich && nextItems.length) {
         const need = nextItems
-          .filter((it) => it.ship_missing || !(Number(it.ship_cents) > 0) || it.comp_median_cents == null)
+          .filter((it) => !it.ship_quoted && !(Number(it.shipping_cents) > 0))
           .map((it) => it.id)
           .slice(0, 12);
         if (need.length) {
-          const enr = await call('enrich_quotes', { ids: need, limit: need.length });
-          setQuoteNote(
-            enr?.enriched
-              ? `Quoted ${enr.enriched} item${enr.enriched === 1 ? '' : 's'} (CJ freight + eBay comps)`
-              : enr?.error
-                ? `Quote refresh: ${enr.error}`
-                : '',
-          );
-          const again = await call('browse_catalog', {
-            q: query,
-            offset: nextOffset,
-            limit: 48,
-            usOnly,
-            pricedOnly: !!1,
-            maxShipDays: 14,
-            category: cat || undefined,
-          });
-          nextItems = again.items || [];
-          setItems(nextItems);
-          setTotal(again.total || 0);
+          setQuoteNote(`Quoting CJ freight for ${need.length} item${need.length === 1 ? '' : 's'}…`);
+          try {
+            await call('enrich_quotes', { ids: need, limit: need.length, force: !!1 });
+          } catch (err) {
+            setQuoteNote(`Quote failed: ${err instanceof Error ? err.message : String(err)}`);
+            return;
+          }
+          const deadline = Date.now() + 75_000;
+          let quoted = 0;
+          while (Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            const again = await call('browse_catalog', browseBody);
+            nextItems = again.items || [];
+            setItems(nextItems);
+            setTotal(again.total || 0);
+            quoted = nextItems.filter((it) => it.ship_quoted || Number(it.shipping_cents) > 0).length;
+            const stillNeed = need.filter((id) => {
+              const row = nextItems.find((it) => it.id === id);
+              return row && !(row.ship_quoted || Number(row.shipping_cents) > 0);
+            }).length;
+            setQuoteNote(
+              stillNeed
+                ? `Quoted ${quoted}/${nextItems.length} on this page — still waiting on ${stillNeed}…`
+                : `CJ freight quoted for this page (${quoted} with real ship)`,
+            );
+            if (!stillNeed) break;
+          }
         }
       }
     },
@@ -319,8 +330,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
       <div className="ds-shop-head">
         <h2 className="ds-shop-title">Browse CJ</h2>
         <p className="dropship-muted">
-          Item = CJ buy. Ship/All-in use quoted CJ freight when available, otherwise a ~$4.97 US parcel
-          estimate (marked est). Sell uses eBay comps when quoted. Tap Refresh quotes to lock real freight.
+          Item = CJ buy cost. Ship/All-in = live CJ freightCalculate for that variant (not a flat $4.97).
+          Cards say “quoting…” until the rate lands — tap Refresh quotes if a row stays blank.
         </p>
         {quoteNote ? <p className="dropship-muted">{quoteNote}</p> : null}
       </div>
@@ -446,12 +457,23 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                   <span className="ds-card-cost">
                     Item {money(item.item_cents ?? item.cost_cents ?? 0)}
                     {' · '}
-                    Ship {money(item.ship_cents ?? item.shipping_cents ?? 0)}
-                    {item.ship_estimated ? ' est' : ''}
-                    {item.freight_method && !item.ship_estimated ? ` (${item.freight_method})` : ''}
-                    {' · '}
-                    All-in {money(item.all_in_cents ?? (item.cost_cents || 0) + (item.ship_cents || item.shipping_cents || 0))}
-                    {item.ship_estimated ? ' est' : ''}
+                    {item.ship_quoted || Number(item.shipping_cents) > 0 ? (
+                      <>
+                        Ship {money(item.quoted_ship_cents ?? item.shipping_cents ?? 0)}
+                        {item.freight_method ? ` (${item.freight_method})` : ''}
+                        {' · '}
+                        All-in{' '}
+                        {money(
+                          (item.item_cents ?? item.cost_cents ?? 0) +
+                            (item.quoted_ship_cents ?? item.shipping_cents ?? 0),
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        Ship quoting… · All-in …
+                        {item.freight_error ? ` (${item.freight_error})` : ''}
+                      </>
+                    )}
                   </span>
                   {item.suggested_price_cents != null && item.profit_cents != null ? (
                     <span className={item.ebay_ok ? 'ds-card-make' : 'ds-card-warn'}>

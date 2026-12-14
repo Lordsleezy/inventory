@@ -56,6 +56,9 @@
 [functions."dropship-admin"]
   timeout = 60
 
+[functions."dropship-enrich-quotes-background"]
+  timeout = 900
+
 
 [functions."loyalty-email"]
   schedule = "*/5 * * * *"
