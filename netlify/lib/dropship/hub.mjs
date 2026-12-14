@@ -78,6 +78,8 @@ export async function browseCatalog(storeId, opts = {}) {
       ship_quoted: quotedShip != null,
       freight_method: floor.freight_method || null,
       freight_error: floor.freight_error || null,
+      freight_days: floor.freight_days ?? row.processing_days ?? null,
+      processing_days: floor.freight_days ?? row.processing_days ?? null,
       comp_median_cents: floor.comp_median_cents ?? null,
       comp_count: floor.comp_count ?? null,
       // Keep market ask / make even when margin fails so the desk shows real comps.
@@ -239,7 +241,7 @@ export async function quoteStatus(storeId, ids = []) {
   if (!list.length) return { quotes: [] };
   const { data, error } = await sb
     .from("supplier_catalog_items")
-    .select("id, cost_cents, shipping_cents, raw")
+    .select("id, cost_cents, shipping_cents, processing_days, raw")
     .eq("store_id", storeId)
     .in("id", list);
   if (error) throw error;
@@ -250,6 +252,7 @@ export async function quoteStatus(storeId, ids = []) {
     const floor = row.raw && typeof row.raw === "object" ? row.raw._floor || {} : {};
     const ship = Number(row.shipping_cents) || 0;
     const cost = Number(row.cost_cents) || 0;
+    const days = floor.freight_days ?? row.processing_days ?? null;
     return {
       id,
       cost_cents: cost,
@@ -258,6 +261,8 @@ export async function quoteStatus(storeId, ids = []) {
       all_in_cents: ship > 0 ? cost + ship : null,
       freight_method: floor.freight_method || null,
       freight_error: floor.freight_error || null,
+      freight_days: days,
+      processing_days: days,
       comp_median_cents: floor.comp_median_cents ?? null,
     };
   });
