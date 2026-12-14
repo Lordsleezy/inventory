@@ -19,6 +19,7 @@ import {
   updateHubSelectionChannels,
   removeHubSelections,
   listCatalogCategories,
+  quoteStatus,
 } from "../lib/dropship/hub.mjs";
 import { enrichCatalogQuotes } from "../lib/dropship/enrich-quotes.mjs";
 
@@ -289,21 +290,32 @@ async function dropshipAdmin(event) {
   }
 
 
+  if (action === "quote_status") {
+    try {
+      return json(200, await quoteStatus(storeId, body.ids || body.catalog_item_ids || []));
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code || "quote_status_failed" });
+    }
+  }
+
   if (action === "enrich_quotes") {
     try {
       const ids = body.ids || body.catalog_item_ids || [];
+      const idList = Array.isArray(ids) ? ids.filter(Boolean) : [];
+      // Browse desk: sync quote a small batch so Ship fills in one request (no reshuffle race).
+      // Larger / background batches still go to the background worker.
+      const wantSync = body.sync !== !!0 && idList.length > 0 && idList.length <= 8;
       const payload = {
         store_id: storeId,
-        ids,
-        limit: body.limit || (Array.isArray(ids) && ids.length ? ids.length : 12),
-        force: body.force,
+        ids: idList,
+        limit: body.limit || (idList.length ? Math.min(8, idList.length) : 8),
+        force: body.force !== !!0,
         zip: body.zip,
         includeComps: body.includeComps,
       };
-      // Default: background so 12× getProduct+freight does not 504 the portal.
-      // Pass sync:!!1 only for tiny debug batches.
-      if (body.sync === !!1) {
-        return json(200, await enrichCatalogQuotes(storeId, payload));
+      if (wantSync || body.sync === !!1) {
+        const result = await enrichCatalogQuotes(storeId, payload);
+        return json(200, result);
       }
       const base = (process.env.URL || "https://inventoryobi.netlify.app").replace(/\/$/, "");
       const res = await fetch(`${base}/.netlify/functions/dropship-enrich-quotes-background`, {
@@ -312,13 +324,13 @@ async function dropshipAdmin(event) {
           Authorization: `Bearer ${requireEnv("SUPABASE_SERVICE_ROLE")}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, limit: body.limit || 20 }),
       });
       if (!res.ok && res.status !== 202) {
         const text = await res.text().catch(() => "");
         return json(502, { error: "enrich_dispatch_failed", status: res.status, detail: text.slice(0, 200) });
       }
-      return json(202, { ok: !!1, queued: !!1, count: Array.isArray(ids) ? ids.length : 0 });
+      return json(202, { ok: !!1, queued: !!1, count: idList.length });
     } catch (err) {
       return json(400, { error: err.message, code: err.code || "enrich_failed" });
     }
@@ -371,37 +383,37 @@ async function assembleDesk(storeId) {
     .eq("store_id", storeId);
   const { count: total } = await sb
     .from("supplier_catalog_items")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: !!1 })
     .eq("store_id", storeId);
   const { count: us } = await sb
     .from("supplier_catalog_items")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: !!1 })
     .eq("store_id", storeId)
-    .eq("ships_from_us", true);
+    .eq("ships_from_us", !!1);
   const { data: runs } = await sb
     .from("supplier_catalog_runs")
     .select("id, supplier, status, cursor_page, imported_count, matched_us_count, points_spent, last_error, updated_at")
     .eq("store_id", storeId)
-    .order("updated_at", { ascending: false })
+    .order("updated_at", { ascending: !!0 })
     .limit(8);
   const { count: pending } = await sb
     .from("dropship_picks")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: !!1 })
     .eq("store_id", storeId)
     .eq("status", "pending");
   const { count: approved } = await sb
     .from("dropship_picks")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: !!1 })
     .eq("store_id", storeId)
     .eq("status", "approved");
   const { count: listed } = await sb
     .from("dropship_products")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: !!1 })
     .eq("store_id", storeId)
     .eq("status", "listed");
   const { count: openOrders } = await sb
     .from("dropship_orders")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: !!1 })
     .eq("store_id", storeId)
     .in("status", ["awaiting_place", "placing", "placed", "tracking", "paused", "failed"]);
   const { data: health } = await sb.from("dropship_health").select("*").eq("store_id", storeId).maybeSingle();
@@ -418,15 +430,15 @@ async function assembleDesk(storeId) {
   }
 
   return {
-    enabled: settings?.enabled ?? false,
-    paused: settings?.paused ?? false,
+    enabled: settings?.enabled ?? !!0,
+    paused: settings?.paused ?? !!0,
     pause_reason: settings?.pause_reason ?? null,
     settings: settings?.settings || DEFAULT_HUNTER,
-    ebay_channel_on: settings?.ebay_channel_on ?? false,
-    website_channel_on: settings?.website_channel_on ?? false,
-    tiktok_channel_on: settings?.tiktok_channel_on ?? false,
-    amazon_channel_on: settings?.amazon_channel_on ?? false,
-    sample_gate_required: settings?.sample_gate_required ?? true,
+    ebay_channel_on: settings?.ebay_channel_on ?? !!0,
+    website_channel_on: settings?.website_channel_on ?? !!0,
+    tiktok_channel_on: settings?.tiktok_channel_on ?? !!0,
+    amazon_channel_on: settings?.amazon_channel_on ?? !!0,
+    sample_gate_required: settings?.sample_gate_required ?? !!1,
     daily_publish_cap: settings?.daily_publish_cap ?? 5,
     manual_place_remaining: settings?.manual_place_remaining ?? 10,
     last_supplier_order_at: settings?.last_supplier_order_at ?? null,
