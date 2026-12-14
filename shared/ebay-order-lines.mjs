@@ -16,6 +16,29 @@ function lineRefunded(line) {
   return Array.isArray(line?.refunds) && line.refunds.length > 0;
 }
 
+/** Sum of refund dollars eBay attached to one line (cents). */
+function lineRefundAmountCents(line) {
+  let total = 0;
+  for (const row of line?.refunds || []) {
+    total += toCents(row?.amount?.value ?? row?.refundAmount?.value ?? row?.amount);
+  }
+  return total;
+}
+
+/**
+ * True when eBay refunded the whole line (multi-item line cancel), not a
+ * dollar partial on that line. Refund rows with no amount still count as a
+ * full line refund — that is how eBay names one SKU on a multi-item order.
+ */
+export function lineFullyRefunded(line) {
+  if (!lineRefunded(line)) return false;
+  const refunded = lineRefundAmountCents(line);
+  if (refunded <= 0) return true;
+  const cost = toCents(line?.lineItemCost?.value ?? line?.total?.value);
+  if (cost > 0 && refunded < cost) return false;
+  return true;
+}
+
 export function planEbayOrderLines(order, options = {}) {
   const feePct = Number(options.feePct ?? 13.25);
   const perOrder = Math.max(0, Math.round(Number(options.perOrderCents ?? 40) || 0));
@@ -94,9 +117,10 @@ export function ebayLineRepair(plans, existing) {
 }
 
 /**
- * A full cancel voids every line. A partial refund voids only the lines eBay
- * names. Amount-only PARTIALLY_REFUNDED (no per-line refunds) uses scope
- * "amount" so Floor can open a Returns desk row for the dollar refund.
+ * A full cancel voids every line. A full per-line refund voids only the lines
+ * eBay names. Dollar partials (refund amount < line cost), including when
+ * eBay puts that partial on lineItems[].refunds[], use scope "amount" so Floor
+ * keeps the sale and only records the refund — it must not restock/void.
  */
 export function refundScope(order) {
   const payment = String(order?.orderPaymentStatus || "").toUpperCase();
@@ -106,12 +130,18 @@ export function refundScope(order) {
   }
   if (payment !== "PARTIALLY_REFUNDED") return { scope: "none", skus: [] };
   const skus = [];
+  let sawPartialLine = false;
   for (const line of order?.lineItems || []) {
     if (!lineRefunded(line) || !line?.sku) continue;
+    if (!lineFullyRefunded(line)) {
+      sawPartialLine = true;
+      continue;
+    }
     const sku = String(line.sku);
     if (!skus.includes(sku)) skus.push(sku);
   }
   if (skus.length) return { scope: "lines", skus };
+  if (sawPartialLine) return { scope: "amount", skus: [] };
   return { scope: "amount", skus: [] };
 }
 
