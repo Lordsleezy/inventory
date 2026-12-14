@@ -114,19 +114,28 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
     // Prefer items we still have loaded; otherwise synthesize minimal cards
     const extras = selectedIds
       .filter((id) => !seen.has(id))
-      .map((id) => ({
-        id,
-        title: 'Selected item',
-        image_url: null as string | null,
-        cost_cents: 0,
-        shipping_cents: 0,
-        landed_cents: 0,
-        suggested_price_cents: null as number | null,
-        profit_cents: null as number | null,
-        stock_qty: 0,
-        ebay_ok: !!1,
-        ebay_skip: null as string | null,
-      }));
+      .map(
+        (id): CatalogItem => ({
+          id,
+          title: 'Selected item',
+          image_url: null,
+          cost_cents: 0,
+          shipping_cents: 0,
+          landed_cents: 0,
+          item_cents: 0,
+          ship_cents: 0,
+          all_in_cents: 0,
+          ship_estimated: !!0,
+          ships_from_us: !!1,
+          processing_days: null,
+          suggested_price_cents: null,
+          profit_cents: null,
+          stock_qty: 0,
+          ebay_ok: !!1,
+          ebay_skip: null,
+          selection: null,
+        }),
+      );
     return [...fromPage, ...extras];
   }, [items, selected, selectedIds]);
 
