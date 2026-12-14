@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type CatalogItem = {
   id: string;
@@ -30,13 +30,15 @@ type HubRow = {
   } | null;
 };
 
-const CHANNELS: Array<{ id: string; label: string; hint?: string }> = [
-  { id: 'ebay', label: 'eBay' },
-  { id: 'website', label: 'Website' },
-  { id: 'tiktok', label: 'TikTok', hint: 'stage only' },
-  { id: 'amazon', label: 'Amazon', hint: 'stage only' },
-  { id: 'etsy', label: 'Etsy', hint: 'stage only' },
+const CHANNELS: Array<{ id: string; label: string; hint: string; ready: boolean }> = [
+  { id: 'ebay', label: 'eBay', hint: 'Primary channel — Floor lists via API', ready: !!1 },
+  { id: 'website', label: 'Website', hint: 'openboxindustries.com when channel is on', ready: !!1 },
+  { id: 'tiktok', label: 'TikTok Shop', hint: 'Stage now — publish after TikTok unlock', ready: !!1 },
+  { id: 'amazon', label: 'Amazon', hint: 'Stage now — checklist still locks live push', ready: !!1 },
+  { id: 'etsy', label: 'Etsy', hint: 'Stage now — API wiring next', ready: !!1 },
 ];
+
+type Step = 'browse' | 'stores' | 'done';
 
 type Props = {
   call: (action: string, body?: Record<string, unknown>) => Promise<any>;
@@ -49,6 +51,7 @@ type Props = {
 };
 
 export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, onChanged }: Props) {
+  const [step, setStep] = useState<Step>('browse');
   const [q, setQ] = useState('');
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -56,17 +59,22 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [channels, setChannels] = useState<Record<string, boolean>>({ ebay: !!1 });
   const [hub, setHub] = useState<HubRow[]>([]);
-  const [loaded, setLoaded] = useState(!!0);
+  const [usOnly, setUsOnly] = useState(!!1);
+  const [lastPushed, setLastPushed] = useState(0);
 
   const loadBrowse = useCallback(
     async (nextOffset = 0, query = q) => {
-      const r = await call('browse_catalog', { q: query, offset: nextOffset, limit: 40, usOnly: !!1 });
+      const r = await call('browse_catalog', {
+        q: query,
+        offset: nextOffset,
+        limit: 48,
+        usOnly,
+      });
       setItems(r.items || []);
       setTotal(r.total || 0);
       setOffset(nextOffset);
-      setLoaded(!!1);
     },
-    [call, q],
+    [call, q, usOnly],
   );
 
   const loadHub = useCallback(async () => {
@@ -75,14 +83,33 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
   }, [call]);
 
   useEffect(() => {
-    if (catalogCount > 0) {
-      void loadBrowse(0).catch(() => undefined);
-    }
+    if (catalogCount > 0) void loadBrowse(0).catch(() => undefined);
     void loadHub().catch(() => undefined);
-  }, [catalogCount, loadBrowse, loadHub]);
+  }, [catalogCount, loadBrowse, loadHub, usOnly]);
 
-  const selectedIds = Object.keys(selected).filter((id) => selected[id]);
+  const selectedIds = useMemo(() => Object.keys(selected).filter((id) => selected[id]), [selected]);
+  const selectedForStores = useMemo(() => {
+    const fromPage = items.filter((item) => selected[item.id]);
+    const seen = new Set(fromPage.map((i) => i.id));
+    // Prefer items we still have loaded; otherwise synthesize minimal cards
+    const extras = selectedIds
+      .filter((id) => !seen.has(id))
+      .map((id) => ({
+        id,
+        title: 'Selected item',
+        image_url: null as string | null,
+        landed_cents: 0,
+        suggested_price_cents: null as number | null,
+        profit_cents: null as number | null,
+        stock_qty: 0,
+        ebay_ok: !!1,
+        ebay_skip: null as string | null,
+      }));
+    return [...fromPage, ...extras];
+  }, [items, selected, selectedIds]);
+
   const channelList = CHANNELS.map((c) => c.id).filter((id) => channels[id]);
+  const estProfit = selectedForStores.reduce((sum, item) => sum + (item.profit_cents || 0), 0);
 
   const toggleAllVisible = (on: boolean) => {
     const next = { ...selected };
@@ -90,23 +117,144 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
     setSelected(next);
   };
 
+  if (step === 'stores') {
+    return (
+      <div className="ds-shop">
+        <div className="ds-shop-head">
+          <button type="button" className="ds-link" onClick={() => setStep('browse')}>
+            ← Back to browse
+          </button>
+          <h2 className="ds-shop-title">Add {selectedIds.length} products to stores</h2>
+        </div>
+
+        <div className="ds-stores-layout">
+          <div className="ds-selected-rail">
+            <div className="ds-rail-label">{selectedIds.length} selected</div>
+            <div className="ds-thumb-strip">
+              {selectedForStores.slice(0, 12).map((item) =>
+                item.image_url ? (
+                  <img key={item.id} src={item.image_url} alt="" className="ds-thumb" />
+                ) : (
+                  <div key={item.id} className="ds-thumb empty" />
+                ),
+              )}
+            </div>
+            {estProfit > 0 ? (
+              <p className="dropship-muted">Est. eBay profit on page picks ~{money(estProfit)}</p>
+            ) : null}
+          </div>
+
+          <div className="ds-channel-list">
+            {CHANNELS.map((ch) => (
+              <label key={ch.id} className={`ds-channel-row ${channels[ch.id] ? 'on' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(channels[ch.id])}
+                  onChange={(e) => setChannels((c) => ({ ...c, [ch.id]: e.target.checked }))}
+                />
+                <span className="ds-channel-copy">
+                  <strong>{ch.label}</strong>
+                  <span className="dropship-muted">{ch.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="ds-dock">
+          <button
+            type="button"
+            className="dropship-btn outline"
+            disabled={!!busy}
+            onClick={() =>
+              run('save later', async () => {
+                await call('stage_hub', { catalog_item_ids: selectedIds, channels: channelList.length ? channelList : ['ebay'] });
+                setLastPushed(selectedIds.length);
+                setSelected({});
+                await loadHub();
+                onChanged();
+                setStep('done');
+              })
+            }
+          >
+            Save for later
+          </button>
+          <button
+            type="button"
+            className="dropship-btn ds-primary"
+            disabled={!!busy || !selectedIds.length || !channelList.length}
+            onClick={() =>
+              run('push hub', async () => {
+                await call('stage_hub', { catalog_item_ids: selectedIds, channels: channelList });
+                setLastPushed(selectedIds.length);
+                setSelected({});
+                await loadHub();
+                onChanged();
+                setStep('done');
+              })
+            }
+          >
+            Push via API
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'done') {
+    return (
+      <div className="ds-shop ds-done">
+        <h2 className="ds-shop-title">Queued {lastPushed || 'items'} to the hub</h2>
+        <p className="dropship-muted">
+          Staged for the marketplaces you picked. Live listing push is next once eBay channel + packing slip are
+          unlocked — nothing placed with CJ yet.
+        </p>
+        <div className="dropship-actions">
+          <button type="button" className="dropship-btn" onClick={() => setStep('browse')}>
+            Keep browsing
+          </button>
+          <button
+            type="button"
+            className="dropship-btn outline"
+            onClick={() => {
+              void loadHub();
+              setStep('browse');
+            }}
+          >
+            View staged ({hub.length || stagedCount})
+          </button>
+        </div>
+        {hub.length ? (
+          <div className="ds-staged-mini">
+            {hub.slice(0, 8).map((row) => (
+              <div key={row.id} className="ds-staged-chip">
+                {row.catalog?.image_url ? <img src={row.catalog.image_url} alt="" /> : <div className="empty" />}
+                <span>{(row.channels || []).join(', ')}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
-    <div className="dropship-browse">
-      <p className="dropship-muted">
-        Browse CJ stock, check products, check marketplaces, then <b>Save to hub</b>. No publish and no supplier
-        orders yet — infrastructure only.
-      </p>
+    <div className="ds-shop">
+      <div className="ds-shop-head">
+        <h2 className="ds-shop-title">Browse CJ</h2>
+        <p className="dropship-muted">Scroll stock with pictures. Check items, then Add to stores.</p>
+      </div>
 
       {catalogCount <= 0 ? (
-        <div className="dropship-actions col">
-          <p className="dropship-muted">Catalog is empty. Import a US chunk from CJ (uses API points, not wallet).</p>
+        <div className="ds-empty">
+          <p className="dropship-muted">Catalog is empty. Import a US chunk from CJ (API points only — not wallet).</p>
           <button
             type="button"
             className="dropship-btn"
             disabled={!!busy}
             onClick={() =>
               run('import catalog', async () => {
-                await call('import_chunk', { maxPages: 5 });
+                await call('import_chunk', { maxPages: 8 });
                 onChanged();
                 await loadBrowse(0);
               })
@@ -117,23 +265,28 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
         </div>
       ) : (
         <>
-          <div className="dropship-browse-bar">
+          <div className="ds-toolbar">
             <input
-              className="dropship-input"
-              placeholder="Search title…"
+              className="dropship-input ds-search"
+              placeholder="Search CJ titles…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void loadBrowse(0, q);
               }}
             />
-            <button
-              type="button"
-              className="dropship-btn outline"
-              disabled={!!busy}
-              onClick={() => run('search', () => loadBrowse(0, q))}
-            >
+            <button type="button" className="dropship-btn outline" disabled={!!busy} onClick={() => run('search', () => loadBrowse(0, q))}>
               Search
+            </button>
+            <label className="ds-toggle">
+              <input type="checkbox" checked={usOnly} onChange={(e) => setUsOnly(e.target.checked)} />
+              US only
+            </label>
+            <button type="button" className="dropship-btn outline" onClick={() => toggleAllVisible(!!1)}>
+              Select page
+            </button>
+            <button type="button" className="dropship-btn outline" onClick={() => toggleAllVisible(!!0)}>
+              Clear
             </button>
             <button
               type="button"
@@ -141,7 +294,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
               disabled={!!busy}
               onClick={() =>
                 run('more catalog', async () => {
-                  await call('import_chunk', { maxPages: 3 });
+                  await call('import_chunk', { maxPages: 5 });
                   onChanged();
                   await loadBrowse(0, q);
                 })
@@ -151,136 +304,76 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
             </button>
           </div>
 
-          <div className="dropship-browse-bar">
-            <button type="button" className="dropship-btn outline" onClick={() => toggleAllVisible(!!1)}>
-              Check page
-            </button>
-            <button type="button" className="dropship-btn outline" onClick={() => toggleAllVisible(!!0)}>
-              Clear
-            </button>
-            <span className="dropship-muted">
-              {selectedIds.length} selected · {total} in catalog
-              {loaded ? '' : ''}
-            </span>
-          </div>
-
-          <div className="dropship-browse-grid">
+          <div className="ds-grid">
             {items.map((item) => {
-              const checked = Boolean(selected[item.id] || item.selection);
+              const on = Boolean(selected[item.id]);
               return (
-                <label key={item.id} className={`dropship-card ${checked ? 'on' : ''}`}>
-                  <div className="dropship-card-top">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(selected[item.id])}
-                      onChange={(e) => setSelected((s) => ({ ...s, [item.id]: e.target.checked }))}
-                    />
-                    {item.image_url ? (
-                      <img src={item.image_url} alt="" className="dropship-card-img" loading="lazy" />
-                    ) : (
-                      <div className="dropship-card-img empty" />
-                    )}
-                  </div>
-                  <div className="dropship-card-title">{item.title}</div>
-                  <div className="dropship-muted">
-                    Landed {money(item.landed_cents)} · stock {item.stock_qty}
-                    {item.suggested_price_cents != null ? ` · ask ${money(item.suggested_price_cents)}` : ''}
-                  </div>
-                  {!item.ebay_ok ? <div className="dropship-card-warn">{item.ebay_skip}</div> : null}
-                  {item.selection ? (
-                    <div className="dropship-muted">In hub: {(item.selection.channels || []).join(', ')}</div>
-                  ) : null}
-                </label>
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`ds-card ${on ? 'on' : ''} ${item.selection ? 'staged' : ''}`}
+                  onClick={() => setSelected((s) => ({ ...s, [item.id]: !s[item.id] }))}
+                >
+                  <span className={`ds-check ${on ? 'on' : ''}`} aria-hidden />
+                  {item.image_url ? (
+                    <img src={item.image_url} alt="" className="ds-card-img" loading="lazy" />
+                  ) : (
+                    <div className="ds-card-img empty" />
+                  )}
+                  <span className="ds-card-title">{item.title}</span>
+                  <span className="ds-card-meta">
+                    Landed {money(item.landed_cents)}
+                    {item.suggested_price_cents != null ? ` · Ask ${money(item.suggested_price_cents)}` : ''}
+                  </span>
+                  <span className="ds-card-meta">Stock {item.stock_qty}</span>
+                  {!item.ebay_ok ? <span className="ds-card-warn">{item.ebay_skip}</span> : null}
+                  {item.selection ? <span className="ds-card-badge">In hub</span> : null}
+                </button>
               );
             })}
           </div>
 
-          <div className="dropship-browse-bar">
+          <div className="ds-pager">
             <button
               type="button"
               className="dropship-btn outline"
               disabled={!!busy || offset <= 0}
-              onClick={() => run('prev', () => loadBrowse(Math.max(0, offset - 40), q))}
+              onClick={() => run('prev', () => loadBrowse(Math.max(0, offset - 48), q))}
             >
               Prev
             </button>
+            <span className="dropship-muted">
+              {Math.min(offset + 1, total)}–{Math.min(offset + items.length, total)} of {total}
+            </span>
             <button
               type="button"
               className="dropship-btn outline"
               disabled={!!busy || offset + items.length >= total}
-              onClick={() => run('next', () => loadBrowse(offset + 40, q))}
+              onClick={() => run('next', () => loadBrowse(offset + 48, q))}
             >
               Next
-            </button>
-          </div>
-
-          <div className="dropship-channels">
-            <div className="dropship-list-title">Marketplaces for selection</div>
-            {CHANNELS.map((ch) => (
-              <label key={ch.id} className="dropship-check">
-                <input
-                  type="checkbox"
-                  checked={Boolean(channels[ch.id])}
-                  onChange={(e) => setChannels((c) => ({ ...c, [ch.id]: e.target.checked }))}
-                />
-                <span>
-                  {ch.label}
-                  {ch.hint ? <span className="dropship-muted"> · {ch.hint}</span> : null}
-                </span>
-              </label>
-            ))}
-          </div>
-
-          <div className="dropship-actions">
-            <button
-              type="button"
-              className="dropship-btn"
-              disabled={!!busy || !selectedIds.length || !channelList.length}
-              onClick={() =>
-                run('save hub', async () => {
-                  await call('stage_hub', { catalog_item_ids: selectedIds, channels: channelList });
-                  setSelected({});
-                  await loadHub();
-                  await loadBrowse(offset, q);
-                  onChanged();
-                })
-              }
-            >
-              Save {selectedIds.length || ''} to hub
             </button>
           </div>
         </>
       )}
 
-      <div className="dropship-hub-list">
-        <div className="dropship-list-title">Staged in hub ({hub.length || stagedCount})</div>
-        {!hub.length ? <p className="dropship-muted">Nothing staged yet.</p> : null}
-        {hub.map((row) => (
-          <div key={row.id} className="dropship-list-row">
-            <div>
-              <div className="dropship-list-title">{row.catalog?.title || row.catalog_item_id}</div>
-              <div className="dropship-muted">
-                {(row.channels || []).join(', ')}
-                {row.catalog?.landed_cents != null ? ` · landed ${money(row.catalog.landed_cents)}` : ''}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="dropship-btn outline danger"
-              disabled={!!busy}
-              onClick={() =>
-                run('remove hub', async () => {
-                  await call('remove_hub', { selection_ids: [row.id] });
-                  await loadHub();
-                  onChanged();
-                })
-              }
-            >
-              Remove
-            </button>
+      {hub.length || stagedCount ? (
+        <div className="ds-staged-bar">
+          <span className="dropship-muted">Staged in hub: {hub.length || stagedCount}</span>
+        </div>
+      ) : null}
+
+      {selectedIds.length > 0 ? (
+        <div className="ds-dock sticky">
+          <div className="ds-dock-copy">
+            <strong>{selectedIds.length} selected</strong>
+            {estProfit > 0 ? <span className="dropship-muted"> · Est. profit ~{money(estProfit)}</span> : null}
           </div>
-        ))}
-      </div>
+          <button type="button" className="dropship-btn ds-primary" onClick={() => setStep('stores')}>
+            Add to stores →
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

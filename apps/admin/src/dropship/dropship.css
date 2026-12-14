@@ -173,54 +173,240 @@
 }
 .dropship-fee-row .dropship-input { width: 88px; min-width: 0; }
 
-.dropship-browse { display: grid; gap: 14px; }
-.dropship-browse-bar {
+.ds-shop {
+  display: grid;
+  gap: 16px;
+  padding: 0 16px 96px;
+  position: relative;
+}
+.dropship-desktop .ds-shop { padding-left: 0; padding-right: 0; }
+.ds-shop-head { display: grid; gap: 4px; }
+.ds-shop-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ds-link {
+  border: 0;
+  background: transparent;
+  color: #9a9a9a;
+  font-size: 14px;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  width: fit-content;
+}
+.ds-empty {
+  display: grid;
+  gap: 12px;
+  padding: 28px 18px;
+  border: 1px dashed #333;
+  background: #111;
+}
+.ds-toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
-.dropship-browse-bar .dropship-input { flex: 1; min-width: 160px; }
-.dropship-browse-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 10px;
+.ds-search { flex: 1; min-width: 180px; }
+.ds-toggle {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: #9a9a9a;
 }
-.dropship-card {
+.ds-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+}
+.ds-card {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 0 0 10px;
+  border: 1px solid #2a2a2a;
+  background: #141414;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.ds-card.on { border-color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+.ds-card.staged { outline: 1px solid #555; }
+.ds-card-img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #1c1c1c;
+  display: block;
+}
+.ds-card-img.empty { min-height: 140px; }
+.ds-card-title {
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  max-height: 2.5em;
+  overflow: hidden;
+}
+.ds-card-meta {
+  padding: 0 10px;
+  font-size: 12px;
+  color: #9a9a9a;
+}
+.ds-card-warn {
+  padding: 0 10px;
+  color: #FF9F0A;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.ds-card-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  background: #fff;
+  color: #000;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ds-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid rgba(255,255,255,0.75);
+  background: rgba(0,0,0,0.35);
+  border-radius: 4px;
+}
+.ds-check.on {
+  background: #fff;
+  border-color: #fff;
+}
+.ds-check.on::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 6px;
+  height: 11px;
+  border: solid #000;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ds-pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+.ds-dock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid #2a2a2a;
+  background: #171717;
+}
+.ds-dock.sticky {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+}
+.ds-dock-copy { font-size: 14px; }
+.ds-primary { min-width: 160px; }
+.ds-stores-layout {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.ds-selected-rail {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #2a2a2a;
+  background: #111;
+}
+.ds-rail-label { font-weight: 700; font-size: 14px; }
+.ds-thumb-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
-  padding: 10px;
+}
+.ds-thumb {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #1c1c1c;
+}
+.ds-thumb.empty { min-height: 48px; }
+.ds-channel-list { display: grid; gap: 8px; }
+.ds-channel-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 14px 12px;
   border: 1px solid #2a2a2a;
   background: #111;
   cursor: pointer;
 }
-.dropship-card.on { border-color: #fff; }
-.dropship-card-top {
-  display: grid;
-  grid-template-columns: auto 1fr;
+.ds-channel-row.on { border-color: #fff; }
+.ds-channel-copy { display: grid; gap: 4px; }
+.ds-channel-copy strong { font-size: 15px; }
+.ds-done { padding-top: 8px; }
+.ds-staged-bar { font-size: 13px; }
+.ds-staged-mini {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  align-items: start;
 }
-.dropship-card-img {
-  width: 100%;
-  aspect-ratio: 1;
+.ds-staged-chip {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 6px;
+  border: 1px solid #2a2a2a;
+  background: #111;
+  font-size: 12px;
+  color: #9a9a9a;
+}
+.ds-staged-chip img,
+.ds-staged-chip .empty {
+  width: 40px;
+  height: 40px;
   object-fit: cover;
-  background: #1a1a1a;
-  border: 0;
+  background: #1c1c1c;
 }
-.dropship-card-img.empty { min-height: 72px; }
-.dropship-card-title {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.25;
-  max-height: 3.2em;
-  overflow: hidden;
+.ds-setup {
+  margin-top: 8px;
+  border-top: 1px solid #2a2a2a;
+  padding-top: 8px;
 }
-.dropship-card-warn { color: #FF9F0A; font-size: 12px; line-height: 1.3; }
-.dropship-channels { display: grid; gap: 8px; }
-.dropship-hub-list { display: grid; gap: 8px; margin-top: 8px; }
+.ds-setup-label {
+  margin: 0 16px 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6e6e6e;
+}
 
+@media (max-width: 720px) {
+  .ds-stores-layout { grid-template-columns: 1fr; }
+}
 @media (max-width: 390px) {
   .dropship-list-row { grid-template-columns: 1fr; }
   .dropship-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

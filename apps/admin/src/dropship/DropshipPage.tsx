@@ -42,7 +42,6 @@ type Props = {
 
 type Section =
   | 'status'
-  | 'browse'
   | 'suppliers'
   | 'catalog'
   | 'rules'
@@ -56,7 +55,7 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
   const [desk, setDesk] = useState<Desk | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
-  const [open, setOpen] = useState<Section>('browse');
+  const [open, setOpen] = useState<Section>(null);
   const [picks, setPicks] = useState<Array<Record<string, unknown>>>([]);
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
@@ -175,7 +174,18 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
       {error ? <p className="dropship-error">{error}</p> : null}
       {busy ? <p className="dropship-muted">Working: {busy}…</p> : null}
 
-      <div className="dropship-accord">
+      <BrowseHub
+        call={call}
+        money={money}
+        busy={busy}
+        run={run}
+        catalogCount={desk?.catalog?.us ?? desk?.catalog?.total ?? 0}
+        stagedCount={desk?.hub?.staged ?? 0}
+        onChanged={() => void refresh()}
+      />
+
+      <p className="ds-setup-label">Setup</p>
+      <div className="dropship-accord ds-setup">
         <AccRow
           name="Status"
           right={statusRight}
@@ -211,24 +221,6 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
           <p className="dropship-muted">
             Manual place remaining: {desk?.manual_place_remaining ?? '—'} · Daily publish cap: {desk?.daily_publish_cap ?? 5}
           </p>
-        </AccRow>
-
-        <AccRow
-          name="Browse hub"
-          right={desk ? String(desk.hub?.staged ?? 0) : '—'}
-          open={open === 'browse'}
-          onToggle={() => setOpen(open === 'browse' ? null : 'browse')}
-          sub={desk ? `${desk.catalog?.us ?? 0} US in catalog · check products + marketplaces` : 'CJ catalog → stage channels'}
-        >
-          <BrowseHub
-            call={call}
-            money={money}
-            busy={busy}
-            run={run}
-            catalogCount={desk?.catalog?.us ?? desk?.catalog?.total ?? 0}
-            stagedCount={desk?.hub?.staged ?? 0}
-            onChanged={() => void refresh()}
-          />
         </AccRow>
 
         <AccRow
