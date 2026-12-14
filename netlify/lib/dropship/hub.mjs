@@ -1,0 +1,171 @@
+import { serviceClient } from "../server.mjs";
+import { evaluateItem, DEFAULT_HUNTER } from "./hunter.mjs";
+
+export const HUB_CHANNELS = ["ebay", "website", "tiktok", "amazon", "etsy"];
+
+/** Channels Floor can stage today (publish comes later). */
+export const STAGEABLE_CHANNELS = ["ebay", "website", "tiktok", "amazon", "etsy"];
+
+/**
+ * Browse imported CJ (or other) catalog for the hub desk.
+ * Defaults to US warehouse rows. Does not place orders or publish.
+ */
+export async function browseCatalog(storeId, opts = {}) {
+  const sb = serviceClient();
+  const limit = Math.min(100, Math.max(1, Number(opts.limit) || 40));
+  const offset = Math.max(0, Number(opts.offset) || 0);
+  const q = String(opts.q || "").trim();
+  const usOnly = opts.usOnly !== !!0;
+  const maxLanded = opts.maxLandedCents != null ? Number(opts.maxLandedCents) : null;
+
+  let query = sb
+    .from("supplier_catalog_items")
+    .select(
+      "id, supplier, supplier_product_id, title, brand, category, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, processing_days, stock_qty, warehouse_city, warehouse_region, preferred",
+      { count: "exact" },
+    )
+    .eq("store_id", storeId)
+    .order("landed_cents", { ascending: !!1 })
+    .range(offset, offset + limit - 1);
+
+  if (usOnly) query = query.eq("ships_from_us", !!1);
+  if (maxLanded != null && Number.isFinite(maxLanded)) query = query.lte("landed_cents", maxLanded);
+  if (q) query = query.ilike("title", `%${q.replace(/[%_]/g, "")}%`);
+
+  const { data, error, count } = await query;
+  if (error) throw error;
+
+  const { data: settingsRow } = await sb.from("dropship_settings").select("settings").eq("store_id", storeId).maybeSingle();
+  const settings = { ...DEFAULT_HUNTER, ...(settingsRow?.settings || {}) };
+
+  const ids = (data || []).map((r) => r.id);
+  const selectedMap = await loadSelectionMap(storeId, ids);
+
+  const items = (data || []).map((row) => {
+    const ev = evaluateItem(row, "ebay", settings);
+    return {
+      ...row,
+      ebay_ok: !!ev.ok,
+      ebay_skip: ev.ok ? null : ev.reason,
+      suggested_price_cents: ev.ok ? ev.suggested_price_cents : null,
+      profit_cents: ev.ok ? ev.profit_cents : null,
+      margin_bps: ev.ok ? ev.margin_bps : null,
+      selection: selectedMap.get(row.id) || null,
+    };
+  });
+
+  return {
+    items,
+    total: count ?? items.length,
+    limit,
+    offset,
+    hasMore: offset + items.length < (count ?? 0),
+  };
+}
+
+async function loadSelectionMap(storeId, catalogIds) {
+  const map = new Map();
+  if (!catalogIds.length) return map;
+  const sb = serviceClient();
+  const { data, error } = await sb
+    .from("dropship_hub_selections")
+    .select("id, catalog_item_id, channels, status, note, updated_at")
+    .eq("store_id", storeId)
+    .in("catalog_item_id", catalogIds)
+    .neq("status", "removed");
+  if (error) return map; // table may not be live until release
+  for (const row of data || []) map.set(row.catalog_item_id, row);
+  return map;
+}
+
+export async function listHubSelections(storeId, opts = {}) {
+  const sb = serviceClient();
+  const status = opts.status || "staged";
+  const { data, error } = await sb
+    .from("dropship_hub_selections")
+    .select(
+      "id, catalog_item_id, channels, status, note, updated_at, catalog:supplier_catalog_items(id, title, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, stock_qty, processing_days, supplier)",
+    )
+    .eq("store_id", storeId)
+    .eq("status", status)
+    .order("updated_at", { ascending: !!0 })
+    .limit(Math.min(200, Number(opts.limit) || 100));
+  if (error) throw error;
+  return { selections: data || [] };
+}
+
+/**
+ * Stage catalog items onto the hub with marketplace checkmarks.
+ * Does not publish, place CJ orders, or create DS- SKUs.
+ */
+export async function stageHubSelections(storeId, body, userId = null) {
+  const sb = serviceClient();
+  const ids = Array.isArray(body.catalog_item_ids) ? body.catalog_item_ids.map(String) : [];
+  if (!ids.length) throw Object.assign(new Error("catalog_item_ids_required"), { code: "catalog_item_ids_required" });
+
+  let channels = Array.isArray(body.channels) ? body.channels.map(String) : ["ebay"];
+  channels = [...new Set(channels.filter((c) => STAGEABLE_CHANNELS.includes(c)))];
+  if (!channels.length) throw Object.assign(new Error("channels_required"), { code: "channels_required" });
+
+  const { data: cats, error: catErr } = await sb
+    .from("supplier_catalog_items")
+    .select("id")
+    .eq("store_id", storeId)
+    .in("id", ids);
+  if (catErr) throw catErr;
+  const found = new Set((cats || []).map((c) => c.id));
+  const missing = ids.filter((id) => !found.has(id));
+  if (missing.length) {
+    throw Object.assign(new Error(`unknown_catalog_items:${missing.slice(0, 3).join(",")}`), {
+      code: "unknown_catalog_items",
+    });
+  }
+
+  const now = new Date().toISOString();
+  const rows = ids.map((catalog_item_id) => ({
+    store_id: storeId,
+    catalog_item_id,
+    channels,
+    status: "staged",
+    note: body.note != null ? String(body.note).slice(0, 500) : null,
+    updated_at: now,
+    created_by: userId,
+  }));
+
+  const { data, error } = await sb
+    .from("dropship_hub_selections")
+    .upsert(rows, { onConflict: "store_id,catalog_item_id" })
+    .select("id, catalog_item_id, channels, status");
+  if (error) throw error;
+  return { ok: !!1, staged: (data || []).length, selections: data || [] };
+}
+
+export async function updateHubSelectionChannels(storeId, selectionId, channels) {
+  const sb = serviceClient();
+  const next = [...new Set((channels || []).map(String).filter((c) => STAGEABLE_CHANNELS.includes(c)))];
+  if (!next.length) throw Object.assign(new Error("channels_required"), { code: "channels_required" });
+  const { data, error } = await sb
+    .from("dropship_hub_selections")
+    .update({ channels: next, updated_at: new Date().toISOString() })
+    .eq("store_id", storeId)
+    .eq("id", selectionId)
+    .select("id, catalog_item_id, channels, status")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw Object.assign(new Error("selection_not_found"), { code: "selection_not_found" });
+  return { ok: !!1, selection: data };
+}
+
+export async function removeHubSelections(storeId, selectionIds) {
+  const sb = serviceClient();
+  const ids = Array.isArray(selectionIds) ? selectionIds.map(String) : [];
+  if (!ids.length) return { ok: !!1, removed: 0 };
+  const { data, error } = await sb
+    .from("dropship_hub_selections")
+    .update({ status: "removed", updated_at: new Date().toISOString() })
+    .eq("store_id", storeId)
+    .in("id", ids)
+    .select("id");
+  if (error) throw error;
+  return { ok: !!1, removed: (data || []).length };
+}

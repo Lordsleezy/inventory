@@ -173,6 +173,53 @@
 }
 .dropship-fee-row .dropship-input { width: 88px; min-width: 0; }
 
+.dropship-browse { display: grid; gap: 14px; }
+.dropship-browse-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.dropship-browse-bar .dropship-input { flex: 1; min-width: 160px; }
+.dropship-browse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+}
+.dropship-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid #2a2a2a;
+  background: #111;
+  cursor: pointer;
+}
+.dropship-card.on { border-color: #fff; }
+.dropship-card-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.dropship-card-img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #1a1a1a;
+  border: 0;
+}
+.dropship-card-img.empty { min-height: 72px; }
+.dropship-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  max-height: 3.2em;
+  overflow: hidden;
+}
+.dropship-card-warn { color: #FF9F0A; font-size: 12px; line-height: 1.3; }
+.dropship-channels { display: grid; gap: 8px; }
+.dropship-hub-list { display: grid; gap: 8px; margin-top: 8px; }
+
 @media (max-width: 390px) {
   .dropship-list-row { grid-template-columns: 1fr; }
   .dropship-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
