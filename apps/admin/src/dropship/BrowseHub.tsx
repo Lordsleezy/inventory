@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 type CatalogItem = {
   id: string;
   title: string;
+  category?: string | null;
   image_url: string | null;
   cost_cents: number;
   shipping_cents: number;
@@ -16,6 +17,8 @@ type CatalogItem = {
   profit_cents: number | null;
   selection: { id: string; channels: string[]; status: string } | null;
 };
+
+type CategoryOpt = { name: string; count: number };
 
 type HubRow = {
   id: string;
@@ -60,22 +63,32 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
   const [channels, setChannels] = useState<Record<string, boolean>>({ ebay: !!1 });
   const [hub, setHub] = useState<HubRow[]>([]);
   const [usOnly, setUsOnly] = useState(!!1);
+  const [category, setCategory] = useState('');
+  const [categories, setCategories] = useState<CategoryOpt[]>([]);
   const [lastPushed, setLastPushed] = useState(0);
 
   const loadBrowse = useCallback(
-    async (nextOffset = 0, query = q) => {
+    async (nextOffset = 0, query = q, cat = category) => {
       const r = await call('browse_catalog', {
         q: query,
         offset: nextOffset,
         limit: 48,
         usOnly,
+        pricedOnly: !!1,
+        maxShipDays: 14,
+        category: cat || undefined,
       });
       setItems(r.items || []);
       setTotal(r.total || 0);
       setOffset(nextOffset);
     },
-    [call, q, usOnly],
+    [call, q, usOnly, category],
   );
+
+  const loadCategories = useCallback(async () => {
+    const r = await call('list_categories', { usOnly });
+    setCategories(r.categories || []);
+  }, [call, usOnly]);
 
   const loadHub = useCallback(async () => {
     const r = await call('list_hub', { status: 'staged' });
@@ -83,9 +96,12 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
   }, [call]);
 
   useEffect(() => {
-    if (catalogCount > 0) void loadBrowse(0).catch(() => undefined);
+    if (catalogCount > 0) {
+      void loadBrowse(0).catch(() => undefined);
+      void loadCategories().catch(() => undefined);
+    }
     void loadHub().catch(() => undefined);
-  }, [catalogCount, loadBrowse, loadHub, usOnly]);
+  }, [catalogCount, loadBrowse, loadCategories, loadHub, usOnly, category]);
 
   const selectedIds = useMemo(() => Object.keys(selected).filter((id) => selected[id]), [selected]);
   const selectedForStores = useMemo(() => {
@@ -272,16 +288,39 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') void loadBrowse(0, q);
+                if (e.key === 'Enter') void loadBrowse(0, q, category);
               }}
             />
-            <button type="button" className="dropship-btn outline" disabled={!!busy} onClick={() => run('search', () => loadBrowse(0, q))}>
+            <select
+              className="dropship-input ds-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-label="Category"
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name} ({c.count})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="dropship-btn outline"
+              disabled={!!busy}
+              onClick={() => run('search', () => loadBrowse(0, q, category))}
+            >
               Search
             </button>
             <label className="ds-toggle">
               <input type="checkbox" checked={usOnly} onChange={(e) => setUsOnly(e.target.checked)} />
               US only
             </label>
+            {category ? (
+              <button type="button" className="dropship-btn outline" onClick={() => setCategory('')}>
+                Clear category
+              </button>
+            ) : null}
             <button type="button" className="dropship-btn outline" onClick={() => toggleAllVisible(!!1)}>
               Select page
             </button>
@@ -296,7 +335,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                 run('more catalog', async () => {
                   await call('import_chunk', { maxPages: 5 });
                   onChanged();
-                  await loadBrowse(0, q);
+                  await loadCategories();
+                  await loadBrowse(0, q, category);
                 })
               }
             >
@@ -321,9 +361,11 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                     <div className="ds-card-img empty" />
                   )}
                   <span className="ds-card-title">{item.title}</span>
+                  {item.category ? <span className="ds-card-cat">{item.category}</span> : null}
                   <span className="ds-card-meta">
                     Landed {money(item.landed_cents)}
                     {item.suggested_price_cents != null ? ` · Ask ${money(item.suggested_price_cents)}` : ''}
+                    {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
                   </span>
                   <span className="ds-card-meta">Stock {item.stock_qty}</span>
                   {!item.ebay_ok ? <span className="ds-card-warn">{item.ebay_skip}</span> : null}

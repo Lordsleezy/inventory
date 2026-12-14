@@ -16,7 +16,8 @@ export const DEFAULT_HUNTER = {
   min_profit_cents: 500,
   min_margin_bps: 4000,
   return_reserve_bps: 500,
-  max_ships_in_days: 5,
+  // US warehouse: prefer ≤7d handling; never stage anything over 14d.
+  max_ships_in_days: 14,
   us_warehouse_only: true,
   stock_buffer: 3,
   exclusions: ["fragile", "plugged_in", "kids", "cosmetics", "consumables", "oversized", "branded"],
@@ -80,8 +81,12 @@ export function evaluateItem(item, channel, settings = DEFAULT_HUNTER) {
   const buffer = Number(settings.stock_buffer ?? 3);
   if (stock < buffer) return skip(`stock ${stock} below buffer ${buffer}`);
 
-  const shipsIn = Number(item.processing_days ?? item.processingDays ?? item.ships_in_days ?? 99);
-  if (shipsIn > Number(settings.max_ships_in_days ?? 5)) {
+  const us = Boolean(item.ships_from_us || item.shipsFromUs);
+  // Missing cycle used to fall through to 99 and nuke the whole US catalog.
+  const shipsIn = Number(
+    item.processing_days ?? item.processingDays ?? item.ships_in_days ?? (us ? 5 : 99),
+  );
+  if (shipsIn > Number(settings.max_ships_in_days ?? 14)) {
     return skip(`ships in ${shipsIn}d > max`);
   }
 

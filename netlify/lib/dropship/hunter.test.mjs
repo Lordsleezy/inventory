@@ -74,10 +74,17 @@ test("hunter skips low stock below buffer", () => {
   assert.match(ev.reason, /stock/i);
 });
 
-test("hunter skips slow shipping", () => {
-  const ev = evaluateItem({ ...base, processing_days: 12 }, "ebay");
-  assert.equal(ev.ok, false);
+test("hunter treats missing US processing_days as 5d", () => {
+  const ev = evaluateItem({ ...base, processing_days: null }, "ebay", DEFAULT_HUNTER);
+  assert.equal(ev.ok, !!1);
 });
+
+test("hunter skips over-two-week shipping", () => {
+  const ev = evaluateItem({ ...base, processing_days: 20 }, "ebay");
+  assert.equal(ev.ok, !!0);
+  assert.match(ev.reason, /ships in/i);
+});
+
 
 test("hunt ranks by profit-ish score", () => {
   const items = [

@@ -18,6 +18,7 @@ import {
   stageHubSelections,
   updateHubSelectionChannels,
   removeHubSelections,
+  listCatalogCategories,
 } from "../lib/dropship/hub.mjs";
 
 async function requireAdmin(event) {
@@ -273,6 +274,14 @@ async function dropshipAdmin(event) {
     try {
       assertChannelAllowsDropship(body.channel, body.sku);
       return json(200, { ok: !!1, is_dropship: isDropshipSku(body.sku) });
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (action === "list_categories") {
+    try {
+      return json(200, await listCatalogCategories(storeId, body));
     } catch (err) {
       return json(400, { error: err.message, code: err.code });
     }
