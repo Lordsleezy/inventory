@@ -20,6 +20,7 @@ import {
   removeHubSelections,
   listCatalogCategories,
 } from "../lib/dropship/hub.mjs";
+import { enrichCatalogQuotes } from "../lib/dropship/enrich-quotes.mjs";
 
 async function requireAdmin(event) {
   const { user, staff } = await staffFromEvent(event);
@@ -284,6 +285,20 @@ async function dropshipAdmin(event) {
       return json(200, await listCatalogCategories(storeId, body));
     } catch (err) {
       return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+
+  if (action === "enrich_quotes") {
+    try {
+      return json(200, await enrichCatalogQuotes(storeId, {
+        ids: body.ids || body.catalog_item_ids || [],
+        limit: body.limit,
+        force: body.force,
+        zip: body.zip,
+      }));
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code || "enrich_failed" });
     }
   }
 

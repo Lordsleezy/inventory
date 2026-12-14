@@ -12,6 +12,11 @@ type CatalogItem = {
   ship_cents?: number;
   all_in_cents?: number;
   ship_estimated?: boolean;
+  ship_missing?: boolean;
+  freight_method?: string | null;
+  comp_median_cents?: number | null;
+  comp_count?: number | null;
+  price_from_comps?: boolean;
   ships_from_us: boolean;
   stock_qty: number;
   processing_days: number | null;
@@ -70,9 +75,10 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
   const [category, setCategory] = useState('');
   const [categories, setCategories] = useState<CategoryOpt[]>([]);
   const [lastPushed, setLastPushed] = useState(0);
+  const [quoteNote, setQuoteNote] = useState('');
 
   const loadBrowse = useCallback(
-    async (nextOffset = 0, query = q, cat = category) => {
+    async (nextOffset = 0, query = q, cat = category, { enrich = !!0 }: { enrich?: boolean } = {}) => {
       const r = await call('browse_catalog', {
         q: query,
         offset: nextOffset,
@@ -82,9 +88,40 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
         maxShipDays: 14,
         category: cat || undefined,
       });
-      setItems(r.items || []);
+      let nextItems: CatalogItem[] = r.items || [];
+      setItems(nextItems);
       setTotal(r.total || 0);
       setOffset(nextOffset);
+
+      // Pull real CJ freight + eBay active comps for this page (skips fresh rows server-side).
+      if (enrich && nextItems.length) {
+        const need = nextItems
+          .filter((it) => it.ship_missing || !(Number(it.ship_cents) > 0) || it.comp_median_cents == null)
+          .map((it) => it.id)
+          .slice(0, 12);
+        if (need.length) {
+          const enr = await call('enrich_quotes', { ids: need, limit: need.length });
+          setQuoteNote(
+            enr?.enriched
+              ? `Quoted ${enr.enriched} item${enr.enriched === 1 ? '' : 's'} (CJ freight + eBay comps)`
+              : enr?.error
+                ? `Quote refresh: ${enr.error}`
+                : '',
+          );
+          const again = await call('browse_catalog', {
+            q: query,
+            offset: nextOffset,
+            limit: 48,
+            usOnly,
+            pricedOnly: !!1,
+            maxShipDays: 14,
+            category: cat || undefined,
+          });
+          nextItems = again.items || [];
+          setItems(nextItems);
+          setTotal(again.total || 0);
+        }
+      }
     },
     [call, q, usOnly, category],
   );
@@ -101,7 +138,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
 
   useEffect(() => {
     if (catalogCount > 0) {
-      void loadBrowse(0).catch(() => undefined);
+      void loadBrowse(0, q, category, { enrich: !!1 }).catch(() => undefined);
       void loadCategories().catch(() => undefined);
     }
     void loadHub().catch(() => undefined);
@@ -126,6 +163,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
           ship_cents: 0,
           all_in_cents: 0,
           ship_estimated: !!0,
+          ship_missing: !!1,
           ships_from_us: !!1,
           processing_days: null,
           suggested_price_cents: null,
@@ -281,9 +319,10 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
       <div className="ds-shop-head">
         <h2 className="ds-shop-title">Browse CJ</h2>
         <p className="dropship-muted">
-          Item = CJ product. All-in ≈ item + US ship (est. $4.99 until freight is quoted). Make = after eBay
-          fees. Check items, then Add to stores.
+          Item = CJ buy cost. Ship = CJ freight to 90210. All-in = item + ship. Sell = eBay active comps (or
+          margin floor). Make = after fees. Numbers stay blank until quotes land — no fake $4.99 / $15.
         </p>
+        {quoteNote ? <p className="dropship-muted">{quoteNote}</p> : null}
       </div>
 
       {catalogCount <= 0 ? (
@@ -367,6 +406,14 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
             >
               Import more
             </button>
+            <button
+              type="button"
+              className="dropship-btn outline"
+              disabled={!!busy || !items.length}
+              onClick={() => run('refresh quotes', () => loadBrowse(offset, q, category, { enrich: !!1 }))}
+            >
+              Refresh quotes
+            </button>
           </div>
 
           <div className="ds-grid">
@@ -399,17 +446,29 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                   <span className="ds-card-cost">
                     Item {money(item.item_cents ?? item.cost_cents ?? 0)}
                     {' · '}
-                    All-in {money(item.all_in_cents ?? (item.cost_cents || 0) + (item.shipping_cents || 0))}
-                    {item.ship_estimated ? ' est' : ''}
+                    Ship{' '}
+                    {item.ship_missing || !(Number(item.ship_cents ?? item.shipping_cents) > 0)
+                      ? '—'
+                      : money(item.ship_cents ?? item.shipping_cents ?? 0)}
+                    {item.freight_method ? ` (${item.freight_method})` : ''}
+                    {' · '}
+                    All-in{' '}
+                    {item.ship_missing || !(Number(item.ship_cents ?? item.shipping_cents) > 0)
+                      ? '—'
+                      : money(item.all_in_cents ?? (item.cost_cents || 0) + (item.shipping_cents || 0))}
                   </span>
-                  {item.profit_cents != null && item.suggested_price_cents != null ? (
-                    <span className="ds-card-make">
-                      Sell {money(item.suggested_price_cents)} · Make {money(item.profit_cents)}
+                  {item.suggested_price_cents != null && item.profit_cents != null ? (
+                    <span className={item.ebay_ok ? 'ds-card-make' : 'ds-card-warn'}>
+                      Sell {money(item.suggested_price_cents)}
+                      {item.price_from_comps ? ' comps' : ''}
+                      {' · '}
+                      Make {money(item.profit_cents)}
                       {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
+                      {!item.ebay_ok && item.ebay_skip ? ` · ${item.ebay_skip}` : ''}
                     </span>
                   ) : (
                     <span className="ds-card-warn">
-                      {item.ebay_skip || 'No clear eBay margin'}
+                      {item.ebay_skip || 'Refresh quotes for freight + comps'}
                       {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
                     </span>
                   )}

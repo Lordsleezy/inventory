@@ -1,0 +1,187 @@
+/**
+ * Pull real CJ freight + eBay active-listing comps onto catalog rows.
+ * CJ list import has product price only; freight needs a variant id from product query.
+ * Marketplace Insights (sold) is not granted — Browse active listings are the comps we can use.
+ */
+import { serviceClient } from "../server.mjs";
+import { openAdapter } from "./adapters/index.mjs";
+import { ebayFetch } from "../ebay.mjs";
+
+export const DEFAULT_FREIGHT_ZIP = "90210";
+
+function floorMeta(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const floor = r._floor && typeof r._floor === "object" ? { ...r._floor } : {};
+  return { raw: r, floor };
+}
+
+function median(nums) {
+  const a = nums.filter((n) => Number.isFinite(n) && n > 0).sort((x, y) => x - y);
+  if (!a.length) return null;
+  return a[Math.floor(a.length / 2)];
+}
+
+/** Short query from CJ title — drop packing noise words. */
+export function compQueryFromTitle(title) {
+  return String(title || "")
+    .replace(/[^\w\s-]/g, " ")
+    .replace(
+      /\b(for|with|and|the|new|hot|sale|free|shipping|high|quality|wholesale|dropship|cj)\b/gi,
+      " ",
+    )
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .slice(0, 8)
+    .join(" ");
+}
+
+export async function fetchEbayActiveComps(storeId, title, { limit = 12 } = {}) {
+  const q = compQueryFromTitle(title);
+  if (q.length < 4) return { count: 0, median_cents: null, sample: [] };
+  const filter = encodeURIComponent("buyingOptions:{FIXED_PRICE},conditions:{NEW}");
+  const json = await ebayFetch(
+    storeId,
+    "GET",
+    `/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&limit=${Math.min(20, limit)}&filter=${filter}`,
+  );
+  const items = json?.itemSummaries || [];
+  const sample = items
+    .map((i) => ({
+      title: String(i.title || "").slice(0, 80),
+      price_cents: Math.round(Number(i.price?.value) * 100) || null,
+      condition: i.condition || null,
+      url: i.itemWebUrl || null,
+    }))
+    .filter((s) => s.price_cents);
+  return {
+    count: sample.length,
+    median_cents: median(sample.map((s) => s.price_cents)),
+    sample: sample.slice(0, 8),
+    query: q,
+  };
+}
+
+/**
+ * Enrich up to `limit` catalog rows with CJ freight and/or eBay comps.
+ * Prefer ids from the current browse page. Skips rows refreshed in the last 12h unless force.
+ */
+export async function enrichCatalogQuotes(storeId, opts = {}) {
+  const sb = serviceClient();
+  const limit = Math.min(30, Math.max(1, Number(opts.limit) || 12));
+  const force = Boolean(opts.force);
+  const zip = String(opts.zip || DEFAULT_FREIGHT_ZIP).replace(/\D/g, "").slice(0, 10) || DEFAULT_FREIGHT_ZIP;
+  const ids = Array.isArray(opts.ids) ? opts.ids.filter(Boolean).slice(0, limit) : [];
+
+  let query = sb
+    .from("supplier_catalog_items")
+    .select("id, title, cost_cents, shipping_cents, supplier_product_id, supplier_variant_id, raw, ships_from_us")
+    .eq("store_id", storeId)
+    .eq("ships_from_us", !!1)
+    .gt("cost_cents", 0)
+    .limit(limit);
+
+  if (ids.length) query = query.in("id", ids);
+  else query = query.or("shipping_cents.eq.0,shipping_cents.is.null").order("landed_cents", { ascending: !!1 });
+
+  const { data: rows, error } = await query;
+  if (error) throw error;
+
+  const { adapter, ctx } = await openAdapter(storeId, "cj");
+  if (!adapter?.enabled) return { ok: !!0, error: "adapter_disabled", enriched: 0 };
+
+  const out = [];
+  const staleBefore = Date.now() - 12 * 3600 * 1000;
+
+  for (const row of rows || []) {
+    const { raw, floor } = floorMeta(row.raw);
+    const freightAt = floor.freight_at ? Date.parse(floor.freight_at) : 0;
+    const compsAt = floor.comp_at ? Date.parse(floor.comp_at) : 0;
+    const needFreight = force || !(Number(row.shipping_cents) > 0) || freightAt < staleBefore;
+    const needComps = force || !floor.comp_median_cents || compsAt < staleBefore;
+
+    if (!needFreight && !needComps) {
+      out.push({ id: row.id, skipped: "fresh" });
+      continue;
+    }
+
+    const patch = {};
+    let vid = row.supplier_variant_id || floor.vid || null;
+    let sku = raw.sku || null;
+
+    try {
+      if (needFreight || !vid) {
+        const detail = await adapter.getProduct(ctx, row.supplier_product_id, vid);
+        if (detail?.supplierVariantId) {
+          vid = detail.supplierVariantId;
+          floor.vid = vid;
+          patch.supplier_variant_id = vid;
+        }
+        if (detail?.costCents > 0) {
+          patch.cost_cents = detail.costCents;
+        }
+        if (detail?.stockQty != null) patch.stock_qty = detail.stockQty;
+        if (detail?.weightOz != null) patch.weight_oz = detail.weightOz;
+        if (detail?.processingDays != null) patch.processing_days = detail.processingDays;
+      }
+
+      if (needFreight && (vid || sku)) {
+        const est = await adapter.shippingEstimate(ctx, {
+          supplierVariantId: vid,
+          sku,
+          quantity: 1,
+          address: { country: "US", postal: zip },
+          fallbackShippingCents: null,
+        });
+        const ship = Number(est?.shippingCents) || 0;
+        if (ship > 0) {
+          patch.shipping_cents = ship;
+          floor.freight_cents = ship;
+          floor.freight_method = est.method || null;
+          floor.freight_zip = zip;
+          floor.freight_at = new Date().toISOString();
+          delete floor.freight_error;
+        } else {
+          floor.freight_error = "cj_freight_zero";
+          floor.freight_at = new Date().toISOString();
+        }
+      }
+
+      if (needComps) {
+        try {
+          const comps = await fetchEbayActiveComps(storeId, row.title);
+          floor.comp_median_cents = comps.median_cents;
+          floor.comp_count = comps.count;
+          floor.comp_query = comps.query;
+          floor.comp_sample = comps.sample;
+          floor.comp_at = new Date().toISOString();
+          delete floor.comp_error;
+        } catch (err) {
+          floor.comp_error = String(err?.message || err).slice(0, 200);
+          floor.comp_at = new Date().toISOString();
+        }
+      }
+
+      patch.raw = { ...raw, _floor: floor };
+      patch.updated_at = new Date().toISOString();
+      const { error: uerr } = await sb.from("supplier_catalog_items").update(patch).eq("id", row.id);
+      if (uerr) throw uerr;
+      out.push({
+        id: row.id,
+        shipping_cents: patch.shipping_cents ?? row.shipping_cents,
+        cost_cents: patch.cost_cents ?? row.cost_cents,
+        comp_median_cents: floor.comp_median_cents ?? null,
+        freight_method: floor.freight_method ?? null,
+      });
+    } catch (err) {
+      out.push({ id: row.id, error: String(err?.message || err).slice(0, 240) });
+    }
+  }
+
+  return {
+    ok: !!1,
+    enriched: out.filter((r) => !r.error && !r.skipped).length,
+    zip,
+    results: out,
+  };
+}
