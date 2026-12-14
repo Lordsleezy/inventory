@@ -15,7 +15,8 @@ export async function settleShippingOrder(sb, order, deps = {}) {
       sourceId: order.payment_source_id, idempotencyKey: `web_${order.payment_attempt_id}`,
       amountMoney: { amount: BigInt(order.total_cents), currency: "USD" },
       locationId: cfg.location_id, buyerEmailAddress: order.buyer_email,
-      referenceId: order.id, note: `Open Box Industries SKU ${order.sku} (${order.fulfillment === "pickup" ? "store pickup" : "ship"})`,
+      referenceId: order.id,
+      note: `Open Box Industries ${order.fulfillment === "pickup" ? "store pickup" : "ship"} order (${order.sku}${Number(order.line_qty) > 1 ? ` +${Number(order.line_qty) - 1}` : ""})`,
       }));
     } catch (err) {
       // Explicit card rejection is safe to retry with a new card and a new attempt key.
