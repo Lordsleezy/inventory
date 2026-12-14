@@ -114,6 +114,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
         id,
         title: 'Selected item',
         image_url: null as string | null,
+        cost_cents: 0,
+        shipping_cents: 0,
         landed_cents: 0,
         suggested_price_cents: null as number | null,
         profit_cents: null as number | null,
@@ -125,6 +127,10 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
   }, [items, selected, selectedIds]);
 
   const channelList = CHANNELS.map((c) => c.id).filter((id) => channels[id]);
+  const cjTotal = selectedForStores.reduce(
+    (sum, item) => sum + (item.cost_cents || 0) + (item.shipping_cents || 0),
+    0,
+  );
   const estProfit = selectedForStores.reduce((sum, item) => sum + (item.profit_cents || 0), 0);
 
   const toggleAllVisible = (on: boolean) => {
@@ -156,7 +162,10 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
               )}
             </div>
             {estProfit > 0 ? (
-              <p className="dropship-muted">Est. eBay profit on page picks ~{money(estProfit)}</p>
+              <p className="dropship-muted">
+                CJ cost ~{money(cjTotal)}
+                {estProfit > 0 ? ` · Est. eBay profit ~${money(estProfit)}` : ''}
+              </p>
             ) : null}
           </div>
 
@@ -258,7 +267,9 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
     <div className="ds-shop">
       <div className="ds-shop-head">
         <h2 className="ds-shop-title">Browse CJ</h2>
-        <p className="dropship-muted">Scroll stock with pictures. Check items, then Add to stores.</p>
+        <p className="dropship-muted">
+          Prices are what CJ charges (product + ship when known). Check items, then Add to stores.
+        </p>
       </div>
 
       {catalogCount <= 0 ? (
@@ -372,8 +383,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                   <span className="ds-card-title">{item.title}</span>
                   {item.category ? <span className="ds-card-cat">{item.category}</span> : null}
                   <span className="ds-card-meta">
-                    Landed {money(item.landed_cents)}
-                    {item.suggested_price_cents != null ? ` · Ask ${money(item.suggested_price_cents)}` : ''}
+                    CJ {money((item.cost_cents || 0) + (item.shipping_cents || 0))}
+                    {(item.shipping_cents || 0) <= 0 ? ' · +ship' : ''}
                     {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
                   </span>
                   <span className="ds-card-meta">Stock {item.stock_qty}</span>
@@ -418,7 +429,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
         <div className="ds-dock sticky">
           <div className="ds-dock-copy">
             <strong>{selectedIds.length} selected</strong>
-            {estProfit > 0 ? <span className="dropship-muted"> · Est. profit ~{money(estProfit)}</span> : null}
+            <span className="dropship-muted"> · CJ ~{money(cjTotal)}</span>
+            {estProfit > 0 ? <span className="dropship-muted"> · profit ~{money(estProfit)}</span> : null}
           </div>
           <button type="button" className="dropship-btn ds-primary" onClick={() => setStep('stores')}>
             Add to stores →
