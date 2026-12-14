@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateItem, suggestPriceCents, hunt, DEFAULT_HUNTER } from "./hunter.mjs";
+import { evaluateItem, suggestPriceCents, hunt, allInCostCents, DEFAULT_HUNTER } from "./hunter.mjs";
 
 const base = {
   title: "Stainless Steel Kitchen Tongs 9 Inch",
@@ -99,4 +99,20 @@ test("hunt ranks by profit-ish score", () => {
 test("unknown brand field fails closed", () => {
   const ev = evaluateItem({ ...base, brand: "AcmeCorpLuxury" }, "ebay");
   assert.equal(ev.ok, false);
+});
+
+test("allInCostCents uses listed ship when present", () => {
+  const r = allInCostCents({ ...base, cost_cents: 100, shipping_cents: 250 }, DEFAULT_HUNTER);
+  assert.equal(r.item_cents, 100);
+  assert.equal(r.ship_cents, 250);
+  assert.equal(r.all_in_cents, 350);
+  assert.equal(r.ship_estimated, !!0);
+});
+
+test("allInCostCents estimates US ship when freight missing", () => {
+  const r = allInCostCents({ ...base, cost_cents: 11, shipping_cents: 0 }, DEFAULT_HUNTER);
+  assert.equal(r.item_cents, 11);
+  assert.equal(r.ship_cents, 499);
+  assert.equal(r.all_in_cents, 510);
+  assert.equal(r.ship_estimated, !!1);
 });

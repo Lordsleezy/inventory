@@ -281,6 +281,17 @@
   font-size: 12px;
   color: #9a9a9a;
 }
+.ds-card-cost {
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #e8e8e8;
+}
+.ds-card-make {
+  padding: 0 10px;
+  font-size: 12px;
+  color: #8fd19a;
+}
 .ds-card-warn {
   padding: 0 10px;
   color: #FF9F0A;

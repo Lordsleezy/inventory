@@ -8,6 +8,10 @@ type CatalogItem = {
   cost_cents: number;
   shipping_cents: number;
   landed_cents: number;
+  item_cents?: number;
+  ship_cents?: number;
+  all_in_cents?: number;
+  ship_estimated?: boolean;
   ships_from_us: boolean;
   stock_qty: number;
   processing_days: number | null;
@@ -110,25 +114,34 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
     // Prefer items we still have loaded; otherwise synthesize minimal cards
     const extras = selectedIds
       .filter((id) => !seen.has(id))
-      .map((id) => ({
-        id,
-        title: 'Selected item',
-        image_url: null as string | null,
-        cost_cents: 0,
-        shipping_cents: 0,
-        landed_cents: 0,
-        suggested_price_cents: null as number | null,
-        profit_cents: null as number | null,
-        stock_qty: 0,
-        ebay_ok: !!1,
-        ebay_skip: null as string | null,
-      }));
+      .map(
+        (id): CatalogItem => ({
+          id,
+          title: 'Selected item',
+          image_url: null,
+          cost_cents: 0,
+          shipping_cents: 0,
+          landed_cents: 0,
+          item_cents: 0,
+          ship_cents: 0,
+          all_in_cents: 0,
+          ship_estimated: !!0,
+          ships_from_us: !!1,
+          processing_days: null,
+          suggested_price_cents: null,
+          profit_cents: null,
+          stock_qty: 0,
+          ebay_ok: !!1,
+          ebay_skip: null,
+          selection: null,
+        }),
+      );
     return [...fromPage, ...extras];
   }, [items, selected, selectedIds]);
 
   const channelList = CHANNELS.map((c) => c.id).filter((id) => channels[id]);
   const cjTotal = selectedForStores.reduce(
-    (sum, item) => sum + (item.cost_cents || 0) + (item.shipping_cents || 0),
+    (sum, item) => sum + (item.all_in_cents ?? (item.cost_cents || 0) + (item.shipping_cents || 0)),
     0,
   );
   const estProfit = selectedForStores.reduce((sum, item) => sum + (item.profit_cents || 0), 0);
@@ -163,8 +176,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
             </div>
             {estProfit > 0 ? (
               <p className="dropship-muted">
-                CJ cost ~{money(cjTotal)}
-                {estProfit > 0 ? ` · Est. eBay profit ~${money(estProfit)}` : ''}
+                All-in ~{money(cjTotal)}
+                {estProfit > 0 ? ` · Est. make ~${money(estProfit)}` : ''}
               </p>
             ) : null}
           </div>
@@ -268,7 +281,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
       <div className="ds-shop-head">
         <h2 className="ds-shop-title">Browse CJ</h2>
         <p className="dropship-muted">
-          Prices are what CJ charges (product + ship when known). Check items, then Add to stores.
+          Item = CJ product. All-in ≈ item + US ship (est. $4.99 until freight is quoted). Make = after eBay
+          fees. Check items, then Add to stores.
         </p>
       </div>
 
@@ -382,13 +396,24 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                   )}
                   <span className="ds-card-title">{item.title}</span>
                   {item.category ? <span className="ds-card-cat">{item.category}</span> : null}
-                  <span className="ds-card-meta">
-                    CJ {money((item.cost_cents || 0) + (item.shipping_cents || 0))}
-                    {(item.shipping_cents || 0) <= 0 ? ' · +ship' : ''}
-                    {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
+                  <span className="ds-card-cost">
+                    Item {money(item.item_cents ?? item.cost_cents ?? 0)}
+                    {' · '}
+                    All-in {money(item.all_in_cents ?? (item.cost_cents || 0) + (item.shipping_cents || 0))}
+                    {item.ship_estimated ? ' est' : ''}
                   </span>
+                  {item.profit_cents != null && item.suggested_price_cents != null ? (
+                    <span className="ds-card-make">
+                      Sell {money(item.suggested_price_cents)} · Make {money(item.profit_cents)}
+                      {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
+                    </span>
+                  ) : (
+                    <span className="ds-card-warn">
+                      {item.ebay_skip || 'No clear eBay margin'}
+                      {item.processing_days != null ? ` · ${item.processing_days}d` : ''}
+                    </span>
+                  )}
                   <span className="ds-card-meta">Stock {item.stock_qty}</span>
-                  {!item.ebay_ok ? <span className="ds-card-warn">{item.ebay_skip}</span> : null}
                   {item.selection ? <span className="ds-card-badge">In hub</span> : null}
                 </div>
               );
@@ -429,7 +454,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
         <div className="ds-dock sticky">
           <div className="ds-dock-copy">
             <strong>{selectedIds.length} selected</strong>
-            <span className="dropship-muted"> · CJ ~{money(cjTotal)}</span>
+            <span className="dropship-muted"> · All-in ~{money(cjTotal)}</span>
             {estProfit > 0 ? <span className="dropship-muted"> · profit ~{money(estProfit)}</span> : null}
           </div>
           <button type="button" className="dropship-btn ds-primary" onClick={() => setStep('stores')}>
