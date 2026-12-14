@@ -535,6 +535,36 @@
   border-top: 1px solid #2a2a2a;
 }
 .ds-settings-btn { width: 100%; justify-content: center; }
+
+.ds-edit-form { display: grid; gap: 12px; }
+.ds-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #9a9a9a;
+}
+.ds-field > span { text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; }
+.ds-field.readonly {
+  border-top: 1px solid #222;
+  padding-top: 10px;
+}
+.ds-field.readonly b {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+}
+.ds-textarea {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.4;
+}
+.ds-thumb-btn {
+  padding: 0;
+  border: 1px solid #2a2a2a;
+  background: transparent;
+  cursor: pointer;
+}
+.ds-thumb-btn.on { border-color: #fff; }
 .ds-done { padding-top: 8px; }
 .ds-staged-bar { font-size: 13px; }
 .ds-staged-mini {
