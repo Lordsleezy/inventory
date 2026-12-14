@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { floorFunctionUrl } from '../floorApi';
+import { BrowseHub } from './BrowseHub';
 import './dropship.css';
 
 type Desk = {
@@ -24,6 +25,7 @@ type Desk = {
     last_error: string | null;
   }>;
   catalog: { total: number; us: number; runs: Array<Record<string, unknown>> };
+  hub?: { staged: number };
   picks: { pending: number; approved: number; listed: number };
   orders: { open: number };
   health: { late_pct?: number; tracking_pct?: number; defect_pct?: number } | null;
@@ -40,6 +42,7 @@ type Props = {
 
 type Section =
   | 'status'
+  | 'browse'
   | 'suppliers'
   | 'catalog'
   | 'rules'
@@ -53,7 +56,7 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
   const [desk, setDesk] = useState<Desk | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
-  const [open, setOpen] = useState<Section>('status');
+  const [open, setOpen] = useState<Section>('browse');
   const [picks, setPicks] = useState<Array<Record<string, unknown>>>([]);
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
@@ -208,6 +211,24 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
           <p className="dropship-muted">
             Manual place remaining: {desk?.manual_place_remaining ?? '—'} · Daily publish cap: {desk?.daily_publish_cap ?? 5}
           </p>
+        </AccRow>
+
+        <AccRow
+          name="Browse hub"
+          right={desk ? String(desk.hub?.staged ?? 0) : '—'}
+          open={open === 'browse'}
+          onToggle={() => setOpen(open === 'browse' ? null : 'browse')}
+          sub={desk ? `${desk.catalog?.us ?? 0} US in catalog · check products + marketplaces` : 'CJ catalog → stage channels'}
+        >
+          <BrowseHub
+            call={call}
+            money={money}
+            busy={busy}
+            run={run}
+            catalogCount={desk?.catalog?.us ?? desk?.catalog?.total ?? 0}
+            stagedCount={desk?.hub?.staged ?? 0}
+            onChanged={() => void refresh()}
+          />
         </AccRow>
 
         <AccRow

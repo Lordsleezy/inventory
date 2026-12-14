@@ -12,6 +12,13 @@ import { openDropshipReturnTask, receiveReturnedDropshipAsUnit } from "../lib/dr
 import { orderSample, markSampleVerified } from "../lib/dropship/picks.mjs";
 import { DEFAULT_HUNTER } from "../lib/dropship/hunter.mjs";
 import { isDropshipSku } from "../lib/dropship/types.mjs";
+import {
+  browseCatalog,
+  listHubSelections,
+  stageHubSelections,
+  updateHubSelectionChannels,
+  removeHubSelections,
+} from "../lib/dropship/hub.mjs";
 
 async function requireAdmin(event) {
   const { user, staff } = await staffFromEvent(event);
@@ -265,10 +272,42 @@ async function dropshipAdmin(event) {
   if (action === "assert_channel") {
     try {
       assertChannelAllowsDropship(body.channel, body.sku);
-      return json(200, { ok: true, is_dropship: isDropshipSku(body.sku) });
+      return json(200, { ok: !!1, is_dropship: isDropshipSku(body.sku) });
     } catch (err) {
       return json(400, { error: err.message, code: err.code });
     }
+  }
+
+  if (action === "browse_catalog") {
+    try {
+      return json(200, await browseCatalog(storeId, body));
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (action === "list_hub") {
+    return json(200, await listHubSelections(storeId, body));
+  }
+
+  if (action === "stage_hub") {
+    try {
+      return json(200, await stageHubSelections(storeId, body, user.id));
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (action === "update_hub_channels") {
+    try {
+      return json(200, await updateHubSelectionChannels(storeId, body.selection_id, body.channels));
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (action === "remove_hub") {
+    return json(200, await removeHubSelections(storeId, body.selection_ids || body.ids));
   }
 
   void staff;
@@ -320,6 +359,17 @@ async function assembleDesk(storeId) {
     .eq("store_id", storeId)
     .in("status", ["awaiting_place", "placing", "placed", "tracking", "paused", "failed"]);
   const { data: health } = await sb.from("dropship_health").select("*").eq("store_id", storeId).maybeSingle();
+  let hubStaged = 0;
+  try {
+    const hub = await sb
+      .from("dropship_hub_selections")
+      .select("id", { count: "exact", head: !!1 })
+      .eq("store_id", storeId)
+      .eq("status", "staged");
+    if (!hub.error) hubStaged = hub.count || 0;
+  } catch {
+    hubStaged = 0;
+  }
 
   return {
     enabled: settings?.enabled ?? false,
@@ -346,6 +396,7 @@ async function assembleDesk(storeId) {
       token_expires_at: c.token_expires_at,
     })),
     catalog: { total: total || 0, us: us || 0, runs: runs || [] },
+    hub: { staged: hubStaged || 0 },
     picks: { pending: pending || 0, approved: approved || 0, listed: listed || 0 },
     orders: { open: openOrders || 0 },
     health: health || null,
