@@ -158,6 +158,17 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
           floor.freight_method = method;
           floor.freight_zip = zip;
           floor.freight_at = new Date().toISOString();
+          const days =
+            Number(est?.daysMin) > 0
+              ? Number(est.daysMin)
+              : Number(est?.daysMax) > 0
+                ? Number(est.daysMax)
+                : null;
+          if (days != null) {
+            floor.freight_days = days;
+            // Prefer live logistic aging over stale list deliveryCycle.
+            patch.processing_days = days;
+          }
           delete floor.freight_error;
         } else {
           floor.freight_error = est?.error || "cj_freight_zero";
@@ -191,6 +202,8 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
         id: row.id,
         shipping_cents: patch.shipping_cents ?? row.shipping_cents,
         cost_cents: patch.cost_cents ?? row.cost_cents,
+        processing_days: patch.processing_days ?? row.processing_days ?? floor.freight_days ?? null,
+        freight_days: floor.freight_days ?? null,
         comp_median_cents: floor.comp_median_cents ?? null,
         freight_method: floor.freight_method ?? null,
         freight_error: floor.freight_error ?? null,

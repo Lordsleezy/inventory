@@ -185,6 +185,14 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
         catalogCount={desk?.catalog?.us ?? desk?.catalog?.total ?? 0}
         stagedCount={desk?.hub?.staged ?? 0}
         onChanged={() => void refresh()}
+        desk={desk}
+        onOpenSettings={() => {
+          setOpen('settings');
+          // Jump the setup panel into view after leaving the review step.
+          requestAnimationFrame(() => {
+            document.querySelector('.ds-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        }}
       />
 
       <p className="ds-setup-label">Setup</p>

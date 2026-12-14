@@ -148,13 +148,20 @@ export const cjAdapter = {
                   ? [res.data]
                   : [];
             const priced = rows
-              .map((row) => ({
-                cents: dollarsToCents(
-                  row?.logisticPrice ?? row?.totalPostageFee ?? row?.price ?? row?.freight ?? 0,
-                ),
-                days: numOrNull(row?.logisticAging || row?.aging),
-                method: row?.logisticName || row?.name || null,
-              }))
+              .map((row) => {
+                const agingRaw = row?.logisticAging ?? row?.aging ?? row?.logisticAgingMax;
+                const days =
+                  numOrNull(agingRaw) ??
+                  parseDeliveryDays(agingRaw) ??
+                  parseDeliveryDays(row?.deliveryCycle || row?.deliveryTime);
+                return {
+                  cents: dollarsToCents(
+                    row?.logisticPrice ?? row?.totalPostageFee ?? row?.price ?? row?.freight ?? 0,
+                  ),
+                  days,
+                  method: row?.logisticName || row?.name || null,
+                };
+              })
               .filter((row) => row.cents > 0)
               .sort((a, b) => a.cents - b.cents);
             const best = priced[0] || null;
