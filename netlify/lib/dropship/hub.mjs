@@ -231,3 +231,35 @@ export async function removeHubSelections(storeId, selectionIds) {
   if (error) throw error;
   return { ok: !!1, removed: (data || []).length };
 }
+
+/** Lightweight ship/comp status for frozen browse ids (no re-sort). */
+export async function quoteStatus(storeId, ids = []) {
+  const sb = serviceClient();
+  const list = Array.isArray(ids) ? ids.map(String).filter(Boolean).slice(0, 48) : [];
+  if (!list.length) return { quotes: [] };
+  const { data, error } = await sb
+    .from("supplier_catalog_items")
+    .select("id, cost_cents, shipping_cents, raw")
+    .eq("store_id", storeId)
+    .in("id", list);
+  if (error) throw error;
+  const byId = new Map((data || []).map((r) => [r.id, r]));
+  const quotes = list.map((id) => {
+    const row = byId.get(id);
+    if (!row) return { id, missing: !!1 };
+    const floor = row.raw && typeof row.raw === "object" ? row.raw._floor || {} : {};
+    const ship = Number(row.shipping_cents) || 0;
+    const cost = Number(row.cost_cents) || 0;
+    return {
+      id,
+      cost_cents: cost,
+      shipping_cents: ship,
+      ship_quoted: ship > 0,
+      all_in_cents: ship > 0 ? cost + ship : null,
+      freight_method: floor.freight_method || null,
+      freight_error: floor.freight_error || null,
+      comp_median_cents: floor.comp_median_cents ?? null,
+    };
+  });
+  return { quotes };
+}

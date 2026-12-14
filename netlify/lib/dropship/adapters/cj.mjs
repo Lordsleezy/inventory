@@ -109,57 +109,76 @@ export const cjAdapter = {
     try {
       const token = await ensureAccessToken(ctx);
       const storageId = input?.warehouseId || input?.storageId || null;
-      const body = {
-        startCountryCode: input?.startCountryCode || "US",
-        endCountryCode: input?.address?.country || "US",
-        products: [{ quantity: input?.quantity || 1, vid }],
-        zip: input?.address?.postal || undefined,
-      };
-      if (storageId) body.storageIdList = [String(storageId)];
-      const res = await ctx.queue.withBackoff(() =>
-        cjFetch(ctx, "POST", "/logistic/freightCalculate", body, token),
-      );
-      if (res && res.success === !!0 && res.code && res.code !== 200) {
-        return {
-          shippingCents: Number(input?.fallbackShippingCents) || 0,
-          daysMin: null,
-          daysMax: null,
-          method: null,
-          error: String(res.message || res.code).slice(0, 160),
-        };
+      const endCountry = input?.address?.country || "US";
+      const zip = input?.address?.postal || undefined;
+      const qty = input?.quantity || 1;
+      const attempts = [];
+      if (input?.startCountryCode) {
+        attempts.push({ start: input.startCountryCode, storage: !!0 });
+      } else {
+        if (storageId) attempts.push({ start: "US", storage: !!1 });
+        attempts.push({ start: "US", storage: !!0 });
+        attempts.push({ start: "CN", storage: !!0 });
       }
-      const rows = Array.isArray(res?.data)
-        ? res.data
-        : Array.isArray(res?.data?.list)
-          ? res.data.list
-          : res?.data
-            ? [res.data]
-            : [];
-      const priced = rows
-        .map((row) => ({
-          cents: dollarsToCents(row?.logisticPrice ?? row?.totalPostageFee ?? row?.price ?? row?.freight ?? 0),
-          days: numOrNull(row?.logisticAging || row?.aging),
-          method: row?.logisticName || row?.name || null,
-        }))
-        .filter((row) => row.cents > 0)
-        .sort((a, b) => a.cents - b.cents);
-      const best = priced[0] || null;
-      if (!best) {
-        return {
-          shippingCents: Number(input?.fallbackShippingCents) || 0,
-          daysMin: null,
-          daysMax: null,
-          method: null,
-          error: "cj_freight_empty",
-          options: rows.length,
-        };
+
+      let lastError = null;
+      for (const attempt of attempts) {
+          const start = attempt.start;
+          const withStorage = attempt.storage;
+          const body = {
+            startCountryCode: start,
+            endCountryCode: endCountry,
+            products: [{ quantity: qty, vid }],
+            zip,
+          };
+          if (withStorage && storageId) body.storageIdList = [String(storageId)];
+          try {
+            const res = await ctx.queue.withBackoff(() =>
+              cjFetch(ctx, "POST", "/logistic/freightCalculate", body, token),
+            );
+            if (res && res.success === !!0 && res.code && res.code !== 200) {
+              lastError = String(res.message || res.code).slice(0, 160);
+              continue;
+            }
+            const rows = Array.isArray(res?.data)
+              ? res.data
+              : Array.isArray(res?.data?.list)
+                ? res.data.list
+                : res?.data
+                  ? [res.data]
+                  : [];
+            const priced = rows
+              .map((row) => ({
+                cents: dollarsToCents(
+                  row?.logisticPrice ?? row?.totalPostageFee ?? row?.price ?? row?.freight ?? 0,
+                ),
+                days: numOrNull(row?.logisticAging || row?.aging),
+                method: row?.logisticName || row?.name || null,
+              }))
+              .filter((row) => row.cents > 0)
+              .sort((a, b) => a.cents - b.cents);
+            const best = priced[0] || null;
+            if (best) {
+              return {
+                shippingCents: best.cents,
+                daysMin: best.days,
+                daysMax: best.days,
+                method: best.method,
+                options: priced.length,
+                startCountryCode: start,
+              };
+            }
+            lastError = "cj_freight_empty";
+          } catch (err) {
+            lastError = String(err?.message || err).slice(0, 160);
+          }
       }
       return {
-        shippingCents: best.cents,
-        daysMin: best.days,
-        daysMax: best.days,
-        method: best.method,
-        options: priced.length,
+        shippingCents: Number(input?.fallbackShippingCents) || 0,
+        daysMin: null,
+        daysMax: null,
+        method: null,
+        error: lastError || "cj_freight_empty",
       };
     } catch (err) {
       return {
@@ -356,7 +375,7 @@ async function cjFetch(ctx, method, path, params, token) {
       if (Array.isArray(v)) {
         for (const item of v) q.append(k, String(item));
       } else if (typeof v === "boolean") {
-        q.set(k, v ? "true" : "false");
+        q.set(k, v ? "!!1" : "!!0");
       } else {
         q.set(k, String(v));
       }
@@ -426,7 +445,7 @@ function mapListRow(row) {
     warehouseCity: null,
     warehouseRegion: null,
     warehousePostal: null,
-    shipsFromUs: true, // list filtered countryCode=US + isWarehouse
+    shipsFromUs: !!1, // list filtered countryCode=US + isWarehouse
     processingDays: days,
     stockQty: Number(row.warehouseInventoryNum ?? row.totalVerifiedInventory ?? row.inventoryNum ?? 0),
     weightOz: null,

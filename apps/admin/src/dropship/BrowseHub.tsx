@@ -81,7 +81,12 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
   const [quoteNote, setQuoteNote] = useState('');
 
   const loadBrowse = useCallback(
-    async (nextOffset = 0, query = q, cat = category, { enrich = !!0 }: { enrich?: boolean } = {}) => {
+    async (
+      nextOffset = 0,
+      query = q,
+      cat = category,
+      { enrich = !!0, maxQuote = 8 }: { enrich?: boolean; maxQuote?: number } = {},
+    ) => {
       const browseBody = {
         q: query,
         offset: nextOffset,
@@ -97,40 +102,77 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
       setTotal(r.total || 0);
       setOffset(nextOffset);
 
-      // Queue real CJ freightCalculate in the background, then poll until rows have shipping_cents.
+      // Freeze this page's cards, quote CJ freight in sync batches, merge by id (no re-sort flicker).
       if (enrich && nextItems.length) {
-        const need = nextItems
+        const frozen = nextItems;
+        const need = frozen
           .filter((it) => !it.ship_quoted && !(Number(it.shipping_cents) > 0))
           .map((it) => it.id)
-          .slice(0, 12);
+          .slice(0, Math.max(1, maxQuote));
         if (need.length) {
-          setQuoteNote(`Quoting CJ freight for ${need.length} item${need.length === 1 ? '' : 's'}…`);
-          try {
-            await call('enrich_quotes', { ids: need, limit: need.length, force: !!1 });
-          } catch (err) {
-            setQuoteNote(`Quote failed: ${err instanceof Error ? err.message : String(err)}`);
-            return;
-          }
-          const deadline = Date.now() + 75_000;
-          let quoted = 0;
-          while (Date.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 2500));
-            const again = await call('browse_catalog', browseBody);
-            nextItems = again.items || [];
-            setItems(nextItems);
-            setTotal(again.total || 0);
-            quoted = nextItems.filter((it) => it.ship_quoted || Number(it.shipping_cents) > 0).length;
-            const stillNeed = need.filter((id) => {
-              const row = nextItems.find((it) => it.id === id);
-              return row && !(row.ship_quoted || Number(row.shipping_cents) > 0);
-            }).length;
-            setQuoteNote(
-              stillNeed
-                ? `Quoted ${quoted}/${nextItems.length} on this page — still waiting on ${stillNeed}…`
-                : `CJ freight quoted for this page (${quoted} with real ship)`,
+          setQuoteNote(`Quoting CJ freight for ${need.length}…`);
+          const mergeQuotes = (quotes: Array<Record<string, unknown>>) => {
+            const byId = new Map(quotes.map((q) => [String(q.id), q]));
+            setItems((prev) =>
+              prev.map((it) => {
+                const q = byId.get(it.id);
+                if (!q) return it;
+                const ship = Number(q.shipping_cents) || 0;
+                const cost = Number(q.cost_cents ?? it.item_cents ?? it.cost_cents) || 0;
+                if (!(ship > 0) && !q.freight_error) return it;
+                return {
+                  ...it,
+                  cost_cents: cost,
+                  item_cents: cost,
+                  shipping_cents: ship > 0 ? ship : it.shipping_cents,
+                  quoted_ship_cents: ship > 0 ? ship : it.quoted_ship_cents ?? null,
+                  ship_cents: ship > 0 ? ship : it.ship_cents,
+                  all_in_cents: ship > 0 ? cost + ship : it.all_in_cents,
+                  ship_quoted: ship > 0,
+                  ship_estimated: ship > 0 ? !!0 : it.ship_estimated,
+                  ship_missing: ship > 0 ? !!0 : it.ship_missing,
+                  freight_method: (q.freight_method as string) || it.freight_method || null,
+                  freight_error: ship > 0 ? null : ((q.freight_error as string) || it.freight_error || null),
+                };
+              }),
             );
-            if (!stillNeed) break;
+          };
+
+          let done = 0;
+          let failed = 0;
+          for (let i = 0; i < need.length; i += 4) {
+            const batch = need.slice(i, i + 4);
+            setQuoteNote(`Quoting CJ freight ${i + 1}–${i + batch.length} of ${need.length}…`);
+            try {
+              const enr = await call('enrich_quotes', {
+                ids: batch,
+                limit: batch.length,
+                force: !!1,
+                sync: !!1,
+              });
+              const results = Array.isArray(enr?.results) ? enr.results : [];
+              mergeQuotes(results);
+              done += results.filter((r: any) => Number(r.shipping_cents) > 0).length;
+              failed += results.filter((r: any) => r.freight_error || r.error).length;
+            } catch (err) {
+              setQuoteNote(`Quote batch failed: ${err instanceof Error ? err.message : String(err)}`);
+              break;
+            }
+            // Confirm from DB without reordering the grid
+            try {
+              const st = await call('quote_status', { ids: batch });
+              if (Array.isArray(st?.quotes)) mergeQuotes(st.quotes);
+            } catch {
+              /* ignore status glitch */
+            }
           }
+          setQuoteNote(
+            done
+              ? `CJ freight quoted on ${done} item${done === 1 ? '' : 's'}${failed ? ` · ${failed} failed` : ''}`
+              : failed
+                ? `CJ freight failed on ${failed} — tap Refresh quotes`
+                : 'No CJ freight rates returned — tap Refresh quotes',
+          );
         }
       }
     },
@@ -149,7 +191,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
 
   useEffect(() => {
     if (catalogCount > 0) {
-      void loadBrowse(0, q, category, { enrich: !!1 }).catch(() => undefined);
+      void loadBrowse(0, q, category, { enrich: !!1, maxQuote: 8 }).catch(() => undefined);
       void loadCategories().catch(() => undefined);
     }
     void loadHub().catch(() => undefined);
@@ -330,8 +372,8 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
       <div className="ds-shop-head">
         <h2 className="ds-shop-title">Browse CJ</h2>
         <p className="dropship-muted">
-          Item = CJ buy cost. Ship/All-in = live CJ freightCalculate for that variant (not a flat $4.97).
-          Cards say “quoting…” until the rate lands — tap Refresh quotes if a row stays blank.
+          Item = CJ buy. Ship/All-in = that variant’s CJ freight (carrier shown). Cards stay put while
+          quoting — no page reshuffle. Tap Refresh quotes to re-pull rates.
         </p>
         {quoteNote ? <p className="dropship-muted">{quoteNote}</p> : null}
       </div>
@@ -421,7 +463,9 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
               type="button"
               className="dropship-btn outline"
               disabled={!!busy || !items.length}
-              onClick={() => run('refresh quotes', () => loadBrowse(offset, q, category, { enrich: !!1 }))}
+              onClick={() =>
+                run('refresh quotes', () => loadBrowse(offset, q, category, { enrich: !!1, maxQuote: 24 }))
+              }
             >
               Refresh quotes
             </button>
@@ -468,11 +512,10 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                             (item.quoted_ship_cents ?? item.shipping_cents ?? 0),
                         )}
                       </>
+                    ) : item.freight_error ? (
+                      <>Ship unavailable · All-in —</>
                     ) : (
-                      <>
-                        Ship quoting… · All-in …
-                        {item.freight_error ? ` (${item.freight_error})` : ''}
-                      </>
+                      <>Ship quoting… · All-in …</>
                     )}
                   </span>
                   {item.suggested_price_cents != null && item.profit_cents != null ? (
