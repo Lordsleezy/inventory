@@ -27,7 +27,7 @@ export async function browseCatalog(storeId, opts = {}) {
   let query = sb
     .from("supplier_catalog_items")
     .select(
-      "id, supplier, supplier_product_id, title, brand, category, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, processing_days, stock_qty, warehouse_city, warehouse_region, preferred",
+      "id, supplier, supplier_product_id, title, brand, category, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, processing_days, stock_qty, warehouse_city, warehouse_region, preferred, raw",
       { count: "exact" },
     )
     .eq("store_id", storeId)
@@ -55,19 +55,31 @@ export async function browseCatalog(storeId, opts = {}) {
   const selectedMap = await loadSelectionMap(storeId, ids);
 
   const items = (data || []).map((row) => {
-    const allIn = allInCostCents(row, settings);
-    const ev = evaluateItem(row, "ebay", settings);
-    return {
+    const floor = row.raw && typeof row.raw === "object" ? row.raw._floor || {} : {};
+    const scored = {
       ...row,
+      comp_median_cents: floor.comp_median_cents ?? row.comp_median_cents ?? null,
+    };
+    const allIn = allInCostCents(scored, settings);
+    const ev = evaluateItem(scored, "ebay", settings);
+    const { raw: _raw, ...publicRow } = row;
+    return {
+      ...publicRow,
       ebay_ok: !!ev.ok,
-      ebay_skip: ev.ok ? null : ev.reason,
+      ebay_skip: ev.ok ? null : ev.reason || null,
       item_cents: allIn.item_cents,
       ship_cents: allIn.ship_cents,
       all_in_cents: allIn.all_in_cents,
       ship_estimated: allIn.ship_estimated,
-      suggested_price_cents: ev.ok ? ev.suggested_price_cents : null,
-      profit_cents: ev.ok ? ev.profit_cents : null,
-      margin_bps: ev.ok ? ev.margin_bps : null,
+      ship_missing: allIn.ship_missing,
+      freight_method: floor.freight_method || null,
+      comp_median_cents: floor.comp_median_cents ?? null,
+      comp_count: floor.comp_count ?? null,
+      // Keep market ask / make even when margin fails so the desk shows real comps.
+      suggested_price_cents: ev.suggested_price_cents ?? null,
+      profit_cents: ev.profit_cents ?? null,
+      margin_bps: ev.margin_bps ?? null,
+      price_from_comps: !!ev.price_from_comps,
       selection: selectedMap.get(row.id) || null,
     };
   });

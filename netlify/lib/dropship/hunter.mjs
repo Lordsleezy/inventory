@@ -18,9 +18,9 @@ export const DEFAULT_HUNTER = {
   return_reserve_bps: 500,
   // US warehouse: prefer ≤7d handling; never stage anything over 14d.
   max_ships_in_days: 14,
-  // When CJ list rows omit freight, assume ~$4.99 US warehouse parcel for all-in math.
-  default_us_ship_cents: 499,
-  us_warehouse_only: true,
+  // Prefer real CJ freight on the row. 0 = do not invent ship for all-in/Make.
+  default_us_ship_cents: 0,
+  us_warehouse_only: !!1,
   stock_buffer: 3,
   exclusions: ["fragile", "plugged_in", "kids", "cosmetics", "consumables", "oversized", "branded"],
   brand_blocklist: [
@@ -28,30 +28,42 @@ export const DEFAULT_HUNTER = {
     "nintendo", "microsoft", "lg", "canon", "nikon", "gopro", "dyson",
   ],
   channel_fees: {
-    ebay: { pct: 13.25, flat_cents: 30, promoted_pct: 0, verify: true },
-    website: { pct: 2.9, flat_cents: 30, verify: true },
-    tiktok: { pct: 8, flat_cents: 0, verify: true },
-    amazon: { pct: 15, flat_cents: 0, verify: true, enabled: false },
+    ebay: { pct: 13.25, flat_cents: 30, promoted_pct: 0, verify: !!1 },
+    website: { pct: 2.9, flat_cents: 30, verify: !!1 },
+    tiktok: { pct: 8, flat_cents: 0, verify: !!1 },
+    amazon: { pct: 15, flat_cents: 0, verify: !!1, enabled: !!0 },
   },
 };
 
 
 /**
- * All-in CJ cost: item + known ship, or item + default US ship estimate when freight missing.
+ * All-in CJ cost: item + real freight when present.
+ * default_us_ship_cents is off (0) so we never invent $4.99 placeholders.
  */
+
 export function allInCostCents(item, settings = DEFAULT_HUNTER) {
   const cost = Number(item.cost_cents ?? item.costCents ?? 0);
   const listedShip = Number(item.shipping_cents ?? item.shippingCents ?? 0);
   const us = Boolean(item.ships_from_us || item.shipsFromUs);
-  const defaultShip = Math.max(0, Number(settings.default_us_ship_cents ?? DEFAULT_HUNTER.default_us_ship_cents ?? 499) || 0);
-  const ship = listedShip > 0 ? listedShip : us ? defaultShip : 0;
-  const shipEstimated = !(listedShip > 0) && us && defaultShip > 0;
+  const defaultShip = Math.max(0, Number(settings.default_us_ship_cents ?? DEFAULT_HUNTER.default_us_ship_cents ?? 0) || 0);
+  const ship = listedShip > 0 ? listedShip : us && defaultShip > 0 ? defaultShip : 0;
+  const shipEstimated = !(listedShip > 0) && ship > 0;
+  const shipMissing = us && !(listedShip > 0) && !(defaultShip > 0);
   return {
     item_cents: cost,
     ship_cents: ship,
     all_in_cents: cost + ship,
     ship_estimated: shipEstimated,
+    ship_missing: shipMissing,
   };
+}
+
+export function compMedianCents(item) {
+  const direct = Number(item.comp_median_cents ?? item.compMedianCents ?? 0);
+  if (direct > 0) return direct;
+  const floor = item.raw?._floor || item.floor || {};
+  const n = Number(floor.comp_median_cents ?? 0);
+  return n > 0 ? n : null;
 }
 
 /**
@@ -95,7 +107,7 @@ export function evaluateItem(item, channel, settings = DEFAULT_HUNTER) {
   const title = String(item.title || "");
   const brand = String(item.brand || "").trim();
 
-  if (settings.us_warehouse_only !== false && !item.ships_from_us && !item.shipsFromUs) {
+  if (settings.us_warehouse_only !== !!0 && !item.ships_from_us && !item.shipsFromUs) {
     return skip("not US warehouse");
   }
   const stock = Number(item.stock_qty ?? item.stockQty ?? 0);
@@ -139,9 +151,17 @@ export function evaluateItem(item, channel, settings = DEFAULT_HUNTER) {
   const allIn = allInCostCents(item, settings);
   const landed = allIn.all_in_cents;
   if (landed <= 0) return skip("missing cost");
+  if (allIn.ship_missing) return skip("freight unknown — tap Refresh quotes");
 
-  const price = suggestPriceCents(landed, channel, settings);
+  const comps = compMedianCents(item);
+  const costBased = suggestPriceCents(landed, channel, settings);
+  // Prefer live eBay active-listing median when we have comps; else cost-based floor.
+  let price = comps != null ? comps : costBased;
   if (price == null) return skip("cannot clear margin at any reasonable price");
+  if (comps != null && costBased != null && comps < costBased) {
+    // Comps below our margin floor — still show comps as market, fail closed for staging.
+    reasons.push(`Comps $${(comps / 100).toFixed(2)} below margin floor $${(costBased / 100).toFixed(2)}`);
+  }
 
   const fees = settings.channel_fees?.[channel] || DEFAULT_HUNTER.channel_fees[channel];
   const feePct = (Number(fees.pct) || 0) / 100 + (Number(fees.promoted_pct) || 0) / 100;
@@ -150,32 +170,56 @@ export function evaluateItem(item, channel, settings = DEFAULT_HUNTER) {
   const profit = price - feeCents - landed - reserveCents;
   const marginBps = Math.round((profit / price) * 10000);
 
-  reasons.push(
-    `All-in $${(landed / 100).toFixed(2)}${allIn.ship_estimated ? " (ship est.)" : ""} → ask $${(price / 100).toFixed(2)} on ${channel}`,
-    `Est. profit $${(profit / 100).toFixed(2)} (${(marginBps / 100).toFixed(1)}%) after fees + ${(Number(settings.return_reserve_bps) / 100).toFixed(0)}% reserve`,
-    `US warehouse, ships ~${shipsIn}d, stock ${stock}`,
-  );
-
-  return {
-    ok: !!1,
+  const minProfit = Number(settings.min_profit_cents ?? 500);
+  const minMarginBps = Number(settings.min_margin_bps ?? 4000);
+  const maxLandedPct = Number(settings.max_landed_pct_of_price ?? 38) / 100;
+  const minRetail = Number(settings.min_retail_cents ?? 1500);
+  const quote = {
     channel,
     suggested_price_cents: price,
     landed_cents: landed,
     item_cents: allIn.item_cents,
     ship_cents: allIn.ship_cents,
     ship_estimated: allIn.ship_estimated,
+    ship_missing: allIn.ship_missing,
+    comp_median_cents: comps,
+    price_from_comps: comps != null,
     fee_cents: feeCents,
     reserve_cents: reserveCents,
     profit_cents: profit,
     margin_bps: marginBps,
     ships_in_days: shipsIn,
+    rank_score: profit + marginBps / 100,
+  };
+
+  if (
+    profit < minProfit ||
+    marginBps < minMarginBps ||
+    landed > price * maxLandedPct + 0.5 ||
+    price < minRetail
+  ) {
+    const why =
+      comps != null
+        ? `comps ask $${(price / 100).toFixed(2)} — make $${(profit / 100).toFixed(2)} fails margin`
+        : "cannot clear margin at any reasonable price";
+    return { ok: !!0, reason: why, ...quote };
+  }
+
+  reasons.push(
+    `All-in $${(landed / 100).toFixed(2)} → ask $${(price / 100).toFixed(2)} on ${channel}${comps != null ? " (comps)" : ""}`,
+    `Est. profit $${(profit / 100).toFixed(2)} (${(marginBps / 100).toFixed(1)}%) after fees + ${(Number(settings.return_reserve_bps) / 100).toFixed(0)}% reserve`,
+    `US warehouse, ships ~${shipsIn}d, stock ${stock}`,
+  );
+
+  return {
+    ok: !!1,
     reason: reasons.join(". "),
-    rank_score: profit + marginBps / 100, // prefer dollars then margin
+    ...quote,
   };
 }
 
 function skip(reason) {
-  return { ok: false, reason };
+  return { ok: !!0, reason };
 }
 
 function escapeRe(s) {
@@ -187,8 +231,8 @@ export function hunt(items, channels = ["ebay"], settings = DEFAULT_HUNTER) {
   const out = [];
   for (const item of items) {
     for (const channel of channels) {
-      if (channel === "amazon" && settings.channel_fees?.amazon?.enabled === false) continue;
-      if (channel === "tiktok" && settings.tiktok_channel_on === false) continue;
+      if (channel === "amazon" && settings.channel_fees?.amazon?.enabled === !!0) continue;
+      if (channel === "tiktok" && settings.tiktok_channel_on === !!0) continue;
       const ev = evaluateItem(item, channel, settings);
       if (ev.ok) out.push({ item, ...ev });
     }

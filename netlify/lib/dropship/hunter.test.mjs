@@ -5,7 +5,7 @@ import { evaluateItem, suggestPriceCents, hunt, allInCostCents, DEFAULT_HUNTER }
 const base = {
   title: "Stainless Steel Kitchen Tongs 9 Inch",
   brand: null,
-  ships_from_us: true,
+  ships_from_us: !!1,
   stock_qty: 20,
   processing_days: 3,
   cost_cents: 400,
@@ -22,7 +22,7 @@ test("suggestPrice clears min profit and margin for website cheaper than ebay", 
 
 test("hunter accepts a clean US gadget-adjacent kitchen tool", () => {
   const ev = evaluateItem(base, "website", DEFAULT_HUNTER);
-  assert.equal(ev.ok, true);
+  assert.equal(ev.ok, !!1);
   assert.ok(ev.profit_cents >= 500);
   assert.ok(ev.margin_bps >= 4000);
   assert.match(ev.reason, /US warehouse/);
@@ -30,25 +30,25 @@ test("hunter accepts a clean US gadget-adjacent kitchen tool", () => {
 
 test("hunter skips branded goods when in doubt", () => {
   const ev = evaluateItem({ ...base, title: "Sony Headphones Case", brand: "Sony" }, "ebay");
-  assert.equal(ev.ok, false);
+  assert.equal(ev.ok, !!0);
   assert.match(ev.reason, /brand/i);
 });
 
 test("hunter skips kids products", () => {
   const ev = evaluateItem({ ...base, title: "Kids Toddler Snack Cup" }, "ebay");
-  assert.equal(ev.ok, false);
+  assert.equal(ev.ok, !!0);
   assert.match(ev.reason, /kids/i);
 });
 
 test("hunter skips plugged-in items", () => {
   const ev = evaluateItem({ ...base, title: "Wall Charger USB Plug-In Hub" }, "ebay");
-  assert.equal(ev.ok, false);
+  assert.equal(ev.ok, !!0);
   assert.match(ev.reason, /plug/i);
 });
 
 test("hunter skips fragile glass", () => {
   const ev = evaluateItem({ ...base, title: "Fragile Glass Vase Decor" }, "ebay");
-  assert.equal(ev.ok, false);
+  assert.equal(ev.ok, !!0);
 });
 
 test("hunter skips missing dimensions / very cheap that cannot clear $15", () => {
@@ -59,18 +59,18 @@ test("hunter skips missing dimensions / very cheap that cannot clear $15", () =>
     { ...base, cost_cents: 8000, shipping_cents: 5000, title: "Oversized Sofa Cover Kit Furniture" },
     "ebay",
   );
-  assert.equal(bad.ok, false);
+  assert.equal(bad.ok, !!0);
 });
 
 test("hunter skips non-US warehouse", () => {
-  const ev = evaluateItem({ ...base, ships_from_us: false }, "ebay");
-  assert.equal(ev.ok, false);
+  const ev = evaluateItem({ ...base, ships_from_us: !!0 }, "ebay");
+  assert.equal(ev.ok, !!0);
   assert.match(ev.reason, /US warehouse/);
 });
 
 test("hunter skips low stock below buffer", () => {
   const ev = evaluateItem({ ...base, stock_qty: 1 }, "ebay");
-  assert.equal(ev.ok, false);
+  assert.equal(ev.ok, !!0);
   assert.match(ev.reason, /stock/i);
 });
 
@@ -98,7 +98,7 @@ test("hunt ranks by profit-ish score", () => {
 
 test("unknown brand field fails closed", () => {
   const ev = evaluateItem({ ...base, brand: "AcmeCorpLuxury" }, "ebay");
-  assert.equal(ev.ok, false);
+  assert.equal(ev.ok, !!0);
 });
 
 test("allInCostCents uses listed ship when present", () => {
@@ -109,10 +109,50 @@ test("allInCostCents uses listed ship when present", () => {
   assert.equal(r.ship_estimated, !!0);
 });
 
-test("allInCostCents estimates US ship when freight missing", () => {
+test("allInCostCents does not invent placeholder US ship", () => {
   const r = allInCostCents({ ...base, cost_cents: 11, shipping_cents: 0 }, DEFAULT_HUNTER);
   assert.equal(r.item_cents, 11);
-  assert.equal(r.ship_cents, 499);
-  assert.equal(r.all_in_cents, 510);
-  assert.equal(r.ship_estimated, !!1);
+  assert.equal(r.ship_cents, 0);
+  assert.equal(r.all_in_cents, 11);
+  assert.equal(r.ship_estimated, !!0);
+  assert.equal(r.ship_missing, !!1);
+});
+
+test("hunter skips when US freight is unknown", () => {
+  const ev = evaluateItem({ ...base, shipping_cents: 0 }, "ebay", DEFAULT_HUNTER);
+  assert.equal(ev.ok, !!0);
+  assert.match(ev.reason, /freight unknown/i);
+});
+
+test("hunter uses eBay comps for sell when present", () => {
+  const ev = evaluateItem(
+    {
+      ...base,
+      cost_cents: 400,
+      shipping_cents: 497,
+      comp_median_cents: 2499,
+    },
+    "ebay",
+    DEFAULT_HUNTER,
+  );
+  assert.equal(ev.suggested_price_cents, 2499);
+  assert.equal(ev.price_from_comps, !!1);
+  assert.ok(ev.profit_cents != null);
+});
+
+test("hunter still surfaces comps when margin fails", () => {
+  const ev = evaluateItem(
+    {
+      ...base,
+      cost_cents: 400,
+      shipping_cents: 497,
+      comp_median_cents: 1200,
+    },
+    "ebay",
+    DEFAULT_HUNTER,
+  );
+  assert.equal(ev.ok, !!0);
+  assert.equal(ev.suggested_price_cents, 1200);
+  assert.ok(ev.profit_cents != null);
+  assert.match(ev.reason, /fails margin/i);
 });
