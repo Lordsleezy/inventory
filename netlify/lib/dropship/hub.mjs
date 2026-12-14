@@ -16,7 +16,13 @@ export async function browseCatalog(storeId, opts = {}) {
   const offset = Math.max(0, Number(opts.offset) || 0);
   const q = String(opts.q || "").trim();
   const usOnly = opts.usOnly !== !!0;
+  const pricedOnly = opts.pricedOnly !== !!0;
+  const category = String(opts.category || "").trim();
   const maxLanded = opts.maxLandedCents != null ? Number(opts.maxLandedCents) : null;
+  const maxShipDays = Math.min(
+    14,
+    Math.max(1, Number(opts.maxShipDays != null ? opts.maxShipDays : 14) || 14),
+  );
 
   let query = sb
     .from("supplier_catalog_items")
@@ -25,10 +31,13 @@ export async function browseCatalog(storeId, opts = {}) {
       { count: "exact" },
     )
     .eq("store_id", storeId)
+    .lte("processing_days", maxShipDays)
     .order("landed_cents", { ascending: !!1 })
     .range(offset, offset + limit - 1);
 
   if (usOnly) query = query.eq("ships_from_us", !!1);
+  if (pricedOnly) query = query.gt("cost_cents", 0);
+  if (category) query = query.eq("category", category);
   if (maxLanded != null && Number.isFinite(maxLanded)) query = query.lte("landed_cents", maxLanded);
   if (q) query = query.ilike("title", `%${q.replace(/[%_]/g, "")}%`);
 
@@ -36,7 +45,11 @@ export async function browseCatalog(storeId, opts = {}) {
   if (error) throw error;
 
   const { data: settingsRow } = await sb.from("dropship_settings").select("settings").eq("store_id", storeId).maybeSingle();
-  const settings = { ...DEFAULT_HUNTER, ...(settingsRow?.settings || {}) };
+  const settings = {
+    ...DEFAULT_HUNTER,
+    ...(settingsRow?.settings || {}),
+    max_ships_in_days: Math.min(14, Number(settingsRow?.settings?.max_ships_in_days ?? 14) || 14),
+  };
 
   const ids = (data || []).map((r) => r.id);
   const selectedMap = await loadSelectionMap(storeId, ids);
@@ -60,7 +73,34 @@ export async function browseCatalog(storeId, opts = {}) {
     limit,
     offset,
     hasMore: offset + items.length < (count ?? 0),
+    filters: { usOnly, pricedOnly, category: category || null, maxShipDays },
   };
+}
+
+/** Distinct categories in the imported catalog (US by default). */
+export async function listCatalogCategories(storeId, opts = {}) {
+  const sb = serviceClient();
+  const usOnly = opts.usOnly !== !!0;
+  let query = sb
+    .from("supplier_catalog_items")
+    .select("category")
+    .eq("store_id", storeId)
+    .not("category", "is", null)
+    .gt("cost_cents", 0)
+    .limit(8000);
+  if (usOnly) query = query.eq("ships_from_us", !!1);
+  const { data, error } = await query;
+  if (error) throw error;
+  const counts = new Map();
+  for (const row of data || []) {
+    const name = String(row.category || "").trim();
+    if (!name) continue;
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  const categories = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => ({ name, count }));
+  return { categories };
 }
 
 async function loadSelectionMap(storeId, catalogIds) {

@@ -126,3 +126,18 @@ export function dollarsToCents(v) {
   if (!Number.isFinite(n)) return 0;
   return Math.round(n * 100);
 }
+
+/**
+ * CJ list prices often arrive as ranges: "2.86 -- 3.35" or "0.46-1.65".
+ * Use the low end (variant "from" price) so browse/hunter aren't stuck at $0.
+ */
+export function parseMoneyToCents(v) {
+  if (v == null || v === "") return 0;
+  if (typeof v === "number") return dollarsToCents(v);
+  const s = String(v).trim();
+  if (!s) return 0;
+  if (/^\d+(\.\d+)?$/.test(s)) return dollarsToCents(s);
+  const nums = [...s.matchAll(/(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])).filter((n) => Number.isFinite(n));
+  if (!nums.length) return 0;
+  return dollarsToCents(Math.min(...nums));
+}

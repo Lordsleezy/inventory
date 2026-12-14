@@ -27,6 +27,31 @@ test("mapListRow marks US list rows as shipsFromUs", () => {
   assert.equal(item.stockQty, 12);
 });
 
+test("mapListRow parses CJ range sellPrice and defaults missing delivery", () => {
+  const item = __test.mapListRow({
+    id: "pid2",
+    nameEn: "Range Widget",
+    sellPrice: "2.86 -- 3.35",
+    warehouseInventoryNum: 8,
+    deliveryCycle: null,
+    threeCategoryName: "Flats",
+  });
+  assert.equal(item.costCents, 286);
+  assert.equal(item.processingDays, 5);
+  assert.equal(item.category, "Flats");
+});
+
+test("mapListRow caps absurd delivery cycles at 14 days", () => {
+  const item = __test.mapListRow({
+    id: "pid3",
+    nameEn: "Slow",
+    nowPrice: "1.00",
+    warehouseInventoryNum: 8,
+    deliveryCycle: "20-30",
+  });
+  assert.equal(item.processingDays, 14);
+});
+
 test("mapProductDetail prefers US inventory row", () => {
   const item = __test.mapProductDetail(
     {

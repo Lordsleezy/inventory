@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDropshipSku, normalizeTitle, dollarsToCents } from "./types.mjs";
+import { isDropshipSku, normalizeTitle, dollarsToCents, parseMoneyToCents } from "./types.mjs";
 import { assertChannelAllowsDropship } from "./autopilot.mjs";
 
 test("DS- SKU detection", () => {
@@ -17,6 +17,14 @@ test("normalizeTitle collapses punctuation", () => {
 test("dollarsToCents", () => {
   assert.equal(dollarsToCents("9.50"), 950);
   assert.equal(dollarsToCents(null), 0);
+});
+
+test("parseMoneyToCents handles CJ range strings", () => {
+  assert.equal(parseMoneyToCents("2.86 -- 3.35"), 286);
+  assert.equal(parseMoneyToCents("0.46-1.65"), 46);
+  assert.equal(parseMoneyToCents("4.50"), 450);
+  assert.equal(parseMoneyToCents(4.5), 450);
+  assert.equal(parseMoneyToCents(""), 0);
 });
 
 test("Depop and Mercari hard-block DS- SKUs", () => {

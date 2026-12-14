@@ -1,5 +1,10 @@
 import { ThrottledQueue, CJ_POINTS } from "../throttle.mjs";
-import { dollarsToCents, normalizeTitle } from "../types.mjs";
+import { dollarsToCents, parseMoneyToCents, normalizeTitle } from "../types.mjs";
+
+/** US warehouse list rows rarely include deliveryCycle — assume local fulfill ≤1 week. */
+const US_LIST_DEFAULT_PROCESSING_DAYS = 5;
+/** Hard ceiling for Open Box dropship: two weeks max. */
+export const CJ_MAX_PROCESSING_DAYS = 14;
 
 const BASE = "https://developers.cjdropshipping.com/api2.0/v1";
 
@@ -354,9 +359,12 @@ function flattenListV2(data) {
 }
 
 function mapListRow(row) {
-  const cost = dollarsToCents(row.nowPrice ?? row.discountPrice ?? row.sellPrice ?? 0);
-  const delivery = String(row.deliveryCycle || "");
-  const days = parseDeliveryDays(delivery);
+  const cost = parseMoneyToCents(row.nowPrice ?? row.discountPrice ?? row.sellPrice ?? 0);
+  const delivery = String(row.deliveryCycle || row.deliveryTime || row.aging || "");
+  const parsed = parseDeliveryDays(delivery);
+  // Cap absurd cycles; US list rows with no cycle default to ~5 business days.
+  let days = parsed != null ? parsed : US_LIST_DEFAULT_PROCESSING_DAYS;
+  if (days > CJ_MAX_PROCESSING_DAYS) days = CJ_MAX_PROCESSING_DAYS;
   return {
     supplierProductId: String(row.id),
     supplierVariantId: null,
@@ -366,7 +374,7 @@ function mapListRow(row) {
     upc: null,
     imageUrl: row.bigImage || null,
     costCents: cost,
-    shippingCents: row.addMarkStatus === 1 ? 0 : 0,
+    shippingCents: 0,
     warehouseId: null,
     warehouseCountry: "US",
     warehouseCity: null,
@@ -374,7 +382,7 @@ function mapListRow(row) {
     warehousePostal: null,
     shipsFromUs: true, // list filtered countryCode=US + isWarehouse
     processingDays: days,
-    stockQty: Number(row.warehouseInventoryNum || row.totalVerifiedInventory || 0),
+    stockQty: Number(row.warehouseInventoryNum ?? row.totalVerifiedInventory ?? row.inventoryNum ?? 0),
     weightOz: null,
     raw: row,
   };
@@ -392,7 +400,7 @@ function mapProductDetail(data, variantId) {
     usInv?.totalInventoryNum ?? usInv?.cjInventoryNum ?? variant.warehouseInventoryNum ?? data.warehouseInventoryNum ?? 0,
   );
   const warehouse = usInv || {};
-  const cost = dollarsToCents(variant.nowPrice ?? variant.sellPrice ?? data.nowPrice ?? data.sellPrice ?? 0);
+  const cost = parseMoneyToCents(variant.nowPrice ?? variant.sellPrice ?? data.nowPrice ?? data.sellPrice ?? 0);
   return {
     supplierProductId: String(data.pid || data.id || data.productId),
     supplierVariantId: variant.vid || variant.id ? String(variant.vid || variant.id) : null,
@@ -409,7 +417,11 @@ function mapProductDetail(data, variantId) {
     warehouseRegion: warehouse.state || warehouse.province || warehouse.region || null,
     warehousePostal: warehouse.zip || warehouse.postalCode || null,
     shipsFromUs: Boolean(usInv) || String(data.countryCode || "").toUpperCase() === "US",
-    processingDays: parseDeliveryDays(data.deliveryCycle || variant.deliveryCycle),
+    processingDays:
+      parseDeliveryDays(data.deliveryCycle || variant.deliveryCycle || data.deliveryTime) ??
+      (String(data.countryCode || "").toUpperCase() === "US" || Boolean(usInv)
+        ? US_LIST_DEFAULT_PROCESSING_DAYS
+        : null),
     stockQty,
     weightOz: variant.weight ? Number(variant.weight) * 35.274 : null, // kg→oz if kg
     raw: { product: data, variant },
