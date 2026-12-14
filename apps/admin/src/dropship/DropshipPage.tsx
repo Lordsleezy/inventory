@@ -153,7 +153,9 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
   const verified = settings.cj_blind_shipping_verified === true;
 
   return (
-    <div className={`dropship-page ${embed === 'app' ? 'dropship-app' : 'dropship-desktop'}`}>
+    <div
+      className={`dropship-page ${embed === 'app' ? 'dropship-app app-stack' : 'dropship-desktop'}`}
+    >
       {onBack ? (
         <div className="app-nav">
           <button type="button" onClick={onBack}>‹ {backLabel}</button>

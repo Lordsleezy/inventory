@@ -347,16 +347,25 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
           <div className="ds-grid">
             {items.map((item) => {
               const on = Boolean(selected[item.id]);
+              const toggle = () => setSelected((s) => ({ ...s, [item.id]: !s[item.id] }));
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={on}
                   className={`ds-card ${on ? 'on' : ''} ${item.selection ? 'staged' : ''}`}
-                  onClick={() => setSelected((s) => ({ ...s, [item.id]: !s[item.id] }))}
+                  onClick={toggle}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggle();
+                    }
+                  }}
                 >
                   <span className={`ds-check ${on ? 'on' : ''}`} aria-hidden />
                   {item.image_url ? (
-                    <img src={item.image_url} alt="" className="ds-card-img" loading="lazy" />
+                    <img src={item.image_url} alt="" className="ds-card-img" loading="lazy" draggable={!!0} />
                   ) : (
                     <div className="ds-card-img empty" />
                   )}
@@ -370,7 +379,7 @@ export function BrowseHub({ call, money, busy, run, catalogCount, stagedCount, o
                   <span className="ds-card-meta">Stock {item.stock_qty}</span>
                   {!item.ebay_ok ? <span className="ds-card-warn">{item.ebay_skip}</span> : null}
                   {item.selection ? <span className="ds-card-badge">In hub</span> : null}
-                </button>
+                </div>
               );
             })}
           </div>
