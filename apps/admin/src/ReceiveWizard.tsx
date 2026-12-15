@@ -179,7 +179,7 @@ export function ReceiveWizard({
     appliedSaved.current = true;
     setNoLocation(false);
     setBay(spot.bay_no ?? null);
-    setRow(spot.row_no);
+    setRow(spot.row_no ?? null);
     setLocation(spot.code);
   }, [paulUi, step, locations, setLocation]);
   function applySavedPlace() {
@@ -187,7 +187,7 @@ export function ReceiveWizard({
     if (!spot) return;
     setNoLocation(false);
     setBay(spot.bay_no ?? null);
-    setRow(spot.row_no);
+    setRow(spot.row_no ?? null);
     setLocation(spot.code);
   }
   function acceptFound() {
