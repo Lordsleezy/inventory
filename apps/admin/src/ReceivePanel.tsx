@@ -3117,13 +3117,13 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             disabled={photoIdBusy}
             capture
             label={photoIdError ? 'Retry photo' : 'Yes — take photo'}
-            onFiles={files => { void identifyMissPhoto(files?.length ? [...files] : null); }}
+            onFiles={files => { void identifyMissPhoto(files?.length ? Array.from(files) : null); }}
           />
           <CaptureFileButton
             inputRef={missChooseFile}
             disabled={photoIdBusy}
             label="Choose photo"
-            onFiles={files => { void identifyMissPhoto(files?.length ? [...files] : null); }}
+            onFiles={files => { void identifyMissPhoto(files?.length ? Array.from(files) : null); }}
           />
           {photoVerifyPending && current?.result?.merged?.title && <button type="button" className="secondary" disabled={photoIdBusy} onClick={() => void choosePhotoIdentity(false)}>Keep barcode product</button>}
           <button type="button" className="secondary" onClick={dismissPhotoCheck}>Enter details myself</button>
