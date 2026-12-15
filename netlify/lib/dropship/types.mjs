@@ -141,3 +141,23 @@ export function parseMoneyToCents(v) {
   if (!nums.length) return 0;
   return dollarsToCents(Math.min(...nums));
 }
+
+/**
+ * CJ listV2 rows carry US warehouse stock on warehouseInventoryNum / totalVerifiedInventory.
+ * product/query often returns null inventories — never treat that as a real zero over list stock.
+ */
+export function stockFromCjRaw(raw) {
+  if (!raw || typeof raw !== "object") return 0;
+  for (const key of ["warehouseInventoryNum", "totalVerifiedInventory", "inventoryNum"]) {
+    const n = Number(raw[key]);
+    if (Number.isFinite(n) && n > 0) return Math.trunc(n);
+  }
+  return 0;
+}
+
+/** Prefer positive column stock; fall back to CJ list raw fields. */
+export function effectiveCatalogStock(stockQty, raw) {
+  const col = Number(stockQty);
+  if (Number.isFinite(col) && col > 0) return Math.trunc(col);
+  return stockFromCjRaw(raw);
+}

@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDropshipSku, normalizeTitle, dollarsToCents, parseMoneyToCents } from "./types.mjs";
+import {
+  isDropshipSku,
+  normalizeTitle,
+  dollarsToCents,
+  parseMoneyToCents,
+  stockFromCjRaw,
+  effectiveCatalogStock,
+} from "./types.mjs";
 import { assertChannelAllowsDropship } from "./autopilot.mjs";
 
 test("DS- SKU detection", () => {
@@ -25,6 +32,20 @@ test("parseMoneyToCents handles CJ range strings", () => {
   assert.equal(parseMoneyToCents("4.50"), 450);
   assert.equal(parseMoneyToCents(4.5), 450);
   assert.equal(parseMoneyToCents(""), 0);
+});
+
+test("stockFromCjRaw reads list warehouse inventory", () => {
+  assert.equal(stockFromCjRaw({ warehouseInventoryNum: 91 }), 91);
+  assert.equal(stockFromCjRaw({ totalVerifiedInventory: 12 }), 12);
+  assert.equal(stockFromCjRaw({ warehouseInventoryNum: 0, totalVerifiedInventory: 5 }), 5);
+  assert.equal(stockFromCjRaw({}), 0);
+  assert.equal(stockFromCjRaw(null), 0);
+});
+
+test("effectiveCatalogStock prefers column then list raw", () => {
+  assert.equal(effectiveCatalogStock(0, { warehouseInventoryNum: 220 }), 220);
+  assert.equal(effectiveCatalogStock(18, { warehouseInventoryNum: 220 }), 18);
+  assert.equal(effectiveCatalogStock(null, { warehouseInventoryNum: 3 }), 3);
 });
 
 test("Depop and Mercari hard-block DS- SKUs", () => {

@@ -7,6 +7,7 @@ import { serviceClient } from "../server.mjs";
 import { openAdapter } from "./adapters/index.mjs";
 import { ebayFetch } from "../ebay.mjs";
 import { CJ_POINTS } from "./throttle.mjs";
+import { effectiveCatalogStock } from "./types.mjs";
 
 export const DEFAULT_FREIGHT_ZIP = "90210";
 
@@ -78,7 +79,9 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
 
   let query = sb
     .from("supplier_catalog_items")
-    .select("id, title, cost_cents, shipping_cents, supplier_product_id, supplier_variant_id, raw, ships_from_us")
+    .select(
+      "id, title, cost_cents, shipping_cents, supplier_product_id, supplier_variant_id, stock_qty, raw, ships_from_us",
+    )
     .eq("store_id", storeId)
     .eq("ships_from_us", !!1)
     .gt("cost_cents", 0)
@@ -141,10 +144,18 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
             warehouseId = detail.warehouseId;
             floor.warehouse_id = warehouseId;
           }
-          if (detail.stockQty != null) patch.stock_qty = detail.stockQty;
+          // Only trust positive detail stock. Empty product/query inventory used to
+          // overwrite good listV2 warehouseInventoryNum with 0 and blank the desk.
+          if (Number(detail.stockQty) > 0) patch.stock_qty = Number(detail.stockQty);
           if (detail.weightOz != null) patch.weight_oz = detail.weightOz;
           if (detail.processingDays != null) patch.processing_days = detail.processingDays;
         }
+      }
+
+      // Restore list stock when column was zeroed by an older enrich pass.
+      if (!(Number(patch.stock_qty) > 0)) {
+        const restored = effectiveCatalogStock(row.stock_qty, raw);
+        if (restored > 0 && restored !== Number(row.stock_qty)) patch.stock_qty = restored;
       }
 
       if (needFreight && vid) {

@@ -1,5 +1,6 @@
 import { serviceClient } from "../server.mjs";
 import { evaluateItem, allInCostCents, DEFAULT_HUNTER } from "./hunter.mjs";
+import { effectiveCatalogStock } from "./types.mjs";
 
 export const HUB_CHANNELS = ["ebay", "website", "tiktok", "amazon", "etsy"];
 
@@ -56,8 +57,10 @@ export async function browseCatalog(storeId, opts = {}) {
 
   const items = (data || []).map((row) => {
     const floor = row.raw && typeof row.raw === "object" ? row.raw._floor || {} : {};
+    const stock_qty = effectiveCatalogStock(row.stock_qty, row.raw);
     const scored = {
       ...row,
+      stock_qty,
       comp_median_cents: floor.comp_median_cents ?? row.comp_median_cents ?? null,
     };
     const allIn = allInCostCents(scored, settings);
@@ -82,6 +85,7 @@ export async function browseCatalog(storeId, opts = {}) {
     const quotedShip = shipMin;
     return {
       ...publicRow,
+      stock_qty,
       ebay_ok: !!ev.ok,
       ebay_skip: ev.ok ? null : ev.reason || null,
       item_cents: allIn.item_cents,

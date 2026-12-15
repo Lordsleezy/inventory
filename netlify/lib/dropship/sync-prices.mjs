@@ -3,6 +3,7 @@ import { openAdapter } from "./adapters/index.mjs";
 import { ebayFetch } from "../ebay.mjs";
 import { suggestPriceCents, DEFAULT_HUNTER } from "./hunter.mjs";
 import { enqueueDropshipAlert } from "./alerts.mjs";
+import { effectiveCatalogStock } from "./types.mjs";
 
 /**
  * Pull live CJ item + freight band for listed/draft DS products.
@@ -73,7 +74,11 @@ export async function syncDropshipPrices(storeId, opts = {}) {
           shipping_cents: shipMin,
           ship_min_cents: shipMin,
           ship_max_cents: shipMax,
-          stock_qty: detail.stockQty ?? cat.stock_qty,
+          // product/query stock is often empty — never clobber list warehouse stock with 0.
+          stock_qty:
+            Number(detail.stockQty) > 0
+              ? Number(detail.stockQty)
+              : effectiveCatalogStock(cat.stock_qty, cat.raw),
           updated_at: now,
         })
         .eq("id", cat.id);
