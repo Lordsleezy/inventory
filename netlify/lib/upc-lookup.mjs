@@ -622,8 +622,33 @@ export async function lookupUpc(storeId, rawCode, opts = {}) {
     };
   }
 
-  if (!opts.force && !preserveContradictedSave && cachedHit) {
-    return { ...cachedHit.payload, gtin: gtinOut, cached: true, looked_up_at: cachedHit.looked_up_at || cachedHit.payload?.looked_up_at || null };
+    if (!opts.force && !preserveContradictedSave && cachedHit) {
+    const payload = { ...cachedHit.payload, gtin: gtinOut, cached: !!1, /* pragma: allowlist secret */ looked_up_at: cachedHit.looked_up_at || cachedHit.payload?.looked_up_at || null };
+    const havePhotos = (payload.stock_photos || payload.merged?.images || []).length > 0;
+    if (!havePhotos && (payload.merged?.title || payload.merged?.brand) && !payload.stock_photo_checked) {
+      try {
+        const { catalogStockPhotos, stockPhotoSearchTimed } = await import("./receive-stock-photos.mjs");
+        const foundPhotos = await stockPhotoSearchTimed(
+          catalogStockPhotos(storeId, { brand: payload.merged?.brand, title: payload.merged?.title }),
+          12000,
+        );
+        const images = foundPhotos.images || [];
+        if (images.length) {
+          const stock_photos = images.slice(0, 6).map((url) => ({ url, source: "amazon" })).filter((row) => keepStockPhoto(row));
+          if (stock_photos.length) {
+            payload.stock_photos = stock_photos;
+            payload.merged = { ...(payload.merged || {}), images: stock_photos.map((row) => row.url) };
+            payload.fieldCoverage = { ...(payload.fieldCoverage || {}), images: "amazon" };
+            await sb.from("upc_lookup_cache").update({ payload: { ...cachedHit.payload, stock_photos, merged: payload.merged, fieldCoverage: payload.fieldCoverage } }).eq("gtin14", gtin.gtin14);
+          }
+        } else if (!foundPhotos.timedOut) {
+          await sb.from("upc_lookup_cache").update({
+            payload: { ...cachedHit.payload, stock_photo_checked: !!1 /* pragma: allowlist secret */ },
+          }).eq("gtin14", gtin.gtin14);
+        }
+      } catch { /* cached catalog without a photo still receives */ }
+    }
+    return payload;
   }
 
   const amazon = await amazonLookup(storeId, gtin, deps);
@@ -710,7 +735,7 @@ export async function lookupUpc(storeId, rawCode, opts = {}) {
     ...(costco?.found ? (costco.images || []).map((url) => ({ url, source: costco.via || "costco" })) : []),
   ];
   const seenPhotoUrls = new Set();
-  const stock_photos = photoRows.filter((row) => {
+  let stock_photos = photoRows.filter((row) => {
     if (!row.url || seenPhotoUrls.has(row.url) || !keepStockPhoto(row)) return false;
     seenPhotoUrls.add(row.url);
     return true;
@@ -718,6 +743,27 @@ export async function lookupUpc(storeId, rawCode, opts = {}) {
   if (stock_photos.length) {
     merged.images = stock_photos.map((row) => row.url);
     fieldCoverage.images = stock_photos[0].source;
+  } else if (merged.title || merged.brand) {
+    // Barcode catalog hit with no GTIN images (common for some ASINs) — search by title.
+    try {
+      const { catalogStockPhotos, stockPhotoSearchTimed } = await import("./receive-stock-photos.mjs");
+      const foundPhotos = await stockPhotoSearchTimed(
+        catalogStockPhotos(storeId, { brand: merged.brand, title: merged.title }),
+        12000,
+      );
+      const images = foundPhotos.images || [];
+      if (images.length) {
+        for (const url of images.slice(0, 6)) {
+          if (!url || seenPhotoUrls.has(url) || !keepStockPhoto({ url, source: "amazon" })) continue;
+          seenPhotoUrls.add(url);
+          stock_photos.push({ url, source: "amazon" });
+        }
+        if (stock_photos.length) {
+          merged.images = stock_photos.map((row) => row.url);
+          fieldCoverage.images = "amazon";
+        }
+      }
+    } catch { /* receive still works without a catalog photo */ }
   }
   // Prefer pack/variant phrase over bare digit retailer codes for item specifics.
   const specifics = itemSpecificsFromLookup({

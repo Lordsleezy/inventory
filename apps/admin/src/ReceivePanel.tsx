@@ -1269,7 +1269,6 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     const specifics = itemSpecificsFromLookup(m);
     const brand = text(m?.brand);
     const catalogUpc = catalogReceiveCode(r, current.upc);
-    const aiOrCarton = Boolean(r?.manufacturer_code || r?.receive?.suggested);
     const initial: Form = {
       ...blank,
       upc: catalogUpc || current.upc,
@@ -1291,10 +1290,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
       cost: '',
       ...(current.seed || {}),
-      // After seed: Floor Unit Retail → ask at 10% off. AI/carton also uses Amazon retail when no manifest line matched.
+      // After seed: Floor Unit Retail → ask at 10% off; else Amazon/catalog retail (same 10% / used rules).
       ask: current.seed?.ask
         || manifestAskDollars(r?.receive?.manifest_retail_cents)
-        || (aiOrCarton ? manifestAskDollars(retailNow?.cents) : '')
+        || manifestAskDollars(retailNow?.cents)
         || '',
       costEstimate: false,
     };
@@ -2428,7 +2427,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
           });
         }}
-        retailCents={result?.receive?.manifest_retail_cents ?? null}
+        retailCents={result?.receive?.manifest_retail_cents ?? retailOf(result)?.cents ?? null}
+        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : (retailOf(result)?.cents != null ? 'catalog' : null)}
         manifestReference={manifestReference}
         form={form}
         update={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}
