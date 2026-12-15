@@ -87,8 +87,13 @@ select is(
 );
 
 -- Current-bay scope excludes Old bays; no-location lists unassigned stock.
-select lives_ok($$select public.portal_audit_start(null, 'current')$$, 'start current-bay walk');
-select set_config('test.audit2', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+-- Capture start() ids directly — same-second started_at ties can pick the wrong audit.
+select set_config(
+  'test.audit2',
+  (select public.portal_audit_start(null, 'current') ->> 'id'),
+  (1=1)
+);  -- pragma: allowlist secret
+select ok(current_setting('test.audit2') is not null, 'start current-bay walk');
 
 select is(
   (
@@ -100,8 +105,12 @@ select is(
   'current scope omits Old bays'
 );
 
-select lives_ok($$select public.portal_audit_start(null, null, 'no_location')$$, 'start no-location audit');
-select set_config('test.audit3', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+select set_config(
+  'test.audit3',
+  (select public.portal_audit_start(null, null, 'no_location') ->> 'id'),
+  (1=1)
+);  -- pragma: allowlist secret
+select ok(current_setting('test.audit3') is not null, 'start no-location audit');
 
 select is(
   (select jsonb_array_length(public.portal_audit_bin(current_setting('test.audit3')::uuid, '__none__') -> 'expected')),
