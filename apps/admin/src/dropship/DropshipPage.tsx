@@ -171,7 +171,7 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
 
       <p className="dropship-status-line">
         Dropship is <b>{desk?.enabled ? (desk.paused ? 'PAUSED' : 'ON') : 'OFF'}</b>
-        {!verified ? ' · eBay publish locked (packing slip unverified)' : ''}
+        {!verified ? ' · eBay draft OK (live listing waits on packing slip)' : ''}
       </p>
 
       {error ? <p className="dropship-error">{error}</p> : null}

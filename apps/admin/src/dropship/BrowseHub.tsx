@@ -94,8 +94,8 @@ function channelChip(
   const settings = desk?.settings || {};
   const verified = settings.cj_blind_shipping_verified === !!1;
   if (id === 'ebay') {
-    // Active live eBay needs packing-slip verify. Draft + website push still work.
-    if (!verified) return { label: 'Draft only', tone: 'lock' };
+    // Active live eBay needs packing-slip verify. Draft push is available now — never say "Locked".
+    if (!verified) return { label: 'Draft OK', tone: 'ok' };
     if (!desk?.ebay_channel_on) return { label: 'On at push', tone: 'stage' };
     return { label: 'Ready', tone: 'ok' };
   }
@@ -488,13 +488,21 @@ export function BrowseHub({
           </button>
           <h2 className="ds-shop-title">Review &amp; stage</h2>
           <p className="dropship-muted">
-            Edit title, price, description — everything here saves onto the hub draft when you stage.
+            Edit the listing, then tap <strong>Continue to Push</strong> at the bottom — that is how you publish.
           </p>
           <div className="ds-steps" aria-hidden>
             <span className="ds-step done">1 Browse</span>
             <span className="ds-step on">2 Review</span>
             <span className="ds-step">3 Push</span>
           </div>
+          <button
+            type="button"
+            className="dropship-btn ds-primary ds-review-top-cta"
+            disabled={!!busy || !selectedIds.length || !channelList.length}
+            onClick={() => run('push hub', () => stageSelected(channelList))}
+          >
+            Continue to Push →
+          </button>
         </div>
 
         <div className="ds-review-grid">
@@ -673,32 +681,27 @@ export function BrowseHub({
             ) : (
               <p className="dropship-muted">Select an item to edit.</p>
             )}
-            {!verified ? (
-              <div className="ds-banner warn">
-                <div>
-                  <strong>Live eBay needs packing-slip verify</strong>
-                  <p className="dropship-muted">
-                    Website push and eBay <em>draft</em> still work. Only active eBay listings wait on the sample.
-                  </p>
-                </div>
-                {onOpenSettings ? (
-                  <button type="button" className="dropship-btn outline" onClick={onOpenSettings}>
-                    Open checklist
-                  </button>
-                ) : null}
+            <div className={`ds-banner ${verified ? 'ok' : 'info'}`}>
+              <div>
+                <strong>{verified ? 'Packing slip verified' : 'Ready to push eBay draft + website'}</strong>
+                <p className="dropship-muted">
+                  {verified
+                    ? 'Blind shipping confirmed for Open Box Industries.'
+                    : 'Tap Continue below. Next screen publishes. Live eBay (public listing) waits on packing-slip verify — draft does not.'}
+                </p>
               </div>
-            ) : (
-              <div className="ds-banner ok">
-                <strong>Packing slip verified</strong>
-                <p className="dropship-muted">Blind shipping confirmed for Open Box Industries.</p>
-              </div>
-            )}
+              {!verified && onOpenSettings ? (
+                <button type="button" className="dropship-btn outline" onClick={onOpenSettings}>
+                  Live eBay checklist
+                </button>
+              ) : null}
+            </div>
           </section>
 
           <section className="ds-panel ds-side-panel">
             <div className="ds-panel-label">Channels</div>
             <p className="dropship-muted ds-channel-help">
-              Check Website for the store. Stage saves the draft — real push is the next screen.
+              Keep eBay + Website checked. Continue opens the Push screen — that is the publish button.
             </p>
             <div className="ds-channel-list">
               {CHANNELS.map((ch) => {
@@ -751,25 +754,33 @@ export function BrowseHub({
           </section>
         </div>
 
-        <div className="ds-dock">
-          <button
-            type="button"
-            className="dropship-btn outline"
-            disabled={!!busy}
-            onClick={() =>
-              run('save later', () => stageSelected(channelList.length ? channelList : ['ebay']))
-            }
-          >
-            Save for later
-          </button>
-          <button
-            type="button"
-            className="dropship-btn ds-primary"
-            disabled={!!busy || !selectedIds.length || !channelList.length}
-            onClick={() => run('push hub', () => stageSelected(channelList))}
-          >
-            Stage → Push
-          </button>
+        <div className="ds-dock sticky ds-review-dock">
+          <div className="ds-dock-copy">
+            <strong>Next step</strong>
+            <span className="dropship-muted">
+              Saves the draft, then opens Push (eBay draft + website).
+            </span>
+          </div>
+          <div className="ds-dock-actions">
+            <button
+              type="button"
+              className="dropship-btn outline"
+              disabled={!!busy}
+              onClick={() =>
+                run('save later', () => stageSelected(channelList.length ? channelList : ['ebay']))
+              }
+            >
+              Save for later
+            </button>
+            <button
+              type="button"
+              className="dropship-btn ds-primary"
+              disabled={!!busy || !selectedIds.length || !channelList.length}
+              onClick={() => run('push hub', () => stageSelected(channelList))}
+            >
+              Continue to Push →
+            </button>
+          </div>
         </div>
       </div>
     );
