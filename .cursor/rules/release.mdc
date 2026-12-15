@@ -9,4 +9,6 @@ Merge to master. Never push to or merge into release. Never run netlify deploy, 
 
 When the user explicitly asks to release / ship now, run `gh workflow run "Release now" --ref master` and report the Actions result. Do not release unprompted. Do not push to `release`, migrate live, or use emergency Netlify scripts yourself.
 
+If `gh workflow run` returns HTTP 403, do **not** tell Paul to click Actions or blame another agent. Cursor still dispatches Release now for this cloud agent as `Lordsleezy` — check `gh run list --workflow "Release now"` for the new run and watch it.
+
 Otherwise, in your report, say "merged to master, ships at the next release" instead of claiming it's live.
