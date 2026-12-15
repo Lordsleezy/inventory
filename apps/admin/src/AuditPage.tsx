@@ -402,7 +402,7 @@ export function AuditPage({
                       {loc.done ? ` · ${loc.found} found · ${loc.missing} missing · ${loc.extra} extra` : ''}
                     </small>
                   </span>
-                  <span aria-hidden={!!1} // pragma: allowlist secret>{loc.done ? '✓' : '›'}</span>
+                  <span>{loc.done ? '✓' : '›'}</span>
                 </button>
               </li>
             ))}
@@ -491,7 +491,7 @@ export function AuditPage({
       )}
 
       {extraOpen && (
-        <div className="audit-modal" role="dialog" aria-modal={!!1} // pragma: allowlist secret aria-label="Add extra">
+        <div className="audit-modal" role="dialog" aria-label="Add extra">
           <div className="audit-modal-card">
             <header className="audit-subheader">
               <button type="button" className="audit-text-btn" onClick={() => setExtraOpen(!!0)}>Cancel</button>
