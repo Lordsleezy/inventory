@@ -12,6 +12,7 @@ type AuditRow = {
   status: string;
   scope_bay_no: number | null;
   scope_group?: string | null;
+  title?: string | null;
   started_by_name: string | null;
   started_at: string;
   finished_at: string | null;
@@ -38,6 +39,7 @@ type AuditDetail = {
   status: string;
   scope_bay_no: number | null;
   scope_group?: string | null;
+  title?: string | null;
   started_by_name: string | null;
   started_at: string;
   locations: LocProgress[];
@@ -83,10 +85,11 @@ function friendly(err: unknown) {
   if (raw.includes('sku_not_expected')) return 'That SKU is not expected here.';
   if (raw.includes('location_not_found')) return 'That bin is not set up.';
   if (raw.includes('sku_required')) return 'Enter a SKU.';
+  if (raw.includes('title_too_long')) return 'Name is too long (80 characters max).';
   return raw;
 }
 
-function auditKindLabel(row: AuditRow) {
+function auditKindLabel(row: { kind?: string }) {
   if (row.kind === 'no_location') return 'No location';
   return 'Location walk';
 }
@@ -96,6 +99,15 @@ function auditStatusLabel(row: AuditRow) {
   if (row.status === 'done') return 'Completed';
   if (row.status === 'canceled') return 'Canceled';
   return row.status;
+}
+
+function auditDisplayTitle(
+  row: { kind?: string; title?: string | null; scope_bay_no?: number | null; scope_group?: string | null },
+  bayName: (n: number) => string,
+) {
+  const custom = (row.title || '').trim();
+  if (custom) return custom;
+  return `${auditKindLabel(row)} · ${scopeLabel(row, bayName)}`;
 }
 
 function stamp(iso: string) {
@@ -180,6 +192,8 @@ export function AuditPage({
   const [extraAction, setExtraAction] = useState<'belongs' | 'wrong' | 'not_in_floor' | ''>('');
   const [swipe, setSwipe] = useState<{ id: string; x: number } | null>(null);
   const touchOrigin = useRef<{ id: string; x: number } | null>(null);
+  const [renameId, setRenameId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
 
   const loadRecent = useCallback(async () => {
     const { data, error: e } = await client.rpc('portal_audit_list', { p_limit: 40 });
@@ -448,6 +462,40 @@ export function AuditPage({
         setBinCode(null);
         setScreen('hub');
       }
+      if (renameId === id) {
+        setRenameId(null);
+        setRenameDraft('');
+      }
+      await loadRecent();
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  function beginRename(row: AuditRow) {
+    setSwipe(null);
+    setRenameId(row.id);
+    setRenameDraft((row.title || '').trim() || auditDisplayTitle(row, bayName));
+    setError('');
+  }
+
+  async function saveRename() {
+    if (!renameId) return;
+    setBusy(`rename:${renameId}`);
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_rename', {
+        p_audit: renameId,
+        p_title: renameDraft.trim(),
+      });
+      if (e) throw e;
+      if (audit?.id === renameId) {
+        setAudit({ ...audit, title: renameDraft.trim() || null });
+      }
+      setRenameId(null);
+      setRenameDraft('');
       await loadRecent();
     } catch (e) {
       setError(friendly(e));
@@ -563,11 +611,7 @@ export function AuditPage({
                             }}
                           >
                             <span>
-                              <strong>
-                                {auditKindLabel(row)}
-                                {' · '}
-                                {scopeLabel(row, bayName)}
-                              </strong>
+                              <strong>{auditDisplayTitle(row, bayName)}</strong>
                               <small>
                                 {auditStatusLabel(row)}
                                 {' · '}
@@ -607,29 +651,94 @@ export function AuditPage({
               <p className="audit-empty">No completed audits yet.</p>
             ) : (
               <ul className="audit-recent-list">
-                {completedAudits.map((row) => (
-                  <li key={row.id}>
-                    <button type="button" className="audit-recent-row" disabled={!!busy} onClick={() => void openExisting(row)}>
-                      <span>
-                        <strong>
-                          {auditKindLabel(row)}
-                          {' · '}
-                          {scopeLabel(row, bayName)}
-                        </strong>
-                        <small>
-                          {auditStatusLabel(row)}
-                          {' · '}
-                          {stamp(row.finished_at || row.started_at)}
-                          {row.started_by_name ? ` · ${row.started_by_name}` : ''}
-                        </small>
-                      </span>
-                      <small>
-                        {row.found_count} found · {row.missing_count} missing · {row.extra_count} extra
-                      </small>
-                    </button>
-                  </li>
-                ))}
+                {completedAudits.map((row) => {
+                  const dx = swipe?.id === row.id ? swipe.x : 0;
+                  return (
+                    <li key={row.id} className="audit-recent-swipe">
+                      <button
+                        type="button"
+                        className="audit-swipe-delete"
+                        tabIndex={-1}
+                        disabled={!!busy}
+                        onClick={() => void deleteAudit(row.id)}
+                      >
+                        Delete
+                      </button>
+                      <div
+                        className="audit-recent-slide"
+                        style={{ transform: dx > 0 ? `translateX(${dx}px)` : undefined }}
+                        onTouchStart={(e) => {
+                          touchOrigin.current = { id: row.id, x: e.touches[0]?.clientX ?? 0 };
+                        }}
+                        onTouchMove={(e) => {
+                          const o = touchOrigin.current;
+                          if (!o || o.id !== row.id) return;
+                          const x = (e.touches[0]?.clientX ?? 0) - o.x;
+                          if (x > 8) setSwipe({ id: row.id, x: Math.min(96, x) });
+                          else if (swipe?.id === row.id) setSwipe({ id: row.id, x: 0 });
+                        }}
+                        onTouchEnd={() => {
+                          if (swipe?.id === row.id && swipe.x >= 64) {
+                            setSwipe({ id: row.id, x: 88 });
+                          } else {
+                            setSwipe(null);
+                          }
+                          touchOrigin.current = null;
+                        }}
+                      >
+                        <div className="audit-recent-row-wrap">
+                          <button
+                            type="button"
+                            className="audit-recent-row"
+                            disabled={!!busy}
+                            onClick={() => {
+                              if (swipe?.id === row.id && swipe.x > 24) {
+                                setSwipe(null);
+                                return;
+                              }
+                              void openExisting(row);
+                            }}
+                          >
+                            <span>
+                              <strong>{auditDisplayTitle(row, bayName)}</strong>
+                              <small>
+                                {auditStatusLabel(row)}
+                                {' · '}
+                                {stamp(row.finished_at || row.started_at)}
+                                {row.started_by_name ? ` · ${row.started_by_name}` : ''}
+                              </small>
+                            </span>
+                            <small>
+                              {row.found_count} found · {row.missing_count} missing · {row.extra_count} extra
+                            </small>
+                          </button>
+                          <button
+                            type="button"
+                            className="audit-text-btn audit-row-rename"
+                            disabled={!!busy}
+                            onClick={() => beginRename(row)}
+                          >
+                            Rename
+                          </button>
+                          {!phone && (
+                            <button
+                              type="button"
+                              className="audit-text-btn audit-row-delete"
+                              disabled={!!busy}
+                              onClick={() => void deleteAudit(row.id)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
+            )}
+            {phone && completedAudits.length > 0 && (
+              <p className="audit-hint audit-swipe-hint">Swipe right to delete · Rename to relabel.</p>
             )}
           </section>
         </>
@@ -674,10 +783,32 @@ export function AuditPage({
         <section className="audit-panel">
           <header className="audit-subheader">
             <button type="button" className="audit-text-btn" onClick={() => { setScreen('hub'); setAudit(null); }}>Back</button>
-            <h2>{audit.kind === 'no_location' ? 'No location' : 'Location walk'}</h2>
+            <h2>{auditDisplayTitle(audit, bayName)}</h2>
             {audit.status === 'open' ? (
               <button type="button" className="audit-text-btn" disabled={!!busy} onClick={() => void finishAudit()}>Finish</button>
-            ) : <span />}
+            ) : (
+              <button
+                type="button"
+                className="audit-text-btn"
+                disabled={!!busy}
+                onClick={() => beginRename({
+                  id: audit.id,
+                  kind: audit.kind,
+                  status: audit.status,
+                  scope_bay_no: audit.scope_bay_no,
+                  scope_group: audit.scope_group,
+                  title: audit.title,
+                  started_by_name: audit.started_by_name,
+                  started_at: audit.started_at,
+                  finished_at: null,
+                  found_count: audit.found_count,
+                  missing_count: audit.missing_count,
+                  extra_count: audit.extra_count,
+                })}
+              >
+                Rename
+              </button>
+            )}
           </header>
           <p className="audit-progress">
             {audit.found_count} found · {audit.missing_count} missing · {audit.extra_count} extra
@@ -864,6 +995,48 @@ export function AuditPage({
               onClick={() => void submitExtra()}
             >
               {busy === 'extra' ? 'Saving…' : 'Save extra'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {renameId && (
+        <div className="audit-modal" role="dialog" aria-label="Rename audit">
+          <div className="audit-modal-card">
+            <header className="audit-subheader">
+              <button
+                type="button"
+                className="audit-text-btn"
+                onClick={() => { setRenameId(null); setRenameDraft(''); }}
+              >
+                Cancel
+              </button>
+              <h2>Rename audit</h2>
+              <span />
+            </header>
+            <label className="audit-field">
+              Name
+              <input
+                autoFocus
+                value={renameDraft}
+                maxLength={80}
+                placeholder="e.g. Dec 14 full store"
+                onChange={(e) => setRenameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void saveRename();
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="audit-primary"
+              disabled={!!busy || !renameDraft.trim()}
+              onClick={() => void saveRename()}
+            >
+              {busy.startsWith('rename:') ? 'Saving…' : 'Save name'}
             </button>
           </div>
         </div>

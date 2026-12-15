@@ -1,6 +1,6 @@
 -- pgTAP: location walk audit + bay scopes / no-location / defective / named.
 begin;
-select plan(28);
+select plan(31);
 
 do $$
 declare
@@ -214,6 +214,20 @@ select is(
   ),
   0,
   'deleted audit is gone'
+);
+
+select lives_ok(
+  format($q$select public.portal_audit_finish(%L::uuid)$q$, current_setting('test.audit4')),
+  'finish full-store audit for rename'
+);
+select lives_ok(
+  format($q$select public.portal_audit_rename(%L::uuid, 'Dec 14 rugs + trailers')$q$, current_setting('test.audit4')),
+  'rename a completed audit'
+);
+select is(
+  (select title from public.location_audits where id = current_setting('test.audit4')::uuid),
+  'Dec 14 rugs + trailers',
+  'renamed title persists'
 );
 
 select * from finish();
