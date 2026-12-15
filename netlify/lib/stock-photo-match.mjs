@@ -33,6 +33,23 @@ function accessoryMismatch(candidate, unitTitle) {
   return bad.test(candidate || "") && !bad.test(unitTitle || "");
 }
 
+const MODEL_MARKERS = [/\b2[\s-]*in[\s-]*1\b/i];
+
+function modelCodes(text) {
+  return [...String(text || "").toUpperCase().matchAll(/\bGS\d{2,3}[A-Z]{0,3}\b/g)].map((match) => match[0]);
+}
+
+/** A 2-in-1 iron and a plain handheld are different products even when the brand matches. */
+function modelConflict(title, candidate) {
+  for (const marker of MODEL_MARKERS) {
+    if (marker.test(String(candidate || "")) !== marker.test(String(title || ""))) return !!1;
+  }
+  const wanted = modelCodes(title);
+  const found = modelCodes(candidate);
+  if (wanted.length && found.length && !wanted.some((code) => found.includes(code))) return !!1;
+  return !!0;
+}
+
 const GENERIC = new Set("with and for the led light lamp pack black white wireless motion security vanity mirror filtered shower set new pro item green tree home outdoor indoor decor decoration artificial plant plants".split(" "));
 
 function distinctiveTokens(title) {
@@ -60,6 +77,7 @@ function minTitleScore(brand) {
 
 function sameProduct(brand, title, color, candidate) {
   if (accessoryMismatch(candidate, title)) return !!0;
+  if (modelConflict(title, candidate)) return !!0;
   if (colorConflict(color, candidate)) return !!0;
   const hasBrand = Boolean(realBrand(brand));
   if (hasBrand && !brandAgrees(brand, candidate)) return false;

@@ -2386,7 +2386,11 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
               }),
             }).then(async response => {
               const json = await response.json().catch(() => ({}));
-              if (json.same === false && json.replacement) setStockPhotoUrls([{ url: json.replacement, source: 'catalog' }]);
+              if (json.same === false) {
+                setStockPhotoPath('');
+                setStockPhotoSourceUrl('');
+                setStockPhotoUrls(json.replacement ? [{ url: json.replacement, source: 'catalog' }] : []);
+              }
             }).catch(() => undefined);
           };
           reader.readAsDataURL(file);

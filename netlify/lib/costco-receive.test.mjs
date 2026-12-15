@@ -335,6 +335,29 @@ test("a different brand is not used as the stock photo", () => {
   assert.deepEqual(images, ["https://i5.walmartimages.com/seo/conair.jpeg"]);
 });
 
+test("a 2-in-1 iron is not the stock photo for a different Conair steamer", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Conair",
+    title: "Conair handheld garment steamer",
+    hits: [
+      { title: "Conair Turbo ExtremeSteam 2-in-1 Steamer and Iron with Gentle Temp", image: "https://i5.walmartimages.com/seo/two-in-one.jpeg", url: "https://www.walmart.com/ip/two" },
+      { title: "Conair Turbo ExtremeSteam handheld garment steamer", image: "https://m.media-amazon.com/images/I/slotted-head.jpg", url: "https://www.amazon.com/dp/slotted" },
+    ],
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/slotted-head.jpg"]);
+});
+
+test("a plain handheld is not the stock photo for a 2-in-1", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Conair",
+    title: "Conair Turbo ExtremeSteam 2-in-1 Handheld Garment Steamer and Iron",
+    hits: [
+      { title: "Conair Turbo ExtremeSteam handheld garment steamer", image: "https://m.media-amazon.com/images/I/plain.jpg", url: "https://www.amazon.com/dp/plain" },
+    ],
+  });
+  assert.deepEqual(images, []);
+});
+
 test("a rejected barcode photo stays off the front of the list", () => {
   const images = stockImagesForLine({
     enrich: {
