@@ -356,7 +356,28 @@
   z-index: 5;
   box-shadow: 0 8px 28px rgba(0,0,0,0.45);
 }
-.ds-dock-copy { font-size: 14px; }
+.ds-review-dock {
+  margin-top: 16px;
+  gap: 14px;
+  align-items: stretch;
+}
+.ds-dock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.ds-dock-copy {
+  font-size: 14px;
+  display: grid;
+  gap: 2px;
+}
+.ds-review-top-cta {
+  margin-top: 12px;
+  width: 100%;
+  max-width: 420px;
+}
 .ds-primary { min-width: 160px; }
 .ds-stores-layout {
   display: grid;
@@ -525,6 +546,7 @@
   background: #141414;
 }
 .ds-banner.warn { border-color: #6a4a18; background: #1a150c; }
+.ds-banner.info { border-color: #2a4a6a; background: #0e151c; }
 .ds-banner.ok { border-color: #2f5a38; background: #0f1711; }
 .ds-banner strong { display: block; font-size: 14px; margin-bottom: 2px; }
 
