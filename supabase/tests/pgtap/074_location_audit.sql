@@ -1,6 +1,6 @@
--- pgTAP: location walk audit + bay scopes / no-location.
+-- pgTAP: location walk audit + bay scopes / no-location / defective / named.
 begin;
-select plan(20);
+select plan(26);
 
 do $$
 declare
@@ -15,12 +15,14 @@ begin
   perform public.seed_store_settings(v_store, 'Audit Store');
   insert into public.sku_ledger (sku, store_id, issued_at) values
     ('88001', v_store, now()), ('88002', v_store, now()), ('88003', v_store, now()),
-    ('88004', v_store, now());
-  insert into public.units (sku, store_id, title, state, qty_on_hand, is_stocked, received_at, updated_at) values
-    ('88001', v_store, 'Expected one', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
-    ('88002', v_store, 'Expected two', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
-    ('88003', v_store, 'Extra unit', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
-    ('88004', v_store, 'No location unit', 'available', 1, (1=0), now(), now()); /* pragma: allowlist secret */
+    ('88004', v_store, now()), ('88005', v_store, now()), ('88006', v_store, now());
+  insert into public.units (sku, store_id, title, state, qty_on_hand, is_stocked, condition, received_at, updated_at) values
+    ('88001', v_store, 'Expected one', 'available', 1, (1=0), 'Used - Good', now(), now()), /* pragma: allowlist secret */
+    ('88002', v_store, 'Expected two', 'available', 1, (1=0), 'Used - Good', now(), now()), /* pragma: allowlist secret */
+    ('88003', v_store, 'Extra unit', 'available', 1, (1=0), 'Used - Good', now(), now()), /* pragma: allowlist secret */
+    ('88004', v_store, 'No location unit', 'available', 1, (1=0), 'Used - Good', now(), now()), /* pragma: allowlist secret */
+    ('88005', v_store, 'Defective unassigned', 'available', 1, (1=0), 'Defective', now(), now()), /* pragma: allowlist secret */
+    ('88006', v_store, 'Rug bay unit', 'available', 1, (1=0), 'Used - Good', now(), now()); /* pragma: allowlist secret */
   perform set_config('test.store', v_store::text, (1=1));  -- pragma: allowlist secret
   perform set_config('test.admin', v_admin::text, (1=1));  -- pragma: allowlist secret
 end $$;
@@ -38,9 +40,15 @@ update public.store_bays
 set name = 'Old 2'
 where store_id = current_setting('test.store')::uuid and bay_no = 2;
 
+select lives_ok($$select public.portal_set_bay(3, array[1])$$, 'lay out named rug bay');
+update public.store_bays
+set name = 'Rug bay'
+where store_id = current_setting('test.store')::uuid and bay_no = 3;
+
 select lives_ok($$select public.portal_move_location_stock('88001', '1-1-1', 1, null)$$, 'shelve expected one');
 select lives_ok($$select public.portal_move_location_stock('88002', '1-1-1', 1, null)$$, 'shelve expected two');
 select lives_ok($$select public.portal_move_location_stock('88003', '2-1-1', 1, null)$$, 'shelve on old bay');
+select lives_ok($$select public.portal_move_location_stock('88006', '3-1-1', 1, null)$$, 'shelve on named rug bay');
 
 select is(
   (public.portal_audit_start(1) ->> 'id') is not null,
@@ -125,6 +133,18 @@ select is(
   'no-location audit lists the unassigned unit'
 );
 
+select is(
+  (
+    select count(*)::int
+    from jsonb_array_elements(
+      public.portal_audit_bin(current_setting('test.audit3')::uuid, '__none__') -> 'expected'
+    ) x
+    where x->>'sku' = '88005'
+  ),
+  0,
+  'no-location audit excludes defective stock'
+);
+
 select lives_ok(
   $$select public.portal_move_location_stock('88003', '2-1-1', 1, '1-1-1')$$,
   'put stock back on Old bay for full-store coverage'
@@ -148,6 +168,38 @@ select is(
   ) > 0,
   (1=1),  -- pragma: allowlist secret
   'full-store walk includes Old bays that still have stock'
+);
+
+select is(
+  (
+    select count(*)::int
+    from jsonb_array_elements(public.portal_audit_get(current_setting('test.audit4')::uuid) -> 'locations') loc
+    where loc->>'code' = '__defective__' and (loc->>'expected')::int = 1
+  ),
+  1,
+  'full-store walk has its own Defective bucket'
+);
+
+select is(
+  (
+    select count(*)::int
+    from jsonb_array_elements(public.portal_audit_get(current_setting('test.audit4')::uuid) -> 'locations') loc
+    where loc->>'section' = 'named' and loc->>'bay_name' = 'Rug bay'
+  ),
+  1,
+  'full-store walk includes named/worded bays like Rug bay'
+);
+
+select is(
+  (
+    select count(*)::int
+    from jsonb_array_elements(
+      public.portal_audit_bin(current_setting('test.audit4')::uuid, '__defective__') -> 'expected'
+    ) x
+    where x->>'sku' = '88005'
+  ),
+  1,
+  'defective bin lists the defective unit'
 );
 
 select * from finish();
