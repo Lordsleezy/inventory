@@ -201,7 +201,7 @@ begin
     returning order_no into v_order_no;
     insert into public.events (store_id, sku, kind, actor, actor_id, note) values
       (v_store, d.sku, 'replacement_undone', v_actor, auth.uid(),
-        'Replacement undone; back in stock' || case when v_order_no is not null then '. Canceled ' || v_order_no else ''),
+        'Replacement undone; back in stock' || case when v_order_no is not null then '. Canceled ' || v_order_no else '' end),
       (v_store, d.original_sku, 'replacement_undone', v_actor, auth.uid(), format('Replacement SKU %s undone', d.sku));
   else
     perform public.giveaway_sync_expense(d.id);
