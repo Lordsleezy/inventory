@@ -51,7 +51,7 @@ type HubRow = {
 
 const CHANNELS: Array<{ id: string; label: string; hint: string }> = [
   { id: 'ebay', label: 'eBay', hint: 'Primary channel — Floor lists via API' },
-  { id: 'website', label: 'Website', hint: 'openboxindustries.com when channel is on' },
+  { id: 'website', label: 'Website', hint: 'openboxindustries.com — check this, stage, then Push' },
   { id: 'tiktok', label: 'TikTok Shop', hint: 'Stage now — publish after TikTok unlock' },
   { id: 'amazon', label: 'Amazon', hint: 'Stage now — checklist still locks live push' },
   { id: 'etsy', label: 'Etsy', hint: 'Stage now — API wiring next' },
@@ -94,12 +94,14 @@ function channelChip(
   const settings = desk?.settings || {};
   const verified = settings.cj_blind_shipping_verified === !!1;
   if (id === 'ebay') {
-    if (!verified) return { label: 'Locked', tone: 'lock' };
-    if (!desk?.ebay_channel_on) return { label: 'Stage only', tone: 'stage' };
+    // Active live eBay needs packing-slip verify. Draft + website push still work.
+    if (!verified) return { label: 'Draft only', tone: 'lock' };
+    if (!desk?.ebay_channel_on) return { label: 'On at push', tone: 'stage' };
     return { label: 'Ready', tone: 'ok' };
   }
   if (id === 'website') {
-    if (!desk?.website_channel_on) return { label: 'Stage only', tone: 'stage' };
+    // hub-push flips website_channel_on when you push — not a hard block.
+    if (!desk?.website_channel_on) return { label: 'On at push', tone: 'stage' };
     return { label: 'Ready', tone: 'ok' };
   }
   if (id === 'tiktok') return { label: 'Stage only', tone: 'stage' };
@@ -159,7 +161,7 @@ export function BrowseHub({
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
-  const [channels, setChannels] = useState<Record<string, boolean>>({ ebay: !!1 });
+  const [channels, setChannels] = useState<Record<string, boolean>>({ ebay: !!1, website: !!1 });
   const [hub, setHub] = useState<HubRow[]>([]);
   const [usOnly, setUsOnly] = useState(!!1);
   const [category, setCategory] = useState('');
@@ -674,8 +676,10 @@ export function BrowseHub({
             {!verified ? (
               <div className="ds-banner warn">
                 <div>
-                  <strong>eBay publish locked</strong>
-                  <p className="dropship-muted">Packing slip still unverified — stage is fine; live push waits.</p>
+                  <strong>Live eBay needs packing-slip verify</strong>
+                  <p className="dropship-muted">
+                    Website push and eBay <em>draft</em> still work. Only active eBay listings wait on the sample.
+                  </p>
                 </div>
                 {onOpenSettings ? (
                   <button type="button" className="dropship-btn outline" onClick={onOpenSettings}>
@@ -693,6 +697,9 @@ export function BrowseHub({
 
           <section className="ds-panel ds-side-panel">
             <div className="ds-panel-label">Channels</div>
+            <p className="dropship-muted ds-channel-help">
+              Check Website for the store. Stage saves the draft — real push is the next screen.
+            </p>
             <div className="ds-channel-list">
               {CHANNELS.map((ch) => {
                 const chip = channelChip(ch.id, desk);
@@ -761,7 +768,7 @@ export function BrowseHub({
             disabled={!!busy || !selectedIds.length || !channelList.length}
             onClick={() => run('push hub', () => stageSelected(channelList))}
           >
-            Stage to hub
+            Stage → Push
           </button>
         </div>
       </div>
@@ -774,8 +781,8 @@ export function BrowseHub({
       <div className="ds-shop ds-done">
         <h2 className="ds-shop-title">Queued {lastPushed || 'items'} to the hub</h2>
         <p className="dropship-muted">
-          Staged — nothing placed with CJ yet. Push draft eBay inventory (unpublished), live eBay, and/or website
-          below. Draft skips packing-slip + sample gates so you can test the API path.
+          Staged — nothing placed with CJ yet. Check <strong>Website</strong> below to list on
+          openboxindustries.com. eBay draft works without packing-slip verify; active eBay needs the sample.
         </p>
         <HubPushPanel
           call={call}
@@ -1096,8 +1103,8 @@ function HubPushPanel({
   verified: boolean;
   selectionIds?: string[];
 }) {
-  const [ebayMode, setEbayMode] = useState<'none' | 'draft' | 'active'>('draft');
-  const [website, setWebsite] = useState(true);
+  const [ebayMode, setEbayMode] = useState<'none' | 'draft' | 'active'>('none');
+  const [website, setWebsite] = useState(!!1);
   const [note, setNote] = useState('');
 
   async function push() {
@@ -1156,8 +1163,8 @@ function HubPushPanel({
             onChange={(e) => setWebsite(e.target.checked)}
           />
           <span className="ds-channel-copy">
-            <strong>Website</strong>
-            <span className="dropship-muted">List on openboxindustries.com</span>
+            <strong>Website · openboxindustries.com</strong>
+            <span className="dropship-muted">Store listing — does not need packing-slip verify</span>
           </span>
         </label>
       </div>
@@ -1167,7 +1174,7 @@ function HubPushPanel({
         disabled={!!busy || (ebayMode === 'none' && !website)}
         onClick={() => run('push channels', () => push())}
       >
-        Push selected channels
+        Push to website{ebayMode !== 'none' ? ' + eBay' : ''}
       </button>
       {note ? <p className="dropship-muted">{note}</p> : null}
     </div>
