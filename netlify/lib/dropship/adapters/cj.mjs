@@ -228,7 +228,9 @@ export const cjAdapter = {
       shippingAddress: addr.line1,
       shippingAddress2: addr.line2 || "",
       fromCountryCode: "US",
-      payType: 2, // balance — bot never tops up
+      // 2 = wallet balance (auto). 3 = create unpaid — Paul pays debit/PayPal in My CJ.
+      // 1 = deprecated cjPayUrl page; do not use. API cannot charge a card directly.
+      payType: Number(input.payType) === 3 ? 3 : 2,
       shopLogisticsType: 2,
       storageId: input.warehouseId || undefined,
       // storeName must match a configured CJ API store; remark is the only free-text hint.

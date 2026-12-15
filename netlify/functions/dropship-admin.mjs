@@ -4,7 +4,7 @@ import { saveApiKey } from "../lib/dropship/credentials.mjs";
 import { openAdapter, listAdapters } from "../lib/dropship/adapters/index.mjs";
 import { importCatalogChunk } from "../lib/dropship/catalog-import.mjs";
 import { runHunter, decidePick } from "../lib/dropship/picks.mjs";
-import { placeSupplierOrder, pullTrackingAndUpload, recomputeHealth, assertChannelAllowsDropship } from "../lib/dropship/autopilot.mjs";
+import { placeSupplierOrder, markCjOrderPaid, pullTrackingAndUpload, recomputeHealth, assertChannelAllowsDropship } from "../lib/dropship/autopilot.mjs";
 import { publishDropshipToEbay, endAllDropshipEbayListings, getEbayPrivileges } from "../lib/dropship/publish-ebay.mjs";
 import { publishDropshipToTikTok, endAllDropshipTikTokListings } from "../lib/dropship/publish-tiktok.mjs";
 import { getAmazonReadiness, updateAmazonReadiness } from "../lib/dropship/amazon-readiness.mjs";
@@ -291,6 +291,11 @@ async function dropshipAdmin(event) {
     return json(200, result);
   }
 
+  if (action === "mark_cj_paid") {
+    const result = await markCjOrderPaid(storeId, body.order_id, { userId: user.id });
+    return json(200, result);
+  }
+
   if (action === "pull_tracking") {
     const result = await pullTrackingAndUpload(storeId, body.order_id);
     return json(200, result);
@@ -445,7 +450,7 @@ async function assembleDesk(storeId) {
     .from("dropship_orders")
     .select("id", { count: "exact", head: !!1 })
     .eq("store_id", storeId)
-    .in("status", ["awaiting_place", "placing", "placed", "tracking", "paused", "failed"]);
+    .in("status", ["awaiting_place", "placing", "awaiting_payment", "placed", "tracking", "paused", "failed"]);
   const { data: health } = await sb.from("dropship_health").select("*").eq("store_id", storeId).maybeSingle();
   let hubStaged = 0;
   try {

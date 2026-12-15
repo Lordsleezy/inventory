@@ -21,6 +21,9 @@ export const DEFAULT_HUNTER = {
   // Typical CJ US warehouse GOFO parcel when freightCalculate has not run yet.
   // Browse shows this as All-in est; Refresh quotes replaces it with real freight.
   default_us_ship_cents: 497,
+  // CJ OpenAPI pay: "unpaid" = create order only (payType 3) so Paul can debit in My CJ.
+  // "balance" = wallet (payType 2). API has no debit-card charge — see ops/dropship-cj-pay.md.
+  cj_pay_mode: "unpaid",
   us_warehouse_only: !!1,
   stock_buffer: 3,
   exclusions: ["fragile", "plugged_in", "kids", "cosmetics", "consumables", "oversized", "branded"],

@@ -145,9 +145,14 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
     );
   }
 
-  const bal = await adapter.getBalance(ctx);
-  if (bal.balanceCents != null && bal.balanceCents < liveAllIn) {
-    return pauseOrder(order, "balance_too_low");
+  const payMode = String(rules.cj_pay_mode || "unpaid").toLowerCase() === "balance" ? "balance" : "unpaid";
+  const payType = payMode === "balance" ? 2 : 3;
+
+  if (payMode === "balance") {
+    const bal = await adapter.getBalance(ctx);
+    if (bal.balanceCents != null && bal.balanceCents < liveAllIn) {
+      return pauseOrder(order, "balance_too_low");
+    }
   }
 
   await sb.from("dropship_orders").update({ status: "placing", updated_at: new Date().toISOString() }).eq("id", order.id);
@@ -160,6 +165,7 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
       sku: cat.raw?.variant?.sku || cat.raw?.sku || undefined,
       quantity: 1,
       warehouseId: cat.warehouse_id,
+      payType,
       address: {
         name: addr.name,
         phone: addr.phone || null,
@@ -175,7 +181,7 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
     });
 
     const charged = Number(placed.chargedCents) || 0;
-    if (charged > 0 && charged > allowedAllIn) {
+    if (payMode === "balance" && charged > 0 && charged > allowedAllIn) {
       await enqueueDropshipAlert(
         storeId,
         order.sku,
@@ -184,16 +190,20 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
       );
     }
 
+    const awaitingPayment = payMode === "unpaid";
     const patch = {
-      status: "placed",
+      status: awaitingPayment ? "awaiting_payment" : "placed",
       supplier_order_id: placed.supplierOrderId,
       placed_at: new Date().toISOString(),
       cost_cents: charged || liveAllIn,
-      pause_reason: null,
+      pause_reason: awaitingPayment
+        ? "pay_on_cj: open My CJ → Awaiting Payment → Pay with debit/PayPal, then Mark paid here"
+        : null,
       updated_at: new Date().toISOString(),
       raw: {
         ...(order.raw || {}),
         place: placed.raw,
+        cj_pay_mode: payMode,
         freight_guard: { liveItem, liveShip, liveAllIn, quotedItem, quotedMax, bufferCents, allowedAllIn },
       },
     };
@@ -216,10 +226,43 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
         .eq("store_id", storeId);
     }
 
-    return { ok: true, supplierOrderId: placed.supplierOrderId };
+    return {
+      ok: true,
+      supplierOrderId: placed.supplierOrderId,
+      awaiting_payment: awaitingPayment,
+      cj_pay_mode: payMode,
+    };
   } catch (err) {
     return pauseOrder(order, err.message || "place_failed");
   }
+}
+
+/** After Paul pays an unpaid CJ order with debit in My CJ, mark Floor placed. */
+export async function markCjOrderPaid(storeId, orderId, opts = {}) {
+  const sb = serviceClient();
+  const { data: order } = await sb
+    .from("dropship_orders")
+    .select("*")
+    .eq("id", orderId)
+    .eq("store_id", storeId)
+    .maybeSingle();
+  if (!order) throw new Error("order_not_found");
+  if (order.status !== "awaiting_payment") throw new Error(`bad_status:${order.status}`);
+  if (!order.supplier_order_id) throw new Error("missing_supplier_order_id");
+
+  const patch = {
+    status: "placed",
+    pause_reason: null,
+    updated_at: new Date().toISOString(),
+    raw: {
+      ...(order.raw || {}),
+      cj_paid_at: new Date().toISOString(),
+      cj_paid_by: opts.userId || null,
+      cj_paid_note: "Marked paid after My CJ debit/PayPal",
+    },
+  };
+  await sb.from("dropship_orders").update(patch).eq("id", order.id);
+  return { ok: true, supplierOrderId: order.supplier_order_id };
 }
 
 async function pauseOrder(order, reason) {
