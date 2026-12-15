@@ -17,6 +17,9 @@ test("publish-ebay supports draft vs active modes in source", () => {
   assert.match(src, /blind_shipping_unverified/);
   assert.match(src, /resolveEbayAccount/);
   assert.match(src, /packageWeightAndSize/);
+  assert.match(src, /inventory_item_group/);
+  assert.match(src, /buildCjVariationPlan/);
+  assert.match(src, /listing_meta/);
 });
 
 test("resolveUsItemLocation falls back to CJ Ontario hub", () => {
@@ -54,4 +57,18 @@ test("hub-push exposes ebay_mode and website", () => {
   assert.match(src, /ebay_mode/);
   assert.match(src, /wantWebsite/);
   assert.match(src, /publishDropshipToWebsite/);
+});
+
+test("sync-prices updates every variant stock onto eBay", () => {
+  const src = readFileSync(new URL("./sync-prices.mjs", import.meta.url), "utf8");
+  assert.match(src, /reviseVariantStockOnEbay/);
+  assert.match(src, /buildCjVariationPlan/);
+  assert.match(src, /listing_meta/);
+  assert.match(src, /ebayInventoryQuantityBody/);
+});
+
+test("autopilot maps variation SKU to CJ vid", () => {
+  const src = readFileSync(new URL("./autopilot.mjs", import.meta.url), "utf8");
+  assert.match(src, /resolveCjVariantFromEbaySku/);
+  assert.match(src, /parseDropshipSku/);
 });

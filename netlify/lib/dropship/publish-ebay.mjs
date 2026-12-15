@@ -2,6 +2,8 @@ import { serviceClient } from "../server.mjs";
 import { ebayFetch, resolveEbayAccount } from "../ebay.mjs";
 import { enqueueDropshipAlert } from "./alerts.mjs";
 import { isDropshipSku } from "./types.mjs";
+import { openAdapter } from "./adapters/index.mjs";
+import { buildCjVariationPlan, collectCjGallery } from "./cj-variants.mjs";
 
 /**
  * CJ list/import rarely includes city/state/zip. eBay inventory locations need them.
@@ -277,9 +279,6 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   const locKey = await ensureWarehouseLocation(storeId, cat, itemLoc);
 
   const title = String(product.title).slice(0, 80);
-  const images = product.image_url ? [product.image_url] : cat.image_url ? [cat.image_url] : [];
-  if (!images.length) throw fail("no_image");
-
   const suggestedId = opts.categoryId
     ? null
     : await suggestEbayCategoryId(storeId, `${opts.draftCategory || cat.category || ""} ${product.title || cat.title || ""}`);
@@ -291,67 +290,227 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       draftCategory: opts.draftCategory,
       explicit: opts.categoryId,
     });
-  const aspects = await buildHonestAspects(storeId, cat, categoryId, product);
+
+  const sizeAspectName = guessSizeAspectName({
+    title: product.title || cat.title,
+    category: cat.category,
+    categoryId,
+  });
+
+  // Prefer live CJ product/query for gallery + variants; fall back to stored raw.
+  let cjProduct = null;
+  if (String(cat.supplier || "").toLowerCase() === "cj" && cat.supplier_product_id) {
+    try {
+      const { adapter, ctx } = await openAdapter(storeId, "cj");
+      const detail = await adapter.getProduct(ctx, cat.supplier_product_id, cat.supplier_variant_id);
+      cjProduct = detail?.raw?.product || null;
+    } catch {
+      cjProduct = null;
+    }
+  }
+  if (!cjProduct && cat.raw?.product && typeof cat.raw.product === "object") cjProduct = cat.raw.product;
+  if (!cjProduct && cat.raw && typeof cat.raw === "object" && (cat.raw.variants || cat.raw.bigImage)) {
+    cjProduct = cat.raw;
+  }
+
+  const plan = buildCjVariationPlan(cjProduct || {}, {
+    baseSku: product.sku,
+    sizeAspectName,
+  });
+  const gallery = [
+    ...plan.gallery,
+    ...(product.image_url ? [product.image_url] : []),
+    ...(cat.image_url ? [cat.image_url] : []),
+    ...collectCjGallery(cjProduct || {}),
+  ];
+  const images = [...new Set(gallery.filter((u) => /^https?:\/\//i.test(String(u || ""))))].slice(0, 24);
+  if (!images.length) throw fail("no_image");
+
+  const aspects = await buildHonestAspects(storeId, cat, categoryId, product, {
+    skipAspects: plan.isVariation ? plan.variesBy.map((v) => v.name) : [],
+  });
   if (aspects.missingRequired?.length) {
     throw fail(`missing_required_aspects:${aspects.missingRequired.join(",")}`);
   }
 
   const weightOz = Number(cat.weight_oz) > 0 ? Number(cat.weight_oz) : DEFAULT_PACKAGE.weight.value;
-  await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(product.sku)}`, {
-    availability: {
-      shipToLocationAvailability: {
-        quantity: 1,
-        availabilityDistributions: [{ merchantLocationKey: locKey, quantity: 1 }],
-      },
-    },
-    condition: "NEW",
-    product: {
-      title,
-      description: websiteStyleDescription(product, cat, handlingDays),
-      imageUrls: images,
-      aspects: aspects.values,
-    },
-    packageWeightAndSize: {
-      dimensions: DEFAULT_PACKAGE.dimensions,
-      weight: { value: Math.max(1, Math.round(weightOz)), unit: "OUNCE" },
-    },
-  });
-
-  const policies = await resolvePolicies(storeId);
-  const offerBody = {
-    sku: product.sku,
-    marketplaceId: "EBAY_US",
-    format: "FIXED_PRICE",
-    availableQuantity: 1,
-    categoryId,
-    listingDescription: websiteStyleDescription(product, cat, handlingDays),
-    listingPolicies: {
-      fulfillmentPolicyId: policies.fulfillment,
-      paymentPolicyId: policies.payment,
-      returnPolicyId: policies.returnP,
-    },
-    merchantLocationKey: locKey,
-    listingDuration: "GTC",
-    pricingSummary: {
-      price: { value: (product.price_cents / 100).toFixed(2), currency: "USD" },
-    },
+  const packageWeightAndSize = {
+    dimensions: DEFAULT_PACKAGE.dimensions,
+    weight: { value: Math.max(1, Math.round(weightOz)), unit: "OUNCE" },
   };
-
+  const description = websiteStyleDescription(product, cat, handlingDays);
+  const policies = await resolvePolicies(storeId);
   if (!policies.fulfillment || !policies.payment || !policies.returnP) {
     throw fail("ebay_policies_missing");
   }
 
   let offerId = product.ebay_offer_id || null;
-  if (offerId) {
-    try {
-      await ebayFetch(storeId, "PUT", `/sell/inventory/v1/offer/${offerId}`, offerBody);
-    } catch {
-      offerId = null;
+  let listingMeta = {
+    ...(product.listing_meta && typeof product.listing_meta === "object" ? product.listing_meta : {}),
+    gallery: images,
+    sizeAspectName,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (plan.isVariation) {
+    const groupKey = plan.inventoryItemGroupKey;
+    const varyNames = new Set(plan.variesBy.map((v) => v.name));
+    for (const v of plan.variants) {
+      const qty = Math.max(1, Number(v.stockQty) || 1);
+      const itemAspects = { ...aspects.values };
+      if (v.color && varyNames.has("Color")) itemAspects.Color = [v.color];
+      if (v.size && varyNames.has(sizeAspectName)) itemAspects[sizeAspectName] = [String(v.size)];
+      const itemImages = [...new Set([v.image, ...images].filter(Boolean))].slice(0, 12);
+      await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(v.ebaySku)}`, {
+        availability: {
+          shipToLocationAvailability: {
+            quantity: qty,
+            availabilityDistributions: [{ merchantLocationKey: locKey, quantity: qty }],
+          },
+        },
+        condition: "NEW",
+        product: {
+          title: `${title}${v.titleSuffix ? ` - ${v.titleSuffix}` : ""}`.slice(0, 80),
+          description,
+          imageUrls: itemImages.length ? itemImages : images,
+          aspects: itemAspects,
+        },
+        packageWeightAndSize,
+      });
     }
-  }
-  if (!offerId) {
-    const created = await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer", offerBody);
-    offerId = created.offerId;
+
+    const groupBody = {
+      inventoryItemGroupKey: groupKey,
+      variantSKUs: plan.variants.map((v) => v.ebaySku),
+      title,
+      description,
+      imageUrls: images,
+      variesBy: {
+        specifications: plan.variesBy.map((row) => ({ name: row.name, values: row.values })),
+        aspectsImageVariesBy: plan.variesBy.some((r) => r.name === "Color") ? ["Color"] : [plan.variesBy[0].name],
+      },
+    };
+    await ebayFetch(
+      storeId,
+      "PUT",
+      `/sell/inventory/v1/inventory_item_group/${encodeURIComponent(groupKey)}`,
+      groupBody,
+    );
+
+    const offerBody = {
+      inventoryItemGroupKey: groupKey,
+      marketplaceId: "EBAY_US",
+      format: "FIXED_PRICE",
+      categoryId,
+      listingDescription: description,
+      listingPolicies: {
+        fulfillmentPolicyId: policies.fulfillment,
+        paymentPolicyId: policies.payment,
+        returnPolicyId: policies.returnP,
+      },
+      merchantLocationKey: locKey,
+      listingDuration: "GTC",
+      pricingSummary: {
+        price: { value: (product.price_cents / 100).toFixed(2), currency: "USD" },
+      },
+    };
+
+    offerId = await upsertEbayOffer(storeId, offerId, offerBody);
+    listingMeta = {
+      ...listingMeta,
+      inventoryItemGroupKey: groupKey,
+      isVariation: true,
+      variesBy: plan.variesBy,
+      variants: plan.variants.map((v) => ({
+        ebaySku: v.ebaySku,
+        cjVid: v.cjVid,
+        cjVariantSku: v.cjVariantSku,
+        color: v.color,
+        size: v.size,
+        key: v.key,
+        costCents: v.costCents,
+        stockQty: v.stockQty,
+        image: v.image,
+      })),
+    };
+
+    const primary =
+      plan.variants.find((v) => v.stockQty > 0) ||
+      plan.variants[0] ||
+      null;
+    if (primary?.cjVid) {
+      await sb
+        .from("supplier_catalog_items")
+        .update({
+          supplier_variant_id: primary.cjVid,
+          image_url: images[0] || cat.image_url,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", cat.id);
+      cat.supplier_variant_id = primary.cjVid;
+    }
+  } else {
+    // Single-SKU path (no multi-option CJ variants).
+    const qty = Math.max(1, Number(cat.stock_qty) || 1);
+    await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(product.sku)}`, {
+      availability: {
+        shipToLocationAvailability: {
+          quantity: qty,
+          availabilityDistributions: [{ merchantLocationKey: locKey, quantity: qty }],
+        },
+      },
+      condition: "NEW",
+      product: {
+        title,
+        description,
+        imageUrls: images,
+        aspects: aspects.values,
+      },
+      packageWeightAndSize,
+    });
+
+    const offerBody = {
+      sku: product.sku,
+      marketplaceId: "EBAY_US",
+      format: "FIXED_PRICE",
+      availableQuantity: qty,
+      categoryId,
+      listingDescription: description,
+      listingPolicies: {
+        fulfillmentPolicyId: policies.fulfillment,
+        paymentPolicyId: policies.payment,
+        returnPolicyId: policies.returnP,
+      },
+      merchantLocationKey: locKey,
+      listingDuration: "GTC",
+      pricingSummary: {
+        price: { value: (product.price_cents / 100).toFixed(2), currency: "USD" },
+      },
+    };
+    offerId = await upsertEbayOffer(storeId, offerId, offerBody);
+    listingMeta = {
+      ...listingMeta,
+      inventoryItemGroupKey: null,
+      isVariation: false,
+      variesBy: [],
+      variants: plan.variants.slice(0, 1).map((v) => ({
+        ebaySku: product.sku,
+        cjVid: v.cjVid || cat.supplier_variant_id,
+        cjVariantSku: v.cjVariantSku,
+        color: v.color,
+        size: v.size,
+        key: v.key,
+        costCents: v.costCents,
+        stockQty: v.stockQty,
+        image: v.image || images[0],
+      })),
+    };
+    if (plan.variants[0]?.cjVid && !cat.supplier_variant_id) {
+      await sb
+        .from("supplier_catalog_items")
+        .update({ supplier_variant_id: plan.variants[0].cjVid, updated_at: new Date().toISOString() })
+        .eq("id", cat.id);
+    }
   }
 
   // Publish so eBay assigns a listingId. Unpublished Inventory offers never show in the
@@ -363,7 +522,12 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   } catch (err) {
     await sb
       .from("dropship_products")
-      .update({ status: "error", last_error: String(err.message || err).slice(0, 500), ebay_offer_id: offerId })
+      .update({
+        status: "error",
+        last_error: String(err.message || err).slice(0, 500),
+        ebay_offer_id: offerId,
+        listing_meta: listingMeta,
+      })
       .eq("id", product.id);
     throw err;
   }
@@ -383,6 +547,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
           last_error: `published_but_withdraw_failed:${String(err.message || err).slice(0, 400)}`,
           ebay_offer_id: offerId,
           ebay_listing_id: listingId,
+          listing_meta: listingMeta,
         })
         .eq("id", product.id);
       throw err;
@@ -406,6 +571,8 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       source: itemLoc.source,
     },
     handling_days: handlingDays,
+    listing_meta: listingMeta,
+    image_url: images[0] || product.image_url,
     listed_at: mode === "active" ? listedAt : product.listed_at || null,
     last_error: null,
     updated_at: new Date().toISOString(),
@@ -417,6 +584,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       .from("dropship_products")
       .update({ ...productPatch, status: "approved" })
       .eq("id", product.id));
+  }
+  if (productErr && /listing_meta/i.test(productErr.message || "")) {
+    const { listing_meta: _omit, ...withoutMeta } = productPatch;
+    ({ error: productErr } = await sb.from("dropship_products").update(withoutMeta).eq("id", product.id));
   }
   if (productErr) throw productErr;
 
@@ -443,7 +614,33 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     mode,
     status: floorStatus,
     ebayListingStatus: mode === "draft" ? "ENDED" : "PUBLISHED",
+    variation: plan.isVariation,
+    variantCount: plan.isVariation ? plan.variants.length : 1,
+    imageCount: images.length,
+    inventoryItemGroupKey: plan.isVariation ? plan.inventoryItemGroupKey : null,
   };
+}
+
+async function upsertEbayOffer(storeId, offerId, offerBody) {
+  if (offerId) {
+    try {
+      await ebayFetch(storeId, "PUT", `/sell/inventory/v1/offer/${offerId}`, offerBody);
+      return offerId;
+    } catch {
+      /* create fresh */
+    }
+  }
+  const created = await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer", offerBody);
+  return created.offerId;
+}
+
+export function guessSizeAspectName({ title, category, categoryId } = {}) {
+  const hay = `${categoryId || ""} ${category || ""} ${title || ""}`;
+  if (/\bring/i.test(hay) || String(categoryId) === "137856" || String(categoryId) === "67681") {
+    return "Ring Size";
+  }
+  if (/\b(shoe|sneaker|boot|loafer)/i.test(hay)) return "US Shoe Size";
+  return "Size";
 }
 
 export async function endAllDropshipEbayListings(storeId) {
@@ -583,14 +780,17 @@ const ASPECT_DEFAULTS = {
   Department: "Men",
 };
 
-async function buildHonestAspects(storeId, cat, categoryId, product = null) {
+async function buildHonestAspects(storeId, cat, categoryId, product = null, opts = {}) {
+  const skip = new Set((opts.skipAspects || []).map(String));
   const values = {};
   if (cat.brand) values.Brand = [String(cat.brand)];
   else values.Brand = ["Unbranded"];
   if (cat.category) values.Type = [String(cat.category)];
   if (cat.upc) values.UPC = [String(cat.upc)];
   const title = `${product?.title || ""} ${cat.title || ""}`;
-  if (/\bring/i.test(title) && !values["Ring Size"]) values["Ring Size"] = ["10"];
+  if (/\bring/i.test(title) && !values["Ring Size"] && !skip.has("Ring Size")) {
+    values["Ring Size"] = ["10"];
+  }
 
   const missingRequired = [];
   let requiredNames = [];
@@ -619,6 +819,7 @@ async function buildHonestAspects(storeId, cat, categoryId, product = null) {
     }
   }
   for (const name of requiredNames) {
+    if (skip.has(name)) continue;
     if (values[name]?.length) continue;
     if (ASPECT_DEFAULTS[name]) {
       values[name] = [ASPECT_DEFAULTS[name]];

@@ -1,7 +1,8 @@
 import { serviceClient } from "../server.mjs";
 import { openAdapter } from "./adapters/index.mjs";
 import { enqueueDropshipAlert, checkKeepAlive } from "./alerts.mjs";
-import { isDropshipSku } from "./types.mjs";
+import { isDropshipSku, parseDropshipSku } from "./types.mjs";
+import { resolveCjVariantFromEbaySku } from "./cj-variants.mjs";
 
 /**
  * Order autopilot for DS- sales.
@@ -25,12 +26,28 @@ export async function syncDropshipSale(storeId, sale) {
     .maybeSingle();
   if (existing.data) return { skipped: true, reason: "already_tracked" };
 
-  const { data: product } = await sb
-    .from("dropship_products")
-    .select("*, catalog:supplier_catalog_items(*)")
-    .eq("store_id", storeId)
-    .eq("sku", sku)
-    .maybeSingle();
+  let product = (
+    await sb
+      .from("dropship_products")
+      .select("*, catalog:supplier_catalog_items(*)")
+      .eq("store_id", storeId)
+      .eq("sku", sku)
+      .maybeSingle()
+  ).data;
+  // Variation line SKUs (DS-00001-Gold2-13) map back to parent DS-00001 product.
+  if (!product) {
+    const parsed = parseDropshipSku(sku);
+    if (parsed?.baseSku && parsed.baseSku !== sku) {
+      product = (
+        await sb
+          .from("dropship_products")
+          .select("*, catalog:supplier_catalog_items(*)")
+          .eq("store_id", storeId)
+          .eq("sku", parsed.baseSku)
+          .maybeSingle()
+      ).data;
+    }
+  }
 
   const handlingDays = Number(product?.handling_days || 5);
   const deadline = new Date(Date.now() + handlingDays * 86400_000);
@@ -101,11 +118,17 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   const cat = product?.catalog;
   if (!cat?.ships_from_us) return pauseOrder(order, "not_us_warehouse");
 
+  const mapped = resolveCjVariantFromEbaySku(order.sku, product?.listing_meta);
+  const supplierVariantId =
+    mapped?.cjVid || cat.supplier_variant_id || null;
+  const supplierVariantSku =
+    mapped?.cjVariantSku || cat.raw?.variant?.sku || cat.raw?.sku || undefined;
+
   const supplier = order.supplier || cat.supplier || "cj";
   const { adapter, ctx } = await openAdapter(storeId, supplier);
 
-  // Live stock + balance checks
-  const stock = await adapter.liveStock(ctx, cat.supplier_product_id, cat.supplier_variant_id);
+  // Live stock + balance checks (correct CJ vid for the ordered size/color).
+  const stock = await adapter.liveStock(ctx, cat.supplier_product_id, supplierVariantId);
   if (!stock.inStock || stock.stockQty < 1) return pauseOrder(order, "out_of_stock");
 
   // Live freight for the real ship-to zip — fail closed if over the quoted max band.
@@ -115,16 +138,16 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
       : Number(cat.ship_max_cents) > 0
         ? Number(cat.ship_max_cents)
         : Number(product.shipping_cents) || Number(cat.shipping_cents) || 0;
-  const quotedItem = Number(product.cost_cents) || Number(cat.cost_cents) || 0;
+  const quotedItem = Number(mapped?.costCents) || Number(product.cost_cents) || Number(cat.cost_cents) || 0;
   const bufferCents = Math.max(0, Number(rules.place_overage_buffer_cents) || 300);
   let liveShip = quotedMax;
   let liveItem = quotedItem;
   try {
-    const stockDetail = await adapter.getProduct?.(ctx, cat.supplier_product_id, cat.supplier_variant_id);
+    const stockDetail = await adapter.getProduct?.(ctx, cat.supplier_product_id, supplierVariantId);
     if (stockDetail?.costCents > 0) liveItem = stockDetail.costCents;
     const est = await adapter.shippingEstimate(ctx, {
-      supplierVariantId: cat.supplier_variant_id,
-      sku: cat.raw?.variant?.sku || cat.raw?.sku || undefined,
+      supplierVariantId,
+      sku: supplierVariantSku,
       warehouseId: cat.warehouse_id || stockDetail?.warehouseId,
       quantity: 1,
       address: { country: addr.country || "US", postal: addr.postal },
@@ -161,8 +184,8 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
     const placed = await adapter.placeOrder(ctx, {
       externalOrderId: order.channel_order_id || order.id,
       supplierProductId: cat.supplier_product_id,
-      supplierVariantId: cat.supplier_variant_id,
-      sku: cat.raw?.variant?.sku || cat.raw?.sku || undefined,
+      supplierVariantId,
+      sku: supplierVariantSku,
       quantity: 1,
       warehouseId: cat.warehouse_id,
       payType,

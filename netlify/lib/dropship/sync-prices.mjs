@@ -1,14 +1,17 @@
 import { serviceClient } from "../server.mjs";
 import { openAdapter } from "./adapters/index.mjs";
 import { ebayFetch } from "../ebay.mjs";
+import { ebayInventoryQuantityBody } from "../channel-qty-sync.mjs";
 import { suggestPriceCents, DEFAULT_HUNTER } from "./hunter.mjs";
 import { enqueueDropshipAlert } from "./alerts.mjs";
 import { effectiveCatalogStock } from "./types.mjs";
+import { buildCjVariationPlan } from "./cj-variants.mjs";
 
 /**
  * Pull live CJ item + freight band for listed/draft DS products.
  * Auto-raises sell price when all-in (using ship max) goes up.
  * Auto-lower only when settings.auto_lower_on_cost_drop is true.
+ * Also refreshes every variant's stock (+ eBay inventory qty) and listing_meta costs.
  */
 export async function syncDropshipPrices(storeId, opts = {}) {
   const sb = serviceClient();
@@ -16,14 +19,14 @@ export async function syncDropshipPrices(storeId, opts = {}) {
   const rules = { ...DEFAULT_HUNTER, ...(settingsRow?.settings || {}) };
   const autoLower = rules.auto_lower_on_cost_drop === true || rules.auto_lower_on_cost_drop === 1;
   const limit = Math.min(40, Number(opts.limit) || 20);
-  const zip = String(opts.zip || "90210").replace(/\D/g, "").slice(0, 10) || "90210";
+  const zipClean = String(opts.zip || "90210").replace(/\D/g, "").slice(0, 10) || "90210";
 
   let query = sb
     .from("dropship_products")
     .select("*, catalog:supplier_catalog_items(*)")
     .eq("store_id", storeId)
     .in("status", ["listed", "draft", "approved"])
-    .order("updated_at", { ascending: true })
+    .order("updated_at", { ascending: false })
     .limit(limit);
   if (opts.product_id) query = query.eq("id", opts.product_id);
 
@@ -45,13 +48,38 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         out.push({ sku: product.sku, error: "cj_unavailable" });
         continue;
       }
+      const cjProduct = detail.raw?.product || null;
+      const sizeAspectName =
+        product.listing_meta?.sizeAspectName ||
+        (/\bring/i.test(`${product.title || ""} ${cat.title || ""}`) ? "Ring Size" : "Size");
+      const plan = buildCjVariationPlan(cjProduct || {}, {
+        baseSku: product.sku,
+        sizeAspectName,
+      });
+
+      const primaryVid =
+        plan.variants.find((v) => String(v.cjVid) === String(cat.supplier_variant_id))?.cjVid ||
+        plan.variants.find((v) => v.stockQty > 0)?.cjVid ||
+        detail.supplierVariantId ||
+        cat.supplier_variant_id;
+
       const est = await adapter.shippingEstimate(ctx, {
-        supplierVariantId: detail.supplierVariantId || cat.supplier_variant_id,
+        supplierVariantId: primaryVid || detail.supplierVariantId || cat.supplier_variant_id,
         warehouseId: detail.warehouseId || cat.warehouse_id,
         quantity: 1,
-        address: { country: "US", postal: zip },
+        address: { country: "US", postal: zipClean },
       });
-      const cost = Number(detail.costCents) || Number(product.cost_cents) || 0;
+
+      // Parent sell price from primary (or cheapest in-stock) variant cost + ship max.
+      const variantCosts = plan.variants.length
+        ? plan.variants.map((v) => v.costCents).filter((c) => c > 0)
+        : [Number(detail.costCents) || 0];
+      const cost =
+        (primaryVid && plan.variants.find((v) => v.cjVid === String(primaryVid))?.costCents) ||
+        Number(detail.costCents) ||
+        (variantCosts.length ? Math.min(...variantCosts) : 0) ||
+        Number(product.cost_cents) ||
+        0;
       const shipMin = Number(est?.shipMinCents) || Number(est?.shippingCents) || Number(product.ship_min_cents) || 0;
       const shipMax = Number(est?.shipMaxCents) || shipMin;
       const channel = product.channel === "website" ? "website" : "ebay";
@@ -66,7 +94,39 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         priceAction = "lower";
       }
 
+      const aggregateStock = plan.variants.length
+        ? plan.variants.reduce((sum, v) => sum + (Number(v.stockQty) || 0), 0)
+        : Number(detail.stockQty) > 0
+          ? Number(detail.stockQty)
+          : effectiveCatalogStock(cat.stock_qty, cat.raw);
+
       const now = new Date().toISOString();
+      const prevMeta = product.listing_meta && typeof product.listing_meta === "object" ? product.listing_meta : {};
+      const nextMeta = {
+        ...prevMeta,
+        sizeAspectName,
+        isVariation: plan.isVariation || !!prevMeta.isVariation,
+        inventoryItemGroupKey: prevMeta.inventoryItemGroupKey || (plan.isVariation ? plan.inventoryItemGroupKey : null),
+        variesBy: plan.isVariation ? plan.variesBy : prevMeta.variesBy || [],
+        variants: (plan.variants.length ? plan.variants : prevMeta.variants || []).map((v) => {
+          const prior = (prevMeta.variants || []).find((p) => p.cjVid === v.cjVid || p.ebaySku === v.ebaySku);
+          return {
+            ebaySku: v.ebaySku || prior?.ebaySku,
+            cjVid: v.cjVid || prior?.cjVid,
+            cjVariantSku: v.cjVariantSku || prior?.cjVariantSku || null,
+            color: v.color ?? prior?.color ?? null,
+            size: v.size ?? prior?.size ?? null,
+            key: v.key || prior?.key || null,
+            costCents: Number(v.costCents) || Number(prior?.costCents) || 0,
+            stockQty: Number(v.stockQty) || 0,
+            image: v.image || prior?.image || null,
+            synced_at: now,
+          };
+        }),
+        stock_synced_at: now,
+        updated_at: now,
+      };
+
       await sb
         .from("supplier_catalog_items")
         .update({
@@ -76,30 +136,48 @@ export async function syncDropshipPrices(storeId, opts = {}) {
           ship_max_cents: shipMax,
           // product/query stock is often empty — never clobber list warehouse stock with 0.
           stock_qty:
-            Number(detail.stockQty) > 0
-              ? Number(detail.stockQty)
-              : effectiveCatalogStock(cat.stock_qty, cat.raw),
+            aggregateStock > 0
+              ? aggregateStock
+              : Number(detail.stockQty) > 0
+                ? Number(detail.stockQty)
+                : effectiveCatalogStock(cat.stock_qty, cat.raw),
+          supplier_variant_id: primaryVid || cat.supplier_variant_id,
           updated_at: now,
         })
         .eq("id", cat.id);
 
-      await sb
-        .from("dropship_products")
-        .update({
-          cost_cents: cost,
-          shipping_cents: shipMin,
-          ship_min_cents: shipMin,
-          ship_max_cents: shipMax,
-          price_cents: nextPrice,
-          last_cost_sync_at: now,
-          last_price_sync_at: priceAction === "hold" ? product.last_price_sync_at : now,
-          updated_at: now,
-        })
-        .eq("id", product.id);
+      const productPatch = {
+        cost_cents: cost,
+        shipping_cents: shipMin,
+        ship_min_cents: shipMin,
+        ship_max_cents: shipMax,
+        price_cents: nextPrice,
+        listing_meta: nextMeta,
+        last_cost_sync_at: now,
+        last_price_sync_at: priceAction === "hold" ? product.last_price_sync_at : now,
+        updated_at: now,
+      };
+      let { error: productErr } = await sb.from("dropship_products").update(productPatch).eq("id", product.id);
+      if (productErr && /listing_meta/i.test(productErr.message || "")) {
+        const { listing_meta: _omit, ...withoutMeta } = productPatch;
+        ({ error: productErr } = await sb.from("dropship_products").update(withoutMeta).eq("id", product.id));
+      }
+      if (productErr) throw productErr;
 
       if (priceAction !== "hold") {
         await reviseChannelPrice(storeId, product, nextPrice);
       }
+
+      if (aggregateStock >= 0) {
+        await sb
+          .from("units")
+          .update({ qty_on_hand: Math.max(0, aggregateStock), updated_at: now })
+          .eq("store_id", storeId)
+          .eq("sku", product.sku)
+          .eq("fulfillment_override", "dropship");
+      }
+
+      const stockPush = await reviseVariantStockOnEbay(storeId, product, nextMeta);
 
       out.push({
         sku: product.sku,
@@ -108,6 +186,9 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         shipMax,
         price_cents: nextPrice,
         priceAction,
+        variantCount: nextMeta.variants?.length || 0,
+        aggregateStock,
+        stockPush,
       });
     } catch (err) {
       out.push({ sku: product.sku, error: String(err?.message || err).slice(0, 180) });
@@ -126,6 +207,13 @@ async function reviseChannelPrice(storeId, product, priceCents) {
       const body = { ...offer, pricingSummary: { price: { value: dollars, currency: "USD" } } };
       delete body.offerId;
       delete body.sku;
+      delete body.inventoryItemGroupKey;
+      // Keep identity: PUT body must match offer type.
+      if (offer.inventoryItemGroupKey) {
+        body.inventoryItemGroupKey = offer.inventoryItemGroupKey;
+      } else if (offer.sku) {
+        body.sku = offer.sku;
+      }
       await ebayFetch(storeId, "PUT", `/sell/inventory/v1/offer/${product.ebay_offer_id}`, body);
     } catch (err) {
       await enqueueDropshipAlert(storeId, product.sku, `eBay price revise failed: ${err.message}`, {
@@ -144,4 +232,40 @@ async function reviseChannelPrice(storeId, product, priceCents) {
     .eq("store_id", storeId)
     .eq("sku", product.sku)
     .in("channel", ["ebay", "website"]);
+}
+
+/**
+ * Push per-variant CJ stock onto eBay inventory items (group or single SKU).
+ */
+async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
+  const variants = Array.isArray(listingMeta?.variants) ? listingMeta.variants : [];
+  if (!variants.length) return { updated: 0 };
+  let updated = 0;
+  const errors = [];
+  for (const v of variants) {
+    const ebaySku = v.ebaySku || (variants.length === 1 ? product.sku : null);
+    if (!ebaySku) continue;
+    const qty = Math.max(0, Number(v.stockQty) || 0);
+    try {
+      const inv = await ebayFetch(storeId, "GET", `/sell/inventory/v1/inventory_item/${encodeURIComponent(ebaySku)}`);
+      await ebayFetch(
+        storeId,
+        "PUT",
+        `/sell/inventory/v1/inventory_item/${encodeURIComponent(ebaySku)}`,
+        ebayInventoryQuantityBody(inv, qty),
+      );
+      updated += 1;
+    } catch (err) {
+      errors.push({ ebaySku, error: String(err?.message || err).slice(0, 120) });
+    }
+  }
+  if (errors.length) {
+    await enqueueDropshipAlert(
+      storeId,
+      product.sku,
+      `Variant stock sync partial: ${updated} ok, ${errors.length} failed`,
+      { kind_detail: "variant_stock_sync", errors: errors.slice(0, 8) },
+    );
+  }
+  return { updated, errors: errors.length };
 }

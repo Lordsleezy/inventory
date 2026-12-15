@@ -117,8 +117,24 @@ export function normalizeTitle(title) {
     .trim();
 }
 
+/**
+ * Parent DS-00001 or variation DS-00001-Gold2-13.
+ * @returns {{ baseSku: string, variationKey: string|null, raw: string }|null}
+ */
+export function parseDropshipSku(sku) {
+  const raw = String(sku || "").trim();
+  const m = raw.match(/^(DS-\d+)(?:-(.+))?$/i);
+  if (!m) return null;
+  const num = m[1].replace(/^ds-/i, "DS-");
+  return {
+    baseSku: num,
+    variationKey: m[2] ? String(m[2]) : null,
+    raw,
+  };
+}
+
 export function isDropshipSku(sku) {
-  return /^DS-\d+$/i.test(String(sku || "").trim());
+  return Boolean(parseDropshipSku(sku));
 }
 
 export function dollarsToCents(v) {

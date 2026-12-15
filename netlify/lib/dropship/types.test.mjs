@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   isDropshipSku,
+  parseDropshipSku,
   normalizeTitle,
   dollarsToCents,
   parseMoneyToCents,
@@ -13,8 +14,18 @@ import { assertChannelAllowsDropship } from "./autopilot.mjs";
 test("DS- SKU detection", () => {
   assert.equal(isDropshipSku("DS-00001"), true);
   assert.equal(isDropshipSku("ds-12"), true);
+  assert.equal(isDropshipSku("DS-00001-Gold2-13"), true);
   assert.equal(isDropshipSku("11871"), false);
   assert.equal(isDropshipSku("DS-ABC"), false);
+});
+
+test("parseDropshipSku splits variation key", () => {
+  assert.deepEqual(parseDropshipSku("DS-00001-Gold2-13"), {
+    baseSku: "DS-00001",
+    variationKey: "Gold2-13",
+    raw: "DS-00001-Gold2-13",
+  });
+  assert.equal(parseDropshipSku("DS-00001").variationKey, null);
 });
 
 test("normalizeTitle collapses punctuation", () => {

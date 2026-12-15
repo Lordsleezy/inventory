@@ -3,8 +3,9 @@
  * Pure shaping lives here so the scheduled function and tests share one definition.
  */
 
+/** Parent DS-00001 or variation DS-00001-Gold2-13. */
 function isDropshipSku(sku) {
-  return /^DS-\d+$/i.test(String(sku || "").trim());
+  return /^DS-\d+(?:-.+)?$/i.test(String(sku || "").trim());
 }
 
 /** Floor says listed on eBay, but the item id is not in ActiveList (ended/sold out). */

@@ -52,6 +52,13 @@ export async function publishDropshipToWebsite(storeId, productId, opts = {}) {
       catalog_item_id: cat.id || product.catalog_item_id,
       ship_min_cents: product.ship_min_cents || cat.ship_min_cents || ship,
       ship_max_cents: product.ship_max_cents || cat.ship_max_cents || ship,
+      ...(product.listing_meta?.variants?.length
+        ? {
+            variants: product.listing_meta.variants,
+            variesBy: product.listing_meta.variesBy || [],
+            isVariation: !!product.listing_meta.isVariation,
+          }
+        : {}),
     },
   };
 
@@ -67,24 +74,33 @@ export async function publishDropshipToWebsite(storeId, productId, opts = {}) {
     if (error) throw error;
   }
 
-  if (product.image_url || cat.image_url) {
-    const url = product.image_url || cat.image_url;
+  const gallery = [
+    ...((product.listing_meta && Array.isArray(product.listing_meta.gallery) && product.listing_meta.gallery) || []),
+    product.image_url,
+    cat.image_url,
+  ].filter((u) => /^https?:\/\//i.test(String(u || "")));
+  const uniqueGallery = [...new Set(gallery)].slice(0, 12);
+  if (uniqueGallery.length) {
     const { data: photos } = await sb
       .from("photos")
-      .select("id")
+      .select("id, source_url")
       .eq("store_id", storeId)
       .eq("sku", product.sku)
-      .eq("source", "stock")
-      .limit(1);
-    if (!photos?.length) {
+      .eq("source", "stock");
+    const have = new Set((photos || []).map((r) => r.source_url).filter(Boolean));
+    let sort = (photos || []).length;
+    for (const url of uniqueGallery) {
+      if (have.has(url)) continue;
       await sb.from("photos").insert({
         store_id: storeId,
         sku: product.sku,
         source: "stock",
         source_url: url,
-        is_primary: true,
-        sort_order: 0,
+        is_primary: sort === 0,
+        sort_order: sort,
       });
+      sort += 1;
+      have.add(url);
     }
   }
 
