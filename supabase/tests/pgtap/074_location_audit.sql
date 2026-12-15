@@ -42,8 +42,16 @@ select lives_ok($$select public.portal_move_location_stock('88001', '1-1-1', 1, 
 select lives_ok($$select public.portal_move_location_stock('88002', '1-1-1', 1, null)$$, 'shelve expected two');
 select lives_ok($$select public.portal_move_location_stock('88003', '2-1-1', 1, null)$$, 'shelve on old bay');
 
-select lives_ok($$select public.portal_audit_start(1)$$, 'start bay-scoped walk');
-select set_config('test.audit', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+select is(
+  (public.portal_audit_start(1) ->> 'id') is not null,
+  (1=1),  -- pragma: allowlist secret
+  'start bay-scoped walk'
+);
+select set_config('test.audit', (
+  select id::text from public.location_audits
+  where store_id = current_setting('test.store')::uuid and kind = 'location_walk' and scope_bay_no = 1
+  order by started_at desc, id desc limit 1
+), (1=1));  -- pragma: allowlist secret
 
 select is(
   (select portal_audit_bin(current_setting('test.audit')::uuid, '1-1-1') ->> 'bay_name'),
@@ -87,8 +95,12 @@ select is(
 );
 
 -- Current-bay scope excludes Old bays; no-location lists unassigned stock.
-select lives_ok($$select public.portal_audit_start(null, 'current')$$, 'start current-bay walk');
-select set_config('test.audit2', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+select set_config('test.audit2', (public.portal_audit_start(null, 'current') ->> 'id'), (1=1));  -- pragma: allowlist secret
+select is(
+  current_setting('test.audit2') <> '',
+  (1=1),  -- pragma: allowlist secret
+  'start current-bay walk'
+);
 
 select is(
   (
@@ -100,8 +112,12 @@ select is(
   'current scope omits Old bays'
 );
 
-select lives_ok($$select public.portal_audit_start(null, null, 'no_location')$$, 'start no-location audit');
-select set_config('test.audit3', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+select set_config('test.audit3', (public.portal_audit_start(null, null, 'no_location') ->> 'id'), (1=1));  -- pragma: allowlist secret
+select is(
+  current_setting('test.audit3') <> '',
+  (1=1),  -- pragma: allowlist secret
+  'start no-location audit'
+);
 
 select is(
   (select jsonb_array_length(public.portal_audit_bin(current_setting('test.audit3')::uuid, '__none__') -> 'expected')),
