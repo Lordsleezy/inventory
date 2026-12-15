@@ -469,6 +469,16 @@ html.app-mode .audit-phone .audit-error,
   color: #ff453a;
 }
 
+.audit-walk-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.audit-walk-section + .audit-walk-section {
+  margin-top: 0.75rem;
+}
+
 html.app-mode .audit-phone .audit-recent-list,
 html.app-mode .audit-phone .audit-loc-list,
 html.app-mode .audit-phone .audit-expected-list,

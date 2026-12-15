@@ -25,6 +25,7 @@ type LocProgress = {
   row_no: number | null;
   bin_no: number | null;
   bay_name?: string | null;
+  section?: string | null;
   expected: number;
   found: number;
   missing: number;
@@ -44,7 +45,13 @@ type AuditDetail = {
   missing_count: number;
   extra_count: number;
 };
-type ExpectedItem = { sku: string; title: string; quantity: number; mark: 'found' | 'missing' | null };
+type ExpectedItem = {
+  sku: string;
+  title: string;
+  quantity: number;
+  mark: 'found' | 'missing' | null;
+  location_code?: string | null;
+};
 type ExtraItem = { sku: string; title: string; extra_action: string | null; note: string | null };
 type BinDetail = {
   code: string;
@@ -52,6 +59,7 @@ type BinDetail = {
   row_no?: number | null;
   bin_no?: number | null;
   bay_name?: string | null;
+  section?: string | null;
   expected: ExpectedItem[];
   extras: ExtraItem[];
   finished: boolean;
@@ -94,10 +102,27 @@ function locLabel(loc: {
   bay_name?: string | null;
 }) {
   if (loc.code === '__none__') return 'No location';
+  if (loc.code === '__defective__') return 'Defective';
   if (loc.bay_no != null && loc.row_no != null) {
     return slotPhrase(loc.bay_no, loc.bay_name, loc.row_no, loc.bin_no ?? null);
   }
-  return loc.code;
+  return loc.bay_name || loc.code;
+}
+
+function locSection(loc: LocProgress): 'none' | 'defective' | 'named' | 'old' | 'current' {
+  if (loc.section === 'none' || loc.code === '__none__') return 'none';
+  if (loc.section === 'defective' || loc.code === '__defective__') return 'defective';
+  if (loc.section === 'old' || /^Old\s+/i.test(String(loc.bay_name || ''))) return 'old';
+  if (loc.section === 'current' || /^Bay\s+\d+$/i.test(String(loc.bay_name || ''))) return 'current';
+  return 'named';
+}
+
+function sectionTitle(section: ReturnType<typeof locSection>) {
+  if (section === 'none') return 'No location';
+  if (section === 'defective') return 'Defective';
+  if (section === 'named') return 'Named bays (rugs, large items, trailers, …)';
+  if (section === 'old') return 'Old bays';
+  return 'Current bays';
 }
 
 function scopeLabel(
@@ -111,15 +136,13 @@ function scopeLabel(
   return 'Full store';
 }
 
-/** Current floor bays are named Bay 1, Bay 2, … — everything else is legacy / odd. */
-function isCurrentBayName(name?: string | null) {
-  return /^Bay\s+\d+$/i.test(String(name || '').trim());
-}
-
 function walkRank(loc: LocProgress): number {
-  if (loc.code === '__none__') return 0;
-  if (!isCurrentBayName(loc.bay_name)) return 1;
-  return 2;
+  const section = locSection(loc);
+  if (section === 'none') return 0;
+  if (section === 'defective') return 1;
+  if (section === 'named') return 2;
+  if (section === 'old') return 3;
+  return 4;
 }
 
 export function AuditPage({
@@ -214,7 +237,18 @@ export function AuditPage({
 
   const nextOpen = walkLocs.find((l) => !l.done) || null;
   const noLocationAudit = audit?.kind === 'no_location';
-  const noneBin = binCode === '__none__' || bin?.code === '__none__';
+  const specialBin = binCode === '__none__' || binCode === '__defective__'
+    || bin?.code === '__none__' || bin?.code === '__defective__';
+  const walkSections = useMemo(() => {
+    const groups: { key: ReturnType<typeof locSection>; title: string; rows: LocProgress[] }[] = [];
+    for (const loc of walkLocs) {
+      const key = locSection(loc);
+      const last = groups[groups.length - 1];
+      if (!last || last.key !== key) groups.push({ key, title: sectionTitle(key), rows: [loc] });
+      else last.rows.push(loc);
+    }
+    return groups;
+  }, [walkLocs]);
 
   async function startWalk(
     kind: 'location_walk' | 'no_location' = 'location_walk',
@@ -309,7 +343,7 @@ export function AuditPage({
   }
 
   async function submitExtra() {
-    if (!audit || !binCode || !extraSku.trim() || !extraAction || noneBin) return;
+    if (!audit || !binCode || !extraSku.trim() || !extraAction || specialBin) return;
     setBusy('extra');
     setError('');
     try {
@@ -520,27 +554,32 @@ export function AuditPage({
               Continue {locLabel(nextOpen)}
             </button>
           )}
-          <ul className="audit-loc-list">
-            {walkLocs.map((loc) => (
-              <li key={loc.code}>
-                <button
-                  type="button"
-                  className={`audit-loc-row ${loc.done ? 'done' : ''}`}
-                  disabled={!!busy || audit.status !== 'open'}
-                  onClick={() => void openBin(loc.code)}
-                >
-                  <span>
-                    <strong>{locLabel(loc)}</strong>
-                    <small>
-                      {loc.done ? 'Done' : `${loc.expected} expected`}
-                      {loc.done ? ` · ${loc.found} found · ${loc.missing} missing · ${loc.extra} extra` : ''}
-                    </small>
-                  </span>
-                  <span>{loc.done ? '✓' : '›'}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {walkSections.map((group) => (
+            <div key={group.key} className="audit-walk-section">
+              <h3 className="audit-section-title">{group.title}</h3>
+              <ul className="audit-loc-list">
+                {group.rows.map((loc) => (
+                  <li key={loc.code}>
+                    <button
+                      type="button"
+                      className={`audit-loc-row ${loc.done ? 'done' : ''}`}
+                      disabled={!!busy || audit.status !== 'open'}
+                      onClick={() => void openBin(loc.code)}
+                    >
+                      <span>
+                        <strong>{locLabel(loc)}</strong>
+                        <small>
+                          {loc.done ? 'Done' : `${loc.expected} expected`}
+                          {loc.done ? ` · ${loc.found} found · ${loc.missing} missing · ${loc.extra} extra` : ''}
+                        </small>
+                      </span>
+                      <span>{loc.done ? '✓' : '›'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       )}
 
@@ -567,7 +606,7 @@ export function AuditPage({
               {noLocationAudit ? 'Back' : 'Bins'}
             </button>
             <h2>{locLabel(bin)}</h2>
-            {!noneBin ? (
+            {!specialBin ? (
               <button type="button" className="audit-primary audit-primary-compact" disabled={!!busy || audit.status !== 'open'} onClick={() => setExtraOpen(!!1)}>
                 Add extra
               </button>
@@ -576,16 +615,23 @@ export function AuditPage({
 
           <p className="audit-progress">{foundN} found · {missingN} missing · {extraN} extra · {pendingN} left</p>
 
-          <h3 className="audit-section-title">{noneBin ? 'Unassigned stock' : 'Expected'}</h3>
+          <h3 className="audit-section-title">
+            {binCode === '__none__' ? 'Unassigned stock' : binCode === '__defective__' ? 'Defective stock' : 'Expected'}
+          </h3>
           {bin.expected.length === 0 ? (
-            <p className="audit-empty">{noneBin ? 'Nothing without a location.' : 'Nothing expected in this bin.'}</p>
+            <p className="audit-empty">
+              {binCode === '__none__' ? 'Nothing without a location.' : binCode === '__defective__' ? 'No defective stock.' : 'Nothing expected in this bin.'}
+            </p>
           ) : (
             <ul className="audit-expected-list">
               {bin.expected.map((item) => (
                 <li key={item.sku} className={`audit-expected-row mark-${item.mark || 'pending'}`}>
                   <div>
                     <strong>{item.title}</strong>
-                    <small>SKU {item.sku}{item.quantity > 1 ? ` · ×${item.quantity}` : ''}</small>
+                    <small>
+                      SKU {item.sku}{item.quantity > 1 ? ` · ×${item.quantity}` : ''}
+                      {item.location_code ? ` · ${item.location_code}` : ''}
+                    </small>
                   </div>
                   <div className="audit-mark-actions">
                     <button
@@ -610,7 +656,7 @@ export function AuditPage({
             </ul>
           )}
 
-          {!noneBin && (
+          {!specialBin && (
             <>
               <h3 className="audit-section-title">Extras</h3>
               {bin.extras.length === 0 ? (
@@ -643,7 +689,7 @@ export function AuditPage({
               <button type="button" className="audit-primary" disabled={!!busy} onClick={() => void finishBin()}>
                 {busy === 'finish-bin'
                   ? 'Saving…'
-                  : noneBin
+                  : specialBin && noLocationAudit
                     ? (pendingN > 0 ? 'Mark remaining missing & finish' : 'Finish')
                     : (pendingN > 0 ? 'Mark remaining missing & next' : 'Next bin')}
               </button>
@@ -652,7 +698,7 @@ export function AuditPage({
         </section>
       )}
 
-      {extraOpen && !noneBin && (
+      {extraOpen && !specialBin && (
         <div className="audit-modal" role="dialog" aria-label="Add extra">
           <div className="audit-modal-card">
             <header className="audit-subheader">
