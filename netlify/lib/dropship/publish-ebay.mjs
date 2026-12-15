@@ -317,6 +317,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     baseSku: product.sku,
     sizeAspectName,
   });
+  // eBay group keys: keep alphanumeric (SKU hyphens are fine on variant offers).
+  if (plan.isVariation) {
+    plan.inventoryItemGroupKey = String(product.sku).replace(/[^a-zA-Z0-9]/g, "").slice(0, 50) || "DSGRP";
+  }
   const gallery = [
     ...plan.gallery,
     ...(product.image_url ? [product.image_url] : []),
@@ -355,8 +359,14 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   if (plan.isVariation) {
     const groupKey = plan.inventoryItemGroupKey;
     const varyNames = new Set(plan.variesBy.map((v) => v.name));
+    const fallbackQty = Math.max(
+      1,
+      Number(cat.stock_qty) > 0
+        ? Math.max(1, Math.floor(Number(cat.stock_qty) / Math.max(1, plan.variants.length)))
+        : 1,
+    );
     for (const v of plan.variants) {
-      const qty = Math.max(1, Number(v.stockQty) || 1);
+      const qty = Math.max(1, Number(v.stockQty) || fallbackQty);
       const itemAspects = { ...aspects.values };
       if (v.color && varyNames.has("Color")) itemAspects.Color = [v.color];
       if (v.size && varyNames.has(sizeAspectName)) itemAspects[sizeAspectName] = [String(v.size)];
@@ -385,6 +395,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       title,
       description,
       imageUrls: images,
+      // Common (non-varying) aspects belong on the GROUP — eBay rejects publish without Brand here.
+      aspects: Object.fromEntries(
+        Object.entries(aspects.values || {}).filter(([name]) => !varyNames.has(name)),
+      ),
       variesBy: {
         specifications: plan.variesBy.map((row) => ({ name: row.name, values: row.values })),
         aspectsImageVariesBy: plan.variesBy.some((r) => r.name === "Color") ? ["Color"] : [plan.variesBy[0].name],
@@ -397,30 +411,57 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       groupBody,
     );
 
-    const offerBody = {
-      inventoryItemGroupKey: groupKey,
-      marketplaceId: "EBAY_US",
-      format: "FIXED_PRICE",
-      categoryId,
-      listingDescription: description,
-      listingPolicies: {
-        fulfillmentPolicyId: policies.fulfillment,
-        paymentPolicyId: policies.payment,
-        returnPolicyId: policies.returnP,
-      },
-      merchantLocationKey: locKey,
-      listingDuration: "GTC",
-      pricingSummary: {
-        price: { value: (product.price_cents / 100).toFixed(2), currency: "USD" },
-      },
-    };
-
-    offerId = await upsertEbayOffer(storeId, offerId, offerBody);
+    // Variation listings: one offer per variant SKU, then publish_by_inventory_item_group.
+    if (offerId) {
+      try {
+        await ebayFetch(storeId, "DELETE", `/sell/inventory/v1/offer/${offerId}`);
+      } catch {
+        /* stale parent offer */
+      }
+      offerId = null;
+    }
+    const variantOffers = [];
+    const dollars = (product.price_cents / 100).toFixed(2);
+    for (const v of plan.variants) {
+      const qty = Math.max(1, Number(v.stockQty) || fallbackQty);
+      const variantOfferBody = {
+        sku: v.ebaySku,
+        marketplaceId: "EBAY_US",
+        format: "FIXED_PRICE",
+        availableQuantity: qty,
+        categoryId,
+        listingDescription: description,
+        listingPolicies: {
+          fulfillmentPolicyId: policies.fulfillment,
+          paymentPolicyId: policies.payment,
+          returnPolicyId: policies.returnP,
+        },
+        merchantLocationKey: locKey,
+        listingDuration: "GTC",
+        pricingSummary: { price: { value: dollars, currency: "USD" } },
+      };
+      let variantOfferId = null;
+      try {
+        const existing = await ebayFetch(
+          storeId,
+          "GET",
+          `/sell/inventory/v1/offer?sku=${encodeURIComponent(v.ebaySku)}`,
+        );
+        variantOfferId = existing?.offers?.[0]?.offerId || null;
+      } catch {
+        variantOfferId = null;
+      }
+      variantOfferId = await upsertEbayOffer(storeId, variantOfferId, variantOfferBody);
+      variantOffers.push({ ebaySku: v.ebaySku, offerId: variantOfferId });
+    }
+    // Keep first variant offer id on the product row for price revises / withdraw helpers.
+    offerId = variantOffers[0]?.offerId || null;
     listingMeta = {
       ...listingMeta,
       inventoryItemGroupKey: groupKey,
       isVariation: true,
       variesBy: plan.variesBy,
+      variantOffers,
       variants: plan.variants.map((v) => ({
         ebaySku: v.ebaySku,
         cjVid: v.cjVid,
@@ -431,6 +472,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
         costCents: v.costCents,
         stockQty: v.stockQty,
         image: v.image,
+        offerId: variantOffers.find((o) => o.ebaySku === v.ebaySku)?.offerId || null,
       })),
     };
 
@@ -517,8 +559,17 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   // mobile Selling app. Draft mode then withdraws → ENDED → Selling → Inactive.
   let listingId = product.ebay_listing_id || null;
   try {
-    const published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
-    listingId = published.listingId || published.listing?.listingId || listingId;
+    if (plan.isVariation) {
+      const groupKey = listingMeta.inventoryItemGroupKey || plan.inventoryItemGroupKey;
+      const published = await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer/publish_by_inventory_item_group", {
+        inventoryItemGroupKey: groupKey,
+        marketplaceId: "EBAY_US",
+      });
+      listingId = published.listingId || published.listing?.listingId || listingId;
+    } else {
+      const published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
+      listingId = published.listingId || published.listing?.listingId || listingId;
+    }
   } catch (err) {
     await sb
       .from("dropship_products")
@@ -538,7 +589,15 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   let delistedAt = null;
   if (mode === "draft") {
     try {
-      await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/withdraw`, {});
+      if (plan.isVariation) {
+        const groupKey = listingMeta.inventoryItemGroupKey || plan.inventoryItemGroupKey;
+        await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer/withdraw_by_inventory_item_group", {
+          inventoryItemGroupKey: groupKey,
+          marketplaceId: "EBAY_US",
+        });
+      } else {
+        await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/withdraw`, {});
+      }
     } catch (err) {
       await sb
         .from("dropship_products")
@@ -591,6 +650,18 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   }
   if (productErr) throw productErr;
 
+  // Dual-write variant map onto catalog.raw so place/sync work before listing_meta migration.
+  try {
+    const raw = cat.raw && typeof cat.raw === "object" ? { ...cat.raw } : {};
+    raw.dropshipListingMeta = listingMeta;
+    await sb
+      .from("supplier_catalog_items")
+      .update({ raw, updated_at: new Date().toISOString() })
+      .eq("id", cat.id);
+  } catch {
+    /* non-fatal */
+  }
+
   await sb.from("listings").upsert(
     {
       store_id: storeId,
@@ -621,13 +692,28 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   };
 }
 
-async function upsertEbayOffer(storeId, offerId, offerBody) {
-  if (offerId) {
+async function upsertEbayOffer(storeId, offerId, offerBody, opts = {}) {
+  const wantsGroup = Boolean(offerBody?.inventoryItemGroupKey);
+  if (offerId && !opts.forceNew) {
     try {
+      if (wantsGroup) {
+        // Existing offer may be SKU-based; PUT cannot switch to a group key.
+        const existing = await quietGet(storeId, `/sell/inventory/v1/offer/${offerId}`);
+        if (existing?.sku && !existing?.inventoryItemGroupKey) {
+          throw new Error("sku_offer_cannot_become_group");
+        }
+      }
       await ebayFetch(storeId, "PUT", `/sell/inventory/v1/offer/${offerId}`, offerBody);
       return offerId;
     } catch {
-      /* create fresh */
+      /* create fresh below */
+    }
+  }
+  if (offerId && (opts.forceNew || wantsGroup)) {
+    try {
+      await ebayFetch(storeId, "DELETE", `/sell/inventory/v1/offer/${offerId}`);
+    } catch {
+      /* already gone / ended */
     }
   }
   const created = await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer", offerBody);

@@ -201,7 +201,7 @@ export function buildCjVariationPlan(data, opts = {}) {
     variants,
     variesBy,
     isVariation,
-    inventoryItemGroupKey: baseSku.slice(0, 50),
+    inventoryItemGroupKey: String(baseSku).replace(/[^a-zA-Z0-9]/g, "").slice(0, 50) || "DSGRP",
     colorCount: colors.size,
     sizeCount: sizes.size,
     sizeAspectName,
