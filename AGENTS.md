@@ -17,6 +17,16 @@ The live Supabase project is `floor`. Agents never apply migrations to live. The
 - Do not use `supabase migration repair --status reverted` to hide drift. Investigate the live schema and migration ledger, recover the original SQL when possible, and test against a copy of live before changing production.
 - Do not deploy backend or admin from a dirty checkout. Production deploys come from the `release` branch only.
 
+# Floor mobile eyes
+
+When Paul asks to see the Floor UI, walk a flow, fake a receive, or check a screen bug, run mobile eyes and read the screenshots. Do not answer from source alone.
+
+```bash
+npx --yes -p playwright@1.66.0 node scripts/agent-eyes.mjs --path receive
+```
+
+Cloud Agents have `FLOOR_AGENT_USERNAME`, `FLOOR_AGENT_EMAIL`, and `FLOOR_AGENT_PASSWORD` when the agent starts. Never print the password, never commit it, and never create another Floor user. Screenshots go to `/opt/cursor/artifacts/agent-eyes/`. Details: `ops/agent-eyes/README.md`.
+
 # Depop listing agents
 
 After every confirmed Depop publication, call the service-role floor_depop_record_listing RPC and verify the canonical listings row before publishing the next item. See docs/depop-listing-agent.md. Never mark a draft as listed, and never retry publication when only tracker confirmation failed.
