@@ -6,6 +6,7 @@
 import { serviceClient } from "../server.mjs";
 import { openAdapter } from "./adapters/index.mjs";
 import { ebayFetch } from "../ebay.mjs";
+import { CJ_POINTS } from "./throttle.mjs";
 
 export const DEFAULT_FREIGHT_ZIP = "90210";
 
@@ -114,11 +115,20 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
 
     try {
       let warehouseId = floor.warehouse_id || null;
-      if (needFreight || !vid) {
+      // FreightCalculate only needs vid. Skip product/query when we already have one —
+      // calling getProduct on every card burns CJ points and often returns null at the
+      // soft floor, which used to mark Ship unavailable even though CJ still quotes.
+      const needDetail = !vid || (needFreight && force && !warehouseId);
+      if (needDetail) {
         const detail = await adapter.getProduct(ctx, row.supplier_product_id, vid);
         if (!detail) {
-          floor.freight_error = "cj_product_unavailable";
-          floor.freight_at = new Date().toISOString();
+          if (!vid) {
+            floor.freight_error =
+              ctx.queue && !ctx.queue.canSpend(CJ_POINTS.QUERY)
+                ? "cj_points_budget"
+                : "cj_product_unavailable";
+            floor.freight_at = new Date().toISOString();
+          }
         } else {
           if (detail.supplierVariantId) {
             vid = detail.supplierVariantId;

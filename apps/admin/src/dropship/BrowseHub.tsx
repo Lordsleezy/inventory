@@ -259,22 +259,35 @@ export function BrowseHub({
           const batch = need.slice(i, i + 4);
           setQuoteNote(`Quoting CJ freight ${i + 1}–${i + batch.length} of ${need.length}…`);
           try {
-            const enr = await call('enrich_quotes', {
-              ids: batch,
-              limit: batch.length,
-              force: !!1,
-              sync: !!1,
-            });
+            const enr = await Promise.race([
+              call('enrich_quotes', {
+                ids: batch,
+                limit: batch.length,
+                force: !!1,
+                sync: !!1,
+              }),
+              new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new Error('quote_timeout_20s')), 20_000),
+              ),
+            ]);
             if (gen !== quoteGenRef.current) return;
             const results = Array.isArray(enr?.results) ? enr.results : [];
             mergeQuotes(results);
-            done += results.filter((row: any) => Number(row.shipping_cents) > 0).length;
+            done += results.filter(
+              (row: any) => Number(row.shipping_cents) > 0 || Number(row.ship_min_cents) > 0,
+            ).length;
             failed += results.filter((row: any) => row.freight_error || row.error).length;
           } catch (err) {
             if (gen !== quoteGenRef.current) return;
-            setQuotingIds({});
+            // Clear this batch so cards leave "Ship quoting…" even on timeout.
+            setQuotingIds((prev) => {
+              const next = { ...prev };
+              for (const id of batch) delete next[id];
+              return next;
+            });
+            failed += batch.length;
             setQuoteNote(`Quote batch failed: ${err instanceof Error ? err.message : String(err)}`);
-            return;
+            continue;
           }
           try {
             const st = await call('quote_status', { ids: batch });
@@ -963,7 +976,15 @@ export function BrowseHub({
                             )}
                       </>
                     ) : item.freight_error ? (
-                      <>Ship unavailable · All-in —</>
+                      <>
+                        Ship{' '}
+                        {String(item.freight_error).includes('points')
+                          ? 'paused (CJ points)'
+                          : String(item.freight_error).includes('vid')
+                            ? 'needs variant'
+                            : 'unavailable'}{' '}
+                        · All-in —
+                      </>
                     ) : quotingIds[item.id] ? (
                       <>Ship quoting… · All-in …</>
                     ) : (

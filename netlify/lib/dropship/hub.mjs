@@ -27,7 +27,7 @@ export async function browseCatalog(storeId, opts = {}) {
   let query = sb
     .from("supplier_catalog_items")
     .select(
-      "id, supplier, supplier_product_id, title, brand, category, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, processing_days, stock_qty, warehouse_city, warehouse_region, preferred, raw",
+      "id, supplier, supplier_product_id, title, brand, category, image_url, cost_cents, shipping_cents, ship_min_cents, ship_max_cents, landed_cents, ships_from_us, processing_days, stock_qty, warehouse_city, warehouse_region, preferred, raw",
       { count: "exact" },
     )
     .eq("store_id", storeId)
@@ -63,21 +63,40 @@ export async function browseCatalog(storeId, opts = {}) {
     const allIn = allInCostCents(scored, settings);
     const ev = evaluateItem(scored, "ebay", settings);
     const { raw: _raw, ...publicRow } = row;
-    const quotedShip = Number(row.shipping_cents) > 0 ? Number(row.shipping_cents) : null;
+    const shipMin =
+      Number(row.ship_min_cents) > 0
+        ? Number(row.ship_min_cents)
+        : Number(floor.freight_min_cents) > 0
+          ? Number(floor.freight_min_cents)
+          : Number(row.shipping_cents) > 0
+            ? Number(row.shipping_cents)
+            : Number(floor.freight_cents) > 0
+              ? Number(floor.freight_cents)
+              : null;
+    const shipMax =
+      Number(row.ship_max_cents) > 0
+        ? Number(row.ship_max_cents)
+        : Number(floor.freight_max_cents) > 0
+          ? Number(floor.freight_max_cents)
+          : shipMin;
+    const quotedShip = shipMin;
     return {
       ...publicRow,
       ebay_ok: !!ev.ok,
       ebay_skip: ev.ok ? null : ev.reason || null,
       item_cents: allIn.item_cents,
       // Display + math: prefer real CJ freight; estimate only for margin math when still quoting.
-      ship_cents: allIn.ship_cents,
+      ship_cents: quotedShip != null ? quotedShip : allIn.ship_cents,
       quoted_ship_cents: quotedShip,
+      ship_min_cents: shipMin,
+      ship_max_cents: shipMax,
       all_in_cents: quotedShip != null ? allIn.item_cents + quotedShip : allIn.all_in_cents,
-      ship_estimated: allIn.ship_estimated,
-      ship_missing: allIn.ship_missing,
+      all_in_max_cents: shipMax != null ? allIn.item_cents + shipMax : null,
+      ship_estimated: quotedShip != null ? false : allIn.ship_estimated,
+      ship_missing: quotedShip != null ? false : allIn.ship_missing,
       ship_quoted: quotedShip != null,
       freight_method: floor.freight_method || null,
-      freight_error: floor.freight_error || null,
+      freight_error: quotedShip != null ? null : floor.freight_error || null,
       freight_days: floor.freight_days ?? row.processing_days ?? null,
       processing_days: floor.freight_days ?? row.processing_days ?? null,
       comp_median_cents: floor.comp_median_cents ?? null,
