@@ -1,0 +1,20 @@
+---
+description: Screenshot Floor's phone UI when Paul asks about a screen, flow, or bug
+alwaysApply: true
+---
+
+# Floor mobile eyes
+
+When Paul asks to see the UI, walk a flow, fake a receive, or check a screen bug, run mobile eyes and read the screenshots. Do not answer from source alone.
+
+On the cloud VM:
+
+```bash
+npx --yes -p playwright@1.66.0 node scripts/agent-eyes.mjs --path receive
+```
+
+Use the path he named (`receive`, `orders`, `inventory`, `item`, `locations`, `more`, `settings`). Details are in `ops/agent-eyes/README.md`.
+
+Sign in with `FLOOR_AGENT_USERNAME`, `FLOOR_AGENT_EMAIL`, and `FLOOR_AGENT_PASSWORD`. Those are Cloud Agent secrets, present when the agent starts. Never print the password, never commit it, and never create another Floor user.
+
+Screenshots go to `/opt/cursor/artifacts/agent-eyes/`. The UI is https://admin.openboxindustries.com at 390×844. https://inventoryobi.netlify.app is the functions host and has no login screen.
