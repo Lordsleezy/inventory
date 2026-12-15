@@ -5,10 +5,25 @@ export function displayOrderTitle(title: string | null | undefined): string {
   return stripped || raw || 'Item';
 }
 
-/** Packing qty from web_orders.line_qty. Hide ×1 so single-unit rows stay quiet. */
-export function orderLineQtyLabel(qty: number | null | undefined): string {
+/** Multi-unit packing qty from web_orders.line_qty, or null when 1 / missing. */
+export function orderLineQty(qty: number | null | undefined): number | null {
   const n = Math.trunc(Number(qty));
-  return Number.isInteger(n) && n > 1 ? `×${n}` : '';
+  return Number.isInteger(n) && n > 1 ? n : null;
+}
+
+/** Compact ×N text for titles/tests. Prefer OrderQtyBadge in packing UI. */
+export function orderLineQtyLabel(qty: number | null | undefined): string {
+  const n = orderLineQty(qty);
+  return n == null ? '' : `×${n}`;
+}
+
+/** Explicit packing callout: "Ship 2", "Pack 3". Empty for single-unit rows. */
+export function orderLineQtyCallout(
+  qty: number | null | undefined,
+  verb: 'Ship' | 'Pack' | 'Pick' = 'Ship',
+): string {
+  const n = orderLineQty(qty);
+  return n == null ? '' : `${verb} ${n}`;
 }
 
 export const SEG_SHORT: Record<string, string> = {

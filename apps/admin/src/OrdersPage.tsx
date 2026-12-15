@@ -32,6 +32,8 @@ import { durableOrderPhotoFiles, durableOrderVideoFiles, PackOrderPhotos, saveOr
 import { packagedInitialsError } from './packagedInitials';
 import { PackagedInitialsModal } from './packagedInitialsModal';
 import { orderSegShowsSearch, shipmentMatchesQuery } from './orderSearch';
+import { orderLineQty } from './orderDisplay';
+import { OrderQtyBadge } from './OrderQtyBadge';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -653,7 +655,9 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     // Matched: Floor unit title. Unmatched: email/listing title until Link SKU.
     const linked = o.match_status === 'matched' || (!!o.sku && o.sku !== 'UNMATCHED' && !!o.sale_id);
     const skuLabel = linked ? `SKU ${o.sku}` : 'Needs SKU match';
+    const multiQty = orderLineQty(o.line_qty);
     return <div className="ticket-items">
+    {multiQty ? <OrderQtyBadge qty={o.line_qty} /> : null}
     <small>{skuLabel}</small>
     <small>{o.buyer_name || 'Buyer'}</small>
     {(o.buyer_email || o.buyer_phone) && (revealed.has(o.id)
@@ -721,6 +725,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       <div className="ticket order" key={o.id}>
         <OrderPhotoCarousel photos={photoMap[o.sku] || []} urls={photoUrls} sign={sign} />
         <div className="order-detail-copy">
+          {!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="hero" /> : null}
           <OrderTitle title={displayTitle} />
           <p>{channelLabel(o.channel)} · {money(o.item_cents)} · {o.paid_at ? stamp(o.paid_at) : stamp(o.created_at)}</p>
         </div>
@@ -740,6 +745,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                     placeholder={<span className="desk-order-thumb empty" aria-hidden="true" />}
                   />
                   <div>
+                    <OrderQtyBadge qty={row.line_qty} className="compact" />
                     <strong>{row.title || row.marketplace_title || 'Item'}</strong>
                     <br />
                     <small>SKU {row.sku} · {where}</small>
@@ -761,7 +767,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         ) : (
           <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
         )}
-        <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : `SKU ${o.sku}`}</small><div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
+        <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : `SKU ${o.sku}`}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
         {o.fulfillment === 'ship' && !isCanceled && <OrderStepper stage={stage} />}
         <OrderFacts label={labelText} labeled={labeled} order={o} />
         {labelHit?.orderId === o.id && <LabelTrackingResult hit={labelHit} onDismiss={() => setLabelHit(null)} />}
@@ -1218,7 +1224,12 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                               className="desk-order-thumb"
                               placeholder={<span className="desk-order-thumb empty" aria-hidden="true" />}
                             />
-                            <div>{lineTitle}<br /><small>{ship.bundled ? `SKU ${row.sku} · ` : ''}{lineWhere}</small></div>
+                            <div>
+                              <OrderQtyBadge qty={row.line_qty} className="compact" />
+                              {lineTitle}
+                              <br />
+                              <small>{ship.bundled ? `SKU ${row.sku} · ` : ''}{lineWhere}</small>
+                            </div>
                           </div>
                         );
                       })}
@@ -1326,7 +1337,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     )}
     {packagedConfirm && (
       <PackagedInitialsModal
-        subtitle={`SKU ${packagedConfirm.sku} · type your initials to verify the product works and is good to ship.`}
+        subtitle={`${orderLineQty(packagedConfirm.line_qty) ? `Ship ${orderLineQty(packagedConfirm.line_qty)} · ` : ''}SKU ${packagedConfirm.sku} · type your initials to verify the product works and is good to ship.`}
         busy={busy === packagedConfirm.id + 'packaged'}
         error={packagedConfirmError}
         onCancel={() => { if (busy !== packagedConfirm.id + 'packaged') { setPackagedConfirm(null); setPackagedConfirmError(''); } }}
