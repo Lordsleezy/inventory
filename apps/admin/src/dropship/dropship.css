@@ -400,6 +400,7 @@
   cursor: pointer;
 }
 .ds-channel-row.on { border-color: #fff; }
+.ds-channel-help { margin: 0 0 10px; font-size: 12px; }
 .ds-channel-copy { display: grid; gap: 4px; }
 .ds-channel-copy strong { font-size: 15px; }
 .ds-channel-top {
