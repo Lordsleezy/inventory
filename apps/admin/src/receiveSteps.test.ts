@@ -120,6 +120,13 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(panel, /category: photoText\(json.fill\?\.category \|\| identity\.category\)/);
   assert.match(panel, /description: photoText\(json.fill\?\.description \|\| identity\.description\)/);
   assert.match(panel, /Size: photoText\(identity\.size\)/);
+  assert.match(panel, /catalogReceiveCode/);
+  assert.match(panel, /aiOrCarton \? manifestAskDollars\(retailNow\?\.cents\)/);
+  assert.match(panel, /identifyUpc = catalogReceiveCode\(withPhotos/);
+  const identifyFn = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
+  assert.match(identifyFn, /lookupIdentifyManifestRetail/);
+  assert.match(identifyFn, /mergeIdentifyManifestRetail/);
+  assert.match(identifyFn, /receive_photo\.identify_manifest_retail/);
 });
 
 test('No barcode identify waits for the server and only advances on a real fill', async () => {

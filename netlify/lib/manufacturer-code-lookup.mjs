@@ -10,6 +10,7 @@ import {
 } from "../../shared/manufacturer-code.mjs";
 import { serviceClient } from "./server.mjs";
 import { catalogItemByIdentifier, competitivePriceByAsin, parseCatalogItem, marketplaceId, spapiFetch } from "./amazon.mjs";
+import { catalogStockPhotos } from "./receive-stock-photos.mjs";
 
 const EMPTY_PKG = () => ({ length_in: null, width_in: null, height_in: null, weight_lb: null });
 
@@ -123,11 +124,44 @@ const KNOWN = {
     description: "Square farmhouse coffee table with barn-door storage; carton model H26004BU01A.",
     category: "Furniture > Living Room > Coffee Tables",
   },
+  "CTG-PB-0013": {
+    brand: "Seeday",
+    model: "CTG-PB-0013",
+    title: "Seeday Farmhouse Nightstand with Charging Station, Dark / Black",
+    description:
+      "Seeday farmhouse nightstand with charging (USB/USB-C/outlets). Carton MODEL CTG-PB-0013; boards in this carton are dark/black — do not use light woodgrain stock photos from sibling SKUs (CTG-PB-0006).",
+    category: "Furniture > Bedroom > Nightstands",
+    note: "Confirm drawer count and charging station before listing. Wrong Amazon sibling photos are common for CTG-PB-* codes.",
+  },
+  "PB-0013": {
+    brand: "Seeday",
+    model: "CTG-PB-0013",
+    title: "Seeday Farmhouse Nightstand with Charging Station, Dark / Black",
+    description:
+      "Seeday farmhouse nightstand with charging. Carton MODEL CTG-PB-0013; finish is dark/black in this carton.",
+    category: "Furniture > Bedroom > Nightstands",
+  },
 };
 
 function clean(v) {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
+
+/** Require Amazon MPN/title to mention the scanned carton code (not a sibling SKU). */
+function amazonModelMatches(code, item) {
+  const want = normalizeManufacturerCode(code);
+  if (!want) return !!0;
+  const hay = normalizeManufacturerCode(
+    [item?.model, item?.part_number, item?.title, item?.asin].filter(Boolean).join(" "),
+  );
+  if (!hay) return !!0;
+  if (hay.includes(want)) return !!1;
+  // Color-suffixed scans: H26004BR may list as H26004
+  const stem = want.replace(/(BR|WH|BK|BU|BN|GR|GY|OE|NT|WAL|WHT|BLK)\d*[A-Z]?$/i, "");
+  if (stem.length >= 5 && stem !== want && hay.includes(stem)) return !!1;
+  return !!0;
+}
+
 
 function cardFromKnown(code, known) {
   const merged = {
@@ -271,6 +305,63 @@ function cardFromAmazon(code, item, priceCents) {
   };
 }
 
+
+async function imagesForAsin(storeId, asin, deps = {}) {
+  if (!asin) return [];
+  try {
+    const byAsin = await (deps.catalogByIdentifier || catalogItemByIdentifier)(storeId, "ASIN", asin);
+    const urls = Array.isArray(byAsin?.item?.images) ? byAsin.item.images : [];
+    return urls.filter((url) => typeof url === "string" && /^https:\/\//i.test(url)).slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+/** Fill stock photos for known seeds (empty images) and thin Amazon hits. */
+async function enrichManufacturerStockPhotos(storeId, card, deps = {}) {
+  if (!card?.merged?.title) return card;
+  const existing = [
+    ...(Array.isArray(card.stock_photos) ? card.stock_photos.map((row) => row?.url) : []),
+    ...(Array.isArray(card.merged?.images) ? card.merged.images : []),
+  ].filter((url) => typeof url === "string" && /^https:\/\//i.test(url));
+  if (existing.length) {
+    const urls = [...new Set(existing)].slice(0, 6);
+    return {
+      ...card,
+      merged: { ...card.merged, images: urls },
+      stock_photos: urls.map((url) => ({ url, source: "amazon" })),
+      fieldCoverage: { ...(card.fieldCoverage || {}), images: card.fieldCoverage?.images || "amazon" },
+    };
+  }
+
+  let urls = [];
+  const asin = card.merged?.asin || card.amazon?.asin || null;
+  if (asin) urls = await imagesForAsin(storeId, asin, deps);
+  if (!urls.length) {
+    const brand = String(card.merged?.brand || "").trim();
+    const title = String(card.merged?.title || "").trim();
+    const model = String(card.merged?.model || card.manufacturer_code || "").trim();
+    const searchTitle = [title, model].filter(Boolean).join(" ").slice(0, 150);
+    try {
+      urls = await (deps.catalogStockPhotos || catalogStockPhotos)(storeId, {
+        brand,
+        title: searchTitle,
+        color: String(card.merged?.aspects?.Color || "").trim(),
+      });
+    } catch {
+      urls = [];
+    }
+  }
+  if (!urls.length) return card;
+  const unique = [...new Set(urls)].slice(0, 6);
+  return {
+    ...card,
+    merged: { ...card.merged, images: unique, asin: card.merged?.asin || asin || null },
+    stock_photos: unique.map((url) => ({ url, source: "amazon" })),
+    fieldCoverage: { ...(card.fieldCoverage || {}), images: "amazon" },
+  };
+}
+
 /**
  * @returns {Promise<object|null>} upc-lookup shaped card, or null when not a manufacturer code / not found
  */
@@ -285,14 +376,16 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
     for (const key of candidates) {
       const hit = await readCache(sb, key);
       if (hit?.payload?.merged?.title) {
-        return { ...hit.payload, cached: !!1, manufacturer_code: code, looked_up_at: hit.looked_up_at };
+        const cachedCard = { ...hit.payload, cached: !!1, manufacturer_code: code, looked_up_at: hit.looked_up_at };
+        return enrichManufacturerStockPhotos(storeId, cachedCard, deps);
       }
     }
   }
 
   for (const key of candidates) {
     if (KNOWN[key]) {
-      const card = cardFromKnown(code, KNOWN[key]);
+      let card = cardFromKnown(code, KNOWN[key]);
+      card = await enrichManufacturerStockPhotos(storeId, card, deps);
       await writeCache(sb, candidates[0], candidates, card);
       return card;
     }
@@ -309,8 +402,11 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
     }
     queries.push(`${key} furniture OR cabinet OR table OR desk`);
     for (const q of queries) {
-      item = await (deps.amazonKeywords || amazonByKeywords)(storeId, q);
-      if (item?.title) break;
+      const hit = await (deps.amazonKeywords || amazonByKeywords)(storeId, q);
+      if (hit?.title && amazonModelMatches(code, hit)) {
+        item = hit;
+        break;
+      }
     }
     if (item?.title) break;
   }
@@ -340,7 +436,8 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
     } catch { /* catalog without price is still usable */ }
   }
 
-  const card = cardFromAmazon(code, item, priceCents);
+  let card = cardFromAmazon(code, item, priceCents);
+  card = await enrichManufacturerStockPhotos(storeId, card, deps);
   await writeCache(sb, candidates[0], candidates, card);
   return card;
 }

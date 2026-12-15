@@ -606,6 +606,19 @@ function upcVariants(upc: string, r?: Lookup): string[] {
   return [...new Set([upc, g?.upcA, g?.ean13, g?.gtin14].map(v => (v || '').trim()).filter(Boolean))];
 }
 
+/** Prefer a real catalog UPC/item # over a carton manufacturer code for manifest ask fill. */
+function catalogReceiveCode(r?: Lookup | null, fallback = ''): string {
+  const g = r?.gtin;
+  for (const raw of [g?.upcA, g?.ean13, g?.gtin14, r?.receive?.item_number, fallback]) {
+    const value = String(raw || '').trim();
+    if (!value) continue;
+    const digits = value.replace(/\D/g, '');
+    if (/^\d{6,14}$/.test(digits)) return digits.length >= 8 ? digits : value;
+    if (value) return value;
+  }
+  return String(fallback || '').trim();
+}
+
 function featuresText(features?: string[]) {
   const list = (features || []).map(f => f.trim()).filter(Boolean);
   return list.map(f => `• ${f}`).join('\n');
@@ -800,7 +813,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       .catch(() => {});
     return () => { active = false; };
   }, [client, manual, formOpen, form.upc, form.noUpc, form.title, form.brand, form.model, form.ask, form.condition, doNotList, current?.upc]);
-  const manifestReference = useManifestReceiveReference(client, manual ? form.upc : current?.upc || '');
+  const manifestReference = useManifestReceiveReference(
+    client,
+    manual ? form.upc : catalogReceiveCode(current?.result, current?.upc || ''),
+  );
 
   /* Manifest: prefill brand/title/category when catalog is thin; ask from Unit Retail (MSRP). Never cost. */
   useEffect(() => {
@@ -1252,9 +1268,11 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     // The stored model field is a human type/variant with count, not a manufacturer MPN.
     const specifics = itemSpecificsFromLookup(m);
     const brand = text(m?.brand);
+    const catalogUpc = catalogReceiveCode(r, current.upc);
+    const aiOrCarton = Boolean(r?.manufacturer_code || r?.receive?.suggested);
     const initial: Form = {
       ...blank,
-      upc: current.upc,
+      upc: catalogUpc || current.upc,
       brand,
       unbranded: false,
       model: specifics,
@@ -1273,8 +1291,11 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
       cost: '',
       ...(current.seed || {}),
-      // After seed: manifest Unit Retail (MSRP) → ask at 10% off unless the clerk already seeded an ask.
-      ask: current.seed?.ask || manifestAskDollars(r?.receive?.manifest_retail_cents) || '',
+      // After seed: Floor Unit Retail → ask at 10% off. AI/carton also uses Amazon retail when no manifest line matched.
+      ask: current.seed?.ask
+        || manifestAskDollars(r?.receive?.manifest_retail_cents)
+        || (aiOrCarton ? manifestAskDollars(retailNow?.cents) : '')
+        || '',
       costEstimate: false,
     };
     if (r?.receive?.internal) {
@@ -2138,18 +2159,41 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         return !!0;
       }
       const manufacturerCard = json.card as Lookup | undefined;
+      const identifyStock = (Array.isArray(json.stock_photos) ? json.stock_photos : manufacturerCard?.stock_photos || []) as { url: string; source: string }[];
       if (appChrome && manufacturerCard?.merged?.title) {
+        const withPhotos = identifyStock.length
+          ? {
+              ...manufacturerCard,
+              stock_photos: identifyStock,
+              merged: {
+                ...manufacturerCard.merged,
+                images: identifyStock.map((row) => row.url),
+              },
+            }
+          : manufacturerCard;
         setLoadedId(null);
         setPhotoCandidate(null);
+        setStockPhotoUrls(identifyStock.slice(0, 6));
+        const identifyUpc = catalogReceiveCode(withPhotos, String(withPhotos.manufacturer_code || active.upc || ''));
         setQueue(q => {
           const next = {
             id: active.id,
-            upc: String(manufacturerCard.manufacturer_code || active.upc || ''),
+            upc: identifyUpc,
             status: 'ready' as const,
-            result: manufacturerCard,
+            result: withPhotos,
           };
           return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
         });
+        const priceIdentity = {
+          title: text(withPhotos.merged?.title),
+          brand: text(withPhotos.merged?.brand),
+          model: text(withPhotos.merged?.model) || '',
+          upc: identifyUpc,
+        };
+        if (priceIdentity.brand && priceIdentity.title) {
+          setPhotoIdentity(priceIdentity);
+          void findPhotoPrices(priceIdentity);
+        }
         try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
         return !!1;
       }
@@ -2182,6 +2226,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoIdStatus(title || 'Product found');
       setPhotoFill({ aspects: json.fill?.aspects || {} });
       setPhotoIdentity(identity);
+      if (identifyStock.length) setStockPhotoUrls(identifyStock.slice(0, 6));
       if (brand) void findPhotoPrices(identity);
       else { setPhotoPrice(null); setPhotoPriceBusy(!!0); setPhotoPriceError('No brand was visible; set the selling price from the item itself.'); }
       photoCheckedFor.current = active.id;
@@ -2194,12 +2239,14 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             status: 'ready' as const,
             result: {
               ...(active.result || {}),
+              ...(identifyStock.length ? { stock_photos: identifyStock.slice(0, 6) } : {}),
               true_miss: !!1, // pragma: allowlist secret
               merged: {
                 ...(active.result?.merged || {}),
                 title,
                 brand,
                 model: model || null,
+                images: identifyStock.length ? identifyStock.map((row) => row.url) : (active.result?.merged?.images || []),
                 category: photoText(json.fill?.category || identity.category) || null,
                 description: photoText(json.fill?.description || identity.description) || null,
                 aspects: {

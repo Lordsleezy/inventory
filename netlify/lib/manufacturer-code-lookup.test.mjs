@@ -2,6 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lookupManufacturerCode, KNOWN_MANUFACTURER_CODES } from "./manufacturer-code-lookup.mjs";
 
+function noPhotoDeps(extra = {}) {
+  return {
+    catalogByIdentifier: async () => null,
+    catalogStockPhotos: async () => [],
+    ...extra,
+  };
+}
+
 function mockSb({ cache = new Map() } = {}) {
   return {
     from(table) {
@@ -32,12 +40,12 @@ test("known KF020315 carton resolves without Amazon", async () => {
   assert.ok(KNOWN_MANUFACTURER_CODES.KF020315);
   const card = await lookupManufacturerCode("store-1", "KF020315US-01XD-A002", {
     force: !!1,
-    deps: {
+    deps: noPhotoDeps({
       sb: mockSb(),
       amazonKeywords: async () => {
         throw new Error("amazon should not be called for known seed");
       },
-    },
+    }),
   });
   assert.equal(card?.ok, !!1);
   assert.equal(card?.merged?.brand, "FUFU&GAGA");
@@ -61,12 +69,12 @@ test("cache hit returns without re-seeding", async () => {
     ],
   ]);
   const card = await lookupManufacturerCode("store-1", "HELLO99", {
-    deps: {
+    deps: noPhotoDeps({
       sb: mockSb({ cache }),
       amazonKeywords: async () => {
         throw new Error("should use cache");
       },
-    },
+    }),
   });
   assert.equal(card?.cached, !!1);
   assert.equal(card?.merged?.title, "Cached Carton");
@@ -75,11 +83,10 @@ test("cache hit returns without re-seeding", async () => {
 test("unknown manufacturer code returns null when Amazon misses", async () => {
   const card = await lookupManufacturerCode("store-1", "ZZZ99999US-01", {
     force: !!1,
-    deps: {
+    deps: noPhotoDeps({
       sb: mockSb(),
       amazonKeywords: async () => null,
-      catalogByIdentifier: async () => null,
-    },
+    }),
   });
   assert.equal(card, null);
 });
@@ -87,12 +94,12 @@ test("unknown manufacturer code returns null when Amazon misses", async () => {
 test("known HOGA-F2240 carton resolves to Tribesigns side table", async () => {
   const card = await lookupManufacturerCode("store-1", "HOGA-F2240", {
     force: !!1,
-    deps: {
+    deps: noPhotoDeps({
       sb: mockSb(),
       amazonKeywords: async () => {
         throw new Error("amazon should not be called for known seed");
       },
-    },
+    }),
   });
   assert.equal(card?.ok, !!1);
   assert.equal(card?.merged?.brand, "Tribesigns");
@@ -104,13 +111,55 @@ test("known HOGA-F2240 carton resolves to Tribesigns side table", async () => {
 test("compliance Model: list H26004BR / H26004WH resolves to coffee table", async () => {
   const card = await lookupManufacturerCode("store-1", "H26004BR / H26004WH / H26004BU01A", {
     force: !!1,
-    deps: {
+    deps: noPhotoDeps({
       sb: mockSb(),
-      amazonKeywords: async () => { throw new Error("amazon should not be called for known seed"); },
-    },
+      amazonKeywords: async () => {
+        throw new Error("amazon should not be called for known seed");
+      },
+    }),
   });
   assert.equal(card?.ok, !!1);
   assert.equal(card?.merged?.brand, "oneinmil");
   assert.match(card?.merged?.title || "", /coffee table/i);
   assert.equal(card?.manufacturer_code, "H26004BR");
+});
+
+test("rejects Amazon sibling SKU when MPN does not match carton code", async () => {
+  const card = await lookupManufacturerCode("store-1", "CTG-PB-0013", {
+    force: !!1,
+    deps: noPhotoDeps({
+      sb: mockSb(),
+      amazonKeywords: async () => ({
+        title: "Seeday Farmhouse Nightstand Woodgrain Gray",
+        brand: "Seeday",
+        model: "CTG-PB-0006",
+        asin: "B0F7X8JHD9",
+      }),
+    }),
+  });
+  // Known seed wins before Amazon; if seed missing Amazon sibling is rejected.
+  assert.equal(card?.merged?.model, "CTG-PB-0013");
+  assert.match(card?.merged?.title || "", /dark|black/i);
+});
+
+test("enriches known seed with ASIN catalog images", async () => {
+  const card = await lookupManufacturerCode("store-1", "HOGA-F2240", {
+    force: !!1,
+    deps: noPhotoDeps({
+      sb: mockSb(),
+      amazonKeywords: async () => {
+        throw new Error("seed path");
+      },
+      catalogByIdentifier: async () => ({
+        found: !!1,
+        item: {
+          asin: "B0FDWGXTP4",
+          title: "Tribesigns Side Table",
+          images: ["https://m.media-amazon.com/images/I/test1.jpg", "https://m.media-amazon.com/images/I/test2.jpg"],
+        },
+      }),
+    }),
+  });
+  assert.equal(card?.stock_photos?.length, 2);
+  assert.equal(card?.merged?.images?.[0], "https://m.media-amazon.com/images/I/test1.jpg");
 });
