@@ -985,6 +985,11 @@ export async function listSku(storeId, sku, draft = null) {
     condition?.payload?.conditionId ||
     condition?.mapped?.conditionId ||
     tradingConditionId(conditionEnum);
+  const conditionDescriptors =
+    condition?.payload?.conditionDescriptors ||
+    condition?.mapped?.conditionDescriptors ||
+    draft?.conditionPayload?.conditionDescriptors ||
+    undefined;
   const weightLb = Number(pkg?.weight?.value) || Number(unit.package_weight_lb) || 2;
   const lengthIn = Number(pkg?.dimensions?.length) || Number(unit.package_length_in) || 12;
   const widthIn = Number(pkg?.dimensions?.width) || Number(unit.package_width_in) || 10;
@@ -1001,6 +1006,7 @@ export async function listSku(storeId, sku, draft = null) {
       categoryId: cat,
       price: money(priceCents),
       conditionId: String(conditionId),
+      conditionDescriptors,
       conditionDescription: draft?.conditionNotes || unit.defect_notes || undefined,
       sku,
       quantity: listQty,
