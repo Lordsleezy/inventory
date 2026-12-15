@@ -1992,7 +1992,32 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           if (!response.ok) throw new Error(data.message || `${source} unavailable`);
           if (request !== priceRequest.current) return;
           if (data.price?.count) {
-            setPhotoPrice(data.price as PhotoPriceInfo);
+            const price = data.price as PhotoPriceInfo;
+            setPhotoPrice(price);
+            const median = price.median_cents ?? price.low_cents ?? null;
+            // Staff phone hides online price UI — still seed ask when empty so AI scans are usable.
+            if (median != null && median > 0 && !askTouched.current) {
+              const ask = manifestAskDollars(median);
+              if (ask) {
+                setForm(prev => (prev.ask.trim() ? prev : { ...prev, ask }));
+                setQueue(q => q.map(row => {
+                  if (row.id !== (activeScan.current || current?.id)) return row;
+                  const prev = row.result || {};
+                  return {
+                    ...row,
+                    result: {
+                      ...prev,
+                      amazon: { ...(prev.amazon || {}), found: !!1, price_cents: median, price_source: source },
+                      merged: {
+                        ...(prev.merged || {}),
+                        retail_cents: prev.merged?.retail_cents || median,
+                        retail_source: prev.merged?.retail_source || source,
+                      },
+                    },
+                  };
+                }));
+              }
+            }
             console.info('receive_price_timing', { source, price_ms: Math.round(performance.now() - started), listings: data.price.count });
             return;
           }

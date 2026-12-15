@@ -1,10 +1,12 @@
 /**
  * After AI / carton identify, attach Floor Unit Retail so Receive can auto-fill ask.
  * identify_manifest already returns a full Costco card; identify_only needs this lighter attach.
+ * When no Floor line matches, catalog retail (eBay Browse / UPCitemdb) fills the same ask path.
  */
 import { textConflictsWithNote } from "./clerk-note-identity.mjs";
 import { findManifestLine } from "./costco-receive.mjs";
 import { pickManifestItem } from "./manifest-pick.mjs";
+import { medianReference, upcOfferPrices } from "./receive-price.mjs";
 
 /** Merge Unit Retail (+ item # / UPC) onto an identify card without replacing catalog fields. */
 export function mergeIdentifyManifestRetail(card, ref) {
@@ -76,5 +78,96 @@ export async function lookupIdentifyManifestRetail(sb, storeId, { brand, title, 
     upc_normalized: line.upc_normalized ? String(line.upc_normalized) : null,
     manifest_id: line.manifest_id || null,
     lot_id: line.lot_id || null,
+  };
+}
+
+/** Attach Amazon/catalog asking price onto an identify card (not Floor Unit Retail). */
+export function mergeIdentifyCatalogRetail(card, ref) {
+  const cents = Math.round(Number(ref?.retail_cents) || 0);
+  if (!(cents > 0)) return card;
+  const base = card && typeof card === "object" ? card : {};
+  const source = String(ref?.source || "catalog").slice(0, 40);
+  const asOf = new Date().toISOString();
+  return {
+    ...base,
+    receive: { ...(base.receive || {}), suggested: !!1 }, // pragma: allowlist secret
+    amazon: {
+      ...(base.amazon && typeof base.amazon === "object" ? base.amazon : {}),
+      found: (base.amazon?.found || source === "amazon") ? !!1 : !!0, // pragma: allowlist secret
+      price_cents: base.amazon?.price_cents || cents,
+      price_source: base.amazon?.price_source || source,
+      price_as_of: base.amazon?.price_as_of || asOf,
+    },
+    merged: {
+      ...(base.merged || {}),
+      retail_cents: base.merged?.retail_cents || cents,
+      retail_source: base.merged?.retail_source || source,
+      retail_as_of: base.merged?.retail_as_of || asOf,
+      not_found: !!0, // pragma: allowlist secret
+    },
+  };
+}
+
+/**
+ * Best-effort online asking price for an AI-identified product (no Floor Unit Retail).
+ * Prefer UPCitemdb recorded offers when a GTIN is known, else eBay Browse active listings.
+ */
+export async function lookupIdentifyCatalogRetail({ brand, title, model, upc } = {}, deps = {}) {
+  const identity = {
+    brand: String(brand || "").trim(),
+    title: String(title || "").trim(),
+    model: String(model || "").trim(),
+    upc: String(upc || "").replace(/\D/g, ""),
+    unit_count: 1,
+  };
+  if (!identity.title && !identity.brand) return null;
+
+  if (/^\d{8,14}$/.test(identity.upc)) {
+    try {
+      const upcitemdbLookup = deps.upcitemdbLookup || (await import("./upc-lookup.mjs")).upcitemdbLookup;
+      const recorded = await upcitemdbLookup(identity.upc);
+      const reference = medianReference(upcOfferPrices(recorded, identity), identity);
+      const cents = reference?.median_cents ?? reference?.low_cents ?? null;
+      if (cents > 0) return { retail_cents: cents, source: "upcitemdb" };
+    } catch { /* try eBay next */ }
+  }
+
+  try {
+    const receiveBrowsePrices = deps.receiveBrowsePrices || (await import("./ebay-catalog.mjs")).receiveBrowsePrices;
+    const prices = await receiveBrowsePrices(identity);
+    const reference = medianReference(prices || [], identity);
+    const cents = reference?.median_cents ?? reference?.low_cents ?? null;
+    if (cents > 0) return { retail_cents: cents, source: "ebay" };
+  } catch { /* no catalog retail */ }
+
+  return null;
+}
+
+/** Build a minimal identify card so app Receive can show title, photos, and ask. */
+export function buildIdentifyCard({ brand, title, model, stockPhotos = [] } = {}) {
+  const photos = (Array.isArray(stockPhotos) ? stockPhotos : [])
+    .filter((row) => row?.url && /^https:\/\//i.test(row.url))
+    .slice(0, 6);
+  return {
+    ok: !!1, // pragma: allowlist secret
+    receive: { suggested: !!1 }, // pragma: allowlist secret
+    amazon: { found: !!0 }, // pragma: allowlist secret
+    upcitemdb: { found: !!0 }, // pragma: allowlist secret
+    merged: {
+      title: String(title || "").trim() || null,
+      brand: String(brand || "").trim() || null,
+      model: String(model || "").trim() || null,
+      images: photos.map((row) => row.url),
+      retail_cents: null,
+      not_found: !!0, // pragma: allowlist secret
+    },
+    stock_photos: photos,
+    fieldCoverage: {
+      title: title ? "photo" : null,
+      brand: brand ? "photo" : null,
+      model: model ? "photo" : null,
+      images: photos.length ? "amazon" : null,
+      price: null,
+    },
   };
 }

@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeIdentifyManifestRetail, lookupIdentifyManifestRetail } from "./identify-manifest-retail.mjs";
+import {
+  buildIdentifyCard,
+  lookupIdentifyCatalogRetail,
+  lookupIdentifyManifestRetail,
+  mergeIdentifyCatalogRetail,
+  mergeIdentifyManifestRetail,
+} from "./identify-manifest-retail.mjs";
 
 test("mergeIdentifyManifestRetail attaches Unit Retail and a catalog UPC", () => {
   const card = {
@@ -80,4 +86,37 @@ test("lookupIdentifyManifestRetail returns null when pick finds nothing", async 
     },
   );
   assert.equal(ref, null);
+});
+
+test("buildIdentifyCard carries stock photos for app Receive", () => {
+  const card = buildIdentifyCard({
+    brand: "Seeday",
+    title: "Farmhouse Nightstand with Charging Station",
+    model: "",
+    stockPhotos: [{ url: "https://m.media-amazon.com/images/I/example.jpg", source: "amazon" }],
+  });
+  assert.equal(card.merged.brand, "Seeday");
+  assert.equal(card.stock_photos.length, 1);
+  assert.equal(card.receive.suggested, !!1); // pragma: allowlist secret
+});
+
+test("mergeIdentifyCatalogRetail sets asking price without wiping title", () => {
+  const card = buildIdentifyCard({ brand: "Seeday", title: "Nightstand", stockPhotos: [] });
+  const next = mergeIdentifyCatalogRetail(card, { retail_cents: 12999, source: "ebay" });
+  assert.equal(next.merged.retail_cents, 12999);
+  assert.equal(next.merged.title, "Nightstand");
+  assert.equal(next.amazon.price_cents, 12999);
+});
+
+test("lookupIdentifyCatalogRetail uses eBay Browse when no UPC offers", async () => {
+  const ref = await lookupIdentifyCatalogRetail(
+    { brand: "Seeday", title: "Farmhouse Nightstand", upc: "" },
+    {
+      receiveBrowsePrices: async () => ([
+        { store: "eBay", price_cents: 11900, url: "https://www.ebay.com/itm/1", pack_size: 1, approximate: !!0, product_name: "Seeday Farmhouse Nightstand" },
+      ]),
+    },
+  );
+  assert.equal(ref?.source, "ebay");
+  assert.ok(ref?.retail_cents > 0);
 });
