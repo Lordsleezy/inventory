@@ -478,11 +478,19 @@ function mapProductDetail(data, variantId) {
   const variant =
     (variantId && variants.find((v) => String(v.vid || v.id) === String(variantId))) || variants[0] || {};
   const inventories = variant.inventory || variant.inventories || data.inventories || [];
-  const usInv = (Array.isArray(inventories) ? inventories : []).find(
-    (inv) => String(inv.countryCode || inv.country || "").toUpperCase() === "US",
-  );
+  const invList = Array.isArray(inventories) ? inventories : [];
+  const usInv = invList.find((inv) => String(inv.countryCode || inv.country || "").toUpperCase() === "US");
+  // product/query often leaves inventories/inventoryNum null even when listV2 has stock.
+  // Callers must not overwrite list warehouseInventoryNum when this resolves to 0.
   const stockQty = Number(
-    usInv?.totalInventoryNum ?? usInv?.cjInventoryNum ?? variant.warehouseInventoryNum ?? data.warehouseInventoryNum ?? 0,
+    usInv?.totalInventoryNum ??
+      usInv?.cjInventoryNum ??
+      usInv?.inventoryNum ??
+      variant.warehouseInventoryNum ??
+      variant.inventoryNum ??
+      data.warehouseInventoryNum ??
+      data.totalVerifiedInventory ??
+      0,
   );
   const warehouse = usInv || {};
   const cost = parseMoneyToCents(variant.nowPrice ?? variant.sellPrice ?? data.nowPrice ?? data.sellPrice ?? 0);
