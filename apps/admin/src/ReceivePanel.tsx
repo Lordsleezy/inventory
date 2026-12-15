@@ -1290,10 +1290,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
       cost: '',
       ...(current.seed || {}),
-      // After seed: Floor Unit Retail → ask at 10% off; else Amazon/catalog retail (same 10% / used rules).
+      // Floor Unit Retail only — Floor already has the manifests. Never seed ask from Amazon/eBay/catalog.
       ask: current.seed?.ask
         || manifestAskDollars(r?.receive?.manifest_retail_cents)
-        || manifestAskDollars(retailNow?.cents)
         || '',
       costEstimate: false,
     };
@@ -1346,7 +1345,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setPhotoPrice(null);
     const prewarmed = Boolean(r?.prewarmed);
     const picking = r?.receive?.bucket === 'search';
-    if (!staffMode && !prewarmed && !identityNeeds.length && m?.title && m?.brand) {
+    // Do not browse eBay/catalog for ask. Floor Unit Retail on the identify/UPC card is the price source.
+    if (!appChrome && !staffMode && !prewarmed && !identityNeeds.length && m?.title && m?.brand
+      && !(Number(r?.receive?.manifest_retail_cents) > 0)) {
       const priceIdentity = { title: m.title, brand: m.brand, model: m.model || '',
         variant: initial.variant, size: initial.size, unit_count: 1 };
       setPhotoIdentity(priceIdentity);
@@ -1995,28 +1996,25 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             const price = data.price as PhotoPriceInfo;
             setPhotoPrice(price);
             const median = price.median_cents ?? price.low_cents ?? null;
-            // Staff phone hides online price UI — still seed ask when empty so AI scans are usable.
-            if (median != null && median > 0 && !askTouched.current) {
-              const ask = manifestAskDollars(median);
-              if (ask) {
-                setForm(prev => (askIsBlank(prev.ask) ? { ...prev, ask } : prev));
-                setQueue(q => q.map(row => {
-                  if (row.id !== (activeScan.current || current?.id)) return row;
-                  const prev = row.result || {};
-                  return {
-                    ...row,
-                    result: {
-                      ...prev,
-                      amazon: { ...(prev.amazon || {}), found: !!1, price_cents: median, price_source: source },
-                      merged: {
-                        ...(prev.merged || {}),
-                        retail_cents: prev.merged?.retail_cents || median,
-                        retail_source: prev.merged?.retail_source || source,
-                      },
+            // Online comps are reference only — never write ask. Ask comes from Floor Unit Retail.
+            if (median != null && median > 0) {
+              setQueue(q => q.map(row => {
+                if (row.id !== (activeScan.current || current?.id)) return row;
+                const prev = row.result || {};
+                if (Number(prev.receive?.manifest_retail_cents) > 0) return row;
+                return {
+                  ...row,
+                  result: {
+                    ...prev,
+                    amazon: { ...(prev.amazon || {}), found: !!1, price_cents: median, price_source: source },
+                    merged: {
+                      ...(prev.merged || {}),
+                      retail_cents: prev.merged?.retail_cents || median,
+                      retail_source: prev.merged?.retail_source || source,
                     },
-                  };
-                }));
-              }
+                  },
+                };
+              }));
             }
             console.info('receive_price_timing', { source, price_ms: Math.round(performance.now() - started), listings: data.price.count });
             return;
@@ -2254,8 +2252,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoFill({ aspects: json.fill?.aspects || {} });
       setPhotoIdentity(identity);
       if (identifyStock.length) setStockPhotoUrls(identifyStock.slice(0, 6));
-      if (brand) void findPhotoPrices(identity);
-      else { setPhotoPrice(null); setPhotoPriceBusy(!!0); setPhotoPriceError('No brand was visible; set the selling price from the item itself.'); }
+      // Ask is Floor Unit Retail only — do not run eBay/catalog price search after identify.
+      setPhotoPrice(null);
+      setPhotoPriceBusy(!!0);
+      setPhotoPriceError('');
       photoCheckedFor.current = active.id;
       if (appChrome) {
         setLoadedId(null);
@@ -2455,8 +2455,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
           });
         }}
-        retailCents={result?.receive?.manifest_retail_cents ?? retailOf(result)?.cents ?? null}
-        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : (retailOf(result)?.cents != null ? 'catalog' : null)}
+        retailCents={result?.receive?.manifest_retail_cents ?? null}
+        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : null}
         manifestReference={manifestReference}
         form={form}
         update={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}

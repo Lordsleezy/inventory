@@ -97,12 +97,13 @@ export function ReceiveWizard({
   const seen = useRef<string | null>(null);
   const returnToReview = useRef(false);
 
-  // Prefer Floor Unit Retail over Amazon/catalog when both exist.
+  // Ask / price step use Floor Unit Retail only (manifest line), never Amazon/eBay catalog.
   const floorRetailCents = manifestReference?.reference?.retail_cents
     ?? (retailKind === 'manifest' ? retailCents : null)
+    ?? (retailCents != null && retailKind !== 'catalog' ? retailCents : null)
     ?? null;
-  const manifestRetailCents = floorRetailCents ?? retailCents ?? null;
-  const priceRetailKind = floorRetailCents != null ? 'manifest' : retailKind;
+  const manifestRetailCents = floorRetailCents;
+  const priceRetailKind = floorRetailCents != null ? 'manifest' : null;
   const usesManifestPrice = (form.condition === 'New' || form.condition === 'Open box')
     && manifestRetailCents != null && manifestRetailCents > 0;
   const plan = useMemo(() => receiveStepPlan({
@@ -299,7 +300,7 @@ export function ReceiveWizard({
             <h2>{title || 'Unknown item'}</h2>
             <p>{[brand, details].filter(Boolean).join(' · ')}</p>
             <p className={manifestRetailCents != null || manifestReference?.reference ? 'manifest-receive-reference' : undefined}>
-              {[source, retail && `${priceRetailKind === 'catalog' ? 'Catalog retail' : 'Manifest retail'}: ${retail}`].filter(Boolean).join(' · ')}
+              {[source, retail && `Floor Unit Retail: ${retail}`].filter(Boolean).join(' · ')}
               {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at 10% off: ${retailAsk}</small>}
               {(manifestReference?.reference ? manifestDefectWarnings(manifestReference.reference) : []).map(warning => <span key={warning} role="alert">{warning}</span>)}
             </p>
@@ -375,11 +376,11 @@ export function ReceiveWizard({
         <div className="receive-step">
           <h2>Your price <span className="receive-step-req">*</span></h2>
           {!retail && askIsBlank(form.ask) && (
-            <p className="hint">No Floor/catalog retail yet — type your ask, or wait a moment if a price search is still running.</p>
+            <p className="hint">No Floor Unit Retail on a matched manifest line yet — type your ask, or search Floor manifests.</p>
           )}
           {retail && (
             <p className="manifest-receive-reference">
-              <strong>{priceRetailKind === 'catalog' ? 'Catalog retail' : 'Manifest retail'}: {retail}</strong>
+              <strong>Floor Unit Retail: {retail}</strong>
               {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at 10% off: ${retailAsk}</small>}
             </p>
           )}

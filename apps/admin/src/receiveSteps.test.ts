@@ -124,11 +124,13 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(panel, /description: photoText\(json.fill\?\.description \|\| identity\.description\)/);
   assert.match(panel, /Size: photoText\(identity\.size\)/);
   assert.match(panel, /catalogReceiveCode/);
-  assert.match(panel, /manifestAskDollars\(retailNow\?\.cents\)/);
+  assert.doesNotMatch(panel, /manifestAskDollars\(retailNow\?\.cents\)/);
+  assert.match(panel, /manifestAskDollars\(r\?\.receive\?\.manifest_retail_cents\)/);
   assert.match(panel, /identifyUpc = catalogReceiveCode\(withPhotos/);
   assert.match(panel, /retailKind=\{/);
   const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
-  assert.match(wizard, /Catalog retail/);
+  assert.doesNotMatch(wizard, /Catalog retail/);
+  assert.match(wizard, /Floor Unit Retail/);
   assert.match(wizard, /manifestRetailCents != null \|\| manifestReference\?\.reference/);
   const identifyFn = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
   assert.match(identifyFn, /lookupIdentifyManifestRetail/);
@@ -137,7 +139,9 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /isAccessoryListing/);
   assert.match(identifyFn, /buildIdentifyCard/);
   assert.doesNotMatch(identifyFn, /lookupIdentifyCatalogRetail/);
-  assert.match(panel, /Ask fills from Floor Unit Retail/);
+  assert.match(panel, /Floor Unit Retail only/);
+  assert.match(panel, /Never seed ask from Amazon/);
+  assert.match(panel, /never write ask/i);
   // Size/color live in photoSpecifics — completePhotoTitle must not append them again.
   assert.match(identifyFn, /do not append them again/);
   assert.match(identifyFn, /Prefer the full Floor card/);
