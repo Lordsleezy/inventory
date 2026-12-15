@@ -58,7 +58,7 @@ export function ReceiveWizard({
   hasPhoto: boolean;
   photoPreviews?: string[];
   onPhoto: (file: File) => void;
-  onIdentify: (file: File, note?: string) => boolean | void | Promise<boolean | void>;
+  onIdentify: (files: File[], note?: string) => boolean | void | Promise<boolean | void>;
   identifying?: boolean;
   identifyingStatus?: string;
   /** Persist the No-barcode clerk note across camera remounts (store-scoped). */
@@ -229,7 +229,7 @@ export function ReceiveWizard({
         // Do not setStep('confirm') here. identifyMissPhoto updates the queue; the
         // lookupId effect advances once title/id are real. Manual confirm while
         // lookupId was still null bounced back to identify and remounted the camera.
-        void Promise.resolve(onIdentify(file, note)).catch(() => undefined);
+        void Promise.resolve(onIdentify(Array.isArray(file) ? file : [file], note)).catch(() => undefined);
       }}
     />;
   }

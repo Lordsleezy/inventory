@@ -2088,7 +2088,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }
 
   /** Verify barcode identity against the actual unit photo. A miss checks this lot before the open catalog. */
-  async function identifyMissPhoto(raw: File | null, alreadyStaged = !!0, clerkNote = ''): Promise<boolean> {
+  async function identifyMissPhoto(raw: File | File[] | null, alreadyStaged = !!0, clerkNote = ''): Promise<boolean> {
     const active = current ?? (appChrome ? {
       id: `photo-${Date.now()}`,
       upc: '',
@@ -2099,8 +2099,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     // Keep IndexedDB crash-recovery under the same key the form-load effect will read.
     if (!current) photoSessionKey.current = active.id;
     const identifyRequest = ++photoIdentifyRequest.current;
-    if (!raw) {
-      setPhotoIdError('Camera returned no photo. Try again, or choose a photo from your phone.');
+    const incoming = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(Boolean) as File[];
+    if (!incoming.length) {
+      setPhotoIdError('Camera returned no photo. Walk around the box and try again, or choose photos from your phone.');
       if (appChrome) throw new Error('no photo');
       return !!0;
     }
@@ -2110,27 +2111,36 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setPhotoIdError('');
     setPhotoPrice(null);
     setPhotoPriceError('');
-    if (!alreadyStaged) setFiles([raw]);
-    const file = await copyImageFile(raw);
-    if (identifyRequest !== photoIdentifyRequest.current) return !!0;
-    if (!file) {
-      setPhotoIdError('Could not read that photo. Try one clear picture of the box or label.');
+    if (!alreadyStaged) setFiles(incoming.slice(0, 6));
+    const copied: File[] = [];
+    for (const item of incoming.slice(0, 6)) {
+      const next = await copyImageFile(item);
+      if (next) copied.push(next);
+      if (identifyRequest !== photoIdentifyRequest.current) return !!0;
+    }
+    if (!copied.length) {
+      setPhotoIdError('Could not read those photos. Walk around the box again with steady light.');
       setPhotoIdBusy(!!0);
       if (appChrome) throw new Error('unreadable photo');
       return !!0;
     }
+    const file = copied[0];
     setError('');
     try {
-      if (!alreadyStaged) setFiles([file]);
-      if (!alreadyStaged) void savePendingPhotos(pendingPhotoKey(storeId, photoSessionKey.current), [file]);
+      if (!alreadyStaged) setFiles(copied);
+      if (!alreadyStaged) void savePendingPhotos(pendingPhotoKey(storeId, photoSessionKey.current), copied);
       if (!alreadyStaged) {
-        const staged = await stageUnitPhotos([file]);
+        const staged = await stageUnitPhotos(copied.slice(0, 4));
         if (identifyRequest !== photoIdentifyRequest.current) return !!0;
         setStagedPhotoPaths(staged);
       }
-      const upload = await identificationJpeg(file);
+      const uploads = [];
+      for (const item of copied.slice(0, 4)) uploads.push(await identificationJpeg(item));
       const compressedMs = performance.now() - photoStarted;
-      const image_base64 = await fileToBase64(upload);
+      const images_base64 = [];
+      for (const upload of uploads) images_base64.push(await fileToBase64(upload));
+      const image_base64 = images_base64[0];
+      const upload = uploads[0];
       if (appChrome) {
         // Manifest pick is best-effort. Timeouts / empty lots must still fall through to
         // identify_only so No barcode can fill title/brand from the photo + clerk note.
@@ -2141,6 +2151,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             upc: active.upc,
             note: String(clerkNote || '').trim().slice(0, 400) || undefined,
             image_base64,
+            images_base64,
             mime_type: upload.type || 'image/jpeg',
           });
           const card = lot.data?.card as Lookup | undefined;
@@ -2171,6 +2182,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           miss_id: active.result?.miss_id || null,
           note: String(clerkNote || '').trim().slice(0, 400) || undefined,
           image_base64,
+          images_base64,
           mime_type: upload.type || 'image/jpeg',
       });
       if (identifyRequest !== photoIdentifyRequest.current) return !!0;
@@ -2478,7 +2490,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           };
           reader.readAsDataURL(file);
         }}
-        onIdentify={(file, note) => identifyMissPhoto(file, !!0, note || '')}
+        onIdentify={(files, note) => identifyMissPhoto(files, !!0, note || '')}
         identifying={photoIdBusy}
         identifyingStatus={photoIdStatus}
         noteStorageKey={`floor-receive-identify-note:${storeId}`}
@@ -3105,13 +3117,13 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             disabled={photoIdBusy}
             capture
             label={photoIdError ? 'Retry photo' : 'Yes — take photo'}
-            onFiles={files => { void identifyMissPhoto(files?.[0] || null); }}
+            onFiles={files => { void identifyMissPhoto(files?.length ? [...files] : null); }}
           />
           <CaptureFileButton
             inputRef={missChooseFile}
             disabled={photoIdBusy}
             label="Choose photo"
-            onFiles={files => { void identifyMissPhoto(files?.[0] || null); }}
+            onFiles={files => { void identifyMissPhoto(files?.length ? [...files] : null); }}
           />
           {photoVerifyPending && current?.result?.merged?.title && <button type="button" className="secondary" disabled={photoIdBusy} onClick={() => void choosePhotoIdentity(false)}>Keep barcode product</button>}
           <button type="button" className="secondary" onClick={dismissPhotoCheck}>Enter details myself</button>

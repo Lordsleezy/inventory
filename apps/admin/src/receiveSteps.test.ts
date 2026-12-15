@@ -75,7 +75,9 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.match(home, /setEntry\('defective'\); openForm\(false\); \}\}>Defective<\/button>/);
   const scanner = await readFile(new URL('./ReceiveBarcodeScanner.tsx', import.meta.url), 'utf8');
   assert.match(scanner, /receive-scanner-shutter/);
-  assert.match(scanner, /aria-label="Take photo"/);
+  assert.match(scanner, /aria-label=\{recording \? 'Stop box scan' : 'Start box scan'\}/);
+  assert.match(scanner, /startIdentifyWalkaround/);
+  assert.match(scanner, /Walk every side of the box/);
   assert.doesNotMatch(scanner, />OK</);
   assert.doesNotMatch(scanner, /Take picture of item for identification/);
   assert.match(scanner, /Description · added' : 'Description'/);
@@ -95,6 +97,7 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.ok(manifestNote > identifyTry, 'identify_manifest still passes clerkNote into pickManifestItem');
   const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
   assert.match(css, /button\.receive-scanner-shutter/);
+  assert.match(css, /is-recording/);
   assert.match(css, /border-radius:999px/);
   assert.match(css, /background:#e10600/);
   assert.match(css, /receive-scanner-note/);
@@ -157,7 +160,9 @@ test('No barcode identify waits for the server and only advances on a real fill'
   assert.match(panel, /continue to identify_only/);
   assert.match(panel, /photoSessionKey\.current = active\.id/);
   assert.match(panel, /priorPhotoSessionKey/);
-  assert.match(panel, /identifyMissPhoto\(raw: File \| null, alreadyStaged = !!0, clerkNote = ''\): Promise<boolean>/);
+  assert.match(panel, /identifyMissPhoto\(raw: File \| File\[\] \| null, alreadyStaged = !!0, clerkNote = ''\): Promise<boolean>/);
+  assert.match(panel, /images_base64/);
+  assert.match(await readFile(new URL('./ReceiveBarcodeScanner.tsx', import.meta.url), 'utf8'), /startIdentifyWalkaround/);
   assert.match(panel, /noteStorageKey=\{`floor-receive-identify-note:\$\{storeId\}`\}/);
   const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
   assert.match(wizard, /identifying=\{identifying\}/);

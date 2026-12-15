@@ -576,22 +576,37 @@ export async function invoke(event) {
       return json(502, { ok: false, error: 'price_lookup_failed', message: 'Online prices could not be found right now. Enter your price by hand.' });
     }
   }
-  const rawB64 = String(body.image_base64 || "").replace(/^data:[^;]+;base64,/, "");
-  if (!rawB64 || rawB64.length < 100) return json(400, { ok: false, error: "image_required" });
-
-  let bytes;
-  try {
-    bytes = Buffer.from(rawB64, 'base64');
-    // The browser sends a downscaled JPEG. Validate the format and cap bytes here
-    // so this endpoint does not load a platform-native image library in Lambda.
-    if (bytes.length < 2048 || bytes.length > 6 * 1024 * 1024 ||
-      bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new Error('invalid_jpeg');
-  } catch {
-    return json(400, { ok: false, error: 'invalid_image', message: 'That photo could not be read. Try one clear JPEG photo or fill the fields by hand.' });
+  function decodeIdentifyJpeg(raw) {
+    const rawB64 = String(raw || "").replace(/^data:[^;]+;base64,/, "");
+    if (!rawB64 || rawB64.length < 100) return null;
+    try {
+      const frame = Buffer.from(rawB64, "base64");
+      // The browser sends a downscaled JPEG. Validate the format and cap bytes here
+      // so this endpoint does not load a platform-native image library in Lambda.
+      if (frame.length < 2048 || frame.length > 6 * 1024 * 1024 ||
+        frame[0] !== 0xff || frame[1] !== 0xd8 || frame[2] !== 0xff) return null;
+      return frame;
+    } catch {
+      return null;
+    }
   }
+  const listed = Array.isArray(body.images_base64) ? body.images_base64 : [];
+  const frames = [];
+  for (const row of listed.slice(0, 4)) {
+    const decoded = decodeIdentifyJpeg(row);
+    if (decoded) frames.push(decoded);
+  }
+  if (!frames.length) {
+    const one = decodeIdentifyJpeg(body.image_base64);
+    if (one) frames.push(one);
+  }
+  if (!frames.length) {
+    return json(400, { ok: !!0, error: "image_required", message: "Those box photos could not be read. Walk around the box again or fill the fields by hand." }); // pragma: allowlist secret
+  }
+  const bytes = frames[0];
 
   const upc = String(body.upc || "").trim();
-  const gtin = upc ? normalizeGtin(upc) : { ok: false };
+  const gtin = upc ? normalizeGtin(upc) : { ok: !!0 }; // pragma: allowlist secret
   const t0 = Date.now();
 
   const denied = await budgetError(ctx);
@@ -601,7 +616,7 @@ export async function invoke(event) {
   const clerkNote = String(body.note || body.clerk_note || "").trim().slice(0, 400);
   let identified;
   try {
-    identified = await identifyFrames([bytes], { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: !!1, clerkNote });
+    identified = await identifyFrames(frames, { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: !!1, clerkNote });
   } catch (e) {
     const upstream = String(e?.message || e).slice(0, 400);
     await floorLog({ level: 'error', event: 'receive_photo.identify_failed', message: upstream, storeId: ctx.storeId,
