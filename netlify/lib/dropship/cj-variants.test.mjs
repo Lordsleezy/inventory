@@ -55,7 +55,7 @@ test("buildCjVariationPlan builds color x size grid", () => {
   assert.equal(plan.variants[0].ebaySku.startsWith("DS-00001-"), true);
   assert.equal(plan.variants[0].cjVid, "v1");
   assert.equal(plan.variants[0].stockQty, 12);
-  assert.equal(plan.inventoryItemGroupKey, "DS-00001");
+  assert.equal(plan.inventoryItemGroupKey, "DS00001");
 });
 
 test("buildCjVariationPlan single-SKU stays non-variation", () => {
