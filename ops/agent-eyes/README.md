@@ -19,6 +19,10 @@ npx --yes -p playwright@1.66.0 node scripts/agent-eyes.mjs --path item --sku 111
 
 Named paths: `receive`, `orders`, `inventory`, `item`, `locations`, `more`, `settings`. Default is `receive`.
 
+Sign-in waits until the admin URL has settled on `?page=…`. A fill that lands before that redirect is wiped, and the shot stays on an empty login form.
+
+The home shot waits until inventory leaves “Loading…”. Receive opens on the camera scanner; this VM has no camera, so eyes taps Close and shoots the Receive home underneath. Sign-out goes More → Other → Settings, because Settings is not on the More home list.
+
 ## What the cloud VM already has
 
 - Secrets, injected when the agent **starts**: `FLOOR_AGENT_USERNAME`, `FLOOR_AGENT_EMAIL`, `FLOOR_AGENT_PASSWORD`. An agent that was already running does not see secrets added later.
