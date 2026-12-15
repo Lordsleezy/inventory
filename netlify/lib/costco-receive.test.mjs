@@ -275,13 +275,56 @@ test("electronics MIR UPCs win over Costco TRA rows for the same barcode", () =>
   assert.equal(preferred.lot_id, "MIR-7102319");
 });
 
-test("a unique barcode within 3 digits suggests that line, and a tie does not", () => {
+test("a unique barcode one digit away suggests that line, and a tie does not", () => {
   const lines = [
     { upc_normalized: "079400536761", item_number: "2067097", description: "DEGREE MAX PROTECTION" },
     { upc_normalized: "079400513656", item_number: "1673482", description: "DOVE ADVANCED CARE" },
   ];
   assert.equal(nearestManifestLine("079400536762", lines).line.item_number, "2067097");
   assert.equal(nearestManifestLine("079400533746", lines), null);
+});
+
+
+test("a barcode two or three digits away is a different item", () => {
+  const lines = [
+    { upc_normalized: "195161016202", item_number: "1895383", description: "HP INK 218A CMY 3PK" },
+    { upc_normalized: "017817857611", item_number: "4449979", description: "BOSE QC EARBUDS" },
+  ];
+  assert.equal(nearestManifestLine("195161016240", lines), null);
+  assert.equal(nearestManifestLine("017817851381", lines), null);
+});
+
+test("a cyan cartridge photo is not used for a magenta toner", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "HP",
+    title: "HP 218A Magenta Toner Cartridge",
+    catalogs: [
+      { brand: "HP", title: "HP 218A Cyan Toner Cartridge W2181A", images: ["https://m.media-amazon.com/images/I/cyan.jpg"] },
+    ],
+  });
+  assert.deepEqual(images, []);
+});
+
+test("earbuds are not the stock photo for headphones", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Bose",
+    title: "Bose QuietComfort Headphones",
+    catalogs: [
+      { brand: "Bose", title: "Bose QC Earbuds", images: ["https://m.media-amazon.com/images/I/earbuds.jpg"] },
+    ],
+  });
+  assert.deepEqual(images, []);
+});
+
+test("blackout is not treated as the color black", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Threshold",
+    title: "Threshold Blackout Henna Window Curtain Panel",
+    catalogs: [
+      { brand: "Threshold", title: "Threshold Blackout Henna Window Curtain Panel", images: ["https://m.media-amazon.com/images/I/henna.jpg"] },
+    ],
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/henna.jpg"]);
 });
 
 test("a brand-matching catalog photo is kept and a replacement is not", () => {
@@ -294,6 +337,80 @@ test("a brand-matching catalog photo is kept and a replacement is not", () => {
     ],
   });
   assert.deepEqual(images, ["https://m.media-amazon.com/images/I/jolie.jpg"]);
+});
+
+test("the barcode catalog photo stays ahead of a later image search", () => {
+  const images = stockImagesForLine({
+    line: { description: "HULKEN Original Rolling Tote Bag Large Forest Green", brand: "HULKEN" },
+    enrich: { images: ["https://m.media-amazon.com/images/I/71jAs7RdBjL.jpg"] },
+    product: { title: "HULKEN Original Rolling Tote Bag Large Forest Green", images: ["https://m.media-amazon.com/images/I/71jAs7RdBjL.jpg"] },
+    amazon: { found: !!0, identifier_match: !!0 },
+    upcitemdb: { images: ["https://target.scene7.com/is/image/Target/forest-green.jpg"] },
+  });
+  assert.equal(images[0], "https://target.scene7.com/is/image/Target/forest-green.jpg");
+  assert.ok(images.includes("https://m.media-amazon.com/images/I/71jAs7RdBjL.jpg"));
+});
+
+test("the barcode Walmart photo stays ahead of a different retailer picture", () => {
+  assert.equal(keepStockPhoto({ url: "https://i5.walmartimages.com/asr/gentle-temp.jpeg", source: "upcitemdb" }), true);
+  assert.equal(keepStockPhoto("https://i5.walmartimages.com/asr/gentle-temp.jpeg"), false);
+  const images = stockImagesForLine({
+    enrich: { images: ["https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:abc/as/other-steamer.avif", "https://i5.walmartimages.com/asr/search-hit.jpeg"] },
+    product: { title: "Conair Turbo ExtremeSteam", images: ["https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:abc/as/other-steamer.avif"] },
+    amazon: { identifier_match: false },
+    upcitemdb: { images: ["https://i5.walmartimages.com/asr/gentle-temp.jpeg"] },
+    trusted: true,
+  });
+  assert.equal(images[0], "https://i5.walmartimages.com/asr/gentle-temp.jpeg");
+  assert.equal(images.includes("https://i5.walmartimages.com/asr/search-hit.jpeg"), false);
+  assert.equal(images.includes("https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:abc/as/other-steamer.avif"), true);
+});
+
+test("a different brand is not used as the stock photo", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Conair",
+    title: "Conair Turbo ExtremeSteam 2-in-1 Handheld Garment Steamer and Iron",
+    hits: [
+      { title: "CHI Handheld Garment Steamer Red", image: "https://i5.walmartimages.com/seo/chi.jpeg", url: "https://www.walmart.com/ip/chi" },
+      { title: "Conair Turbo ExtremeSteam 2-in-1 Steamer and Iron with Gentle Temp", image: "https://i5.walmartimages.com/seo/conair.jpeg", url: "https://www.walmart.com/ip/conair" },
+    ],
+  });
+  assert.deepEqual(images, ["https://i5.walmartimages.com/seo/conair.jpeg"]);
+});
+
+test("a 2-in-1 iron is not the stock photo for a different Conair steamer", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Conair",
+    title: "Conair handheld garment steamer",
+    hits: [
+      { title: "Conair Turbo ExtremeSteam 2-in-1 Steamer and Iron with Gentle Temp", image: "https://i5.walmartimages.com/seo/two-in-one.jpeg", url: "https://www.walmart.com/ip/two" },
+      { title: "Conair Turbo ExtremeSteam handheld garment steamer", image: "https://m.media-amazon.com/images/I/slotted-head.jpg", url: "https://www.amazon.com/dp/slotted" },
+    ],
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/slotted-head.jpg"]);
+});
+
+test("a plain handheld is not the stock photo for a 2-in-1", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Conair",
+    title: "Conair Turbo ExtremeSteam 2-in-1 Handheld Garment Steamer and Iron",
+    hits: [
+      { title: "Conair Turbo ExtremeSteam handheld garment steamer", image: "https://m.media-amazon.com/images/I/plain.jpg", url: "https://www.amazon.com/dp/plain" },
+    ],
+  });
+  assert.deepEqual(images, []);
+});
+
+test("a rejected barcode photo stays off the front of the list", () => {
+  const images = stockImagesForLine({
+    enrich: {
+      images: ["https://m.media-amazon.com/images/I/replacement.jpg"],
+      rejected_images: ["https://target.scene7.com/is/image/Target/forest-green.jpg"],
+    },
+    upcitemdb: { images: ["https://target.scene7.com/is/image/Target/forest-green.jpg"] },
+    amazon: { identifier_match: !!0 },
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/replacement.jpg"]);
 });
 
 test("a different color is not used as the stock photo", () => {

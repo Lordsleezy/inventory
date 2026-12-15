@@ -4,7 +4,7 @@ import { ManifestReceiveReference, useManifestReceiveReference } from './Manifes
 import { locationMenuLabel, type LocationChoice } from './locationPlace';
 import { manifestDefectWarnings } from './manifestReference';
 import { adjacentReceiveStep, receiveStepPlan, type ReceiveStepId } from './receiveSteps';
-import { manifestAskDollars } from './scanPricing';
+import { manifestAskDollars, usedAskFromMsrpCents } from './scanPricing';
 
 const CONDITIONS: [string, string][] = [
   ['New', 'New'],
@@ -200,10 +200,14 @@ export function ReceiveWizard({
     if (form.ask.trim()) return;
     update('ask', retailAsk);
   }, [retailAsk, doNotList, form.condition, form.ask]); // update is a stable field writer from the parent form
+  const nextNeeds =
+    (step === 'brand' && !form.brand.trim())
+    || (step === 'title' && !form.title.trim())
+    || (step === 'dims' && ![form.length, form.width, form.height, form.weight].every(value => Number(value) > 0));
   const nav = (
     <div className="receive-step-nav">
       <button type="button" onClick={() => go(-1)}>Back</button>
-      <button type="button" onClick={() => go(1)}>Next</button>
+      <button type="button" disabled={nextNeeds} onClick={() => go(1)}>Next</button>
     </div>
   );
 
@@ -266,7 +270,7 @@ export function ReceiveWizard({
         <span />
       </div>
       {error && <p className="receive-step-error" role="alert">{error}</p>}
-      {step === 'lookup' && <p>Looking up the barcode…</p>}
+      {step === 'lookup' && <p className="receive-lookup" role="status">Looking up the barcode…</p>}
       {step === 'unknown' && (
         <div className="receive-step">
           <div className="receive-step-main">
@@ -296,6 +300,9 @@ export function ReceiveWizard({
               {[source, manifestReference?.reference?.retail_cents != null && `Manifest retail: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(manifestReference.reference.retail_cents / 100)}`].filter(Boolean).join(' · ')}
               {(manifestReference?.reference ? manifestDefectWarnings(manifestReference.reference) : []).map(warning => <span key={warning} role="alert">{warning}</span>)}
             </p>
+            {manifestReference?.reference?.expected != null && (
+              <p>{manifestReference.reference.received || 0} of {manifestReference.reference.expected} already received for this UPC</p>
+            )}
             <p className="receive-step-q"><strong>Is this it?</strong></p>
           </div>
           <div className="receive-step-nav">
@@ -370,7 +377,7 @@ export function ReceiveWizard({
           {retail && (
             <p className="manifest-receive-reference">
               <strong>Manifest retail: {retail}</strong>
-              {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at 10% off: ${retailAsk}</small>}
+              {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at {usedAskFromMsrpCents(manifestRetailCents, form.condition) != null ? '30% off' : '10% off'}: ${retailAsk}</small>}
             </p>
           )}
           <input inputMode="decimal" value={form.ask} placeholder="0.00" onChange={event => update('ask', event.target.value)} />
@@ -390,6 +397,7 @@ export function ReceiveWizard({
           <label>Width<input inputMode="decimal" value={form.width} onChange={event => update('width', event.target.value)} /></label>
           <label>Height<input inputMode="decimal" value={form.height} onChange={event => update('height', event.target.value)} /></label>
           <label>Weight, lb<input inputMode="decimal" value={form.weight} onChange={event => update('weight', event.target.value)} /></label>
+          <p className="receive-step-label">Enter length, width, height, and weight. Next stays off until all four are filled.</p>
           {nav}
         </div>
       )}

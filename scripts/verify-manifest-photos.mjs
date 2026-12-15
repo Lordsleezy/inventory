@@ -96,10 +96,21 @@ let wrong = 0;
 let replaced = 0;
 const queue = [...(lines || [])];
 
+
+async function barcodeImageSet(line) {
+  const digits = String(line.upc_normalized || "").replace(/\D/g, "");
+  if (digits.length < 8) return new Set();
+  const gtin = digits.padStart(14, "0");
+  const { data } = await sb.from("upc_lookup_cache").select("payload").eq("gtin14", gtin).maybeSingle();
+  return new Set((data?.payload?.upcitemdb?.images || []).filter((url) => typeof url === "string" && url.startsWith("https://")));
+}
+
 async function one(line) {
   const item = String(line.tcin || "");
   const entry = book[item] || {};
   const rejected = new Set(Array.isArray(entry.rejected_images) ? entry.rejected_images : []);
+  const barcode = await barcodeImageSet(line);
+  for (const url of barcode) rejected.delete(url);
   const identity = {
     description: line.description,
     brand: line.brand || entry.expanded_brand || "",
@@ -116,7 +127,7 @@ async function one(line) {
     try {
       const judgment = await judgeStockPhoto(url, identity);
       if (judgment.skipped) { kept = url; break; }
-      if (keepStockJudgment(judgment)) { kept = url; break; }
+      if (barcode.has(url) || keepStockJudgment(judgment)) { kept = url; break; }
       if (judgment.same_product && !judgment.low_quality) { fallback = url; continue; }
       rejected.add(url);
       wrong += 1;
@@ -128,9 +139,10 @@ async function one(line) {
     }
   }
   if (!kept) {
-    const fresh = (await candidatesFor(line, entry)).filter((url) => !rejected.has(url));
+    const fresh = [...barcode, ...(await candidatesFor(line, entry))].filter((url, index, all) => all.indexOf(url) === index && (barcode.has(url) || !rejected.has(url)));
     for (const url of fresh.slice(0, 6)) {
       try {
+        if (barcode.has(url)) { kept = url; if (current.length) replaced += 1; break; }
         const judgment = await judgeStockPhoto(url, identity);
         if (judgment.skipped) continue;
         if (keepStockJudgment(judgment)) { kept = url; if (current.length) replaced += 1; break; }

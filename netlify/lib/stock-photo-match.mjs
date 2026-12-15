@@ -33,6 +33,23 @@ function accessoryMismatch(candidate, unitTitle) {
   return bad.test(candidate || "") && !bad.test(unitTitle || "");
 }
 
+const MODEL_MARKERS = [/\b2[\s-]*in[\s-]*1\b/i];
+
+function modelCodes(text) {
+  return [...String(text || "").toUpperCase().matchAll(/\bGS\d{2,3}[A-Z]{0,3}\b/g)].map((match) => match[0]);
+}
+
+/** A 2-in-1 iron and a plain handheld are different products even when the brand matches. */
+function modelConflict(title, candidate) {
+  for (const marker of MODEL_MARKERS) {
+    if (marker.test(String(candidate || "")) !== marker.test(String(title || ""))) return !!1;
+  }
+  const wanted = modelCodes(title);
+  const found = modelCodes(candidate);
+  if (wanted.length && found.length && !wanted.some((code) => found.includes(code))) return !!1;
+  return !!0;
+}
+
 const GENERIC = new Set("with and for the led light lamp pack black white wireless motion security vanity mirror filtered shower set new pro item green tree home outdoor indoor decor decoration artificial plant plants".split(" "));
 
 function distinctiveTokens(title) {
@@ -58,10 +75,44 @@ function minTitleScore(brand) {
   return realBrand(brand) ? 0.55 : 0.75;
 }
 
+
+const TITLE_COLORS = ["magenta", "cyan", "yellow", "ivory", "navy", "cream", "charcoal", "black", "white", "gold", "silver", "blue", "red", "green", "pink", "gray", "grey", "orange", "purple", "brown"];
+
+function canonColor(color) {
+  return color === "grey" ? "gray" : color;
+}
+
+/** Colors written in the title. "Blackout" is a fabric, not the color black. */
+function titleColors(text) {
+  const lower = String(text || "").toLowerCase().replace(/\bblackout\b/g, " ");
+  return TITLE_COLORS.filter((color) => new RegExp(`\\b${color}\\b`).test(lower)).map(canonColor);
+}
+
+function namedColorConflict(title, candidate) {
+  const left = titleColors(title);
+  const right = titleColors(candidate);
+  if (!left.length || !right.length) return !!0;
+  return !left.some((color) => right.includes(color));
+}
+
+const PRODUCT_KINDS = [[/\bear\s*buds?\b|\bearbuds?\b/i, "earbuds"], [/\bheadphones?\b/i, "headphones"]];
+
+function productKindConflict(title, candidate) {
+  const kinds = (value) => PRODUCT_KINDS.filter(([marker]) => marker.test(String(value || ""))).map(([, name]) => name);
+  const left = kinds(title);
+  const right = kinds(candidate);
+  if (!left.length || !right.length) return !!0;
+  return !left.some((kind) => right.includes(kind));
+}
+
 function sameProduct(brand, title, color, candidate) {
   if (accessoryMismatch(candidate, title)) return !!0;
+  if (modelConflict(title, candidate)) return !!0;
+  if (namedColorConflict(title, candidate)) return !!0;
+  if (productKindConflict(title, candidate)) return !!0;
   if (colorConflict(color, candidate)) return !!0;
   const hasBrand = Boolean(realBrand(brand));
+  if (hasBrand && !brandAgrees(brand, candidate)) return false;
   // "Artificial Topiary Tree, Green" only leaves one distinctive token after
   // stopwords — too vague to auto-attach Home Depot lookalikes.
   if (!hasBrand && distinctiveTokens(title).length < 2) return !!0;

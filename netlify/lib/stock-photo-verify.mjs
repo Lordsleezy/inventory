@@ -76,7 +76,7 @@ export async function sameProductPhotos(stockUrl, userBase64, mime, identity) {
   const stock = await imagePart(stockUrl);
   if (!stock || !userBase64) return { same: true };
   const row = await gemini([
-    { text: `Two photos. The first is a stock photo. The second was just taken of the item in hand.\nConfirmed product:\n${productBrief(identity)}\nAre these clearly the same product? A different year or a different set of pieces is not the same. Answer same=false when they are different products.` },
+    { text: `Two photos. The first is a stock photo. The second was just taken of the item in hand.\nConfirmed product:\n${productBrief(identity)}\nAre these clearly the same product and the same color? A different color, a different year, or a different set of pieces is not the same. Answer same=false when they are different products or different colors.` },
     stock,
     { inlineData: { mimeType: mime || "image/jpeg", data: userBase64 } },
   ], {

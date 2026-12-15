@@ -4,7 +4,7 @@
  */
 import { isCostcoInternalCode } from "./gtin.mjs";
 import { barcodeLookupKeys, normalizeGtin } from "./gtin-normalize.mjs";
-import { keepStockPhoto } from "./stock-photo.mjs";
+import { barcodeCatalogPhoto, keepStockPhoto } from "./stock-photo.mjs";
 
 const LOT_KEY = "manifest_line_enrichment_TRA-7096264";
 const COLORS = ["brushed nickel", "polished gold", "obsidian", "stainless", "black", "white", "silver", "gold", "blue", "green", "red", "navy", "gray", "grey", "pink", "brown"];
@@ -57,8 +57,8 @@ async function defaultRetailUpcSearch(code, itemNumbers) {
   return null;
 }
 
-/** A unique same-length barcode within `max` digit changes. A tie stays unmatched. */
-export function nearestManifestLine(scanned, lines, max = 3) {
+/** A one-digit miss can be a bad scan. Two or more digits is a different color or model, so it is left unmatched. A tie stays unmatched. */
+export function nearestManifestLine(scanned, lines, max = 1) {
   const code = digits(scanned);
   if (code.length < 8) return null;
   let best = [];
@@ -144,12 +144,16 @@ export function stageableEnrichPhoto(url) {
   return !!(keepStockPhoto({ url, source: "amazon" }) || keepStockPhoto({ url, source: "catalog" }));
 }
 
-/** Stock photos for this manifest line. A fuzzy catalog picture is left out, even when its title repeats the manifest words. */
-export function stockImagesForLine({ enrich = {}, product = null, amazon = null, trusted = false }) {
+/** Stock photos for this manifest line. A fuzzy catalog picture is left out, even when its title repeats the manifest words.
+ * The barcode catalog's own photo stays first. A later image search can add more, and it cannot bury the barcode photo. */
+export function stockImagesForLine({ enrich = {}, product = null, amazon = null, upcitemdb = null, trusted = false }) {
   const rejected = new Set((enrich?.rejected_images || []).filter((url) => typeof url === "string"));
-  const stored = httpsImages(enrich?.images).filter((url) => !rejected.has(url) && stageableEnrichPhoto(url));
+  const keep = (url) => !rejected.has(url) && stageableEnrichPhoto(url);
+  const keepBarcode = (url) => !rejected.has(url) && (stageableEnrichPhoto(url) || barcodeCatalogPhoto(url));
+  const barcode = httpsImages([...(upcitemdb?.images || []), ...(amazon?.identifier_match === true ? (amazon?.images || []) : [])]).filter(keepBarcode);
+  const stored = httpsImages(enrich?.images).filter(keep);
   const catalog = (trusted || amazon?.identifier_match === true ? photosOf(product, amazon) : []).filter((url) => !rejected.has(url));
-  return [...new Set([...stored, ...catalog])].slice(0, 6);
+  return [...new Set([...barcode, ...stored, ...catalog])].slice(0, 6);
 }
 
 export function conflictFor(itemNumber, enrich) {
@@ -322,7 +326,7 @@ export function buildCostcoReceive({ line, enrich = {}, product = null, amazon =
   const features = useCatalog ? (product?.features || pinned?.features || amazon?.features || []).filter((row) => typeof row === "string").slice(0, 12) : [];
   const images = stockImagesForLine({
     line, enrich: { ...enrich, images: [...(Array.isArray(enrich?.images) ? enrich.images : []), ...(pinned?.images || [])] },
-    product, amazon, expandedTitle, trusted: useCatalog,
+    product, amazon, upcitemdb, expandedTitle, trusted: useCatalog,
   });
   const expandedPkg = enrich?.package && typeof enrich.package === "object" ? enrich.package : {};
   const identity = { title, brand };
@@ -557,7 +561,7 @@ async function linesForStore(sb, ids) {
 }
 
 function ownedCatalogImages(product) {
-  return httpsImages(product?.images).filter((url) => keepStockPhoto(url)).slice(0, 6);
+  return httpsImages(product?.images).filter((url) => keepStockPhoto(url) || barcodeCatalogPhoto(url)).slice(0, 6);
 }
 
 function cardWithImages(card, images) {
@@ -569,7 +573,7 @@ function cardWithImages(card, images) {
 }
 
 async function persistShownPhotos(sb, ctx, images) {
-  const urls = [...new Set((images || []).filter((url) => keepStockPhoto(url)))].slice(0, 6);
+  const urls = [...new Set((images || []).filter((url) => keepStockPhoto(url) || barcodeCatalogPhoto(url)))].slice(0, 6);
   if (!urls.length || !ctx?.gtin?.ok || isCostcoInternalCode(ctx.gtin.gtin14)) return;
   if (ctx.product) {
     const saved = [...new Set([...urls, ...(ctx.product.images || [])])].slice(0, 8);
@@ -589,13 +593,18 @@ async function persistShownPhotos(sb, ctx, images) {
   }
 }
 
+function withoutRejected(images, enrich) {
+  const rejected = new Set((enrich?.rejected_images || []).filter((url) => typeof url === "string"));
+  return (images || []).filter((url) => !rejected.has(url));
+}
+
 async function withCatalogStock(sb, storeId, ctx, line, card) {
-  let shown = card;
-  const owned = ownedCatalogImages(ctx?.product);
+  let shown = card?.merged?.images?.length ? cardWithImages(card, withoutRejected(card.merged.images, ctx?.enrich)) : card;
+  const owned = withoutRejected(ownedCatalogImages(ctx?.product), ctx?.enrich);
   const sameItem = measurementAgrees(ctx?.product, { title: card?.merged?.title, brand: card?.merged?.brand });
   if (!shown?.merged?.images?.length && sameItem && owned.length) shown = cardWithImages(shown, owned);
   // Only short-circuit when at least one shown URL can actually be staged/saved.
-  const stageable = (shown?.merged?.images || []).filter((url) => stageableEnrichPhoto(url) || keepStockPhoto(url));
+  const stageable = withoutRejected(shown?.merged?.images, ctx?.enrich).filter((url) => stageableEnrichPhoto(url) || keepStockPhoto(url) || barcodeCatalogPhoto(url));
   if (stageable.length) {
     shown = cardWithImages(shown, stageable);
     await persistShownPhotos(sb, ctx, shown.merged.images).catch(() => undefined);
@@ -683,7 +692,10 @@ export async function costcoReceiveLookup(sb, storeId, raw, { stripMoney = false
       });
       card.receive.suggested = true;
       card.receive.scanned_code = code;
-      return withCatalogStock(sb, storeId, ctx, near.line, card);
+      // The neighbor's catalog picture belongs to a different barcode. Show the title only.
+      card.stock_photos = [];
+      if (card.merged) card.merged = { ...card.merged, images: [] };
+      return card;
     }
     if (code.length >= 12) {
       const numbers = lines.flatMap(line => [line.tcin, line.item_number]);
