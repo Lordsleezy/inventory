@@ -107,7 +107,15 @@ async function ensureProductFromSelection(storeId, sel, preferredChannel) {
   const shipMax = Number(cat.ship_max_cents) || shipMin;
   const cost = Number(cat.cost_cents) || 0;
   const channel = preferredChannel === "website" ? "website" : "ebay";
-  const sellFromDraft = Math.round(Number(draft.sell_dollars) * 100);
+  // Review drafts store sell_cents; older payloads used sell_dollars.
+  const sellFromCents = Number(draft.sell_cents);
+  const sellFromDollars = Math.round(Number(draft.sell_dollars) * 100);
+  const sellFromDraft =
+    Number.isFinite(sellFromCents) && sellFromCents > 0
+      ? Math.round(sellFromCents)
+      : Number.isFinite(sellFromDollars) && sellFromDollars > 0
+        ? sellFromDollars
+        : 0;
   const suggested =
     sellFromDraft > 0
       ? sellFromDraft

@@ -378,6 +378,11 @@
   width: 100%;
   max-width: 420px;
 }
+.ds-push-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
 .ds-primary { min-width: 160px; }
 .ds-stores-layout {
   display: grid;
