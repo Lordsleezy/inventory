@@ -1,0 +1,5 @@
+{
+  "name": "floor",
+  "baseInstall": "npx --yes playwright@1.66.0 install --with-deps chromium",
+  "install": "npm install"
+}
