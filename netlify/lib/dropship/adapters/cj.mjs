@@ -128,7 +128,13 @@ export const cjAdapter = {
           const body = {
             startCountryCode: start,
             endCountryCode: endCountry,
-            products: [{ quantity: qty, vid }],
+            products: [
+              {
+                quantity: qty,
+                vid,
+                ...(input?.sku ? { sku: String(input.sku) } : {}),
+              },
+            ],
             zip,
           };
           if (withStorage && storageId) body.storageIdList = [String(storageId)];
