@@ -1,6 +1,6 @@
--- pgTAP: location walk audit (20261231150000_location_audit.sql).
+-- pgTAP: location walk audit + bay scopes / no-location.
 begin;
-select plan(10);
+select plan(17);
 
 do $$
 declare
@@ -14,11 +14,13 @@ begin
   perform public.pgtap_sync_owner_portal_admins(v_store);
   perform public.seed_store_settings(v_store, 'Audit Store');
   insert into public.sku_ledger (sku, store_id, issued_at) values
-    ('88001', v_store, now()), ('88002', v_store, now()), ('88003', v_store, now());
+    ('88001', v_store, now()), ('88002', v_store, now()), ('88003', v_store, now()),
+    ('88004', v_store, now());
   insert into public.units (sku, store_id, title, state, qty_on_hand, is_stocked, received_at, updated_at) values
     ('88001', v_store, 'Expected one', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
     ('88002', v_store, 'Expected two', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
-    ('88003', v_store, 'Extra unit', 'available', 1, (1=0), now(), now()); /* pragma: allowlist secret */
+    ('88003', v_store, 'Extra unit', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
+    ('88004', v_store, 'No location unit', 'available', 1, (1=0), now(), now()); /* pragma: allowlist secret */
   perform set_config('test.store', v_store::text, (1=1));  -- pragma: allowlist secret
   perform set_config('test.admin', v_admin::text, (1=1));  -- pragma: allowlist secret
 end $$;
@@ -27,11 +29,27 @@ select set_config('request.jwt.claim.sub', current_setting('test.admin'), (1=1))
 select set_config('request.jwt.claim.role', 'authenticated', (1=1));  -- pragma: allowlist secret
 
 select lives_ok($$select public.portal_set_bay(1, array[2, 2])$$, 'lay out bay 1');
+update public.store_bays
+set name = 'Bay 1'
+where store_id = current_setting('test.store')::uuid and bay_no = 1;
+
+select lives_ok($$select public.portal_set_bay(2, array[1])$$, 'lay out old bay 2');
+update public.store_bays
+set name = 'Old 2'
+where store_id = current_setting('test.store')::uuid and bay_no = 2;
+
 select lives_ok($$select public.portal_move_location_stock('88001', '1-1-1', 1, null)$$, 'shelve expected one');
 select lives_ok($$select public.portal_move_location_stock('88002', '1-1-1', 1, null)$$, 'shelve expected two');
+select lives_ok($$select public.portal_move_location_stock('88003', '2-1-1', 1, null)$$, 'shelve on old bay');
 
 select lives_ok($$select public.portal_audit_start(1)$$, 'start bay-scoped walk');
 select set_config('test.audit', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+
+select is(
+  (select portal_audit_bin(current_setting('test.audit')::uuid, '1-1-1') ->> 'bay_name'),
+  'Bay 1',
+  'bin payload includes display bay name'
+);
 
 select is(
   (select jsonb_array_length(public.portal_audit_bin(current_setting('test.audit')::uuid, '1-1-1') -> 'expected')),
@@ -66,6 +84,29 @@ select is(
     where audit_id = current_setting('test.audit')::uuid and sku = '88002' and location_code = '1-1-1'),
   'missing',
   'unmarked expected unit becomes missing'
+);
+
+-- Current-bay scope excludes Old bays; no-location lists unassigned stock.
+select lives_ok($$select public.portal_audit_start(null, 'current')$$, 'start current-bay walk');
+select set_config('test.audit2', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+
+select is(
+  (
+    select count(*)::int
+    from jsonb_array_elements(public.portal_audit_get(current_setting('test.audit2')::uuid) -> 'locations') loc
+    where (loc->>'bay_name') ~* '^Old'
+  ),
+  0,
+  'current scope omits Old bays'
+);
+
+select lives_ok($$select public.portal_audit_start(null, null, 'no_location')$$, 'start no-location audit');
+select set_config('test.audit3', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+
+select is(
+  (select jsonb_array_length(public.portal_audit_bin(current_setting('test.audit3')::uuid, '__none__') -> 'expected')),
+  1,
+  'no-location audit lists the unassigned unit'
 );
 
 select * from finish();
