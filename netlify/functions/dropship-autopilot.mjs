@@ -8,6 +8,7 @@ import { netlifyHandler } from "../lib/floor-log.mjs";
 import { isNetlifyScheduleEvent } from "../lib/schedule.mjs";
 import { pullTrackingAndUpload, recomputeHealth } from "../lib/dropship/autopilot.mjs";
 import { checkKeepAlive } from "../lib/dropship/alerts.mjs";
+import { syncDropshipPrices } from "../lib/dropship/sync-prices.mjs";
 
 async function handle(event) {
   if (!isNetlifyScheduleEvent(event) && event.httpMethod && event.httpMethod !== "POST") {
@@ -34,6 +35,13 @@ async function handle(event) {
       } catch (err) {
         results.push({ storeId, orderId: o.id, error: err.message });
       }
+    }
+    try {
+      // Continuous CJ → Floor/eBay stock + price refresh for every variant.
+      const priceSync = await syncDropshipPrices(storeId, { limit: 15 });
+      results.push({ storeId, priceSync: { synced: priceSync.synced, results: priceSync.results?.slice(0, 8) } });
+    } catch (err) {
+      results.push({ storeId, priceSyncError: err.message });
     }
     try {
       await recomputeHealth(storeId);
