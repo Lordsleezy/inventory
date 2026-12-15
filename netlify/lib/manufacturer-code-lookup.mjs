@@ -123,11 +123,44 @@ const KNOWN = {
     description: "Square farmhouse coffee table with barn-door storage; carton model H26004BU01A.",
     category: "Furniture > Living Room > Coffee Tables",
   },
+  "CTG-PB-0013": {
+    brand: "Seeday",
+    model: "CTG-PB-0013",
+    title: "Seeday Farmhouse Nightstand with Charging Station, Dark / Black",
+    description:
+      "Seeday farmhouse nightstand with charging (USB/USB-C/outlets). Carton MODEL CTG-PB-0013; boards in this carton are dark/black — do not use light woodgrain stock photos from sibling SKUs (CTG-PB-0006).",
+    category: "Furniture > Bedroom > Nightstands",
+    note: "Confirm drawer count and charging station before listing. Wrong Amazon sibling photos are common for CTG-PB-* codes.",
+  },
+  "PB-0013": {
+    brand: "Seeday",
+    model: "CTG-PB-0013",
+    title: "Seeday Farmhouse Nightstand with Charging Station, Dark / Black",
+    description:
+      "Seeday farmhouse nightstand with charging. Carton MODEL CTG-PB-0013; finish is dark/black in this carton.",
+    category: "Furniture > Bedroom > Nightstands",
+  },
 };
 
 function clean(v) {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
+
+/** Require Amazon MPN/title to mention the scanned carton code (not a sibling SKU). */
+function amazonModelMatches(code, item) {
+  const want = normalizeManufacturerCode(code);
+  if (!want) return !!0;
+  const hay = normalizeManufacturerCode(
+    [item?.model, item?.part_number, item?.title, item?.asin].filter(Boolean).join(" "),
+  );
+  if (!hay) return !!0;
+  if (hay.includes(want)) return !!1;
+  // Color-suffixed scans: H26004BR may list as H26004
+  const stem = want.replace(/(BR|WH|BK|BU|BN|GR|GY|OE|NT|WAL|WHT|BLK)\d*[A-Z]?$/i, "");
+  if (stem.length >= 5 && stem !== want && hay.includes(stem)) return !!1;
+  return !!0;
+}
+
 
 function cardFromKnown(code, known) {
   const merged = {
@@ -309,8 +342,11 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
     }
     queries.push(`${key} furniture OR cabinet OR table OR desk`);
     for (const q of queries) {
-      item = await (deps.amazonKeywords || amazonByKeywords)(storeId, q);
-      if (item?.title) break;
+      const hit = await (deps.amazonKeywords || amazonByKeywords)(storeId, q);
+      if (hit?.title && amazonModelMatches(code, hit)) {
+        item = hit;
+        break;
+      }
     }
     if (item?.title) break;
   }

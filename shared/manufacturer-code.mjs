@@ -69,7 +69,11 @@ export function manufacturerCodeCandidates(raw) {
   const parts = full.split("-").filter(Boolean);
   if (parts.length >= 2) {
     // Prefer brand+model stem (HOGA-F2240) over bare brand (HOGA).
-    if (parts.length >= 3) push(parts.slice(0, 2).join("-"));
+    // Never emit CTG-PB / HOGA alone — those match every sibling SKU on Amazon.
+    if (parts.length >= 3) {
+      const stem = parts.slice(0, 2).join("-");
+      if (/\d/.test(stem)) push(stem);
+    }
     // Only push the first segment when it still looks like a model core (has digits).
     if (/\d/.test(parts[0]) && parts[0].length >= 6) push(parts[0]);
   }

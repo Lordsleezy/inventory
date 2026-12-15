@@ -55,3 +55,7 @@ test("extracts color-variant Model: lists from compliance labels", () => {
   assert.ok(manufacturerCodeCandidates(listed).includes("H26004"));
   assert.ok(manufacturerCodeCandidates("H26004BR").includes("H26004"));
 });
+
+test("CTG-PB-0013 does not broaden to CTG-PB sibling stem", () => {
+  assert.deepEqual(manufacturerCodeCandidates("CTG-PB-0013"), ["CTG-PB-0013"]);
+});

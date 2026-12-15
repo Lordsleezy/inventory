@@ -114,3 +114,21 @@ test("compliance Model: list H26004BR / H26004WH resolves to coffee table", asyn
   assert.match(card?.merged?.title || "", /coffee table/i);
   assert.equal(card?.manufacturer_code, "H26004BR");
 });
+
+test("rejects Amazon sibling SKU when MPN does not match carton code", async () => {
+  const card = await lookupManufacturerCode("store-1", "CTG-PB-0013", {
+    force: !!1,
+    deps: {
+      sb: mockSb(),
+      amazonKeywords: async () => ({
+        title: "Seeday Farmhouse Nightstand Woodgrain Gray",
+        brand: "Seeday",
+        model: "CTG-PB-0006",
+        asin: "B0F7X8JHD9",
+      }),
+    },
+  });
+  // Known seed wins before Amazon; if seed missing Amazon sibling is rejected.
+  assert.equal(card?.merged?.model, "CTG-PB-0013");
+  assert.match(card?.merged?.title || "", /dark|black/i);
+});
