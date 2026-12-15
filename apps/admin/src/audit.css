@@ -1,0 +1,295 @@
+.audit-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 960px;
+}
+
+.audit-phone {
+  max-width: none;
+  padding: 0 0 5rem;
+}
+
+.audit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.audit-header h1 {
+  margin: 0.15rem 0 0.35rem;
+}
+
+.audit-header p,
+.audit-hint,
+.audit-progress,
+.audit-empty {
+  margin: 0;
+  color: #444;
+}
+
+.audit-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.audit-type-card {
+  text-align: left;
+  border: 1px solid #111;
+  background: #fff;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.audit-type-card.muted {
+  opacity: 0.45;
+  cursor: default;
+  border-style: dashed;
+}
+
+.audit-type-card strong {
+  font-size: 1.05rem;
+}
+
+.audit-type-card span,
+.audit-recent-row small,
+.audit-loc-row small,
+.audit-expected-row small,
+.audit-extra-list small {
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.audit-recent h2,
+.audit-section-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.audit-recent-list,
+.audit-loc-list,
+.audit-expected-list,
+.audit-extra-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.audit-recent-row,
+.audit-loc-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  border: 1px solid #ccc;
+  background: #fff;
+  padding: 0.75rem 0.85rem;
+  cursor: pointer;
+}
+
+.audit-loc-row.done {
+  border-color: #111;
+}
+
+.audit-recent-row span,
+.audit-loc-row span:first-child,
+.audit-expected-row > div:first-child,
+.audit-extra-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.audit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.audit-subheader {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.audit-subheader h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.1rem;
+}
+
+.audit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.audit-field input,
+.audit-field select {
+  border: 1px solid #111;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  background: #fff;
+}
+
+.audit-primary,
+.audit-mark-actions button {
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  padding: 0.7rem 1rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.audit-primary:disabled,
+.audit-mark-actions button:disabled,
+.audit-type-card:disabled,
+.audit-recent-row:disabled,
+.audit-loc-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.audit-primary-compact {
+  padding: 0.45rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.audit-text-btn {
+  border: 0;
+  background: transparent;
+  color: #111;
+  font: inherit;
+  padding: 0.25rem 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.audit-expected-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  border: 1px solid #ddd;
+  padding: 0.7rem 0.75rem;
+  background: #fff;
+}
+
+.audit-expected-row.mark-found {
+  border-color: #111;
+}
+
+.audit-expected-row.mark-missing {
+  border-style: dashed;
+}
+
+.audit-mark-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.audit-mark-actions button {
+  background: #fff;
+  color: #111;
+  padding: 0.45rem 0.65rem;
+}
+
+.audit-mark-actions button.active {
+  background: #111;
+  color: #fff;
+}
+
+.audit-extras-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+  border: 1px dashed #999;
+  padding: 1rem;
+}
+
+.audit-extra-list li {
+  border: 1px solid #111;
+  padding: 0.7rem 0.75rem;
+  background: #f7f7f7;
+}
+
+.audit-bin-footer {
+  position: sticky;
+  bottom: 0;
+  padding-top: 0.5rem;
+  background: linear-gradient(transparent, #f4f4f4 30%);
+}
+
+.audit-phone .audit-bin-footer {
+  bottom: 3.5rem;
+}
+
+.audit-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 40;
+  padding: 1rem;
+}
+
+.audit-modal-card {
+  width: min(480px, 100%);
+  background: #fff;
+  border: 1px solid #111;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.audit-extra-actions {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.audit-extra-actions legend {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.audit-error {
+  color: #8b0000;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .audit-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-header {
+    flex-direction: column;
+  }
+
+  .audit-expected-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

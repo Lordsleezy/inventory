@@ -6,6 +6,7 @@ import { MoneyPage } from '../MoneyPage';
 import { BooksPage } from '../BooksPage';
 import { ManifestsPage } from '../ManifestsPage';
 import { LocationsPage } from '../LocationsPage';
+import { AuditPage } from '../AuditPage';
 import { InsightsPage } from '../InsightsPage';
 import { AppTabPanel } from './AppTabPanel';
 import { useAwaitableRefresh } from './useAwaitableRefresh';
@@ -35,7 +36,7 @@ import { LiveBuildBanner } from '../LiveBuildBanner';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 
-export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
+export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'audit' | 'commission';
 
 type Props = {
   client: SupabaseClient;
@@ -148,6 +149,15 @@ const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: bool
     ),
   },
   {
+    id: 'audit',
+    label: 'Audit',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M4 5h16M4 10h10M4 15h16M4 20h10" />
+      </svg>
+    ),
+  },
+  {
     id: 'commission',
     label: 'Commission',
     associateOnly: !!1,
@@ -219,12 +229,15 @@ export function AppModeShell({
   const [invKey, setInvKey] = useState(0);
   const [ordersKey, setOrdersKey] = useState(0);
   const [locKey, setLocKey] = useState(0);
+  const [auditKey, setAuditKey] = useState(0);
   const bumpInv = useCallback(() => setInvKey((n) => n + 1), []);
   const bumpOrders = useCallback(() => setOrdersKey((n) => n + 1), []);
   const bumpLoc = useCallback(() => setLocKey((n) => n + 1), []);
+  const bumpAudit = useCallback(() => setAuditKey((n) => n + 1), []);
   const invPull = useAwaitableRefresh(bumpInv);
   const ordersPull = useAwaitableRefresh(bumpOrders);
   const locPull = useAwaitableRefresh(bumpLoc);
+  const auditPull = useAwaitableRefresh(bumpAudit);
   const scrollPos = useRef<Record<string, number>>({});
   const reportsOpenRef = useRef(onReportsOpen);
   reportsOpenRef.current = onReportsOpen;
@@ -541,6 +554,21 @@ export function AppModeShell({
               refreshKey={locKey}
               onPullReady={locPull.ready}
               onSellInStore={() => switchTab('register')}
+            />
+          )}
+        </AppTabPanel>
+
+        <AppTabPanel
+          tab="audit"
+          hidden={tab !== 'audit'}
+          onPullRefresh={auditPull.pull}
+        >
+          {tab === 'audit' && (
+            <AuditPage
+              client={client}
+              variant="app"
+              refreshKey={auditKey}
+              onPullReady={auditPull.ready}
             />
           )}
         </AppTabPanel>

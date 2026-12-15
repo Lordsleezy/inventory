@@ -1,0 +1,532 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { errText } from './errText';
+import { bayTitle, locationPhrase } from './locationPlace';
+import './audit.css';
+
+type Bay = { bay_no: number; row_bins: number[]; name?: string | null };
+type AuditRow = {
+  id: string;
+  kind: string;
+  status: string;
+  scope_bay_no: number | null;
+  started_by_name: string | null;
+  started_at: string;
+  finished_at: string | null;
+  found_count: number;
+  missing_count: number;
+  extra_count: number;
+};
+type LocProgress = {
+  code: string;
+  bay_no: number;
+  row_no: number;
+  bin_no: number | null;
+  expected: number;
+  found: number;
+  missing: number;
+  extra: number;
+  done: boolean;
+};
+type AuditDetail = {
+  id: string;
+  status: string;
+  scope_bay_no: number | null;
+  started_by_name: string | null;
+  started_at: string;
+  locations: LocProgress[];
+  found_count: number;
+  missing_count: number;
+  extra_count: number;
+};
+type ExpectedItem = { sku: string; title: string; quantity: number; mark: 'found' | 'missing' | null };
+type ExtraItem = { sku: string; title: string; extra_action: string | null; note: string | null };
+type BinDetail = { code: string; expected: ExpectedItem[]; extras: ExtraItem[]; finished: boolean };
+
+type Props = {
+  client: SupabaseClient;
+  variant?: 'app' | 'desktop';
+  onBack?: () => void;
+  backLabel?: string;
+  refreshKey?: number;
+  onPullReady?: () => void;
+};
+
+function friendly(err: unknown) {
+  const raw = errText(err);
+  if (raw.includes('bay_not_found')) return 'That bay is not set up.';
+  if (raw.includes('audit_not_found')) return 'That audit was not found.';
+  if (raw.includes('audit_not_open')) return 'That audit is already finished.';
+  if (raw.includes('sku_not_found')) return 'No unit with that SKU.';
+  if (raw.includes('sku_not_expected')) return 'That SKU is not expected in this bin.';
+  if (raw.includes('location_not_found')) return 'That bin is not set up.';
+  if (raw.includes('sku_required')) return 'Enter a SKU.';
+  return raw;
+}
+
+function stamp(iso: string) {
+  try {
+    return new Date(iso).toLocaleString();
+  } catch {
+    return iso;
+  }
+}
+
+export function AuditPage({
+  client,
+  variant = 'desktop',
+  onBack,
+  backLabel = 'More',
+  refreshKey = 0,
+  onPullReady,
+}: Props) {
+  const phone = variant === 'app';
+  const [screen, setScreen] = useState<'hub' | 'start' | 'walk' | 'bin'>('hub');
+  const [recent, setRecent] = useState<AuditRow[]>([]);
+  const [bays, setBays] = useState<Bay[]>([]);
+  const [scopeBay, setScopeBay] = useState<number | ''>('');
+  const [audit, setAudit] = useState<AuditDetail | null>(null);
+  const [binCode, setBinCode] = useState<string | null>(null);
+  const [bin, setBin] = useState<BinDetail | null>(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [extraOpen, setExtraOpen] = useState(!!0);
+  const [extraSku, setExtraSku] = useState('');
+  const [extraAction, setExtraAction] = useState<'belongs' | 'wrong' | 'not_in_floor' | ''>('');
+
+  const loadRecent = useCallback(async () => {
+    const { data, error: e } = await client.rpc('portal_audit_list', { p_limit: 20 });
+    if (e) throw e;
+    setRecent((data || []) as AuditRow[]);
+  }, [client]);
+
+  const loadBays = useCallback(async () => {
+    const { data, error: e } = await client.rpc('portal_bay_list');
+    if (e) throw e;
+    const payload = data as { bays?: Bay[] } | null;
+    setBays(payload?.bays || []);
+  }, [client]);
+
+  const loadAudit = useCallback(async (id: string) => {
+    const { data, error: e } = await client.rpc('portal_audit_get', { p_audit: id });
+    if (e) throw e;
+    setAudit(data as AuditDetail);
+  }, [client]);
+
+  const loadBin = useCallback(async (id: string, code: string) => {
+    const { data, error: e } = await client.rpc('portal_audit_bin', { p_audit: id, p_code: code });
+    if (e) throw e;
+    setBin(data as BinDetail);
+  }, [client]);
+
+  useEffect(() => {
+    let alive = !!1;
+    void (async () => {
+      try {
+        setError('');
+        await loadRecent();
+        await loadBays();
+      } catch (e) {
+        if (alive) setError(friendly(e));
+      } finally {
+        if (alive) onPullReady?.();
+      }
+    })();
+    return () => { alive = !!0; };
+  }, [loadRecent, loadBays, refreshKey, onPullReady]);
+
+  const bayName = useMemo(() => {
+    const map = new Map(bays.map((b) => [b.bay_no, b.name]));
+    return (n: number) => bayTitle(n, map.get(n));
+  }, [bays]);
+
+  const walkLocs = audit?.locations || [];
+  const nextOpen = walkLocs.find((l) => !l.done) || null;
+
+  async function startWalk() {
+    setBusy('start');
+    setError('');
+    try {
+      const { data, error: e } = await client.rpc('portal_audit_start', {
+        p_scope_bay_no: scopeBay === '' ? null : Number(scopeBay),
+      });
+      if (e) throw e;
+      const id = (data as { id: string }).id;
+      await loadAudit(id);
+      setScreen('walk');
+      await loadRecent();
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function openExisting(row: AuditRow) {
+    setBusy('open');
+    setError('');
+    try {
+      await loadAudit(row.id);
+      setScreen(row.status === 'open' ? 'walk' : 'walk');
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function openBin(code: string) {
+    if (!audit) return;
+    setBusy('bin');
+    setError('');
+    try {
+      setBinCode(code);
+      await loadBin(audit.id, code);
+      setScreen('bin');
+      setExtraOpen(!!0);
+      setExtraSku('');
+      setExtraAction('');
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function mark(sku: string, status: 'found' | 'missing') {
+    if (!audit || !binCode) return;
+    setBusy(`mark:${sku}:${status}`);
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_mark', {
+        p_audit: audit.id, p_code: binCode, p_sku: sku, p_status: status,
+      });
+      if (e) throw e;
+      await loadBin(audit.id, binCode);
+      await loadAudit(audit.id);
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function submitExtra() {
+    if (!audit || !binCode || !extraSku.trim() || !extraAction) return;
+    setBusy('extra');
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_add_extra', {
+        p_audit: audit.id,
+        p_code: binCode,
+        p_sku: extraSku.trim(),
+        p_action: extraAction,
+        p_note: null,
+      });
+      if (e) throw e;
+      setExtraOpen(!!0);
+      setExtraSku('');
+      setExtraAction('');
+      await loadBin(audit.id, binCode);
+      await loadAudit(audit.id);
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function finishBin() {
+    if (!audit || !binCode) return;
+    setBusy('finish-bin');
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_finish_bin', {
+        p_audit: audit.id, p_code: binCode,
+      });
+      if (e) throw e;
+      await loadAudit(audit.id);
+      setScreen('walk');
+      setBin(null);
+      setBinCode(null);
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function finishAudit() {
+    if (!audit) return;
+    setBusy('finish');
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_finish', { p_audit: audit.id });
+      if (e) throw e;
+      await loadRecent();
+      setAudit(null);
+      setScreen('hub');
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const foundN = bin?.expected.filter((x) => x.mark === 'found').length || 0;
+  const missingN = bin?.expected.filter((x) => x.mark === 'missing').length || 0;
+  const pendingN = bin?.expected.filter((x) => !x.mark).length || 0;
+  const extraN = bin?.extras.length || 0;
+
+  return (
+    <div className={`audit-page ${phone ? 'audit-phone' : ''}`}>
+      {screen === 'hub' && (
+        <>
+          <header className="audit-header">
+            <div>
+              {phone && onBack && (
+                <button type="button" className="audit-text-btn" onClick={onBack}>{backLabel}</button>
+              )}
+              <div className="eyebrow">STOCK</div>
+              <h1>Audit</h1>
+              <p>Count what is on the floor. Mark found, missing, or extra — no scanning.</p>
+            </div>
+            <button type="button" className="audit-primary" disabled={!!busy} onClick={() => { setScreen('start'); setError(''); }}>
+              Location walk
+            </button>
+          </header>
+
+          <section className="audit-card-grid" aria-label="Audit types">
+            <button type="button" className="audit-type-card" disabled={!!busy} onClick={() => setScreen('start')}>
+              <strong>Location walk</strong>
+              <span>Bay → row → bin. Found, missing, or extra.</span>
+            </button>
+            <div className="audit-type-card muted">
+              <strong>Sold still here</strong>
+              <span>Coming next</span>
+            </div>
+            <div className="audit-type-card muted">
+              <strong>No location</strong>
+              <span>Coming next</span>
+            </div>
+            <div className="audit-type-card muted">
+              <strong>Missing photos</strong>
+              <span>Coming next</span>
+            </div>
+          </section>
+
+          <section className="audit-recent">
+            <h2>Recent audits</h2>
+            {recent.length === 0 ? (
+              <p className="audit-empty">No audits yet.</p>
+            ) : (
+              <ul className="audit-recent-list">
+                {recent.map((row) => (
+                  <li key={row.id}>
+                    <button type="button" className="audit-recent-row" disabled={!!busy} onClick={() => void openExisting(row)}>
+                      <span>
+                        <strong>Location walk{row.scope_bay_no != null ? ` · ${bayName(row.scope_bay_no)}` : ''}</strong>
+                        <small>
+                          {row.status === 'open' ? 'In progress' : row.status}
+                          {' · '}
+                          {stamp(row.started_at)}
+                          {row.started_by_name ? ` · ${row.started_by_name}` : ''}
+                        </small>
+                      </span>
+                      <small>
+                        {row.found_count} found · {row.missing_count} missing · {row.extra_count} extra
+                      </small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+
+      {screen === 'start' && (
+        <section className="audit-panel">
+          <header className="audit-subheader">
+            <button type="button" className="audit-text-btn" onClick={() => setScreen('hub')}>Back</button>
+            <h2>Start location walk</h2>
+            <span />
+          </header>
+          <label className="audit-field">
+            Scope
+            <select value={scopeBay === '' ? '' : String(scopeBay)} onChange={(e) => setScopeBay(e.target.value ? Number(e.target.value) : '')}>
+              <option value="">Whole store</option>
+              {bays.map((b) => (
+                <option key={b.bay_no} value={b.bay_no}>{bayTitle(b.bay_no, b.name)}</option>
+              ))}
+            </select>
+          </label>
+          <p className="audit-hint">Walk each bin. Tap Found or Missing. Use Add extra when something is there that Floor did not expect.</p>
+          <button type="button" className="audit-primary" disabled={!!busy} onClick={() => void startWalk()}>
+            {busy === 'start' ? 'Starting…' : 'Start walk'}
+          </button>
+        </section>
+      )}
+
+      {screen === 'walk' && audit && (
+        <section className="audit-panel">
+          <header className="audit-subheader">
+            <button type="button" className="audit-text-btn" onClick={() => { setScreen('hub'); setAudit(null); }}>Back</button>
+            <h2>Location walk</h2>
+            {audit.status === 'open' ? (
+              <button type="button" className="audit-text-btn" disabled={!!busy} onClick={() => void finishAudit()}>Finish</button>
+            ) : <span />}
+          </header>
+          <p className="audit-progress">
+            {audit.found_count} found · {audit.missing_count} missing · {audit.extra_count} extra
+            {audit.scope_bay_no != null ? ` · ${bayName(audit.scope_bay_no)}` : ' · Whole store'}
+          </p>
+          {nextOpen && audit.status === 'open' && (
+            <button type="button" className="audit-primary" disabled={!!busy} onClick={() => void openBin(nextOpen.code)}>
+              Continue {locationPhrase(nextOpen.code)}
+            </button>
+          )}
+          <ul className="audit-loc-list">
+            {walkLocs.map((loc) => (
+              <li key={loc.code}>
+                <button
+                  type="button"
+                  className={`audit-loc-row ${loc.done ? 'done' : ''}`}
+                  disabled={!!busy || audit.status !== 'open'}
+                  onClick={() => void openBin(loc.code)}
+                >
+                  <span>
+                    <strong>{locationPhrase(loc.code)}</strong>
+                    <small>
+                      {loc.done ? 'Done' : `${loc.expected} expected`}
+                      {loc.done ? ` · ${loc.found} found · ${loc.missing} missing · ${loc.extra} extra` : ''}
+                    </small>
+                  </span>
+                  <span aria-hidden={!!1} // pragma: allowlist secret>{loc.done ? '✓' : '›'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {screen === 'bin' && audit && bin && binCode && (
+        <section className="audit-panel audit-bin">
+          <header className="audit-subheader">
+            <button type="button" className="audit-text-btn" onClick={() => { setScreen('walk'); setBin(null); setBinCode(null); setExtraOpen(!!0); }}>Bins</button>
+            <h2>{locationPhrase(binCode)}</h2>
+            <button type="button" className="audit-primary audit-primary-compact" disabled={!!busy || audit.status !== 'open'} onClick={() => setExtraOpen(!!1)}>
+              Add extra
+            </button>
+          </header>
+
+          <p className="audit-progress">{foundN} found · {missingN} missing · {extraN} extra · {pendingN} left</p>
+
+          <h3 className="audit-section-title">Expected</h3>
+          {bin.expected.length === 0 ? (
+            <p className="audit-empty">Nothing expected in this bin.</p>
+          ) : (
+            <ul className="audit-expected-list">
+              {bin.expected.map((item) => (
+                <li key={item.sku} className={`audit-expected-row mark-${item.mark || 'pending'}`}>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <small>SKU {item.sku}{item.quantity > 1 ? ` · ×${item.quantity}` : ''}</small>
+                  </div>
+                  <div className="audit-mark-actions">
+                    <button
+                      type="button"
+                      className={item.mark === 'found' ? 'active' : ''}
+                      disabled={!!busy || audit.status !== 'open'}
+                      onClick={() => void mark(item.sku, 'found')}
+                    >
+                      Found
+                    </button>
+                    <button
+                      type="button"
+                      className={item.mark === 'missing' ? 'active' : ''}
+                      disabled={!!busy || audit.status !== 'open'}
+                      onClick={() => void mark(item.sku, 'missing')}
+                    >
+                      Missing
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3 className="audit-section-title">Extras</h3>
+          {bin.extras.length === 0 ? (
+            <div className="audit-extras-empty">
+              <p className="audit-empty">No extras yet.</p>
+              <button type="button" className="audit-primary" disabled={!!busy || audit.status !== 'open'} onClick={() => setExtraOpen(!!1)}>
+                Add extra
+              </button>
+            </div>
+          ) : (
+            <ul className="audit-extra-list">
+              {bin.extras.map((item) => (
+                <li key={item.sku}>
+                  <strong>{item.title}</strong>
+                  <small>
+                    SKU {item.sku}
+                    {item.extra_action === 'belongs' ? ' · belongs here' : ''}
+                    {item.extra_action === 'wrong' ? ' · wrong location' : ''}
+                    {item.extra_action === 'not_in_floor' ? ' · not in Floor' : ''}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {audit.status === 'open' && (
+            <div className="audit-bin-footer">
+              <button type="button" className="audit-primary" disabled={!!busy} onClick={() => void finishBin()}>
+                {busy === 'finish-bin' ? 'Saving…' : pendingN > 0 ? 'Mark remaining missing & next' : 'Next bin'}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {extraOpen && (
+        <div className="audit-modal" role="dialog" aria-modal={!!1} // pragma: allowlist secret aria-label="Add extra">
+          <div className="audit-modal-card">
+            <header className="audit-subheader">
+              <button type="button" className="audit-text-btn" onClick={() => setExtraOpen(!!0)}>Cancel</button>
+              <h2>Extra in this bin</h2>
+              <span />
+            </header>
+            <label className="audit-field">
+              SKU
+              <input
+                autoFocus
+                inputMode="numeric"
+                value={extraSku}
+                placeholder="Type SKU"
+                onChange={(e) => setExtraSku(e.target.value)}
+              />
+            </label>
+            <fieldset className="audit-extra-actions">
+              <legend>What should we do?</legend>
+              <label><input type="radio" name="extra" checked={extraAction === 'belongs'} onChange={() => setExtraAction('belongs')} /> Belongs here (set location now)</label>
+              <label><input type="radio" name="extra" checked={extraAction === 'wrong'} onChange={() => setExtraAction('wrong')} /> Wrong location (note only)</label>
+              <label><input type="radio" name="extra" checked={extraAction === 'not_in_floor'} onChange={() => setExtraAction('not_in_floor')} /> Not in Floor</label>
+            </fieldset>
+            <button
+              type="button"
+              className="audit-primary"
+              disabled={!!busy || !extraSku.trim() || !extraAction}
+              onClick={() => void submitExtra()}
+            >
+              {busy === 'extra' ? 'Saving…' : 'Save extra'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="audit-error" role="alert">{error}</p>}
+    </div>
+  );
+}
