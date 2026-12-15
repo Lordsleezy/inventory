@@ -1136,7 +1136,13 @@ function HubPushPanel({
     const bits = Array.isArray(r.results)
       ? r.results.slice(0, 5).map((row: any) => {
           if (!row.ok) return row.error || 'failed';
-          if (row.ebay?.listingId) return `${row.sku} · eBay Active ${row.ebay.listingId}`;
+          if (row.ebay?.listingId) {
+            const where =
+              row.ebay?.ebayListingStatus === 'ENDED' || row.ebay?.mode === 'draft'
+                ? 'Inactive'
+                : 'Active';
+            return `${row.sku} · eBay ${where} ${row.ebay.listingId}`;
+          }
           const offer = row.ebay?.offerId || row.ebay?.offer_id;
           if (offer) return `${row.sku} · eBay offer ${offer}`;
           if (row.website) return `${row.sku} · website`;
@@ -1165,15 +1171,16 @@ function HubPushPanel({
             onChange={(e) => setEbayMode(e.target.value as 'none' | 'draft' | 'active')}
           >
             <option value="none">Don’t push eBay</option>
-            <option value="draft">List on eBay Active (skips packing-slip gate)</option>
+            <option value="draft">eBay Inactive (publish then end — visible on mobile)</option>
             <option value="active" disabled={!verified}>
-              List on eBay Active{!verified ? ' (needs packing slip verified)' : ''}
+              eBay Active live listing{!verified ? ' (needs packing slip verified)' : ''}
             </option>
           </select>
         </label>
         <p className="dropship-muted ds-push-hint">
-          Push creates a real Active listing (SKU DS-…). Mobile Selling → Inactive/Drafts will stay empty for
-          unpublished API offers — use Active and search the DS- SKU.
+          Draft/Inactive: Floor publishes briefly then ends the listing so it shows under Selling →
+          <strong> Inactive</strong> (search DS-…). Mobile Drafts is a different folder and stays empty.
+          Active stays live for buyers.
         </p>
         <label className="ds-channel-row on">
           <input

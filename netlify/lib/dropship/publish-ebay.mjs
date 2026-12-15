@@ -184,10 +184,10 @@ async function quietGet(storeId, path) {
 /**
  * eBay publish for DS- items with hard guardrails.
  * opts.mode: "draft" | "active" (default active)
- *   Both modes create inventory + offer and PUBLISH a live listing (mobile Selling
- *   Inactive/Drafts do not show Inventory API unpublished offers).
- *   draft = skips packing-slip + sample gates (test path)
- *   active = requires packing-slip verify + sample gate
+ *   Inventory API "unpublished" offers do NOT appear in mobile Selling Drafts/Inactive.
+ *   draft = publish then immediately withdraw → ENDED listing under Selling → Inactive
+ *           (skips packing-slip + sample gates)
+ *   active = publish and leave live under Selling → Active (requires packing-slip + sample)
  */
 export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   const mode = String(opts.mode || opts.ebay_mode || "active").toLowerCase() === "draft" ? "draft" : "active";
@@ -354,7 +354,8 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     offerId = created.offerId;
   }
 
-  // Always publish — unpublished Inventory offers do not appear in mobile Selling Drafts/Inactive.
+  // Publish so eBay assigns a listingId. Unpublished Inventory offers never show in the
+  // mobile Selling app. Draft mode then withdraws → ENDED → Selling → Inactive.
   let listingId = product.ebay_listing_id || null;
   try {
     const published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
@@ -367,9 +368,32 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     throw err;
   }
 
-  const status = "listed";
+  let floorStatus = "listed";
+  let listingStatus = "listed";
+  let listedAt = new Date().toISOString();
+  let delistedAt = null;
+  if (mode === "draft") {
+    try {
+      await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/withdraw`, {});
+    } catch (err) {
+      await sb
+        .from("dropship_products")
+        .update({
+          status: "error",
+          last_error: `published_but_withdraw_failed:${String(err.message || err).slice(0, 400)}`,
+          ebay_offer_id: offerId,
+          ebay_listing_id: listingId,
+        })
+        .eq("id", product.id);
+      throw err;
+    }
+    floorStatus = "draft";
+    listingStatus = "ended";
+    delistedAt = new Date().toISOString();
+  }
+
   const productPatch = {
-    status,
+    status: floorStatus,
     channel: "ebay",
     ebay_offer_id: offerId,
     ebay_listing_id: listingId,
@@ -382,7 +406,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       source: itemLoc.source,
     },
     handling_days: handlingDays,
-    listed_at: new Date().toISOString(),
+    listed_at: mode === "active" ? listedAt : product.listed_at || null,
     last_error: null,
     updated_at: new Date().toISOString(),
   };
@@ -401,16 +425,25 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       store_id: storeId,
       sku: product.sku,
       channel: "ebay",
-      status: "listed",
+      status: listingStatus,
       listing_id: listingId,
       offer_id: offerId,
-      listed_at: new Date().toISOString(),
-      delisted_at: null,
+      listed_at: mode === "active" ? listedAt : null,
+      delisted_at: delistedAt,
     },
     { onConflict: "store_id,sku,channel" },
   );
 
-  return { sku: product.sku, offerId, listingId, handlingDays, locKey, mode, status };
+  return {
+    sku: product.sku,
+    offerId,
+    listingId,
+    handlingDays,
+    locKey,
+    mode,
+    status: floorStatus,
+    ebayListingStatus: mode === "draft" ? "ENDED" : "PUBLISHED",
+  };
 }
 
 export async function endAllDropshipEbayListings(storeId) {

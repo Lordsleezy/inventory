@@ -12,9 +12,11 @@ test("publish-ebay supports draft vs active modes in source", () => {
   const src = readFileSync(new URL("./publish-ebay.mjs", import.meta.url), "utf8");
   assert.match(src, /mode === "draft"/);
   assert.match(src, /mode === "active"/);
-  assert.match(src, /unpublished offer|not_listed/);
+  assert.match(src, /withdraw/);
+  assert.match(src, /ENDED|Inactive/);
   assert.match(src, /blind_shipping_unverified/);
   assert.match(src, /resolveEbayAccount/);
+  assert.match(src, /packageWeightAndSize/);
 });
 
 test("resolveUsItemLocation falls back to CJ Ontario hub", () => {
