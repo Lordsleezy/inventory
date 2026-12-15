@@ -27,6 +27,7 @@ import { type ReceiveAspectState } from './ReceiveCategoryAspects';
 import { CategoryPanel } from './CategoryPanel';
 import { EbaySpecificsPanel } from './EbaySpecificsPanel';
 import { isCompleteReceiveTitle, isStoreLabelBarcode, storeLabelWarning } from '../../../shared/store-barcode.mjs';
+import { acceptReceiveScanCode } from '../../../shared/manufacturer-code.mjs';
 import { cleanProductIdentity, withoutBrand } from '@floor/store';
 
 /**
@@ -226,6 +227,7 @@ type Source = {
 };
 type Disagreement = { field: string; amazon?: string | number | null; upcitemdb?: string | number | null };
 type Lookup = {
+  manufacturer_code?: string;
   gtin?: { gtin14?: string; upcA?: string; ean13?: string };
   cached?: boolean;
   floor_product?: boolean;
@@ -556,6 +558,7 @@ function explainLookupError(err: unknown, status?: number, body?: { error?: stri
   if (status === 401 || /not_logged_in|sign in required|not_signed_in/i.test(lower)) return 'Not logged in — sign in again, then retry the scan.';
   if (status === 403 || /not_authorized|staff access|not_owner|not_staff/i.test(lower)) return 'Not authorized for lookup — ask an admin to check your staff access.';
   if (status === 429 || /rate.?limit|quota/i.test(lower)) return 'Amazon rate-limited pricing — catalog may still show; retry in a moment for the price.';
+  if (/manufacturer_code_not_found/i.test(lower)) return 'Carton SKU not in catalog yet — add a clerk note with the product name, or enter details by hand.';
   if (/invalid_gtin|upc_required|valid upc/i.test(lower)) return 'That barcode does not look like a valid UPC/EAN.';
   if (/not found|no source|upcitemdb/i.test(lower) && status === 404) return 'UPC not found in Amazon or UPCitemdb — fill the fields by hand.';
   if (raw && raw !== 'Failed to fetch' && raw !== 'Something went wrong') return raw;
@@ -612,7 +615,7 @@ function featuresText(features?: string[]) {
 
 type Detector = { detect: (src: ImageBitmap | HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 type DetectorCtor = new (opts?: { formats?: string[] }) => Detector;
-const FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8'];
+const FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128', 'qr_code'];
 const detectorCtor = (): DetectorCtor | undefined =>
   (typeof window !== 'undefined' ? (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector : undefined);
 
@@ -1035,10 +1038,15 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }
 
   function enqueue(raw: string, seed?: Partial<Form>) {
-    const upc = raw.replace(/[\s,-]/g, '');
-    if (!upc) return;
+    const upc = acceptReceiveScanCode(raw);
+    if (!upc) {
+      if (String(raw || '').trim()) {
+        setError(`"${raw.trim()}" is not a barcode, Costco item number, or carton SKU. Scan again, or search the manifest.`);
+        focusUpc();
+      }
+      return;
+    }
     setDraft('');
-    if (!/^\d{4,14}$/.test(upc)) { setError(`"${raw.trim()}" is not a barcode or Costco item number. Scan again, or search the manifest.`); focusUpc(); return; }
     setError('');
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setQueue(q => [...q, { id, upc, status: 'loading', seed }]);
@@ -2128,6 +2136,22 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         setWarning(catalogMissMessage(active.result) || '');
         if (appChrome) throw new Error(message);
         return !!0;
+      }
+      const manufacturerCard = json.card as Lookup | undefined;
+      if (appChrome && manufacturerCard?.merged?.title) {
+        setLoadedId(null);
+        setPhotoCandidate(null);
+        setQueue(q => {
+          const next = {
+            id: active.id,
+            upc: String(manufacturerCard.manufacturer_code || active.upc || ''),
+            status: 'ready' as const,
+            result: manufacturerCard,
+          };
+          return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
+        });
+        try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
+        return !!1;
       }
       const brand = text(json.fill?.brand || json.identity?.brand);
       const model = text(json.fill?.model || json.identity?.model);

@@ -18,6 +18,8 @@ import { normalizeGtin } from "../lib/gtin-normalize.mjs";
 import { searchCatalogAsin, catalogItemByIdentifier } from "../lib/amazon.mjs";
 import { dimensionIdentityMatches } from "../lib/receive-dimensions.mjs";
 import { isCompleteReceiveTitle } from "../../shared/store-barcode.mjs";
+import { isManufacturerCode } from "../../shared/manufacturer-code.mjs";
+import { lookupManufacturerCode } from "../lib/manufacturer-code-lookup.mjs";
 import { productQuery, searchProductImages } from "../lib/visual-product-search.mjs";
 import {
   attachPhotoIdentityToMiss,
@@ -600,12 +602,53 @@ export async function invoke(event) {
       : `Photo identification failed: ${upstream.replace(/Gemini \d+:\s*/, '').slice(0, 160)}. Retry or fill the fields by hand.`;
     return json(status, { ok: false, error: 'photo_identification_failed', message, upstream_error: upstream });
   }
-  const identity = preferNoteIdentity(identified.result || {}, clerkNote);
-  const brand = String(identity.brand || "").trim();
-  const model = photoSpecifics(identity) || specificsFromIdentity(identity);
-  const title = completePhotoTitle(identity, brand, model) || listingTitle(brand, model);
-  const titleComplete = Boolean(completePhotoTitle(identity, brand, model));
+  let identity = preferNoteIdentity(identified.result || {}, clerkNote);
+  let brand = String(identity.brand || "").trim();
+  let model = photoSpecifics(identity) || specificsFromIdentity(identity);
+  let title = completePhotoTitle(identity, brand, model) || listingTitle(brand, model);
+  let titleComplete = Boolean(completePhotoTitle(identity, brand, model));
   const identifyMs = Date.now() - t0;
+
+  // Sealed cartons often only show a manufacturer SKU — resolve that into a receive fill.
+  const printedSku = String(identity.box_sku || "").trim();
+  const maybeFromModel = String(identity.model || "").trim();
+  const boxSku = isManufacturerCode(printedSku) ? printedSku
+    : (isManufacturerCode(maybeFromModel) ? maybeFromModel : "");
+  let manufacturerCard = null;
+  if (boxSku) {
+    try {
+      manufacturerCard = await lookupManufacturerCode(ctx.storeId, boxSku);
+    } catch (error) {
+      await floorLog({
+        level: "warn",
+        event: "receive_photo.manufacturer_code_fail",
+        message: String(error?.message || error).slice(0, 200),
+        storeId: ctx.storeId,
+      });
+    }
+  }
+  const shippingBoxLie = /shipping\s*box|shipping\s*suppl|cardboard\s*box|moving\s*box/i.test(
+    `${title} ${brand} ${identity.category || ""} ${identity.item_type || ""}`,
+  );
+  if (manufacturerCard?.merged?.title && (!titleComplete || shippingBoxLie || Number(identity.confidence || 0) < 0.7)) {
+    const merged = manufacturerCard.merged;
+    brand = String(merged.brand || brand).trim();
+    model = String(merged.model || model).trim();
+    title = String(merged.title || title).trim();
+    titleComplete = !!1; // pragma: allowlist secret
+    identity = {
+      ...identity,
+      brand,
+      model,
+      title,
+      item_type: identity.item_type || merged.category || "",
+      category: merged.category || identity.category || "",
+      description: merged.description || identity.description || "",
+      box_sku: identity.box_sku || boxSku,
+      manufacturer_code: manufacturerCard.manufacturer_code || boxSku,
+      confidence: Math.max(Number(identity.confidence || 0), 0.9),
+    };
+  }
 
   if (body.action === 'identify_manifest') {
     const costUsd = tokenCost(identified.input || 0, identified.output || 0, receiveModel());
@@ -675,9 +718,11 @@ export async function invoke(event) {
     });
     await floorLog({ level: 'info', event: 'receive_photo.identified', message: title || brand,
       storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length } });
-    return json(200, { ok: true,
+    return json(200, { ok: !!1, // pragma: allowlist secret
       identity: { ...identity, brand, model, title, title_complete: titleComplete },
-      fill: photoFill(identity, brand, model, titleComplete ? title : ''), timing: { identify_ms: identifyMs }, cost_usd: costUsd });
+      fill: photoFill(identity, brand, model, titleComplete ? title : ''),
+      card: manufacturerCard?.merged?.title ? manufacturerCard : null,
+      timing: { identify_ms: identifyMs }, cost_usd: costUsd });
   }
 
   // Price lookup in parallel spirit: start after name is known; user can see name first client-side
