@@ -506,7 +506,7 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
                     {o.pause_reason ? ` · ${String(o.pause_reason)}` : ''}
                   </div>
                 </div>
-                {o.status === 'awaiting_place' || o.status === 'paused' ? (
+                {o.status === 'awaiting_place' || o.status === 'paused' || o.status === 'failed' ? (
                   <button
                     type="button"
                     className="dropship-btn"
@@ -514,6 +514,18 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
                     onClick={() => run('place', () => call('place_order', { order_id: o.id }).then(() => undefined))}
                   >
                     Place order
+                  </button>
+                ) : null}
+                {o.status === 'awaiting_payment' ? (
+                  <button
+                    type="button"
+                    className="dropship-btn"
+                    disabled={!!busy}
+                    onClick={() =>
+                      run('mark paid', () => call('mark_cj_paid', { order_id: o.id }).then(() => undefined))
+                    }
+                  >
+                    Mark paid on CJ
                   </button>
                 ) : null}
               </div>
@@ -642,6 +654,46 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
             />
             I confirm CJ plain/unbranded packing for TikTok (no inserts, review-bait, or supplier stickers)
           </label>
+          <div className="dropship-supplier" style={{ marginTop: 12 }}>
+            <div className="dropship-list-title">CJ payment (OpenAPI)</div>
+            <p className="dropship-muted">
+              API cannot charge a debit card. Test mode creates unpaid CJ orders — you pay debit/PayPal in My
+              CJ → Awaiting Payment, then tap Mark paid here. Balance mode auto-pays from wallet when funded.
+              Card auto-pay on CJ is only their Cart Auto Payment (Stripe) for cart/store-sync orders — see
+              ops/dropship-cj-pay.md.
+            </p>
+            <label className="dropship-check">
+              <input
+                type="radio"
+                name="cj_pay_mode"
+                checked={String(settings.cj_pay_mode || 'unpaid') !== 'balance'}
+                onChange={() =>
+                  void run('cj pay unpaid', () =>
+                    call('save_settings', {
+                      settings: { ...settings, cj_pay_mode: 'unpaid' },
+                    }).then(() => undefined),
+                  )
+                }
+              />
+              Test · create unpaid (pay debit in My CJ)
+            </label>
+            <label className="dropship-check">
+              <input
+                type="radio"
+                name="cj_pay_mode"
+                checked={String(settings.cj_pay_mode || 'unpaid') === 'balance'}
+                onChange={() =>
+                  void run('cj pay balance', () =>
+                    call('save_settings', {
+                      settings: { ...settings, cj_pay_mode: 'balance' },
+                    }).then(() => undefined),
+                  )
+                }
+              />
+              Live · wallet balance (auto when funded)
+            </label>
+          </div>
+
           <label className="dropship-label">
             Daily publish cap
             <input

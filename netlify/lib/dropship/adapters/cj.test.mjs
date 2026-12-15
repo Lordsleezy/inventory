@@ -159,3 +159,44 @@ test("mapProductDetail prefers storageId for warehouseId", () => {
   assert.equal(item.warehouseId, "STOR-77");
   assert.equal(item.supplierVariantId, "v9");
 });
+
+test("cj placeOrder sends payType 3 when unpaid", async () => {
+  let body = null;
+  const ctx = createCjContext({
+    apiKey: "x",
+    accessToken: "tok",
+    row: { token_expires_at: new Date(Date.now() + 3600_000).toISOString() },
+    pointsRemaining: 10000,
+    async saveTokens() {},
+  });
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    body = JSON.parse(String(init.body || "{}"));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, code: 200, data: { orderId: "CJ-1", amount: 0 } }),
+    };
+  };
+  try {
+    const out = await cjAdapter.placeOrder(ctx, {
+      externalOrderId: "web-1",
+      supplierVariantId: "vid-1",
+      quantity: 1,
+      payType: 3,
+      address: {
+        name: "Paul",
+        line1: "1 Main",
+        city: "Austin",
+        region: "TX",
+        postal: "78701",
+        country: "US",
+        phone: "5125550100",
+      },
+    });
+    assert.equal(body.payType, 3);
+    assert.equal(out.supplierOrderId, "CJ-1");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
