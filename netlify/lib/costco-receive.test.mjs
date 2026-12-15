@@ -296,6 +296,30 @@ test("a brand-matching catalog photo is kept and a replacement is not", () => {
   assert.deepEqual(images, ["https://m.media-amazon.com/images/I/jolie.jpg"]);
 });
 
+test("the barcode catalog photo stays ahead of a later image search", () => {
+  const images = stockImagesForLine({
+    line: { description: "HULKEN Original Rolling Tote Bag Large Forest Green", brand: "HULKEN" },
+    enrich: { images: ["https://m.media-amazon.com/images/I/71jAs7RdBjL.jpg"] },
+    product: { title: "HULKEN Original Rolling Tote Bag Large Forest Green", images: ["https://m.media-amazon.com/images/I/71jAs7RdBjL.jpg"] },
+    amazon: { found: !!0, identifier_match: !!0 },
+    upcitemdb: { images: ["https://target.scene7.com/is/image/Target/forest-green.jpg"] },
+  });
+  assert.equal(images[0], "https://target.scene7.com/is/image/Target/forest-green.jpg");
+  assert.ok(images.includes("https://m.media-amazon.com/images/I/71jAs7RdBjL.jpg"));
+});
+
+test("a rejected barcode photo stays off the front of the list", () => {
+  const images = stockImagesForLine({
+    enrich: {
+      images: ["https://m.media-amazon.com/images/I/replacement.jpg"],
+      rejected_images: ["https://target.scene7.com/is/image/Target/forest-green.jpg"],
+    },
+    upcitemdb: { images: ["https://target.scene7.com/is/image/Target/forest-green.jpg"] },
+    amazon: { identifier_match: !!0 },
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/replacement.jpg"]);
+});
+
 test("a different color is not used as the stock photo", () => {
   const images = chooseCatalogStockPhotos({
     brand: "Jolie",

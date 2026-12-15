@@ -634,7 +634,10 @@ html.dark .receive-need{background:#2a2418;outline-color:#c9852a}
 .receive-scanner-bar button.is-on{font-weight:700;border-color:#e10600;color:#fff}
 
 .receive-scanner .manifest-receive-reference{position:absolute;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top, 0px));z-index:4;background:#000;pointer-events:auto}
-.receive-scanner-start{position:absolute;left:50%;top:42%;z-index:6;transform:translate(-50%,-50%);min-height:52px;padding:14px 22px;background:#fff;color:#000;border:0;border-radius:0;font:inherit;font-weight:700;touch-action:manipulation}
+.receive-scanner-start{position:absolute;left:50%;top:calc(42% + 88px);z-index:6;transform:translate(-50%,0);min-height:52px;padding:14px 22px;background:#fff;color:#000;border:0;border-radius:0;font:inherit;font-weight:700;touch-action:manipulation}
+.receive-lookup{display:flex;align-items:center;gap:12px;margin:8px 16px;color:#fff;font-weight:700}
+.receive-lookup::before{content:"";width:18px;height:18px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:receive-lookup-spin .8s linear infinite;flex:none}
+@keyframes receive-lookup-spin{to{transform:rotate(360deg)}}
 .receive-scanner-status{position:absolute;left:16px;right:16px;top:calc(72px + env(safe-area-inset-top, 0px));z-index:4;color:#fff;font-weight:600;pointer-events:none;text-align:center}
 .receive-steps-host.panel{padding:0;margin:0;max-width:none;border:0;background:transparent}
 .receive-steps{position:fixed;z-index:40;top:0;right:0;left:0;bottom:calc(49px + env(safe-area-inset-bottom, 0px));background:#000;color:#fff;display:flex;flex-direction:column;padding:0;min-height:0}

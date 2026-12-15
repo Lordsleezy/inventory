@@ -144,12 +144,15 @@ export function stageableEnrichPhoto(url) {
   return !!(keepStockPhoto({ url, source: "amazon" }) || keepStockPhoto({ url, source: "catalog" }));
 }
 
-/** Stock photos for this manifest line. A fuzzy catalog picture is left out, even when its title repeats the manifest words. */
-export function stockImagesForLine({ enrich = {}, product = null, amazon = null, trusted = false }) {
+/** Stock photos for this manifest line. A fuzzy catalog picture is left out, even when its title repeats the manifest words.
+ * The barcode catalog's own photo stays first. A later image search can add more, and it cannot bury the barcode photo. */
+export function stockImagesForLine({ enrich = {}, product = null, amazon = null, upcitemdb = null, trusted = false }) {
   const rejected = new Set((enrich?.rejected_images || []).filter((url) => typeof url === "string"));
-  const stored = httpsImages(enrich?.images).filter((url) => !rejected.has(url) && stageableEnrichPhoto(url));
+  const keep = (url) => !rejected.has(url) && stageableEnrichPhoto(url);
+  const barcode = httpsImages([...(upcitemdb?.images || []), ...(amazon?.identifier_match === true ? (amazon?.images || []) : [])]).filter(keep);
+  const stored = httpsImages(enrich?.images).filter(keep);
   const catalog = (trusted || amazon?.identifier_match === true ? photosOf(product, amazon) : []).filter((url) => !rejected.has(url));
-  return [...new Set([...stored, ...catalog])].slice(0, 6);
+  return [...new Set([...barcode, ...stored, ...catalog])].slice(0, 6);
 }
 
 export function conflictFor(itemNumber, enrich) {
@@ -322,7 +325,7 @@ export function buildCostcoReceive({ line, enrich = {}, product = null, amazon =
   const features = useCatalog ? (product?.features || pinned?.features || amazon?.features || []).filter((row) => typeof row === "string").slice(0, 12) : [];
   const images = stockImagesForLine({
     line, enrich: { ...enrich, images: [...(Array.isArray(enrich?.images) ? enrich.images : []), ...(pinned?.images || [])] },
-    product, amazon, expandedTitle, trusted: useCatalog,
+    product, amazon, upcitemdb, expandedTitle, trusted: useCatalog,
   });
   const expandedPkg = enrich?.package && typeof enrich.package === "object" ? enrich.package : {};
   const identity = { title, brand };
