@@ -25,7 +25,7 @@ type Stock = { sku: string; title: string; quantity: number; condition: string |
 
 export function ReceiveWizard({
   staffMode,
-  lookupId, lookupStatus, miss, title, brand, details, source, stockUrl, onWrongPhoto, retailCents, manifestReference,
+  lookupId, lookupStatus, miss, title, brand, details, source, stockUrl, onWrongPhoto, retailCents, retailKind = null, manifestReference,
   form, update, doNotList, setDoNotList, doNotShip, setDoNotShip, dnsRequired = false,
   hasPhoto, photoPreviews = [], onPhoto, onIdentify, identifying = !!0, identifyingStatus = '',
   noteStorageKey = 'floor-receive-identify-note',
@@ -46,6 +46,7 @@ export function ReceiveWizard({
   stockUrl: string;
   onWrongPhoto?: () => void;
   retailCents: number | null;
+  retailKind?: 'manifest' | 'catalog' | null;
   manifestReference: ReturnType<typeof useManifestReceiveReference>;
   form: FormSlice;
   update: (key: 'brand' | 'title' | 'ask' | 'cost' | 'quantity' | 'length' | 'width' | 'height' | 'weight' | 'condition' | 'productDepth' | 'productWidth' | 'productHeight' | 'productWeight' | 'notes', value: string) => void;
@@ -96,7 +97,12 @@ export function ReceiveWizard({
   const seen = useRef<string | null>(null);
   const returnToReview = useRef(false);
 
-  const manifestRetailCents = retailCents ?? manifestReference?.reference?.retail_cents ?? null;
+  // Prefer Floor Unit Retail over Amazon/catalog when both exist.
+  const floorRetailCents = manifestReference?.reference?.retail_cents
+    ?? (retailKind === 'manifest' ? retailCents : null)
+    ?? null;
+  const manifestRetailCents = floorRetailCents ?? retailCents ?? null;
+  const priceRetailKind = floorRetailCents != null ? 'manifest' : retailKind;
   const usesManifestPrice = (form.condition === 'New' || form.condition === 'Open box')
     && manifestRetailCents != null && manifestRetailCents > 0;
   const plan = useMemo(() => receiveStepPlan({
@@ -292,8 +298,9 @@ export function ReceiveWizard({
             ) : <p>No stock photo</p>}
             <h2>{title || 'Unknown item'}</h2>
             <p>{[brand, details].filter(Boolean).join(' · ')}</p>
-            <p className={manifestReference?.reference ? 'manifest-receive-reference' : undefined}>
-              {[source, manifestReference?.reference?.retail_cents != null && `Manifest retail: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(manifestReference.reference.retail_cents / 100)}`].filter(Boolean).join(' · ')}
+            <p className={manifestRetailCents != null || manifestReference?.reference ? 'manifest-receive-reference' : undefined}>
+              {[source, retail && `${priceRetailKind === 'catalog' ? 'Catalog retail' : 'Manifest retail'}: ${retail}`].filter(Boolean).join(' · ')}
+              {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at 10% off: ${retailAsk}</small>}
               {(manifestReference?.reference ? manifestDefectWarnings(manifestReference.reference) : []).map(warning => <span key={warning} role="alert">{warning}</span>)}
             </p>
             <p className="receive-step-q"><strong>Is this it?</strong></p>
@@ -369,7 +376,7 @@ export function ReceiveWizard({
           <h2>Your price <span className="receive-step-req">*</span></h2>
           {retail && (
             <p className="manifest-receive-reference">
-              <strong>Manifest retail: {retail}</strong>
+              <strong>{priceRetailKind === 'catalog' ? 'Catalog retail' : 'Manifest retail'}: {retail}</strong>
               {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at 10% off: ${retailAsk}</small>}
             </p>
           )}

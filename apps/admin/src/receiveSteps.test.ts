@@ -121,12 +121,22 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(panel, /description: photoText\(json.fill\?\.description \|\| identity\.description\)/);
   assert.match(panel, /Size: photoText\(identity\.size\)/);
   assert.match(panel, /catalogReceiveCode/);
-  assert.match(panel, /aiOrCarton \? manifestAskDollars\(retailNow\?\.cents\)/);
+  assert.match(panel, /manifestAskDollars\(retailNow\?\.cents\)/);
   assert.match(panel, /identifyUpc = catalogReceiveCode\(withPhotos/);
+  assert.match(panel, /retailKind=\{/);
+  const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.match(wizard, /Catalog retail/);
+  assert.match(wizard, /manifestRetailCents != null \|\| manifestReference\?\.reference/);
   const identifyFn = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
   assert.match(identifyFn, /lookupIdentifyManifestRetail/);
   assert.match(identifyFn, /mergeIdentifyManifestRetail/);
   assert.match(identifyFn, /receive_photo\.identify_manifest_retail/);
+});
+
+test('UPC lookup searches for stock photos when the barcode catalog has none', async () => {
+  const lookup = await readFile(new URL('../../../netlify/lib/upc-lookup.mjs', import.meta.url), 'utf8');
+  assert.match(lookup, /Barcode catalog hit with no GTIN images/);
+  assert.match(lookup, /catalogStockPhotos\(storeId, \{ brand: merged\.brand, title: merged\.title \}\)/);
 });
 
 test('No barcode identify waits for the server and only advances on a real fill', async () => {
