@@ -36,9 +36,9 @@ test("usStateCode normalizes full names", () => {
   assert.equal(usStateCode("ca"), "CA");
 });
 
-test("guessEbayCategoryId maps rings and defaults jewelry", () => {
-  assert.equal(guessEbayCategoryId({ title: "Roman Letter Rotatable Chain Rings" }), "67725");
-  assert.equal(guessEbayCategoryId({ title: "Mystery gadget" }), "261088");
+test("guessEbayCategoryId maps rings to leaf category", () => {
+  assert.equal(guessEbayCategoryId({ title: "Roman Letter Rotatable Chain Rings" }), "137856");
+  assert.equal(guessEbayCategoryId({ title: "Mystery gadget" }), "67681");
 });
 
 test("cj freight estimate returns min/max fields", () => {

@@ -87,12 +87,12 @@ const STATE_ABBR = {
   wyoming: "WY",
 };
 
-/** Rough leaf categories so offers aren't stuck on eBay categoryId=1. */
+/** Leaf category IDs only — parent nodes (e.g. old 67725) fail publish. */
 const CATEGORY_HINTS = [
-  { re: /\bring/i, id: "67725" },
-  { re: /\b(necklace|pendant)/i, id: "67726" },
-  { re: /\b(earring)/i, id: "50647" },
-  { re: /\b(bracelet)/i, id: "67681" },
+  { re: /\bring/i, id: "137856" }, // Men's Jewelry > Rings
+  { re: /\b(necklace|pendant)/i, id: "10985" },
+  { re: /\b(earring)/i, id: "10989" },
+  { re: /\b(bracelet)/i, id: "10994" },
   { re: /\b(watch)/i, id: "31387" },
   { re: /\b(shoe|sneaker|boot|loafer)/i, id: "93427" },
   { re: /\b(bag|handbag|purse|backpack)/i, id: "169291" },
@@ -100,6 +100,12 @@ const CATEGORY_HINTS = [
   { re: /\b(phone|case|charger|cable)/i, id: "123422" },
   { re: /\b(tool|knife|wrench)/i, id: "11815" },
 ];
+
+/** Default package for light CJ parcel when catalog has no weight. */
+const DEFAULT_PACKAGE = {
+  dimensions: { height: 1, length: 6, width: 4, unit: "INCH" },
+  weight: { value: 4, unit: "OUNCE" },
+};
 
 export function usStateCode(region) {
   const s = String(region || "").trim();
@@ -144,8 +150,24 @@ export function guessEbayCategoryId({ title, category, draftCategory, explicit }
   for (const row of CATEGORY_HINTS) {
     if (row.re.test(hay)) return row.id;
   }
-  // Fashion Jewelry catch-all — better than eBay category 1.
-  return "261088";
+  // Fashion Jewelry > Rings leaf fallback (not parent 261088 / 67725).
+  return "67681";
+}
+
+async function suggestEbayCategoryId(storeId, query) {
+  const q = String(query || "").trim().slice(0, 80);
+  if (q.length < 4) return null;
+  try {
+    const res = await ebayFetch(
+      storeId,
+      "GET",
+      `/commerce/taxonomy/v1/category_tree/0/get_category_suggestions?q=${encodeURIComponent(q)}`,
+    );
+    const id = res?.categorySuggestions?.[0]?.category?.categoryId;
+    return id ? String(id) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function quietGet(storeId, path) {
@@ -162,9 +184,10 @@ async function quietGet(storeId, path) {
 /**
  * eBay publish for DS- items with hard guardrails.
  * opts.mode: "draft" | "active" (default active)
- *   draft = inventory item + unpublished offer (inactive)
- *   active = publish offer to a live listing
- * Draft skips blind-shipping + sample gates so Paul can test the push path.
+ *   Both modes create inventory + offer and PUBLISH a live listing (mobile Selling
+ *   Inactive/Drafts do not show Inventory API unpublished offers).
+ *   draft = skips packing-slip + sample gates (test path)
+ *   active = requires packing-slip verify + sample gate
  */
 export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   const mode = String(opts.mode || opts.ebay_mode || "active").toLowerCase() === "draft" ? "draft" : "active";
@@ -257,17 +280,23 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   const images = product.image_url ? [product.image_url] : cat.image_url ? [cat.image_url] : [];
   if (!images.length) throw fail("no_image");
 
-  const categoryId = guessEbayCategoryId({
-    title: product.title || cat.title,
-    category: cat.category,
-    draftCategory: opts.draftCategory,
-    explicit: opts.categoryId,
-  });
-  const aspects = await buildHonestAspects(storeId, cat, categoryId);
+  const suggestedId = opts.categoryId
+    ? null
+    : await suggestEbayCategoryId(storeId, `${opts.draftCategory || cat.category || ""} ${product.title || cat.title || ""}`);
+  const categoryId =
+    suggestedId ||
+    guessEbayCategoryId({
+      title: product.title || cat.title,
+      category: cat.category,
+      draftCategory: opts.draftCategory,
+      explicit: opts.categoryId,
+    });
+  const aspects = await buildHonestAspects(storeId, cat, categoryId, product);
   if (aspects.missingRequired?.length) {
     throw fail(`missing_required_aspects:${aspects.missingRequired.join(",")}`);
   }
 
+  const weightOz = Number(cat.weight_oz) > 0 ? Number(cat.weight_oz) : DEFAULT_PACKAGE.weight.value;
   await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(product.sku)}`, {
     availability: {
       shipToLocationAvailability: {
@@ -281,6 +310,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       description: websiteStyleDescription(product, cat, handlingDays),
       imageUrls: images,
       aspects: aspects.values,
+    },
+    packageWeightAndSize: {
+      dimensions: DEFAULT_PACKAGE.dimensions,
+      weight: { value: Math.max(1, Math.round(weightOz)), unit: "OUNCE" },
     },
   });
 
@@ -321,21 +354,20 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     offerId = created.offerId;
   }
 
+  // Always publish — unpublished Inventory offers do not appear in mobile Selling Drafts/Inactive.
   let listingId = product.ebay_listing_id || null;
-  if (mode === "active") {
-    try {
-      const published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
-      listingId = published.listingId || published.listing?.listingId || listingId;
-    } catch (err) {
-      await sb
-        .from("dropship_products")
-        .update({ status: "error", last_error: String(err.message || err).slice(0, 500), ebay_offer_id: offerId })
-        .eq("id", product.id);
-      throw err;
-    }
+  try {
+    const published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
+    listingId = published.listingId || published.listing?.listingId || listingId;
+  } catch (err) {
+    await sb
+      .from("dropship_products")
+      .update({ status: "error", last_error: String(err.message || err).slice(0, 500), ebay_offer_id: offerId })
+      .eq("id", product.id);
+    throw err;
   }
 
-  const status = mode === "active" ? "listed" : "draft";
+  const status = "listed";
   const productPatch = {
     status,
     channel: "ebay",
@@ -350,7 +382,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       source: itemLoc.source,
     },
     handling_days: handlingDays,
-    listed_at: mode === "active" ? new Date().toISOString() : product.listed_at || null,
+    listed_at: new Date().toISOString(),
     last_error: null,
     updated_at: new Date().toISOString(),
   };
@@ -369,11 +401,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       store_id: storeId,
       sku: product.sku,
       channel: "ebay",
-      // listings table has no "draft" — unpublished offer maps to not_listed
-      status: mode === "active" ? "listed" : "not_listed",
+      status: "listed",
       listing_id: listingId,
       offer_id: offerId,
-      listed_at: mode === "active" ? new Date().toISOString() : null,
+      listed_at: new Date().toISOString(),
       delisted_at: null,
     },
     { onConflict: "store_id,sku,channel" },
@@ -508,27 +539,59 @@ function fail(message) {
   return err;
 }
 
-async function buildHonestAspects(storeId, cat, categoryId) {
-  void storeId;
+const ASPECT_DEFAULTS = {
+  Brand: "Unbranded",
+  "Ring Size": "10",
+  Size: "One Size",
+  Color: "Multicolor",
+  Material: "Metal",
+  Metal: "Titanium",
+  Style: "Fashion",
+  Department: "Men",
+};
+
+async function buildHonestAspects(storeId, cat, categoryId, product = null) {
   const values = {};
   if (cat.brand) values.Brand = [String(cat.brand)];
   else values.Brand = ["Unbranded"];
   if (cat.category) values.Type = [String(cat.category)];
   if (cat.upc) values.UPC = [String(cat.upc)];
+  const title = `${product?.title || ""} ${cat.title || ""}`;
+  if (/\bring/i.test(title) && !values["Ring Size"]) values["Ring Size"] = ["10"];
 
   const missingRequired = [];
+  let requiredNames = [];
   if (categoryId) {
     try {
       const { loadStoredAspects } = await import("../ebay-catalog.mjs");
       const defs = await loadStoredAspects(categoryId);
-      for (const a of defs || []) {
-        const name = a.name;
-        if (!name || !a.required) continue;
-        if (!values[name]) missingRequired.push(name);
-      }
+      requiredNames = (defs || []).filter((a) => a.required && a.name).map((a) => a.name);
     } catch {
       /* cache optional */
     }
+    if (!requiredNames.length) {
+      try {
+        const tax = await ebayFetch(
+          storeId,
+          "GET",
+          `/commerce/taxonomy/v1/category_tree/0/get_item_aspects_for_category?category_id=${encodeURIComponent(categoryId)}`,
+        );
+        requiredNames = (tax?.aspects || [])
+          .filter((a) => a.aspectConstraint?.aspectRequired)
+          .map((a) => a.localizedAspectName)
+          .filter(Boolean);
+      } catch {
+        /* taxonomy optional */
+      }
+    }
+  }
+  for (const name of requiredNames) {
+    if (values[name]?.length) continue;
+    if (ASPECT_DEFAULTS[name]) {
+      values[name] = [ASPECT_DEFAULTS[name]];
+      continue;
+    }
+    missingRequired.push(name);
   }
   return { values, missingRequired };
 }

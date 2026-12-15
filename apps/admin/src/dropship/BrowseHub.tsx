@@ -1136,12 +1136,9 @@ function HubPushPanel({
     const bits = Array.isArray(r.results)
       ? r.results.slice(0, 5).map((row: any) => {
           if (!row.ok) return row.error || 'failed';
+          if (row.ebay?.listingId) return `${row.sku} · eBay Active ${row.ebay.listingId}`;
           const offer = row.ebay?.offerId || row.ebay?.offer_id;
-          const mode = row.ebay?.mode || row.ebay?.status;
-          if (offer && mode === 'draft') {
-            return `${row.sku} · eBay unpublished offer ${offer} (Seller Hub → Unpublished — not Drafts)`;
-          }
-          if (row.ebay?.listingId) return `${row.sku} · live ${row.ebay.listingId}`;
+          if (offer) return `${row.sku} · eBay offer ${offer}`;
           if (row.website) return `${row.sku} · website`;
           return row.sku;
         })
@@ -1168,15 +1165,15 @@ function HubPushPanel({
             onChange={(e) => setEbayMode(e.target.value as 'none' | 'draft' | 'active')}
           >
             <option value="none">Don’t push eBay</option>
-            <option value="draft">eBay unpublished offer (Inventory API — not Seller Hub Drafts)</option>
+            <option value="draft">List on eBay Active (skips packing-slip gate)</option>
             <option value="active" disabled={!verified}>
-              Active live listing{!verified ? ' (needs packing slip verified)' : ''}
+              List on eBay Active{!verified ? ' (needs packing slip verified)' : ''}
             </option>
           </select>
         </label>
         <p className="dropship-muted ds-push-hint">
-          Draft creates an unpublished eBay offer (SKU like DS-00001). Find it in Seller Hub → Listings →
-          Unpublished / inventory — mobile “Drafts” is a different folder and will stay empty.
+          Push creates a real Active listing (SKU DS-…). Mobile Selling → Inactive/Drafts will stay empty for
+          unpublished API offers — use Active and search the DS- SKU.
         </p>
         <label className="ds-channel-row on">
           <input
