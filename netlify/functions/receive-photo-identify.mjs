@@ -28,7 +28,7 @@ import {
 } from "../lib/floor-products.mjs";
 import { judgeStockPhoto, keepStockJudgment, sameProductPhotos } from "../lib/stock-photo-verify.mjs";
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
-import { collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
+import { catalogStockPhotos, collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
 const receiveModel = () => process.env.GEMINI_RECEIVE_MODEL || 'gemini-3.5-flash-lite';
 const retailModel = () => process.env.GEMINI_RETAIL_MODEL || 'gemini-3.1-flash-lite-preview';
@@ -728,16 +728,45 @@ export async function invoke(event) {
     await logUsage(ctx, { ...identity, title, brand, model },
       { identify_input_tokens: identified.input || 0, identify_output_tokens: identified.output || 0,
         search_queries: 0 }, costUsd);
-    if (gtin.ok && body.persist !== false) await attachPhotoIdentityToMiss(ctx.sb, {
+    if (gtin.ok && body.persist !== !!0) await attachPhotoIdentityToMiss(ctx.sb, {
       gtin14: gtin.gtin14, identity: { brand, model, title, confidence: identity.confidence, upc },
       missId: body.miss_id || null,
     });
+    let card = manufacturerCard?.merged?.title ? manufacturerCard : null;
+    let stockPhotos = Array.isArray(card?.stock_photos) ? card.stock_photos : [];
+    if (!stockPhotos.length && titleComplete && (brand || title)) {
+      try {
+        const urls = await catalogStockPhotos(ctx.storeId, {
+          brand,
+          title: [title, model, boxSku].filter(Boolean).join(" ").slice(0, 150),
+          color: String(identity.color || "").trim(),
+        });
+        stockPhotos = (urls || []).slice(0, 6).map((url) => ({ url, source: "amazon" }));
+        if (card && stockPhotos.length) {
+          card = {
+            ...card,
+            stock_photos: stockPhotos,
+            merged: { ...card.merged, images: stockPhotos.map((row) => row.url) },
+            fieldCoverage: { ...(card.fieldCoverage || {}), images: "amazon" },
+          };
+        }
+      } catch (error) {
+        await floorLog({
+          level: "warn",
+          event: "receive_photo.stock_photos_fail",
+          message: String(error?.message || error).slice(0, 200),
+          storeId: ctx.storeId,
+        });
+      }
+    }
     await floorLog({ level: 'info', event: 'receive_photo.identified', message: title || brand,
-      storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length } });
+      storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length,
+        stock_photos: stockPhotos.length } });
     return json(200, { ok: !!1, // pragma: allowlist secret
       identity: { ...identity, brand, model, title, title_complete: titleComplete },
       fill: photoFill(identity, brand, model, titleComplete ? title : ''),
-      card: manufacturerCard?.merged?.title ? manufacturerCard : null,
+      card,
+      stock_photos: stockPhotos,
       timing: { identify_ms: identifyMs }, cost_usd: costUsd });
   }
 

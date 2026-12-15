@@ -2138,15 +2138,27 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         return !!0;
       }
       const manufacturerCard = json.card as Lookup | undefined;
+      const identifyStock = (Array.isArray(json.stock_photos) ? json.stock_photos : manufacturerCard?.stock_photos || []) as { url: string; source: string }[];
       if (appChrome && manufacturerCard?.merged?.title) {
+        const withPhotos = identifyStock.length
+          ? {
+              ...manufacturerCard,
+              stock_photos: identifyStock,
+              merged: {
+                ...manufacturerCard.merged,
+                images: identifyStock.map((row) => row.url),
+              },
+            }
+          : manufacturerCard;
         setLoadedId(null);
         setPhotoCandidate(null);
+        setStockPhotoUrls(identifyStock.slice(0, 6));
         setQueue(q => {
           const next = {
             id: active.id,
-            upc: String(manufacturerCard.manufacturer_code || active.upc || ''),
+            upc: String(withPhotos.manufacturer_code || active.upc || ''),
             status: 'ready' as const,
-            result: manufacturerCard,
+            result: withPhotos,
           };
           return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
         });
@@ -2182,6 +2194,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoIdStatus(title || 'Product found');
       setPhotoFill({ aspects: json.fill?.aspects || {} });
       setPhotoIdentity(identity);
+      if (identifyStock.length) setStockPhotoUrls(identifyStock.slice(0, 6));
       if (brand) void findPhotoPrices(identity);
       else { setPhotoPrice(null); setPhotoPriceBusy(!!0); setPhotoPriceError('No brand was visible; set the selling price from the item itself.'); }
       photoCheckedFor.current = active.id;
@@ -2194,12 +2207,14 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             status: 'ready' as const,
             result: {
               ...(active.result || {}),
+              ...(identifyStock.length ? { stock_photos: identifyStock.slice(0, 6) } : {}),
               true_miss: !!1, // pragma: allowlist secret
               merged: {
                 ...(active.result?.merged || {}),
                 title,
                 brand,
                 model: model || null,
+                images: identifyStock.length ? identifyStock.map((row) => row.url) : (active.result?.merged?.images || []),
                 category: photoText(json.fill?.category || identity.category) || null,
                 description: photoText(json.fill?.description || identity.description) || null,
                 aspects: {
