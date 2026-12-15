@@ -40,7 +40,7 @@ function ReplacementDialog({ client, sku, money, stamp, onClose, onDone }: {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ id?: string; cost_missing: boolean; bad_unit_sku: string | null } | null>(null);
+  const [result, setResult] = useState<{ id?: string; cost_missing: boolean; bad_unit_sku: string | null; order_no?: string | null } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -70,7 +70,7 @@ function ReplacementDialog({ client, sku, money, stamp, onClose, onDone }: {
         p_sku: sku, p_sale_id: sale.sale_id, p_bad_unit_returned: bad === 'yes', p_extra_cost_cents: extraCents, p_note: composedNote(),
       });
       if (e) throw e;
-      const row = data as { id?: string; cost_missing: boolean; bad_unit_sku: string | null };
+      const row = data as { id?: string; cost_missing: boolean; bad_unit_sku: string | null; order_no?: string | null };
       if (labelFile && row.id) {
         const { data: unitRow } = await client.from('units').select('store_id').eq('sku', sku).limit(1).maybeSingle();
         const storeId = unitRow?.store_id as string | undefined;
@@ -93,6 +93,7 @@ function ReplacementDialog({ client, sku, money, stamp, onClose, onDone }: {
     {error && <div className="alert" role="alert">{error}</div>}
     {result ? <>
       <p>Recorded. SKU {sku} left stock and is being delisted everywhere. It is not a sale: no revenue, no sales tax. It shows under Returns → Replacements.</p>
+      {result.order_no && <p>Ship order {result.order_no} is in Needs weight — attach a label after weight is verified.</p>}
       {result.bad_unit_sku && <p>The bad unit is in Defective as SKU {result.bad_unit_sku}.</p>}
       {result.cost_missing && <p className="hint">This unit has no cost entered yet, so that sale&apos;s payout waits until you enter one.</p>}
       <div className="actions"><button type="button" onClick={onDone}>Done</button></div>

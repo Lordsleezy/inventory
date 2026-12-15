@@ -287,6 +287,8 @@ buttons sit on each in-stock unit (Inventory rows, and the phone-app item screen
   (`sale_cost_with_replacements`), so every report sees the lower profit. The frozen commission line is recomputed by
   `payout_sync_replacements`; a replacement unit with no cost makes that sale's commission wait (null). If the person was already
   paid past their other earnings, a negative `portal_payout_adjustments` row (`replacement_id`) is added; undo adds the opposite row.
+  Every replacement also inserts a paid ship `web_orders` row (`order_no` `REPL-…`, `payment_id` `replacement:<disposition_id>`,
+  $0) so it lands in Needs weight with the original ship-to when known. Undo cancels that order if it has not shipped.
 * Giveaway: a `portal_expenses` row (source `giveaway`, category `Giveaways`) is kept in sync with the unit's live cost;
   no row while the cost is missing. Commissions are untouched.
 * Both delist: open `delist_tasks` for every live listing, listings go `pending_delist`.
