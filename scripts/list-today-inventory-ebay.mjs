@@ -1,6 +1,7 @@
 /**
  * List recently inventoried units on ikonikdeals2026.
- * Ask + $5. Free shipping only when ask ≥ $30; under $30 is buyer-pays calculated.
+ * Ask + $5 (+ $30 when heavy/furniture). Free shipping only when ask ≥ $30;
+ * under $30 is buyer-pays calculated.
  *
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs
  *   node --experimental-strip-types scripts/list-today-inventory-ebay.mjs --days=2
@@ -12,6 +13,7 @@ import { listSku } from "../netlify/lib/ebay.mjs";
 import { ensureFreeShippingPolicy } from "../netlify/lib/ebay-free-ship-bump.mjs";
 import { buyerPaysPolicyId } from "../netlify/lib/ebay-shipping-edit.mjs";
 import { allowsFreeShipping } from "../netlify/lib/ebay-price.mjs";
+import { heavyFurnitureBufferCents } from "../netlify/lib/ebay-heavy-buffer.mjs";
 import { resolveBusinessPolicies } from "../netlify/lib/ebay-drafts.mjs";
 import { ebayDescription } from "../netlify/lib/ebay-product.mjs";
 import { composeChannelDescription, parseListingSpecs } from "../netlify/lib/listing-copy.mjs";
@@ -152,6 +154,10 @@ function inferTypeConnectivity(unit, categoryId) {
     out.Type = "Photo Printer";
   } else if (/karaoke/.test(blob)) {
     out.Type = "Karaoke System";
+  } else if (/tv\s*mount|wall\s*mount|pull\s*down\s*tv/.test(blob)) {
+    out.Type = "TV Mount";
+  } else if (/motion\s*(sensor|light)|security\s*light|flood\s*light|twin\s*head/.test(blob)) {
+    out.Type = "Security Light";
   } else if (/organizer|drawer/.test(blob)) {
     out.Type = "Organizer";
   } else if (/vest/.test(blob)) {
@@ -195,6 +201,13 @@ async function prepareCategory(sb, storeId, sku, unit) {
     if (!attrs[k]) attrs[k] = v;
   }
   if (color && !attrs.Color) attrs.Color = color;
+  // Furniture categories often require product size aspects — use package dims when missing.
+  const L = Number(unit.package_length_in) || 0;
+  const W = Number(unit.package_width_in) || 0;
+  const H = Number(unit.package_height_in) || 0;
+  if (L > 0 && !attrs["Item Length"] && !attrs.Length) attrs["Item Length"] = String(Math.round(L));
+  if (W > 0 && !attrs["Item Width"] && !attrs.Width) attrs["Item Width"] = String(Math.round(W));
+  if (H > 0 && !attrs["Item Height"] && !attrs.Height) attrs["Item Height"] = String(Math.round(H));
   if (attrs.Model) attrs.Model = clip(attrs.Model, MODEL_MAX);
   if (attrs.MPN) attrs.MPN = clip(attrs.MPN, MODEL_MAX);
   if (!attrs.Model && unit.model) attrs.Model = clip(unit.model, MODEL_MAX);
@@ -306,7 +319,8 @@ async function main() {
   for (const unit of candidates) {
     const sku = unit.sku;
     const qty = Math.max(1, Math.trunc(Number(unit.qty_on_hand) || 1));
-    const priceCents = Math.round(Number(unit.ask_cents) || 0) + BUMP_CENTS;
+    const heavyCents = heavyFurnitureBufferCents(unit);
+    const priceCents = Math.round(Number(unit.ask_cents) || 0) + BUMP_CENTS + heavyCents;
 
     try {
       await autoFillUnit(af, storeId, sku, { write: true });
@@ -332,12 +346,15 @@ async function main() {
         ok: true,
         qty,
         floor_cents: unit.ask_cents,
+        heavy_buffer_cents: heavyCents,
         price_cents: priceCents,
         listingId: listedRes.listingId,
         url: listedRes.viewUrl || ebayItemViewUrl(listedRes.listingId),
         title: draft.title,
       });
-      console.log(`OK ${sku} qty=${qty} $${(priceCents / 100).toFixed(2)} ${allowsFreeShipping(priceCents) ? "free" : "buyer-pays"} ship → ${listedRes.listingId}`);
+      console.log(
+        `OK ${sku} qty=${qty} $${(priceCents / 100).toFixed(2)}${heavyCents ? ` (+$${heavyCents / 100} heavy)` : ""} ${allowsFreeShipping(priceCents) ? "free" : "buyer-pays"} ship → ${listedRes.listingId}`,
+      );
     } catch (err) {
       const message = String(err?.message || err);
       results.push({ sku, ok: false, qty, error: message.slice(0, 400) });

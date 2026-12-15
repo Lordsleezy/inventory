@@ -35,6 +35,7 @@ import {
   allowsFreeShipping,
   shippingModeForLabel,
 } from "./ebay-price.mjs";
+import { heavyFurnitureBufferCents } from "./ebay-heavy-buffer.mjs";
 import { getShippingServiceDetails } from "./ebay-trading.mjs";
 
 export const POLICY_SETUP = [
@@ -200,12 +201,14 @@ function applyPrice(row, settings) {
   if (!locked(row, "shipping") && row.label_cents != null) {
     row.shipping_mode = shippingModeForLabel(row.label_cents, settings.cutoffCents);
   }
-  row.shipping_buffer_cents = row.shipping_mode === "free" ? settings.bufferCents : 0;
+  const heavyCents = heavyFurnitureBufferCents(row);
+  const freeBuffer = settings.bufferCents + heavyCents;
+  row.shipping_buffer_cents = row.shipping_mode === "free" ? freeBuffer : heavyCents;
   if (!locked(row, "price") && row.shipping_mode && row.label_cents != null) {
     row.price_cents = ebayPriceCents({
-      floorCents: row.floor_cents,
+      floorCents: row.floor_cents + (row.shipping_mode === "calculated" ? heavyCents : 0),
       labelCents: row.label_cents,
-      bufferCents: settings.bufferCents,
+      bufferCents: row.shipping_mode === "free" ? freeBuffer : 0,
       mode: row.shipping_mode,
       feePct: settings.feePct,
       perOrderCents: settings.perOrderCents,
@@ -216,10 +219,10 @@ function applyPrice(row, settings) {
   const ask = row.price_cents != null ? row.price_cents : row.floor_cents;
   if (!locked(row, "shipping") && row.shipping_mode === "free" && !allowsFreeShipping(ask)) {
     row.shipping_mode = "calculated";
-    row.shipping_buffer_cents = 0;
+    row.shipping_buffer_cents = heavyCents;
     if (!locked(row, "price") && row.label_cents != null) {
       row.price_cents = ebayPriceCents({
-        floorCents: row.floor_cents,
+        floorCents: row.floor_cents + heavyCents,
         labelCents: row.label_cents,
         bufferCents: 0,
         mode: "calculated",
