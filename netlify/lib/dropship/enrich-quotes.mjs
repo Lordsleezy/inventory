@@ -156,7 +156,7 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
           const shipMin = Number(est?.shipMinCents) > 0 ? Number(est.shipMinCents) : ship;
           const shipMax = Number(est?.shipMaxCents) > 0 ? Number(est.shipMaxCents) : shipMin;
           patch.shipping_cents = shipMin;
-          // Columns added in 20261215100000 — also mirrored on raw._floor for older DBs.
+          // Columns added in 20261231122000 — also mirrored on raw._floor for older DBs.
           patch.ship_min_cents = shipMin;
           patch.ship_max_cents = shipMax;
           floor.freight_cents = shipMin;
