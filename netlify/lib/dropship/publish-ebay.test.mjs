@@ -12,9 +12,11 @@ test("publish-ebay supports draft vs active modes in source", () => {
   const src = readFileSync(new URL("./publish-ebay.mjs", import.meta.url), "utf8");
   assert.match(src, /mode === "draft"/);
   assert.match(src, /mode === "active"/);
-  assert.match(src, /unpublished offer|not_listed/);
+  assert.match(src, /withdraw/);
+  assert.match(src, /ENDED|Inactive/);
   assert.match(src, /blind_shipping_unverified/);
   assert.match(src, /resolveEbayAccount/);
+  assert.match(src, /packageWeightAndSize/);
 });
 
 test("resolveUsItemLocation falls back to CJ Ontario hub", () => {
@@ -36,9 +38,9 @@ test("usStateCode normalizes full names", () => {
   assert.equal(usStateCode("ca"), "CA");
 });
 
-test("guessEbayCategoryId maps rings and defaults jewelry", () => {
-  assert.equal(guessEbayCategoryId({ title: "Roman Letter Rotatable Chain Rings" }), "67725");
-  assert.equal(guessEbayCategoryId({ title: "Mystery gadget" }), "261088");
+test("guessEbayCategoryId maps rings to leaf category", () => {
+  assert.equal(guessEbayCategoryId({ title: "Roman Letter Rotatable Chain Rings" }), "137856");
+  assert.equal(guessEbayCategoryId({ title: "Mystery gadget" }), "67681");
 });
 
 test("cj freight estimate returns min/max fields", () => {

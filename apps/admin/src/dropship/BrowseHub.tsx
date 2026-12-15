@@ -1136,12 +1136,15 @@ function HubPushPanel({
     const bits = Array.isArray(r.results)
       ? r.results.slice(0, 5).map((row: any) => {
           if (!row.ok) return row.error || 'failed';
-          const offer = row.ebay?.offerId || row.ebay?.offer_id;
-          const mode = row.ebay?.mode || row.ebay?.status;
-          if (offer && mode === 'draft') {
-            return `${row.sku} · eBay unpublished offer ${offer} (Seller Hub → Unpublished — not Drafts)`;
+          if (row.ebay?.listingId) {
+            const where =
+              row.ebay?.ebayListingStatus === 'ENDED' || row.ebay?.mode === 'draft'
+                ? 'Inactive'
+                : 'Active';
+            return `${row.sku} · eBay ${where} ${row.ebay.listingId}`;
           }
-          if (row.ebay?.listingId) return `${row.sku} · live ${row.ebay.listingId}`;
+          const offer = row.ebay?.offerId || row.ebay?.offer_id;
+          if (offer) return `${row.sku} · eBay offer ${offer}`;
           if (row.website) return `${row.sku} · website`;
           return row.sku;
         })
@@ -1168,15 +1171,16 @@ function HubPushPanel({
             onChange={(e) => setEbayMode(e.target.value as 'none' | 'draft' | 'active')}
           >
             <option value="none">Don’t push eBay</option>
-            <option value="draft">eBay unpublished offer (Inventory API — not Seller Hub Drafts)</option>
+            <option value="draft">eBay Inactive (publish then end — visible on mobile)</option>
             <option value="active" disabled={!verified}>
-              Active live listing{!verified ? ' (needs packing slip verified)' : ''}
+              eBay Active live listing{!verified ? ' (needs packing slip verified)' : ''}
             </option>
           </select>
         </label>
         <p className="dropship-muted ds-push-hint">
-          Draft creates an unpublished eBay offer (SKU like DS-00001). Find it in Seller Hub → Listings →
-          Unpublished / inventory — mobile “Drafts” is a different folder and will stay empty.
+          Draft/Inactive: Floor publishes briefly then ends the listing so it shows under Selling →
+          <strong> Inactive</strong> (search DS-…). Mobile Drafts is a different folder and stays empty.
+          Active stays live for buyers.
         </p>
         <label className="ds-channel-row on">
           <input
