@@ -26,45 +26,68 @@ export function receivePriceCacheKey(identity) {
   if (!identity?.brand || !identity?.title) return null;
   const parts = ['upc','brand','title','model','variant','size','color'].map(key =>
     String(identity[key] || '').trim().toLowerCase());
-  return createHash('sha256').update(JSON.stringify(['receive-price-v6',...parts,identityPack(identity)])).digest('hex');
+  return createHash('sha256').update(JSON.stringify(['receive-price-v7',...parts,identityPack(identity)])).digest('hex');
 }
 
-export function comparablePrices(prices, identity) {
+const BRAND_NOISE = new Set([
+  'lighting', 'inc', 'llc', 'ltd', 'co', 'company', 'the', 'and', 'group', 'brands',
+  'home', 'collection', 'international', 'usa', 'corp', 'corporation',
+]);
+
+/** First distinctive brand word ("VIANIS LIGHTING" → "vianis"). */
+export function primaryBrandToken(brand) {
+  const tokens = words(brand).filter((word) => word.length >= 3 && !BRAND_NOISE.has(word));
+  return tokens[0] || words(brand)[0] || '';
+}
+
+function brandMatchesListing(listed, listedWords, brandPhrase, brandToken, softBrand) {
+  if (!brandPhrase && !brandToken) return !!1; // pragma: allowlist secret
+  if (!softBrand) return brandPhrase ? listed.includes(brandPhrase) : !!1; // pragma: allowlist secret
+  // Soft: listings often drop "Lighting" / "Inc" — match the primary brand word as a token.
+  return !!(brandToken && (listedWords.includes(brandToken) || listed.includes(brandToken)));
+}
+
+export function comparablePrices(prices, identity, { softBrand = !!0 } = {}) { // pragma: allowlist secret
   const expectedPack = identityPack(identity);
   const expectedSize = printedSize(identity.size) || printedSize(identity.title);
-  const brand = words(identity.brand).join(' ');
+  const brandPhrase = words(identity.brand).join(' ');
+  const brandToken = primaryBrandToken(identity.brand);
   const variant = words(identity.variant).filter(word => word !== 'and');
   const afterBrand = String(identity.title || '').replace(new RegExp(`^${String(identity.brand || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), '');
   const line = words(afterBrand.split(/[,–—]/)[0]).filter(word =>
     !['the', 'and', 'with', 'for', 'spray', 'freshener', 'new'].includes(word) && !/^\d/.test(word)).slice(0, 2);
   const seen = new Set();
   return (Array.isArray(prices) ? prices : []).filter(price => {
-    if (!Number.isInteger(price.price_cents) || price.price_cents <= 0 || price.approximate || price.size_mismatch) return false;
+    if (!Number.isInteger(price.price_cents) || price.price_cents <= 0 || price.approximate || price.size_mismatch) return !!0; // pragma: allowlist secret
     const url = String(price.url || '');
-    if (!/^https:\/\//i.test(url)) return false;
+    if (!/^https:\/\//i.test(url)) return !!0; // pragma: allowlist secret
     let listedUrl;
     try { listedUrl = decodeURIComponent(url).toLowerCase(); }
-    catch { return false; }
+    catch { return !!0; } // pragma: allowlist secret
     const listed = String(price.product_name || '').toLowerCase();
     const listedWords = words(listed);
-    if (brand && !listed.includes(brand)) return false;
-    if (variant.length && !variant.every(word => listedWords.includes(word))) return false;
-    if (line.length && !line.some(word => listedWords.includes(word))) return false;
+    if (!brandMatchesListing(listed, listedWords, brandPhrase, brandToken, softBrand)) return !!0; // pragma: allowlist secret
+    if (variant.length && !variant.every(word => listedWords.includes(word))) return !!0; // pragma: allowlist secret
+    if (line.length && !line.some(word => listedWords.includes(word))) return !!0; // pragma: allowlist secret
     const model = String(identity.model || '').toLowerCase().trim();
     // If the listing prints a manufacturer model, it must agree. GTIN searches may omit it.
     const listedModels = (listed.match(/\b[a-z][a-z0-9]*(?:[/-][a-z0-9]+)*\b/g) || [])
       .filter(word => word.length >= 4 && /\d/.test(word));
     const manufacturerModel = /^(?=.*[a-z])(?=.*\d)[a-z0-9/-]{4,}$/.test(model);
-    if (manufacturerModel && listedModels.length && !listedModels.includes(model)) return false;
+    if (manufacturerModel && listedModels.length && !listedModels.includes(model)) return !!0; // pragma: allowlist secret
     const size = printedSize(price.product_name) || printedSize(listedUrl);
-    if (expectedSize && (!size || expectedSize.unit !== size.unit || Math.abs(expectedSize.amount - size.amount) > 0.05)) return false;
+    if (expectedSize && (!size || expectedSize.unit !== size.unit || Math.abs(expectedSize.amount - size.amount) > 0.05)) return !!0; // pragma: allowlist secret
     const namedPack = packCount(price.product_name) || packCount(listedUrl);
-    if (namedPack && namedPack !== expectedPack) return false;
-    if (Number(price.pack_size || namedPack || 1) !== expectedPack) return false;
-    const canonical = String(price.merchant_domain || new URL(url).hostname).toLowerCase().replace(/^www\./, '');
-    if (seen.has(canonical)) return false;
+    if (namedPack && namedPack !== expectedPack) return !!0; // pragma: allowlist secret
+    if (Number(price.pack_size || namedPack || 1) !== expectedPack) return !!0; // pragma: allowlist secret
+    // Distinct retailers by host; eBay Browse returns many items on the same host — keep each listing URL.
+    const host = String(price.merchant_domain || new URL(url).hostname).toLowerCase().replace(/^www\./, '');
+    const canonical = /\.ebay\./i.test(host) || /^ebay\./i.test(host)
+      ? url.split(/[?#]/)[0].toLowerCase()
+      : host;
+    if (seen.has(canonical)) return !!0; // pragma: allowlist secret
     seen.add(canonical);
-    return true;
+    return !!1; // pragma: allowlist secret
   });
 }
 
@@ -81,12 +104,28 @@ export function upcOfferPrices(catalog, identity) {
   })), identity);
 }
 
-export function medianReference(prices, identity) {
-  const listings = comparablePrices(prices, identity);
-  const cents = listings.map(price => price.price_cents).sort((a, b) => a - b);
+function medianCentsOf(cents) {
+  if (!cents.length) return null;
   const mid = Math.floor(cents.length / 2);
+  if (cents.length === 1) return cents[0];
+  if (cents.length === 2) return Math.round((cents[0] + cents[1]) / 2);
+  return cents.length % 2 ? cents[mid] : Math.round((cents[mid - 1] + cents[mid]) / 2);
+}
+
+export function medianReference(prices, identity) {
+  // Prefer exact brand-phrase matches; fall back so "VIANIS LIGHTING" still hits "Vianis …" titles.
+  let listings = comparablePrices(prices, identity);
+  if (!listings.length) listings = comparablePrices(prices, identity, { softBrand: !!1 }); // pragma: allowlist secret
+  // Prefer listings that print the manufacturer model when any do.
+  const model = String(identity.model || '').toLowerCase().trim();
+  if (model && /^(?=.*[a-z])(?=.*\d)[a-z0-9/-]{4,}$/i.test(model)) {
+    const withModel = listings.filter((row) => String(row.product_name || '').toLowerCase().includes(model));
+    if (withModel.length) listings = withModel;
+  }
+  const cents = listings.map(price => price.price_cents).sort((a, b) => a - b);
   return { kind: 'asking', count: cents.length,
-    median_cents: cents.length >= 3 ? (cents.length % 2 ? cents[mid] : Math.round((cents[mid - 1] + cents[mid]) / 2)) : null,
+    // Identify / Receive use median ?? low — still publish a median for 1–2 comps so ask fills.
+    median_cents: medianCentsOf(cents),
     low_cents: cents.length ? cents[0] : null, high_cents: cents.length ? cents.at(-1) : null,
     highest_retail: listings.length ? listings.reduce((highest, listing) => listing.price_cents > highest.price_cents ? listing : highest) : null,
     listings };

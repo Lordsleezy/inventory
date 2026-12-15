@@ -27,10 +27,32 @@ test('median counts distinct exact whole-package listings only', () => {
   assert.deepEqual([result.count, result.median_cents, result.low_cents, result.high_cents], [3, 399, 299, 499]);
 });
 
-test('one or two listings do not claim a median', () => {
+test('one or two listings still publish a usable median for Receive ask fill', () => {
   const result = medianReference([listing('A', 299), listing('B', 399)], item);
   assert.equal(result.count, 2);
-  assert.equal(result.median_cents, null);
+  assert.equal(result.median_cents, 349);
+  assert.equal(medianReference([listing('A', 299)], item).median_cents, 299);
+});
+
+test('multi-word brand soft-matches when listings omit Lighting / Inc', () => {
+  const identity = {
+    brand: 'VIANIS LIGHTING',
+    title: 'VIANIS LIGHTING Modern Wall Sconce, Black, Model V81281',
+    model: 'V81281',
+    unit_count: 1,
+  };
+  const prices = [
+    { store: 'eBay', price_cents: 4599, url: 'https://www.ebay.com/itm/1', pack_size: 1, approximate: !!0, product_name: 'Vianis Modern Wall Sconce Black Metal' },
+    { store: 'eBay', price_cents: 5299, url: 'https://www.ebay.com/itm/2', pack_size: 1, approximate: !!0, product_name: 'Vianis Wall Light Fixture V81281' },
+    { store: 'eBay', price_cents: 3899, url: 'https://www.ebay.com/itm/3', pack_size: 1, approximate: !!0, product_name: 'Other Brand Wall Sconce' },
+    { store: 'eBay', price_cents: 5099, url: 'https://www.ebay.com/itm/4', pack_size: 1, approximate: !!0, product_name: 'Vianis LED Wall Lamp Gold' },
+  ];
+  const result = medianReference(prices, identity);
+  assert.ok(result.count >= 1, 'soft brand should keep Vianis comps');
+  // Prefer the listing that prints the manufacturer model when present.
+  assert.equal(result.count, 1);
+  assert.equal(result.median_cents, 5299);
+  assert.equal(result.listings[0].product_name, 'Vianis Wall Light Fixture V81281');
 });
 
 test('printed Fl. Oz. and Ounce spellings still enforce exact size', () => {

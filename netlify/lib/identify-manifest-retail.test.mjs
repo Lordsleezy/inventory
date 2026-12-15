@@ -120,3 +120,17 @@ test("lookupIdentifyCatalogRetail uses eBay Browse when no UPC offers", async ()
   assert.equal(ref?.source, "ebay");
   assert.ok(ref?.retail_cents > 0);
 });
+
+test("lookupIdentifyCatalogRetail soft-matches VIANIS LIGHTING vs Vianis titles", async () => {
+  const ref = await lookupIdentifyCatalogRetail(
+    { brand: "VIANIS LIGHTING", title: "VIANIS LIGHTING Modern Wall Sconce", model: "V81281", upc: "" },
+    {
+      receiveBrowsePrices: async () => ([
+        { store: "eBay", price_cents: 4599, url: "https://www.ebay.com/itm/1", pack_size: 1, approximate: !!0, product_name: "Vianis Modern Wall Sconce Black" },
+        { store: "eBay", price_cents: 5299, url: "https://www.ebay.com/itm/2", pack_size: 1, approximate: !!0, product_name: "Vianis Wall Light V81281" },
+      ]),
+    },
+  );
+  assert.equal(ref?.source, "ebay");
+  assert.equal(ref?.retail_cents, 5299);
+});
