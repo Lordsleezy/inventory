@@ -55,6 +55,7 @@ export async function pushHubSelections(storeId, body = {}, userId = null) {
           mode: ebayMode,
           forceChannel: true,
           categoryId: sel.draft?.ebay_category_id || body.categoryId,
+          draftCategory: sel.draft?.category || null,
         });
       }
       if (wantWebsite) {
