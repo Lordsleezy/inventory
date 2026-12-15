@@ -37,6 +37,20 @@ export function tradingConditionId(ebayEnum) {
   }
 }
 
+/** Trading AddFixedPriceItem ConditionDescriptors block (e.g. Card Condition 40001). */
+export function tradingConditionDescriptorsXml(descriptors) {
+  return (descriptors || [])
+    .filter((d) => d?.name && (Array.isArray(d.values) ? d.values[0] : d.value))
+    .map((d) => {
+      const vals = Array.isArray(d.values) ? d.values : [d.value];
+      return `<ConditionDescriptor><Name>${xmlEsc(d.name)}</Name>${vals
+        .filter((v) => v != null && String(v).trim() !== "")
+        .map((v) => `<Value>${xmlEsc(v)}</Value>`)
+        .join("")}</ConditionDescriptor>`;
+    })
+    .join("");
+}
+
 function xmlTag(xml, tag) {
   const m = String(xml).match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"));
   return m ? m[1].trim() : "";
@@ -963,6 +977,7 @@ export async function addFixedPriceItem(token, item, account) {
     })
     .join("");
   const conditionId = item.conditionId || tradingConditionId(item.condition);
+  const conditionDescriptorsXml = tradingConditionDescriptorsXml(item.conditionDescriptors);
   const sellerProfiles =
     item.paymentPolicyId && item.returnPolicyId && item.fulfillmentPolicyId
       ? `<SellerProfiles>
@@ -1029,6 +1044,7 @@ export async function addFixedPriceItem(token, item, account) {
     <PrimaryCategory><CategoryID>${xmlEsc(item.categoryId)}</CategoryID></PrimaryCategory>
     <StartPrice>${xmlEsc(item.price)}</StartPrice>
     <ConditionID>${xmlEsc(conditionId)}</ConditionID>
+    ${conditionDescriptorsXml ? `<ConditionDescriptors>${conditionDescriptorsXml}</ConditionDescriptors>` : ""}
     ${item.conditionDescription ? `<ConditionDescription>${xmlEsc(item.conditionDescription)}</ConditionDescription>` : ""}
     <Country>US</Country>
     <Currency>USD</Currency>
