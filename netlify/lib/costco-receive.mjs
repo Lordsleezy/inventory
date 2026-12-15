@@ -4,7 +4,7 @@
  */
 import { isCostcoInternalCode } from "./gtin.mjs";
 import { barcodeLookupKeys, normalizeGtin } from "./gtin-normalize.mjs";
-import { keepStockPhoto } from "./stock-photo.mjs";
+import { barcodeCatalogPhoto, keepStockPhoto } from "./stock-photo.mjs";
 
 const LOT_KEY = "manifest_line_enrichment_TRA-7096264";
 const COLORS = ["brushed nickel", "polished gold", "obsidian", "stainless", "black", "white", "silver", "gold", "blue", "green", "red", "navy", "gray", "grey", "pink", "brown"];
@@ -149,7 +149,8 @@ export function stageableEnrichPhoto(url) {
 export function stockImagesForLine({ enrich = {}, product = null, amazon = null, upcitemdb = null, trusted = false }) {
   const rejected = new Set((enrich?.rejected_images || []).filter((url) => typeof url === "string"));
   const keep = (url) => !rejected.has(url) && stageableEnrichPhoto(url);
-  const barcode = httpsImages([...(upcitemdb?.images || []), ...(amazon?.identifier_match === true ? (amazon?.images || []) : [])]).filter(keep);
+  const keepBarcode = (url) => !rejected.has(url) && (stageableEnrichPhoto(url) || barcodeCatalogPhoto(url));
+  const barcode = httpsImages([...(upcitemdb?.images || []), ...(amazon?.identifier_match === true ? (amazon?.images || []) : [])]).filter(keepBarcode);
   const stored = httpsImages(enrich?.images).filter(keep);
   const catalog = (trusted || amazon?.identifier_match === true ? photosOf(product, amazon) : []).filter((url) => !rejected.has(url));
   return [...new Set([...barcode, ...stored, ...catalog])].slice(0, 6);
@@ -560,7 +561,7 @@ async function linesForStore(sb, ids) {
 }
 
 function ownedCatalogImages(product) {
-  return httpsImages(product?.images).filter((url) => keepStockPhoto(url)).slice(0, 6);
+  return httpsImages(product?.images).filter((url) => keepStockPhoto(url) || barcodeCatalogPhoto(url)).slice(0, 6);
 }
 
 function cardWithImages(card, images) {
@@ -572,7 +573,7 @@ function cardWithImages(card, images) {
 }
 
 async function persistShownPhotos(sb, ctx, images) {
-  const urls = [...new Set((images || []).filter((url) => keepStockPhoto(url)))].slice(0, 6);
+  const urls = [...new Set((images || []).filter((url) => keepStockPhoto(url) || barcodeCatalogPhoto(url)))].slice(0, 6);
   if (!urls.length || !ctx?.gtin?.ok || isCostcoInternalCode(ctx.gtin.gtin14)) return;
   if (ctx.product) {
     const saved = [...new Set([...urls, ...(ctx.product.images || [])])].slice(0, 8);
@@ -592,13 +593,18 @@ async function persistShownPhotos(sb, ctx, images) {
   }
 }
 
+function withoutRejected(images, enrich) {
+  const rejected = new Set((enrich?.rejected_images || []).filter((url) => typeof url === "string"));
+  return (images || []).filter((url) => !rejected.has(url));
+}
+
 async function withCatalogStock(sb, storeId, ctx, line, card) {
-  let shown = card;
-  const owned = ownedCatalogImages(ctx?.product);
+  let shown = card?.merged?.images?.length ? cardWithImages(card, withoutRejected(card.merged.images, ctx?.enrich)) : card;
+  const owned = withoutRejected(ownedCatalogImages(ctx?.product), ctx?.enrich);
   const sameItem = measurementAgrees(ctx?.product, { title: card?.merged?.title, brand: card?.merged?.brand });
   if (!shown?.merged?.images?.length && sameItem && owned.length) shown = cardWithImages(shown, owned);
   // Only short-circuit when at least one shown URL can actually be staged/saved.
-  const stageable = (shown?.merged?.images || []).filter((url) => stageableEnrichPhoto(url) || keepStockPhoto(url));
+  const stageable = withoutRejected(shown?.merged?.images, ctx?.enrich).filter((url) => stageableEnrichPhoto(url) || keepStockPhoto(url) || barcodeCatalogPhoto(url));
   if (stageable.length) {
     shown = cardWithImages(shown, stageable);
     await persistShownPhotos(sb, ctx, shown.merged.images).catch(() => undefined);

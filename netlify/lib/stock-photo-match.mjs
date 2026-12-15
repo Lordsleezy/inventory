@@ -62,6 +62,7 @@ function sameProduct(brand, title, color, candidate) {
   if (accessoryMismatch(candidate, title)) return !!0;
   if (colorConflict(color, candidate)) return !!0;
   const hasBrand = Boolean(realBrand(brand));
+  if (hasBrand && !brandAgrees(brand, candidate)) return false;
   // "Artificial Topiary Tree, Green" only leaves one distinctive token after
   // stopwords — too vague to auto-attach Home Depot lookalikes.
   if (!hasBrand && distinctiveTokens(title).length < 2) return !!0;

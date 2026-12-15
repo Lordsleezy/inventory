@@ -308,6 +308,33 @@ test("the barcode catalog photo stays ahead of a later image search", () => {
   assert.ok(images.includes("https://m.media-amazon.com/images/I/71jAs7RdBjL.jpg"));
 });
 
+test("the barcode Walmart photo stays ahead of a different retailer picture", () => {
+  assert.equal(keepStockPhoto({ url: "https://i5.walmartimages.com/asr/gentle-temp.jpeg", source: "upcitemdb" }), true);
+  assert.equal(keepStockPhoto("https://i5.walmartimages.com/asr/gentle-temp.jpeg"), false);
+  const images = stockImagesForLine({
+    enrich: { images: ["https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:abc/as/other-steamer.avif", "https://i5.walmartimages.com/asr/search-hit.jpeg"] },
+    product: { title: "Conair Turbo ExtremeSteam", images: ["https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:abc/as/other-steamer.avif"] },
+    amazon: { identifier_match: false },
+    upcitemdb: { images: ["https://i5.walmartimages.com/asr/gentle-temp.jpeg"] },
+    trusted: true,
+  });
+  assert.equal(images[0], "https://i5.walmartimages.com/asr/gentle-temp.jpeg");
+  assert.equal(images.includes("https://i5.walmartimages.com/asr/search-hit.jpeg"), false);
+  assert.equal(images.includes("https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:abc/as/other-steamer.avif"), true);
+});
+
+test("a different brand is not used as the stock photo", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Conair",
+    title: "Conair Turbo ExtremeSteam 2-in-1 Handheld Garment Steamer and Iron",
+    hits: [
+      { title: "CHI Handheld Garment Steamer Red", image: "https://i5.walmartimages.com/seo/chi.jpeg", url: "https://www.walmart.com/ip/chi" },
+      { title: "Conair Turbo ExtremeSteam 2-in-1 Steamer and Iron with Gentle Temp", image: "https://i5.walmartimages.com/seo/conair.jpeg", url: "https://www.walmart.com/ip/conair" },
+    ],
+  });
+  assert.deepEqual(images, ["https://i5.walmartimages.com/seo/conair.jpeg"]);
+});
+
 test("a rejected barcode photo stays off the front of the list", () => {
   const images = stockImagesForLine({
     enrich: {
