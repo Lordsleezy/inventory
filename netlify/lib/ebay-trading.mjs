@@ -15,7 +15,15 @@ export function tradingConditionId(ebayEnum) {
     case "NEW":
       return "1000";
     case "LIKE_NEW":
+    case "NEW_OTHER":
+    case "NEW_WITH_DEFECTS":
       return "1500";
+    case "CERTIFIED_REFURBISHED":
+    case "EXCELLENT_REFURBISHED":
+    case "VERY_GOOD_REFURBISHED":
+    case "GOOD_REFURBISHED":
+    case "SELLER_REFURBISHED":
+      return "2500";
     case "USED_EXCELLENT":
     case "USED_VERY_GOOD":
     case "USED_GOOD":
@@ -1029,13 +1037,14 @@ export async function addFixedPriceItem(token, item, account) {
     <ListingType>FixedPriceItem</ListingType>
     <Location>${xmlEsc(item.city || item.location || "Penryn")}</Location>
     <PostalCode>${xmlEsc(item.postalCode || "95663")}</PostalCode>
-    <Quantity>1</Quantity>
+    <Quantity>${xmlEsc(Math.max(1, Math.trunc(Number(item.quantity) || 1)))}</Quantity>
     ${item.sku ? `<SKU>${xmlEsc(item.sku)}</SKU>` : ""}
     <PictureDetails>${pictures}</PictureDetails>
     ${specifics ? `<ItemSpecifics>${specifics}</ItemSpecifics>` : ""}
     ${packageDetails}
     ${sellerProfiles}
     ${storefrontXml}
+    ${item.bestOfferEnabled == null ? "" : `<BestOfferDetails><BestOfferEnabled>${item.bestOfferEnabled ? "true" : "false"}</BestOfferEnabled></BestOfferDetails>`} // pragma: allowlist secret
     <ShipToLocations>US</ShipToLocations>
   </Item>`;
   const send = async (body) => {

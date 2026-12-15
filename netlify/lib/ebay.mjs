@@ -36,6 +36,7 @@ import { compactTracking } from "./tracking-extract.mjs";
 
 export { ebayOrderIsLocalPickup };
 import {
+  addFixedPriceItem,
   compactShippingCatalog,
   endTradingItem,
   ensureListingStoreCategories,
@@ -45,6 +46,7 @@ import {
   pickApplianceShipping,
   attachListingSku,
   getTradingItem,
+  tradingConditionId,
   tradingOrderIsSale,
   tradingOrderToIngest,
 } from "./ebay-trading.mjs";
@@ -857,104 +859,168 @@ export async function listSku(storeId, sku, draft = null) {
 
   const pickupOnly = Boolean(draft?.pickupOnly);
   const live = await resetUnpublishedOffers(storeId, sku);
-  // Publish uses AVAILABLE_QUANTITY from shipToLocationAvailability (errorId 25004 if missing/0).
-  // Pickup-only still needs ship-to qty 1; the local-pickup fulfillment policy blocks shipping.
-  // eBay rejects fulfillmentTime.value 0 (errorId 25709). Same-day pickup = 1 HOUR.
-  const shipQty = {
-    shipToLocationAvailability: {
-      quantity: listQty,
-      availabilityDistributions: [{ merchantLocationKey: loc, quantity: listQty }],
-    },
-  };
-  const availability = pickupOnly
-    ? {
-        ...shipQty,
-        pickupAtLocationAvailability: [
-          {
-            availabilityType: "IN_STOCK",
-            fulfillmentTime: { value: 1, unit: "HOUR" },
-            merchantLocationKey: loc,
-            quantity: listQty,
-          },
-        ],
-      }
-    : shipQty;
-  await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`, {
-    availability,
-    ...condition.payload,
-    conditionDescription: draft?.conditionNotes || unit.defect_notes || undefined,
-    packageWeightAndSize: pkg,
-    product: {
+  const { data: floorListing } = await sb
+    .from("listings")
+    .select("listing_id,offer_id,status")
+    .eq("store_id", storeId)
+    .eq("sku", sku)
+    .eq("channel", "ebay")
+    .maybeSingle();
+  // Prefer Inventory offer when present; otherwise honor an already-live Trading listing_id.
+  const publishedListingId =
+    live?.listing?.listingId || live?.listingId ||
+    (floorListing?.status === "listed" && floorListing?.listing_id && !floorListing?.offer_id
+      ? floorListing.listing_id
+      : null);
+
+  // Already live via Trading (no Inventory offer) — leave it; phone edits work.
+  if (publishedListingId && !live?.offerId) {
+    return {
+      sku,
+      offerId: null,
+      listingId: publishedListingId,
+      viewUrl: ebayItemViewUrl(publishedListingId),
+      accountId: selling.id,
+      username: selling.username,
+      via: "trading-existing",
+    };
+  }
+
+  // Already live via Inventory API — revise that offer (desktop Seller Hub can edit these;
+  // phone still cannot). New publishes use Trading so the eBay app can edit them.
+  if (publishedListingId && live?.offerId) {
+    const shipQty = {
+      shipToLocationAvailability: {
+        quantity: listQty,
+        availabilityDistributions: [{ merchantLocationKey: loc, quantity: listQty }],
+      },
+    };
+    const availability = pickupOnly
+      ? {
+          ...shipQty,
+          pickupAtLocationAvailability: [
+            {
+              availabilityType: "IN_STOCK",
+              fulfillmentTime: { value: 1, unit: "HOUR" },
+              merchantLocationKey: loc,
+              quantity: listQty,
+            },
+          ],
+        }
+      : shipQty;
+    await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`, {
+      availability,
+      ...condition.payload,
+      conditionDescription: draft?.conditionNotes || unit.defect_notes || undefined,
+      packageWeightAndSize: pkg,
+      product: {
+        title: copy.title,
+        description: copy.description,
+        imageUrls: images,
+        brand: identifiers.brand,
+        mpn: identifiers.mpn,
+        ...(upc ? { upc: [upc] } : {}),
+        aspects,
+        ...(epid ? { epid } : {}),
+      },
+    }, fetchHint);
+    const offerBody = {
+      sku,
+      marketplaceId: marketplaceId(),
+      format: "FIXED_PRICE",
+      availableQuantity: listQty,
+      categoryId: cat,
+      listingDescription: copy.description,
+      listingPolicies: {
+        fulfillmentPolicyId: policies.fulfillment,
+        paymentPolicyId: policies.payment,
+        returnPolicyId: policies.returnP,
+        bestOfferTerms: {
+          bestOfferEnabled:
+            draft && Object.prototype.hasOwnProperty.call(draft, "bestOfferEnabled")
+              ? Boolean(draft.bestOfferEnabled)
+              : !!1, // pragma: allowlist secret
+        },
+      },
+      merchantLocationKey: loc,
+      listingDuration: "GTC",
+      pricingSummary: { price: { value: money(priceCents), currency: "USD" } },
+      ...(storeCategoryNamesForOffer?.length ? { storeCategoryNames: storeCategoryNamesForOffer } : {}),
+    };
+    await ebayFetch(storeId, "PUT", `/sell/inventory/v1/offer/${live.offerId}`, offerBody, fetchHint);
+    await sb.from("listings").upsert(
+      {
+        store_id: storeId,
+        sku,
+        channel: "ebay",
+        status: "listed",
+        listing_id: publishedListingId,
+        offer_id: live.offerId,
+        ebay_account_id: selling.id || null,
+        listed_at: new Date().toISOString(),
+        delisted_at: null,
+      },
+      { onConflict: "store_id,sku,channel" },
+    );
+    return {
+      sku,
+      offerId: live.offerId,
+      listingId: publishedListingId,
+      viewUrl: ebayItemViewUrl(publishedListingId),
+      accountId: selling.id,
+      username: selling.username,
+      via: "inventory",
+    };
+  }
+
+  // New listing (or Trading-era SKU without an Inventory offer): Trading AddFixedPriceItem
+  // so Seller Hub *and* the eBay phone app can edit the listing.
+  const token = await userTokenForAccount(selling);
+  const conditionEnum =
+    condition?.payload?.condition ||
+    condition?.mapped?.condition ||
+    (typeof condition?.mapped === "string" ? condition.mapped : "") ||
+    "";
+  const conditionId =
+    condition?.payload?.conditionId ||
+    condition?.mapped?.conditionId ||
+    tradingConditionId(conditionEnum);
+  const weightLb = Number(pkg?.weight?.value) || Number(unit.package_weight_lb) || 2;
+  const lengthIn = Number(pkg?.dimensions?.length) || Number(unit.package_length_in) || 12;
+  const widthIn = Number(pkg?.dimensions?.width) || Number(unit.package_width_in) || 10;
+  const heightIn = Number(pkg?.dimensions?.height) || Number(unit.package_height_in) || 3;
+  const bestOfferEnabled =
+    draft && Object.prototype.hasOwnProperty.call(draft, "bestOfferEnabled")
+      ? Boolean(draft.bestOfferEnabled)
+      : !!1; // pragma: allowlist secret
+  const created = await addFixedPriceItem(
+    token,
+    {
       title: copy.title,
       description: copy.description,
+      categoryId: cat,
+      price: money(priceCents),
+      conditionId: String(conditionId),
+      conditionDescription: draft?.conditionNotes || unit.defect_notes || undefined,
+      sku,
+      quantity: listQty,
       imageUrls: images,
-      brand: identifiers.brand,
-      mpn: identifiers.mpn,
-      ...(upc ? { upc: [upc] } : {}),
       aspects,
-      ...(epid ? { epid } : {}),
-    },
-  });
-  const storedItem = await quietGet(storeId, `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`);
-  await floorLog({
-    storeId,
-    sku,
-    event: "list.inventory_stored",
-    detail: {
-      condition: storedItem?.condition ?? null,
-      conditionId: storedItem?.conditionId ?? storedItem?.conditionDescriptors ?? null,
-      conditionDescription: storedItem?.conditionDescription ?? null,
-      error: storedItem?._error ?? null,
-      pickupOnly,
-    },
-  });
-
-  const offerBody = {
-    sku,
-    marketplaceId: marketplaceId(),
-    format: "FIXED_PRICE",
-    availableQuantity: listQty,
-    categoryId: cat,
-    listingDescription: copy.description,
-    listingPolicies: {
-      fulfillmentPolicyId: policies.fulfillment,
+      weightLb,
+      lengthIn,
+      widthIn,
+      heightIn,
+      city: process.env.EBAY_LOCATION_CITY || "Penryn",
+      postalCode: process.env.EBAY_LOCATION_POSTAL || "95663",
+      floorCategory: unit.category,
       paymentPolicyId: policies.payment,
       returnPolicyId: policies.returnP,
-      bestOfferTerms: {
-        bestOfferEnabled:
-          draft && Object.prototype.hasOwnProperty.call(draft, "bestOfferEnabled")
-            ? draft.bestOfferEnabled === true // pragma: allowlist secret
-            : true, // pragma: allowlist secret
-      },
+      fulfillmentPolicyId: policies.fulfillment,
+      bestOfferEnabled,
     },
-    merchantLocationKey: loc,
-    listingDuration: "GTC",
-    pricingSummary: { price: { value: money(priceCents), currency: "USD" } },
-    ...(storeCategoryNamesForOffer?.length ? { storeCategoryNames: storeCategoryNamesForOffer } : {}),
-  };
-
-  let offerId = live?.offerId || null;
-  let published = live;
-  if (live?.listing?.listingId || live?.listingId) {
-    if (draft && offerId) {
-      await ebayFetch(storeId, "PUT", `/sell/inventory/v1/offer/${offerId}`, offerBody);
-      published = (await quietGet(storeId, `/sell/inventory/v1/offer/${offerId}`)) || live;
-      if (published?._error) published = live;
-    } else {
-      published = live;
-    }
-  } else {
-    const created = await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer", offerBody);
-    offerId = created.offerId;
-    try {
-      published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
-    } catch (err) {
-      const first = formatEbayError(err.body, err instanceof Error ? err.message : String(err));
-      console.log("ebay_publish_stopped", JSON.stringify({ offerId, status: err?.status || null, error: first }));
-      throw err;
-    }
-  }
-  const listingId = published.listingId || published.listing?.listingId || null;
+    selling,
+  );
+  const listingId = created.listingId;
   await sb.from("listings").upsert(
     {
       store_id: storeId,
@@ -962,14 +1028,28 @@ export async function listSku(storeId, sku, draft = null) {
       channel: "ebay",
       status: "listed",
       listing_id: listingId,
-      offer_id: offerId,
+      offer_id: null,
       ebay_account_id: selling.id || null,
       listed_at: new Date().toISOString(),
       delisted_at: null,
     },
     { onConflict: "store_id,sku,channel" },
   );
-  return { sku, offerId, listingId, viewUrl: ebayItemViewUrl(listingId), accountId: selling.id, username: selling.username };
+  await floorLog({
+    storeId,
+    sku,
+    event: "list.trading_created",
+    detail: { listingId, via: "trading", pickupOnly },
+  });
+  return {
+    sku,
+    offerId: null,
+    listingId,
+    viewUrl: ebayItemViewUrl(listingId),
+    accountId: selling.id,
+    username: selling.username,
+    via: "trading",
+  };
 }
 
 /** Change only the available quantity on an existing offer. Price, title, photos, and policies are copied back unchanged. */
