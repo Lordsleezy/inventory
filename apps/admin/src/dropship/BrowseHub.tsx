@@ -1133,15 +1133,23 @@ function HubPushPanel({
       ebay_mode: ebayMode,
       website,
     });
+    const bits = Array.isArray(r.results)
+      ? r.results.slice(0, 5).map((row: any) => {
+          if (!row.ok) return row.error || 'failed';
+          const offer = row.ebay?.offerId || row.ebay?.offer_id;
+          const mode = row.ebay?.mode || row.ebay?.status;
+          if (offer && mode === 'draft') {
+            return `${row.sku} · eBay unpublished offer ${offer} (Seller Hub → Unpublished — not Drafts)`;
+          }
+          if (row.ebay?.listingId) return `${row.sku} · live ${row.ebay.listingId}`;
+          if (row.website) return `${row.sku} · website`;
+          return row.sku;
+        })
+      : [];
     setNote(
       `Pushed ${r.pushed || 0}` +
         (r.failed ? ` · ${r.failed} failed` : '') +
-        (Array.isArray(r.results)
-          ? `: ${r.results
-              .slice(0, 5)
-              .map((row: any) => (row.ok ? row.sku : row.error))
-              .join(' · ')}`
-          : ''),
+        (bits.length ? `: ${bits.join(' · ')}` : ''),
     );
     await loadHub();
     onChanged();
@@ -1160,12 +1168,16 @@ function HubPushPanel({
             onChange={(e) => setEbayMode(e.target.value as 'none' | 'draft' | 'active')}
           >
             <option value="none">Don’t push eBay</option>
-            <option value="draft">eBay draft (unpublished — works now)</option>
+            <option value="draft">eBay unpublished offer (Inventory API — not Seller Hub Drafts)</option>
             <option value="active" disabled={!verified}>
               Active live listing{!verified ? ' (needs packing slip verified)' : ''}
             </option>
           </select>
         </label>
+        <p className="dropship-muted ds-push-hint">
+          Draft creates an unpublished eBay offer (SKU like DS-00001). Find it in Seller Hub → Listings →
+          Unpublished / inventory — mobile “Drafts” is a different folder and will stay empty.
+        </p>
         <label className="ds-channel-row on">
           <input
             type="checkbox"
