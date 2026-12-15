@@ -7,8 +7,10 @@ Merge to master. Never push to or merge into release. Never run netlify deploy, 
 When the user explicitly asks to release, ship now, or run Release now:
 
 1. Confirm the changes they want are on `master` (merge open PRs first if they said to).
-2. Trigger the workflow: `gh workflow run "Release now" --ref master`
-3. Link the Actions run and report whether it succeeded. Do not claim the site is live until the promote job finishes.
+2. Run `gh workflow run "Release now" --ref master`.
+3. Watch Actions for the new **Release now** run and report whether promote succeeded. Do not claim the site is live until promote finishes.
+
+**Cloud agent note (Paul, Dec 2026):** `gh workflow run` may print HTTP 403 for the Cursor app token. That does **not** mean release failed or that Paul must click Actions himself. Cursor still dispatches **Release now** for this cloud agent as GitHub user `Lordsleezy`. If `gh` 403s, immediately check `gh run list --workflow "Release now" --limit 3` for a new in-progress/completed run and watch that. Never tell Paul "you have to click Release now" or "another agent released it" — it is this cloud agent’s release path.
 
 Do not release unprompted. Do not fast-forward `release` yourself, apply live migrations, or use emergency Netlify scripts — the Release now job does promote + migrate + deploy.
 
