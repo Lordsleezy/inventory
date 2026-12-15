@@ -46,7 +46,7 @@ export function AppOrdersReplacement({ client, storeId, money, stamp, onClose, o
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ cost_missing: boolean; bad_unit_sku: string | null; id?: string } | null>(null);
+  const [result, setResult] = useState<{ cost_missing: boolean; bad_unit_sku: string | null; id?: string; order_no?: string | null } | null>(null);
   const labelInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -142,7 +142,7 @@ export function AppOrdersReplacement({ client, storeId, money, stamp, onClose, o
         p_note: composedNote(),
       });
       if (e) throw e;
-      const row = data as { id?: string; cost_missing: boolean; bad_unit_sku: string | null };
+      const row = data as { id?: string; cost_missing: boolean; bad_unit_sku: string | null; order_no?: string | null };
       if (labelFile && row.id) {
         try {
           await uploadLabelFile(row.id, unit.sku);
@@ -186,6 +186,9 @@ export function AppOrdersReplacement({ client, storeId, money, stamp, onClose, o
             Recorded. SKU {unit?.sku} left stock and is being delisted. It shows under Returns → Replacements.
             It is not a sale: no revenue, no sales tax.
           </p>
+          {result.order_no && (
+            <p>Ship order {result.order_no} is in Needs weight — attach a label after weight is verified.</p>
+          )}
           {result.bad_unit_sku && <p>The bad unit is in Defective as SKU {result.bad_unit_sku}.</p>}
           {result.cost_missing && (
             <p className="returns-hint">This unit has no cost entered yet, so that sale&apos;s payout waits until you enter one.</p>

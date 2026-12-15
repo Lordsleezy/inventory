@@ -1,6 +1,6 @@
 -- pgTAP: replacements and giveaways (20261031100000_replacements_giveaways.sql).
 begin;
-select plan(52);
+select plan(56);
 set constraints all immediate;
 
 do $$
@@ -94,6 +94,16 @@ select is((select count(*)::int from public.units where condition = 'Defective' 
   'bad unit came back: Defective unit linked to the replacement');
 select is((select count(*)::int from public.portal_payout_adjustments), 0, 'unpaid sale: no adjustment, commission just drops');
 select is((select count(*)::int from public.portal_expenses), 0, 'replacement posts no expense');
+select ok(exists(
+  select 1 from public.web_orders w
+  where w.payment_id = 'replacement:' || (select id::text from public.unit_dispositions where sku = '94002' and undone_at is null)
+    and w.sku = '94002' and w.status = 'paid' and w.fulfillment = 'ship'
+    and w.item_cents = 0 and w.weight_verified_at is null and w.order_no like 'REPL-%'
+), 'replacement opens a Needs weight ship order');
+select is((select count(*)::int from public.web_order_emails e
+  join public.web_orders w on w.id = e.order_id
+  where w.payment_id like 'replacement:%' and w.sku = '94002'), 0,
+  'replacement ship order does not queue customer emails');
 
 -- Undo reverses cleanly ----------------------------------------------------
 select lives_ok(format($q$select public.portal_undo_disposition(%L::uuid)$q$,
@@ -102,10 +112,14 @@ select is((select state from public.units where sku = '94002'), 'available', 'un
 select is((select amount_cents from c where receipt_no = 'RG-1' and who = 'paul'), 1200, 'undo: Paul commission restored');
 select is((select amount_cents from c where receipt_no = 'RG-1' and who = 'jacob'), 600, 'undo: Jacob commission restored');
 select is((select cost_cents from public.sale_ledger where receipt_no = 'RG-1'), 4000, 'undo: ledger cost restored');
+select is((select status from public.web_orders where order_no = 'REPL-RG-1'), 'canceled',
+  'undo cancels the replacement ship order');
 
 -- Replacement unit with no cost: payout waits -----------------------------
 select lives_ok(format($q$select public.portal_record_replacement('94003', %s, false, 0, null)$q$, current_setting('test.sale2')),
   'replacement with no cost entered');
+select ok(exists(select 1 from public.web_orders where sku = '94003' and payment_id like 'replacement:%' and status = 'paid'),
+  'second replacement also opens a ship order');
 select ok((select amount_cents is null from c where receipt_no = 'RG-2' and who = 'paul'), 'no cost on replacement: payout waits');
 select is((select bad_unit_status from public.unit_dispositions where sku = '94003' and undone_at is null), 'pending',
   'bad unit not back yet is recorded as pending');
