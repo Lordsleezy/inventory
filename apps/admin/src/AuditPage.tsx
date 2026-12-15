@@ -108,7 +108,18 @@ function scopeLabel(
   if (row.scope_bay_no != null) return bayName(row.scope_bay_no);
   if (row.scope_group === 'current') return 'Current bays';
   if (row.scope_group === 'old') return 'Old bays';
-  return 'Whole store';
+  return 'Full store';
+}
+
+/** Current floor bays are named Bay 1, Bay 2, … — everything else is legacy / odd. */
+function isCurrentBayName(name?: string | null) {
+  return /^Bay\s+\d+$/i.test(String(name || '').trim());
+}
+
+function walkRank(loc: LocProgress): number {
+  if (loc.code === '__none__') return 0;
+  if (!isCurrentBayName(loc.bay_name)) return 1;
+  return 2;
 }
 
 export function AuditPage({
@@ -123,7 +134,7 @@ export function AuditPage({
   const [screen, setScreen] = useState<'hub' | 'start' | 'walk' | 'bin'>('hub');
   const [recent, setRecent] = useState<AuditRow[]>([]);
   const [bays, setBays] = useState<Bay[]>([]);
-  const [scope, setScope] = useState<ScopeChoice>('current');
+  const [scope, setScope] = useState<ScopeChoice>('all');
   const [audit, setAudit] = useState<AuditDetail | null>(null);
   const [binCode, setBinCode] = useState<string | null>(null);
   const [bin, setBin] = useState<BinDetail | null>(null);
@@ -187,6 +198,8 @@ export function AuditPage({
   const walkLocs = useMemo(() => {
     const rows = [...(audit?.locations || [])];
     rows.sort((a, b) => {
+      const rank = walkRank(a) - walkRank(b);
+      if (rank) return rank;
       const stock = Number(b.expected > 0) - Number(a.expected > 0);
       if (stock) return stock;
       const bay = compareBays(
@@ -203,18 +216,23 @@ export function AuditPage({
   const noLocationAudit = audit?.kind === 'no_location';
   const noneBin = binCode === '__none__' || bin?.code === '__none__';
 
-  async function startWalk(kind: 'location_walk' | 'no_location' = 'location_walk') {
+  async function startWalk(
+    kind: 'location_walk' | 'no_location' = 'location_walk',
+    scopeOverride?: ScopeChoice,
+  ) {
     setBusy('start');
     setError('');
+    const chosen = scopeOverride === undefined ? scope : scopeOverride;
+    if (scopeOverride !== undefined) setScope(scopeOverride);
     try {
       const args =
         kind === 'no_location'
           ? { p_scope_bay_no: null, p_scope_group: null, p_kind: 'no_location' }
-          : typeof scope === 'number'
-            ? { p_scope_bay_no: scope, p_scope_group: null, p_kind: 'location_walk' }
+          : typeof chosen === 'number'
+            ? { p_scope_bay_no: chosen, p_scope_group: null, p_kind: 'location_walk' }
             : {
                 p_scope_bay_no: null,
-                p_scope_group: scope === '' ? 'all' : scope,
+                p_scope_group: chosen === '' ? 'all' : chosen,
                 p_kind: 'location_walk',
               };
       const { data, error: e } = await client.rpc('portal_audit_start', args);
@@ -378,26 +396,31 @@ export function AuditPage({
               )}
               <div className="eyebrow">STOCK</div>
               <h1>Audit</h1>
-              <p>Count what is on the floor. Mark found, missing, or extra — no scanning.</p>
+              <p>Find every piece — current bays, Old bays, odd codes, and no location — then put them where they belong.</p>
             </div>
-            <button type="button" className="audit-primary" disabled={!!busy} onClick={() => { setScreen('start'); setScope('current'); setError(''); }}>
-              Location walk
+            <button
+              type="button"
+              className="audit-primary"
+              disabled={!!busy}
+              onClick={() => void startWalk('location_walk', 'all')}
+            >
+              Full store
             </button>
           </header>
 
           <section className="audit-card-grid" aria-label="Audit types">
-            <button type="button" className="audit-type-card" disabled={!!busy} onClick={() => { setScreen('start'); setScope('current'); setError(''); }}>
-              <strong>Location walk</strong>
-              <span>Current bays, Old bays, or one bay. Found / missing / extra.</span>
-            </button>
             <button
               type="button"
               className="audit-type-card"
               disabled={!!busy}
-              onClick={() => void startWalk('no_location')}
+              onClick={() => void startWalk('location_walk', 'all')}
             >
-              <strong>No location</strong>
-              <span>In-stock units with nothing on a bay or bin.</span>
+              <strong>Full store</strong>
+              <span>Every bay in the system with stock, plus no location. Start here.</span>
+            </button>
+            <button type="button" className="audit-type-card" disabled={!!busy} onClick={() => { setScreen('start'); setScope('all'); setError(''); }}>
+              <strong>Scoped walk</strong>
+              <span>Current bays only, Old bays only, or one bay.</span>
             </button>
             <div className="audit-type-card muted">
               <strong>Sold still here</strong>
@@ -460,17 +483,17 @@ export function AuditPage({
                 else setScope(v as Exclude<ScopeChoice, number>);
               }}
             >
-              <option value="current">Current bays (Bay 1–15)</option>
-              <option value="old">Old bays</option>
-              <option value="all">Whole store (named spots too)</option>
+              <option value="all">Full store (all bays + no location)</option>
+              <option value="current">Current bays only (Bay 1–15)</option>
+              <option value="old">Old bays only</option>
               {sortedBays.map((b) => (
                 <option key={b.bay_no} value={`bay:${b.bay_no}`}>{bayTitle(b.bay_no, b.name)}</option>
               ))}
             </select>
           </label>
           <p className="audit-hint">
-            Labels use bay names (Bay 1, Old 3, Rugs and Mats) — not the number inside the location code.
-            Stock on a wrong high bay number still shows under that bay&apos;s name so you can clear it.
+            Full store lists every bin that still has stock — Old bays, named spots, odd codes — then No location.
+            Use Add extra → Belongs here to move a piece onto a real bay.
           </p>
           <button type="button" className="audit-primary" disabled={!!busy} onClick={() => void startWalk('location_walk')}>
             {busy === 'start' ? 'Starting…' : 'Start walk'}

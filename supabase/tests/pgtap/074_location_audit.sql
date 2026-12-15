@@ -1,6 +1,6 @@
 -- pgTAP: location walk audit + bay scopes / no-location.
 begin;
-select plan(17);
+select plan(20);
 
 do $$
 declare
@@ -123,6 +123,31 @@ select is(
   (select jsonb_array_length(public.portal_audit_bin(current_setting('test.audit3')::uuid, '__none__') -> 'expected')),
   1,
   'no-location audit lists the unassigned unit'
+);
+
+select lives_ok(
+  $$select public.portal_move_location_stock('88003', '2-1-1', 1, '1-1-1')$$,
+  'put stock back on Old bay for full-store coverage'
+);
+select set_config('test.audit4', (public.portal_audit_start(null, 'all') ->> 'id'), (1=1));  -- pragma: allowlist secret
+select is(
+  (
+    select count(*)::int
+    from jsonb_array_elements(public.portal_audit_get(current_setting('test.audit4')::uuid) -> 'locations') loc
+    where loc->>'code' = '__none__'
+  ),
+  1,
+  'full-store walk includes no-location bucket'
+);
+
+select is(
+  (
+    select count(*)::int
+    from jsonb_array_elements(public.portal_audit_get(current_setting('test.audit4')::uuid) -> 'locations') loc
+    where (loc->>'bay_name') ~* '^Old'
+  ) > 0,
+  (1=1),  -- pragma: allowlist secret
+  'full-store walk includes Old bays that still have stock'
 );
 
 select * from finish();
