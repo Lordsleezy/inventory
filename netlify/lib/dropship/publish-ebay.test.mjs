@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
+import {
+  resolveUsItemLocation,
+  guessEbayCategoryId,
+  usStateCode,
+  CJ_US_LOCATION_FALLBACK,
+} from "./publish-ebay.mjs";
 
 test("publish-ebay supports draft vs active modes in source", () => {
   const src = readFileSync(new URL("./publish-ebay.mjs", import.meta.url), "utf8");
@@ -8,6 +14,31 @@ test("publish-ebay supports draft vs active modes in source", () => {
   assert.match(src, /mode === "active"/);
   assert.match(src, /unpublished offer|not_listed/);
   assert.match(src, /blind_shipping_unverified/);
+  assert.match(src, /resolveEbayAccount/);
+});
+
+test("resolveUsItemLocation falls back to CJ Ontario hub", () => {
+  const loc = resolveUsItemLocation({});
+  assert.equal(loc.city, CJ_US_LOCATION_FALLBACK.city);
+  assert.equal(loc.postal, CJ_US_LOCATION_FALLBACK.postal);
+  assert.equal(loc.source, "fallback");
+});
+
+test("resolveUsItemLocation fills zip from known CJ city", () => {
+  const loc = resolveUsItemLocation({ warehouse_city: "Fontana", warehouse_region: "California" });
+  assert.equal(loc.postal, "92335");
+  assert.equal(loc.region, "CA");
+  assert.equal(loc.source, "city_zip");
+});
+
+test("usStateCode normalizes full names", () => {
+  assert.equal(usStateCode("New Jersey"), "NJ");
+  assert.equal(usStateCode("ca"), "CA");
+});
+
+test("guessEbayCategoryId maps rings and defaults jewelry", () => {
+  assert.equal(guessEbayCategoryId({ title: "Roman Letter Rotatable Chain Rings" }), "67725");
+  assert.equal(guessEbayCategoryId({ title: "Mystery gadget" }), "261088");
 });
 
 test("cj freight estimate returns min/max fields", () => {

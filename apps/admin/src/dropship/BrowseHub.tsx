@@ -1103,7 +1103,7 @@ function HubPushPanel({
   verified: boolean;
   selectionIds?: string[];
 }) {
-  const [ebayMode, setEbayMode] = useState<'none' | 'draft' | 'active'>('none');
+  const [ebayMode, setEbayMode] = useState<'none' | 'draft' | 'active'>('draft');
   const [website, setWebsite] = useState(!!1);
   const [note, setNote] = useState('');
 
@@ -1149,7 +1149,7 @@ function HubPushPanel({
             onChange={(e) => setEbayMode(e.target.value as 'none' | 'draft' | 'active')}
           >
             <option value="none">Don’t push eBay</option>
-            <option value="draft">Draft / inactive inventory (unpublished offer)</option>
+            <option value="draft">eBay draft (unpublished — works now)</option>
             <option value="active" disabled={!verified}>
               Active live listing{!verified ? ' (needs packing slip verified)' : ''}
             </option>
@@ -1174,7 +1174,7 @@ function HubPushPanel({
         disabled={!!busy || (ebayMode === 'none' && !website)}
         onClick={() => run('push channels', () => push())}
       >
-        Push to website{ebayMode !== 'none' ? ' + eBay' : ''}
+        Push to {ebayMode !== 'none' ? 'eBay' : ''}{ebayMode !== 'none' && website ? ' + ' : ''}{website ? 'website' : ''}{ebayMode === 'none' && !website ? 'channels' : ''}
       </button>
       {note ? <p className="dropship-muted">{note}</p> : null}
     </div>

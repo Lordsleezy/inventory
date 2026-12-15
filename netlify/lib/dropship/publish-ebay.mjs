@@ -1,7 +1,152 @@
 import { serviceClient } from "../server.mjs";
-import { ebayFetch } from "../ebay.mjs";
+import { ebayFetch, resolveEbayAccount } from "../ebay.mjs";
 import { enqueueDropshipAlert } from "./alerts.mjs";
 import { isDropshipSku } from "./types.mjs";
+
+/**
+ * CJ list/import rarely includes city/state/zip. eBay inventory locations need them.
+ * Prefer catalog fields; else map known CJ US hubs; else Ontario CA (common CJ West hub).
+ */
+export const CJ_US_LOCATION_FALLBACK = {
+  city: "Ontario",
+  region: "CA",
+  postal: "91761",
+  warehouseId: "57d5ba2de9904039af38f04948900fea",
+};
+
+/** City → default ZIP when CJ warehouse/list omits postal. */
+const CJ_US_CITY_ZIP = {
+  arcadia: "91006",
+  atlanta: "30349",
+  austell: "30168",
+  burlington: "08016",
+  chino: "91710",
+  cranbury: "08512",
+  cucamonga: "91730",
+  "elk grove village": "60007",
+  florence: "08518",
+  fontana: "92335",
+  hamilton: "08619",
+  houston: "77032",
+  "missouri city": "77459",
+  noblesville: "46060",
+  ontario: "91761",
+  pooler: "31322",
+};
+
+const STATE_ABBR = {
+  alabama: "AL",
+  alaska: "AK",
+  arizona: "AZ",
+  arkansas: "AR",
+  california: "CA",
+  colorado: "CO",
+  connecticut: "CT",
+  delaware: "DE",
+  florida: "FL",
+  georgia: "GA",
+  hawaii: "HI",
+  idaho: "ID",
+  illinois: "IL",
+  indiana: "IN",
+  iowa: "IA",
+  kansas: "KS",
+  kentucky: "KY",
+  louisiana: "LA",
+  maine: "ME",
+  maryland: "MD",
+  massachusetts: "MA",
+  michigan: "MI",
+  minnesota: "MN",
+  mississippi: "MS",
+  missouri: "MO",
+  montana: "MT",
+  nebraska: "NE",
+  nevada: "NV",
+  "new hampshire": "NH",
+  "new jersey": "NJ",
+  "new mexico": "NM",
+  "new york": "NY",
+  "north carolina": "NC",
+  "north dakota": "ND",
+  ohio: "OH",
+  oklahoma: "OK",
+  oregon: "OR",
+  pennsylvania: "PA",
+  "rhode island": "RI",
+  "south carolina": "SC",
+  "south dakota": "SD",
+  tennessee: "TN",
+  texas: "TX",
+  utah: "UT",
+  vermont: "VT",
+  virginia: "VA",
+  washington: "WA",
+  "west virginia": "WV",
+  wisconsin: "WI",
+  wyoming: "WY",
+};
+
+/** Rough leaf categories so offers aren't stuck on eBay categoryId=1. */
+const CATEGORY_HINTS = [
+  { re: /\bring/i, id: "67725" },
+  { re: /\b(necklace|pendant)/i, id: "67726" },
+  { re: /\b(earring)/i, id: "50647" },
+  { re: /\b(bracelet)/i, id: "67681" },
+  { re: /\b(watch)/i, id: "31387" },
+  { re: /\b(shoe|sneaker|boot|loafer)/i, id: "93427" },
+  { re: /\b(bag|handbag|purse|backpack)/i, id: "169291" },
+  { re: /\b(shirt|hoodie|sweater|sweatshirt|pajama|dress)/i, id: "11483" },
+  { re: /\b(phone|case|charger|cable)/i, id: "123422" },
+  { re: /\b(tool|knife|wrench)/i, id: "11815" },
+];
+
+export function usStateCode(region) {
+  const s = String(region || "").trim();
+  if (!s) return null;
+  if (/^[A-Za-z]{2}$/.test(s)) return s.toUpperCase();
+  return STATE_ABBR[s.toLowerCase()] || s.slice(0, 40);
+}
+
+export function resolveUsItemLocation(cat = {}) {
+  const city = String(cat.warehouse_city || cat.warehouseCity || "").trim();
+  const regionRaw = String(cat.warehouse_region || cat.warehouseRegion || "").trim();
+  const postal = String(cat.warehouse_postal || cat.warehousePostal || "").replace(/\D/g, "").slice(0, 10);
+  const region = usStateCode(regionRaw);
+  if (city && region && postal.length >= 5) {
+    return {
+      city,
+      region,
+      postal: postal.slice(0, 5),
+      warehouseId: cat.warehouse_id || cat.warehouseId || null,
+      source: "catalog",
+    };
+  }
+  if (city) {
+    const zip = postal.length >= 5 ? postal.slice(0, 5) : CJ_US_CITY_ZIP[city.toLowerCase()] || null;
+    const st = region || "CA";
+    if (zip) {
+      return {
+        city,
+        region: st,
+        postal: zip,
+        warehouseId: cat.warehouse_id || cat.warehouseId || null,
+        source: "city_zip",
+      };
+    }
+  }
+  return { ...CJ_US_LOCATION_FALLBACK, source: "fallback" };
+}
+
+export function guessEbayCategoryId({ title, category, draftCategory, explicit } = {}) {
+  if (explicit) return String(explicit);
+  const hay = `${draftCategory || ""} ${category || ""} ${title || ""}`;
+  for (const row of CATEGORY_HINTS) {
+    if (row.re.test(hay)) return row.id;
+  }
+  // Fashion Jewelry catch-all — better than eBay category 1.
+  return "261088";
+}
 
 async function quietGet(storeId, path) {
   try {
@@ -55,8 +200,32 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
 
   const cat = product.catalog;
   if (!cat?.ships_from_us) throw fail("not_us_warehouse");
-  if (!cat.warehouse_city || !cat.warehouse_region || !cat.warehouse_postal) {
+  const itemLoc = resolveUsItemLocation(cat);
+  if (!itemLoc.city || !itemLoc.region || !itemLoc.postal) {
     throw fail("warehouse_location_incomplete: city/state/zip required for eBay item location");
+  }
+  // Persist resolved US hub onto catalog so browse/desk stop looking empty.
+  if (
+    !cat.warehouse_city ||
+    !cat.warehouse_region ||
+    !cat.warehouse_postal ||
+    itemLoc.source !== "catalog"
+  ) {
+    await sb
+      .from("supplier_catalog_items")
+      .update({
+        warehouse_city: itemLoc.city,
+        warehouse_region: itemLoc.region,
+        warehouse_postal: itemLoc.postal,
+        warehouse_id: itemLoc.warehouseId || cat.warehouse_id || null,
+        warehouse_country: "US",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", cat.id);
+    cat.warehouse_city = itemLoc.city;
+    cat.warehouse_region = itemLoc.region;
+    cat.warehouse_postal = itemLoc.postal;
+    if (itemLoc.warehouseId) cat.warehouse_id = itemLoc.warehouseId;
   }
 
   const privileges = await getEbayPrivileges(storeId);
@@ -82,13 +251,19 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     Math.max(1, Number(product.handling_days) || Number(cat.processing_days) || 5) +
     Number(opts.handlingBufferDays ?? 2);
 
-  const locKey = await ensureWarehouseLocation(storeId, cat);
+  const locKey = await ensureWarehouseLocation(storeId, cat, itemLoc);
 
   const title = String(product.title).slice(0, 80);
   const images = product.image_url ? [product.image_url] : cat.image_url ? [cat.image_url] : [];
   if (!images.length) throw fail("no_image");
 
-  const aspects = await buildHonestAspects(storeId, cat, opts.categoryId);
+  const categoryId = guessEbayCategoryId({
+    title: product.title || cat.title,
+    category: cat.category,
+    draftCategory: opts.draftCategory,
+    explicit: opts.categoryId,
+  });
+  const aspects = await buildHonestAspects(storeId, cat, categoryId);
   if (aspects.missingRequired?.length) {
     throw fail(`missing_required_aspects:${aspects.missingRequired.join(",")}`);
   }
@@ -115,7 +290,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     marketplaceId: "EBAY_US",
     format: "FIXED_PRICE",
     availableQuantity: 1,
-    categoryId: String(opts.categoryId || "1"),
+    categoryId,
     listingDescription: websiteStyleDescription(product, cat, handlingDays),
     listingPolicies: {
       fulfillmentPolicyId: policies.fulfillment,
@@ -167,11 +342,12 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     ebay_offer_id: offerId,
     ebay_listing_id: listingId,
     ebay_item_location: {
-      city: cat.warehouse_city,
-      state: cat.warehouse_region,
-      postal: cat.warehouse_postal,
+      city: itemLoc.city,
+      state: itemLoc.region,
+      postal: itemLoc.postal,
       country: "US",
       merchantLocationKey: locKey,
+      source: itemLoc.source,
     },
     handling_days: handlingDays,
     listed_at: mode === "active" ? new Date().toISOString() : product.listed_at || null,
@@ -256,8 +432,9 @@ async function getEbayPrivileges(storeId) {
   }
 }
 
-async function ensureWarehouseLocation(storeId, cat) {
-  const key = `ds_cj_${String(cat.warehouse_id || cat.warehouse_postal || "us")}`
+async function ensureWarehouseLocation(storeId, cat, loc = null) {
+  const itemLoc = loc || resolveUsItemLocation(cat);
+  const key = `ds_cj_${String(itemLoc.warehouseId || cat.warehouse_id || itemLoc.postal || "us")}`
     .replace(/[^a-zA-Z0-9_]/g, "")
     .slice(0, 36);
   const existing = await quietGet(storeId, `/sell/inventory/v1/location/${encodeURIComponent(key)}`);
@@ -265,13 +442,13 @@ async function ensureWarehouseLocation(storeId, cat) {
   await ebayFetch(storeId, "POST", `/sell/inventory/v1/location/${encodeURIComponent(key)}`, {
     location: {
       address: {
-        city: cat.warehouse_city,
-        stateOrProvince: cat.warehouse_region,
-        postalCode: cat.warehouse_postal,
+        city: itemLoc.city,
+        stateOrProvince: itemLoc.region,
+        postalCode: itemLoc.postal,
         country: "US",
       },
     },
-    name: `CJ ${cat.warehouse_city}`,
+    name: `CJ ${itemLoc.city}`,
     merchantLocationStatus: "ENABLED",
     locationTypes: ["WAREHOUSE"],
   });
@@ -279,6 +456,19 @@ async function ensureWarehouseLocation(storeId, cat) {
 }
 
 async function resolvePolicies(storeId) {
+  // Business policies live on ebay_accounts (selling), not store_settings keys.
+  try {
+    const selling = await resolveEbayAccount(storeId, { role: "selling" });
+    if (selling?.payment_policy_id && selling?.return_policy_id && selling?.fulfillment_policy_id) {
+      return {
+        payment: String(selling.payment_policy_id),
+        returnP: String(selling.return_policy_id),
+        fulfillment: String(selling.fulfillment_policy_id),
+      };
+    }
+  } catch (err) {
+    if (err?.code !== "ebay_not_connected" && err?.code !== "ebay_account_not_found") throw err;
+  }
   const sb = serviceClient();
   const { data } = await sb
     .from("store_settings")
@@ -286,11 +476,15 @@ async function resolvePolicies(storeId) {
     .eq("store_id", storeId)
     .in("key", ["ebay_fulfillment_policy_id", "ebay_payment_policy_id", "ebay_return_policy_id"]);
   const map = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
-  return {
+  const out = {
     fulfillment: map.ebay_fulfillment_policy_id || null,
     payment: map.ebay_payment_policy_id || null,
     returnP: map.ebay_return_policy_id || null,
   };
+  if (!out.fulfillment || !out.payment || !out.returnP) {
+    throw fail("ebay_policies_missing: connect selling eBay account business policies");
+  }
+  return out;
 }
 
 function websiteStyleDescription(product, cat, handlingDays) {
