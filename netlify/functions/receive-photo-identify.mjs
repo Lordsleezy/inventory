@@ -17,7 +17,7 @@ import { receiveSpecifics } from '../../shared/receive-specifics.mjs';
 import { normalizeGtin } from "../lib/gtin-normalize.mjs";
 import { searchCatalogAsin, catalogItemByIdentifier } from "../lib/amazon.mjs";
 import { dimensionIdentityMatches } from "../lib/receive-dimensions.mjs";
-import { isCompleteReceiveTitle } from "../../shared/store-barcode.mjs";
+import { isCompleteReceiveTitle, titleHasBrand } from "../../shared/store-barcode.mjs";
 import { extractManufacturerCodes, isManufacturerCode } from "../../shared/manufacturer-code.mjs";
 import { lookupManufacturerCode } from "../lib/manufacturer-code-lookup.mjs";
 import { productQuery, searchProductImages } from "../lib/visual-product-search.mjs";
@@ -201,18 +201,50 @@ function photoSpecifics(identity) {
   return unique.join(', ');
 }
 
+/** Rescue carton feature lines (Dusk To Dawn, Dual Compartment) when vision left them only in description. */
+function withCartonFeatures(name, identity) {
+  let out = String(name || '').replace(/\s+/g, ' ').trim();
+  if (!out) return '';
+  const blob = `${identity?.title || ''} ${identity?.item_type || ''} ${identity?.description || ''}`;
+  if (/\bdusk\s+to\s+dawn\b/i.test(blob) && !/\bdusk\s+to\s+dawn\b/i.test(out)) {
+    out = /\boutdoor\b/i.test(out)
+      ? out.replace(/\boutdoor\b/i, 'Dusk To Dawn Outdoor')
+      : `Dusk To Dawn ${out}`;
+  }
+  if (/\bdual\s+compartment\b/i.test(blob) && !/\bdual\s+compartment\b/i.test(out)) {
+    out = `Dual Compartment ${out}`;
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function cartonPrintedName(identity) {
+  const title = String(identity.title || '').trim();
+  const itemType = String(identity.item_type || '').trim();
+  const printed = title.length >= itemType.length ? title : itemType;
+  return withCartonFeatures(printed, identity);
+}
+
 function completePhotoTitle(identity, brand, model) {
   const itemType = String(identity.item_type || '').trim();
-  if (!itemType) return '';
-  const specifics = photoSpecifics(identity);
+  const printed = cartonPrintedName(identity);
+  const specifics = withCartonFeatures(photoSpecifics(identity), identity);
   const code = extractManufacturerCodes(identity.box_sku || identity.model || '')[0]
     || (isManufacturerCode(String(identity.model || '').trim()) ? String(identity.model).trim() : '');
+  // Prefer the carton headline ("Dusk To Dawn Outdoor Wall Sconce") when vision read it.
+  if (printed) {
+    const withBrand = brand && !titleHasBrand(printed, brand) ? `${brand} ${printed}` : printed;
+    const withModel = code && !new RegExp(code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(withBrand)
+      ? `${withBrand} Model ${code}` : withBrand;
+    const cleaned = withModel.replace(/\s+/g, ' ').trim();
+    if (isCompleteReceiveTitle(cleaned, brand)) return cleaned;
+  }
+  if (!itemType) return '';
   // Size/color are already inside photoSpecifics — do not append them again (duplicated dims in title).
   const composed = [brand, specifics || itemType, code ? `Model ${code}` : '']
     .map((part) => String(part || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   if (isCompleteReceiveTitle(composed, brand)) return composed;
   // Printed Product: lines like "COFFEE TABLE" alone fail the length gate — expand with model.
-  const fallback = [brand, itemType, 'with storage', code ? `Model ${code}` : model]
+  const fallback = [brand, withCartonFeatures(itemType, identity), 'with storage', code ? `Model ${code}` : model]
     .map((part) => String(part || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   return isCompleteReceiveTitle(fallback, brand) ? fallback : '';
 }
@@ -671,9 +703,19 @@ export async function invoke(event) {
   }
   if (manufacturerCard?.merged?.title && (!titleComplete || shippingBoxLie || Number(identity.confidence || 0) < 0.7)) {
     const merged = manufacturerCard.merged;
+    const amazonTitle = String(merged.title || '').trim();
+    // Keep a richer carton headline (e.g. Dusk To Dawn) over a thinner Amazon title.
+    const visionWins = titleComplete && title && !shippingBoxLie && (
+      title.length + 8 >= amazonTitle.length
+      || (/\bdusk\s+to\s+dawn\b/i.test(title) && !/\bdusk\s+to\s+dawn\b/i.test(amazonTitle))
+      || (/\bdual\s+compartment\b/i.test(title) && !/\bdual\s+compartment\b/i.test(amazonTitle))
+    );
     brand = String(merged.brand || brand).trim();
-    model = String(merged.model || model).trim();
-    title = String(merged.title || title).trim();
+    model = String(merged.model || boxSku || model).trim();
+    if (!visionWins) {
+      // Amazon title may omit carton feature words still present on the box photo.
+      title = withCartonFeatures(amazonTitle || title, identity) || amazonTitle || title;
+    }
     titleComplete = !!1; // pragma: allowlist secret
     identity = {
       ...identity,
@@ -682,10 +724,19 @@ export async function invoke(event) {
       title,
       item_type: identity.item_type || merged.category || "",
       category: merged.category || identity.category || "",
-      description: merged.description || identity.description || "",
+      description: visionWins ? (identity.description || merged.description || "") : (merged.description || identity.description || ""),
       box_sku: identity.box_sku || boxSku,
       manufacturer_code: manufacturerCard.manufacturer_code || boxSku,
       confidence: Math.max(Number(identity.confidence || 0), 0.9),
+    };
+  } else if (manufacturerCard?.merged?.title && titleComplete) {
+    // Photos/MPN from catalog; keep the printed carton title for Receive.
+    model = String(boxSku || manufacturerCard.merged.model || model).trim();
+    identity = {
+      ...identity,
+      model,
+      box_sku: identity.box_sku || boxSku,
+      manufacturer_code: manufacturerCard.manufacturer_code || boxSku,
     };
   }
 
@@ -714,7 +765,10 @@ export async function invoke(event) {
     }
     let item = "";
     try {
-      item = await pickManifestItem({ brand, title, model, upc, note: clerkNote, lines: listed.data || [] });
+      // Manifest match needs the carton Model: / box_sku (V81281), not the human item-type string in `model`.
+      item = await pickManifestItem({
+        brand, title, model: boxSku || model, upc, note: clerkNote, lines: listed.data || [],
+      });
     } catch (error) {
       await floorLog({ level: "warn", event: "receive_photo.manifest_pick_failed", message: String(error?.message || error).slice(0, 200), storeId: ctx.storeId });
     }
@@ -756,6 +810,13 @@ export async function invoke(event) {
       missId: body.miss_id || null,
     });
     let card = manufacturerCard?.merged?.title ? manufacturerCard : null;
+    // Prefer the carton-printed title on the receive card when vision already read it.
+    if (card?.merged && titleComplete && title && title !== card.merged.title) {
+      card = {
+        ...card,
+        merged: { ...card.merged, title, brand: brand || card.merged.brand, model: model || card.merged.model },
+      };
+    }
     let stockPhotos = Array.isArray(card?.stock_photos) ? card.stock_photos : [];
     if (!stockPhotos.length && titleComplete && (brand || title)) {
       try {
@@ -792,7 +853,8 @@ export async function invoke(event) {
         const ref = await lookupIdentifyManifestRetail(ctx.sb, ctx.storeId, {
           brand: brand || card?.merged?.brand || "",
           title: title || card?.merged?.title || "",
-          model: model || card?.merged?.model || boxSku || "",
+          // Prefer carton Model: / box_sku so V81281 ranks over a prose item_type in `model`.
+          model: boxSku || card?.merged?.model || model || "",
           upc: gtinUpc || upc || "",
           note: clerkNote,
         });
@@ -803,8 +865,19 @@ export async function invoke(event) {
             const floorCard = await costcoReceiveLookup(ctx.sb, ctx.storeId, ref.item_number, { stripMoney: !!0 });
             if (floorCard?.merged?.title && !(isAccessoryListing(floorCard.merged.title) && !isAccessoryListing(title))) {
               const floorPhotos = Array.isArray(floorCard.stock_photos) ? floorCard.stock_photos : [];
+              const floorTitle = String(floorCard.merged.title || "").trim();
+              // Keep a richer carton headline (Dusk To Dawn …) when Floor's sheet title is thinner.
+              const keepCartonTitle = titleComplete && title
+                && (title.length + 8 >= floorTitle.length || /\bdusk\s+to\s+dawn\b/i.test(title))
+                && !shippingBoxLie;
               card = {
                 ...floorCard,
+                merged: {
+                  ...floorCard.merged,
+                  title: keepCartonTitle ? title : floorCard.merged.title,
+                  brand: brand || floorCard.merged.brand,
+                  model: boxSku || floorCard.merged.model || model || null,
+                },
                 receive: {
                   ...(floorCard.receive || {}),
                   suggested: !!1, // pragma: allowlist secret

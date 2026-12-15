@@ -1,5 +1,6 @@
 import { requireEnv } from "./server.mjs";
 import { noteTokens, textConflictsWithNote } from "./clerk-note-identity.mjs";
+import { primaryBrandToken } from "../../shared/store-barcode.mjs";
 
 const model = () => process.env.GEMINI_RECEIVE_MODEL || "gemini-3.5-flash-lite";
 
@@ -13,6 +14,7 @@ export function identityCanPick({ brand, title }) {
 export function shortlistManifestLines({ brand, title, model, upc, note, lines, limit = 450 }) {
   const all = Array.isArray(lines) ? lines : [];
   const brandKey = String(brand || "").toLowerCase().trim();
+  const brandToken = primaryBrandToken(brand);
   const modelKey = String(model || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const titleWords = String(title || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [];
   const noteWords = noteTokens(note);
@@ -24,6 +26,7 @@ export function shortlistManifestLines({ brand, title, model, upc, note, lines, 
     const d = String(line.description || "").toLowerCase();
     const u = String(line.upc_normalized || line.upc_raw || "").replace(/\D/g, "");
     if (brandKey && (b.includes(brandKey) || brandKey.includes(b) && b.length >= 2)) score += 5;
+    else if (brandToken && (b.includes(brandToken) || d.includes(brandToken))) score += 4;
     if (brandKey && d.includes(brandKey)) score += 2;
     if (modelKey.length >= 4) {
       const blob = `${d} ${b} ${String(line.item_number || line.tcin || "").toLowerCase()}`.replace(/[^a-z0-9]/g, "");

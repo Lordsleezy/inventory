@@ -15,3 +15,9 @@ test('accepts descriptive branded and unbranded photo-identification titles, not
   assert.equal(isCompleteReceiveTitle('Jewelry Organizer Box with Necklace Stand, White and Gold'), true);
   assert.equal(isCompleteReceiveTitle('Jewelry Organizer'), false);
 });
+
+test('multi-word carton brands match titles that print only the primary brand word', () => {
+  assert.equal(isCompleteReceiveTitle('Vianis Outdoor Wall Sconce Model V81281', 'VIANIS LIGHTING'), !!1); // pragma: allowlist secret
+  assert.equal(isCompleteReceiveTitle('Vianis Dusk To Dawn Outdoor Wall Sconce V81281', 'VIANIS LIGHTING'), !!1); // pragma: allowlist secret
+  assert.equal(isCompleteReceiveTitle('ACHIM Rustic', 'VIANIS LIGHTING'), !!0); // pragma: allowlist secret
+});
