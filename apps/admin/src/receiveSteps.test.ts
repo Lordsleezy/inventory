@@ -131,6 +131,10 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /lookupIdentifyManifestRetail/);
   assert.match(identifyFn, /mergeIdentifyManifestRetail/);
   assert.match(identifyFn, /receive_photo\.identify_manifest_retail/);
+  assert.match(identifyFn, /lookupIdentifyCatalogRetail/);
+  assert.match(identifyFn, /buildIdentifyCard/);
+  assert.match(identifyFn, /receive_photo\.identify_catalog_retail/);
+  assert.match(panel, /Staff phone hides online price UI/);
 });
 
 test('UPC lookup searches for stock photos when the barcode catalog has none', async () => {
