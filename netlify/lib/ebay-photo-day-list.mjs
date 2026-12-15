@@ -16,6 +16,7 @@ import { floorLog } from "./floor-log.mjs";
 import { prohibitedReason } from "./ebay-eligibility.mjs";
 import { composeChannelDescription, parseListingSpecs } from "./listing-copy.mjs";
 import { ebayPriceCents, allowsFreeShipping, fallbackLabelCents, farZoneAddress } from "./ebay-price.mjs";
+import { heavyFurnitureBufferCents } from "./ebay-heavy-buffer.mjs";
 import { liveRates, addressTo, allowedCarriers } from "./shippo.mjs";
 import { preparePickupListingMeta } from "./ebay-pickup-list.mjs";
 import { ensureFreeShippingPolicy } from "./ebay-free-ship-bump.mjs";
@@ -130,20 +131,28 @@ function packagePayload(box) {
 }
 
 /** Pure pricing decision used by tests + worker. */
-export function photoDayPricePlan({ floorCents, labelCents, retailCents, feePct = FEE_PCT, ending = PRICE_ENDING } = {}) {
+export function photoDayPricePlan({
+  floorCents,
+  labelCents,
+  retailCents,
+  feePct = FEE_PCT,
+  ending = PRICE_ENDING,
+  heavyBufferCents = 0,
+} = {}) {
   const floor = Math.max(1, Math.round(Number(floorCents) || 0));
   const label = Math.max(0, Math.round(Number(labelCents) || 0));
+  const heavy = Math.max(0, Math.round(Number(heavyBufferCents) || 0));
   const free = ebayPriceCents({
     floorCents: floor,
     labelCents: label,
-    bufferCents: 0,
+    bufferCents: heavy,
     mode: "free",
     feePct,
     perOrderCents: 0,
     ending,
   });
   const calculated = ebayPriceCents({
-    floorCents: floor,
+    floorCents: floor + heavy,
     labelCents: label,
     bufferCents: 0,
     mode: "calculated",
@@ -460,6 +469,7 @@ export async function runPhotoDayList(storeId = STORE_DEFAULT) {
       labelCents: quote.cents,
       retailCents: retail,
       feePct,
+      heavyBufferCents: heavyFurnitureBufferCents(unit),
     });
 
     let meta;
