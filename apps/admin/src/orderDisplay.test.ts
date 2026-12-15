@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displayOrderTitle, orderLineQtyLabel } from './orderDisplay.ts';
+import { displayOrderTitle, orderLineQty, orderLineQtyCallout, orderLineQtyLabel } from './orderDisplay.ts';
 
 test('displayOrderTitle strips trailing pipe SKU suffix', () => {
   assert.equal(displayOrderTitle('Pura 5 Diffuser | SKU 99876'), 'Pura 5 Diffuser');
@@ -13,9 +13,22 @@ test('displayOrderTitle leaves titles without suffix unchanged', () => {
   assert.equal(displayOrderTitle(''), 'Item');
 });
 
+test('orderLineQty shows only multi-qty', () => {
+  assert.equal(orderLineQty(2), 2);
+  assert.equal(orderLineQty(1), null);
+  assert.equal(orderLineQty(null), null);
+  assert.equal(orderLineQty(undefined), null);
+});
+
 test('orderLineQtyLabel shows only multi-qty', () => {
   assert.equal(orderLineQtyLabel(2), '×2');
   assert.equal(orderLineQtyLabel(1), '');
   assert.equal(orderLineQtyLabel(null), '');
   assert.equal(orderLineQtyLabel(undefined), '');
+});
+
+test('orderLineQtyCallout spells out packing qty', () => {
+  assert.equal(orderLineQtyCallout(2), 'Ship 2');
+  assert.equal(orderLineQtyCallout(3, 'Pack'), 'Pack 3');
+  assert.equal(orderLineQtyCallout(1), '');
 });

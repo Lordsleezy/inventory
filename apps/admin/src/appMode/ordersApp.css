@@ -232,6 +232,58 @@ html.app-mode .app-order-sku-line {
 html.app-mode .app-order-sku-line .lbl { color: #9a9a9a; font-weight: 400; }
 html.app-mode .app-order-sku-line strong { color: #fff; font-weight: 700; }
 
+/* Multi-qty must be impossible to miss — Mesa ×2 under-ships were from a tiny ×N. */
+html.app-mode .app-order-qty-badge,
+.app-order-qty-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ff9f0a;
+  color: #1a1000;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px rgba(255, 159, 10, 0.35);
+}
+html.app-mode .app-order-qty-badge-x,
+.app-order-qty-badge-x {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+html.app-mode .app-order-qty-badge-words,
+.app-order-qty-badge-words {
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+html.app-mode .app-order-qty-badge.hero,
+.app-order-qty-badge.hero {
+  padding: 7px 14px;
+  font-size: 16px;
+}
+html.app-mode .app-order-qty-badge.hero .app-order-qty-badge-x,
+.app-order-qty-badge.hero .app-order-qty-badge-x {
+  font-size: 22px;
+}
+html.app-mode .app-order-qty-badge.compact,
+.app-order-qty-badge.compact {
+  padding: 3px 9px;
+  gap: 6px;
+  font-size: 13px;
+}
+html.app-mode .app-order-qty-badge.compact .app-order-qty-badge-x,
+.app-order-qty-badge.compact .app-order-qty-badge-x {
+  font-size: 15px;
+}
+
 html.app-mode .app-order-meta {
   font-size: 13px;
   color: #9a9a9a;

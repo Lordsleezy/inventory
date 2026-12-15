@@ -1,6 +1,7 @@
 import { useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { displayOrderTitle, orderLineQtyLabel } from '../orderDisplay';
+import { displayOrderTitle } from '../orderDisplay';
+import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
@@ -245,8 +246,9 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                     placeholder={<span className="app-shipment-item-thumb no-photo">—</span>}
                   />
                   <div className="app-shipment-item-copy">
-                    <p className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}{orderLineQtyLabel(order.line_qty) ? ` ${orderLineQtyLabel(order.line_qty)}` : ''}</p>
-                    <p className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong>{orderLineQtyLabel(order.line_qty) ? ` ${orderLineQtyLabel(order.line_qty)}` : ''}</p>
+                    <OrderQtyBadge qty={order.line_qty} className="compact" />
+                    <p className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}</p>
+                    <p className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></p>
                     {stage === 'toShip' && paid && ship ? (
                       <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
                         <strong>{orderLocationLine(code, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'No location')}</strong>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
-import { displayOrderTitle, orderLineQtyLabel } from '../orderDisplay';
+import { displayOrderTitle, orderLineQty } from '../orderDisplay';
+import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
@@ -122,8 +123,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   const heroPath = thumbPhoto?.path || null;
   const channelName = CHANNEL[ch] || order.channel || 'Website';
   const buyerName = String(order.buyer_name || '').trim();
-  const qtyLabel = orderLineQtyLabel(order.line_qty);
-  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}${qtyLabel ? ` ${qtyLabel}` : ''}`, channelName, shortDate(order.paid_at || order.created_at)]
+  const multiQty = orderLineQty(order.line_qty);
+  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}`, channelName, shortDate(order.paid_at || order.created_at)]
     .filter(Boolean)
     .join(' · ');
   const trackNo = showTracking ? (order.tracking_number || order.marketplace_tracking_number) : '';
@@ -238,7 +239,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
             />
           </button>
           <div className="app-order-hero-v2-copy">
-            <h2 className="app-order-hero-v2-title">{displayOrderTitle(order.title || order.marketplace_title)}{qtyLabel ? ` ${qtyLabel}` : ''}</h2>
+            <OrderQtyBadge qty={order.line_qty} className="hero" />
+            <h2 className="app-order-hero-v2-title">{displayOrderTitle(order.title || order.marketplace_title)}</h2>
             <p className="app-order-hero-v2-meta">{metaLine}</p>
           </div>
         </div>
@@ -251,7 +253,9 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           <section className="app-order-ready">
             <h3 className="app-order-ready-head">Verify weight</h3>
             <p className="app-order-status-sub" style={{ margin: '0 0 12px' }}>
-              Weigh the unpacked item. Saving updates the unit so remaining qty stays correct.
+              {multiQty
+                ? `This order is for ${multiQty} — weigh one unpacked unit, then pack all ${multiQty}.`
+                : 'Weigh the unpacked item. Saving updates the unit so remaining qty stays correct.'}
             </p>
             <label className="app-order-weight-field">
               <span className="app-order-step-label">Item weight (lb)</span>
