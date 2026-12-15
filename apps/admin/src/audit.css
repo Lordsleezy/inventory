@@ -479,6 +479,74 @@ html.app-mode .audit-phone .audit-error,
   margin-top: 0.75rem;
 }
 
+.audit-recent-swipe {
+  position: relative;
+  overflow: hidden;
+}
+
+.audit-swipe-delete {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 88px;
+  border: 0;
+  background: #c62828;
+  color: #fff;
+  font-weight: 700;
+  z-index: 0;
+}
+
+.audit-recent-slide {
+  position: relative;
+  z-index: 1;
+  background: #fff;
+  transition: transform 0.12s ease-out;
+  will-change: transform;
+}
+
+.audit-recent-row-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  background: #fff;
+}
+
+.audit-recent-row-wrap .audit-recent-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.audit-row-delete {
+  flex: 0 0 auto;
+  padding: 0 0.85rem;
+  border-left: 1px solid #ccc;
+  background: #fff;
+}
+
+.audit-swipe-hint {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+html.app-mode .audit-phone .audit-swipe-delete,
+.audit-phone .audit-swipe-delete {
+  background: #ff453a;
+  color: #fff;
+}
+
+html.app-mode .audit-phone .audit-recent-slide,
+html.app-mode .audit-phone .audit-recent-row-wrap,
+.audit-phone .audit-recent-slide,
+.audit-phone .audit-recent-row-wrap {
+  background: #1c1c1e;
+}
+
+html.app-mode .audit-phone .audit-recent-swipe,
+.audit-phone .audit-recent-swipe {
+  background: #1c1c1e;
+}
+
 html.app-mode .audit-phone .audit-recent-list,
 html.app-mode .audit-phone .audit-loc-list,
 html.app-mode .audit-phone .audit-expected-list,
