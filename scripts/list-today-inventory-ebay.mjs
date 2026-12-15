@@ -154,6 +154,10 @@ function inferTypeConnectivity(unit, categoryId) {
     out.Type = "Photo Printer";
   } else if (/karaoke/.test(blob)) {
     out.Type = "Karaoke System";
+  } else if (/tv\s*mount|wall\s*mount|pull\s*down\s*tv/.test(blob)) {
+    out.Type = "TV Mount";
+  } else if (/motion\s*(sensor|light)|security\s*light|flood\s*light|twin\s*head/.test(blob)) {
+    out.Type = "Security Light";
   } else if (/organizer|drawer/.test(blob)) {
     out.Type = "Organizer";
   } else if (/vest/.test(blob)) {
@@ -197,6 +201,13 @@ async function prepareCategory(sb, storeId, sku, unit) {
     if (!attrs[k]) attrs[k] = v;
   }
   if (color && !attrs.Color) attrs.Color = color;
+  // Furniture categories often require product size aspects — use package dims when missing.
+  const L = Number(unit.package_length_in) || 0;
+  const W = Number(unit.package_width_in) || 0;
+  const H = Number(unit.package_height_in) || 0;
+  if (L > 0 && !attrs["Item Length"] && !attrs.Length) attrs["Item Length"] = String(Math.round(L));
+  if (W > 0 && !attrs["Item Width"] && !attrs.Width) attrs["Item Width"] = String(Math.round(W));
+  if (H > 0 && !attrs["Item Height"] && !attrs.Height) attrs["Item Height"] = String(Math.round(H));
   if (attrs.Model) attrs.Model = clip(attrs.Model, MODEL_MAX);
   if (attrs.MPN) attrs.MPN = clip(attrs.MPN, MODEL_MAX);
   if (!attrs.Model && unit.model) attrs.Model = clip(unit.model, MODEL_MAX);
