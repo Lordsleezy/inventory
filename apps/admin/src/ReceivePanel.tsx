@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isKioskShell, scannerInputMode } from './kiosk';
 import { floorFunctionUrl } from './floorApi';
 import { reportClientError } from './clientLog';
-import { manifestAskDollars, priceFloorCents } from './scanPricing';
+import { askIsBlank, manifestAskDollars, priceFloorCents } from './scanPricing';
 import { errText } from './errText';
 import { locationMenuLabel, slotPhrase, sortLocationChoices } from './locationPlace';
 import { ManifestReceiveReference, useManifestReceiveReference } from './ManifestReceiveReference';
@@ -846,7 +846,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         next.category = category;
         changed = true;
       }
-      if (askDollars && !askTouched.current && !prev.ask.trim()) {
+      if (askDollars && !askTouched.current && askIsBlank(prev.ask)) {
         next.ask = askDollars;
         changed = true;
       }
@@ -1999,7 +1999,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             if (median != null && median > 0 && !askTouched.current) {
               const ask = manifestAskDollars(median);
               if (ask) {
-                setForm(prev => (prev.ask.trim() ? prev : { ...prev, ask }));
+                setForm(prev => (askIsBlank(prev.ask) ? { ...prev, ask } : prev));
                 setQueue(q => q.map(row => {
                   if (row.id !== (activeScan.current || current?.id)) return row;
                   const prev = row.result || {};

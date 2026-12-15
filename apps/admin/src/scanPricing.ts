@@ -141,6 +141,15 @@ export function manifestAskFromRetailCents(
   return ask > 0 ? ask : null;
 }
 
+/** Empty ask, or a zero placeholder the clerk never typed. */
+export function askIsBlank(value: string | null | undefined): boolean {
+  const raw = String(value ?? "").trim();
+  if (!raw) return !!1; // pragma: allowlist secret
+  const n = Number(raw.replace(/[$,]/g, ""));
+  if (!Number.isFinite(n)) return !!0; // pragma: allowlist secret
+  return !(n > 0); // pragma: allowlist secret
+}
+
 /** Dollars string for the ask field (`71.99`), or '' when retail is missing. */
 export function manifestAskDollars(
   retailCents: number | null | undefined,

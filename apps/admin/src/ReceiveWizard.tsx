@@ -4,7 +4,7 @@ import { ManifestReceiveReference, useManifestReceiveReference } from './Manifes
 import { locationMenuLabel, type LocationChoice } from './locationPlace';
 import { manifestDefectWarnings } from './manifestReference';
 import { adjacentReceiveStep, receiveStepPlan, type ReceiveStepId } from './receiveSteps';
-import { manifestAskDollars } from './scanPricing';
+import { askIsBlank, manifestAskDollars } from './scanPricing';
 
 const CONDITIONS: [string, string][] = [
   ['New', 'New'],
@@ -203,7 +203,7 @@ export function ReceiveWizard({
   useEffect(() => {
     if (!retailAsk || doNotList) return;
     if (form.condition === 'Defective') return;
-    if (form.ask.trim()) return;
+    if (!askIsBlank(form.ask)) return;
     update('ask', retailAsk);
   }, [retailAsk, doNotList, form.condition, form.ask]); // update is a stable field writer from the parent form
   const nav = (
@@ -374,6 +374,9 @@ export function ReceiveWizard({
       {step === 'price' && (
         <div className="receive-step">
           <h2>Your price <span className="receive-step-req">*</span></h2>
+          {!retail && askIsBlank(form.ask) && (
+            <p className="hint">No Floor/catalog retail yet — type your ask, or wait a moment if a price search is still running.</p>
+          )}
           {retail && (
             <p className="manifest-receive-reference">
               <strong>{priceRetailKind === 'catalog' ? 'Catalog retail' : 'Manifest retail'}: {retail}</strong>
@@ -386,7 +389,7 @@ export function ReceiveWizard({
           {!staffMode && <label>Cost, optional<input inputMode="decimal" value={form.cost} onChange={event => update('cost', event.target.value)} /></label>}
           <div className="receive-step-nav">
             <button type="button" onClick={() => go(-1)}>Back</button>
-            <button type="button" disabled={!form.ask.trim()} onClick={() => go(1)}>Next</button>
+            <button type="button" disabled={askIsBlank(form.ask)} onClick={() => go(1)}>Next</button>
           </div>
         </div>
       )}
