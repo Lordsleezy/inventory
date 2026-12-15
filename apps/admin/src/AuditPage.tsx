@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errText } from './errText';
 import { bayTitle, compareBays, slotPhrase } from './locationPlace';
@@ -86,6 +86,18 @@ function friendly(err: unknown) {
   return raw;
 }
 
+function auditKindLabel(row: AuditRow) {
+  if (row.kind === 'no_location') return 'No location';
+  return 'Location walk';
+}
+
+function auditStatusLabel(row: AuditRow) {
+  if (row.status === 'open') return 'In progress';
+  if (row.status === 'done') return 'Completed';
+  if (row.status === 'canceled') return 'Canceled';
+  return row.status;
+}
+
 function stamp(iso: string) {
   try {
     return new Date(iso).toLocaleString();
@@ -166,9 +178,11 @@ export function AuditPage({
   const [extraOpen, setExtraOpen] = useState(!!0);
   const [extraSku, setExtraSku] = useState('');
   const [extraAction, setExtraAction] = useState<'belongs' | 'wrong' | 'not_in_floor' | ''>('');
+  const [swipe, setSwipe] = useState<{ id: string; x: number } | null>(null);
+  const touchOrigin = useRef<{ id: string; x: number } | null>(null);
 
   const loadRecent = useCallback(async () => {
-    const { data, error: e } = await client.rpc('portal_audit_list', { p_limit: 20 });
+    const { data, error: e } = await client.rpc('portal_audit_list', { p_limit: 40 });
     if (e) throw e;
     setRecent((data || []) as AuditRow[]);
   }, [client]);
@@ -249,6 +263,12 @@ export function AuditPage({
     }
     return groups;
   }, [walkLocs]);
+
+  const openAudits = useMemo(() => recent.filter((r) => r.status === 'open'), [recent]);
+  const completedAudits = useMemo(
+    () => recent.filter((r) => r.status === 'done' || r.status === 'canceled'),
+    [recent],
+  );
 
   async function startWalk(
     kind: 'location_walk' | 'no_location' = 'location_walk',
@@ -414,6 +434,28 @@ export function AuditPage({
     }
   }
 
+  async function deleteAudit(id: string) {
+    setBusy(`delete:${id}`);
+    setError('');
+    setSwipe(null);
+    touchOrigin.current = null;
+    try {
+      const { error: e } = await client.rpc('portal_audit_delete', { p_audit: id });
+      if (e) throw e;
+      if (audit?.id === id) {
+        setAudit(null);
+        setBin(null);
+        setBinCode(null);
+        setScreen('hub');
+      }
+      await loadRecent();
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
   const foundN = bin?.expected.filter((x) => x.mark === 'found').length || 0;
   const missingN = bin?.expected.filter((x) => x.mark === 'missing').length || 0;
   const pendingN = bin?.expected.filter((x) => !x.mark).length || 0;
@@ -467,24 +509,117 @@ export function AuditPage({
           </section>
 
           <section className="audit-recent">
-            <h2>Recent audits</h2>
-            {recent.length === 0 ? (
-              <p className="audit-empty">No audits yet.</p>
+            <h2>In progress</h2>
+            {openAudits.length === 0 ? (
+              <p className="audit-empty">No unfinished audits.</p>
             ) : (
               <ul className="audit-recent-list">
-                {recent.map((row) => (
+                {openAudits.map((row) => {
+                  const dx = swipe?.id === row.id ? swipe.x : 0;
+                  return (
+                    <li key={row.id} className="audit-recent-swipe">
+                      <button
+                        type="button"
+                        className="audit-swipe-delete"
+                        tabIndex={-1}
+                        disabled={!!busy}
+                        onClick={() => void deleteAudit(row.id)}
+                      >
+                        Delete
+                      </button>
+                      <div
+                        className="audit-recent-slide"
+                        style={{ transform: dx > 0 ? `translateX(${dx}px)` : undefined }}
+                        onTouchStart={(e) => {
+                          touchOrigin.current = { id: row.id, x: e.touches[0]?.clientX ?? 0 };
+                        }}
+                        onTouchMove={(e) => {
+                          const o = touchOrigin.current;
+                          if (!o || o.id !== row.id) return;
+                          const x = (e.touches[0]?.clientX ?? 0) - o.x;
+                          if (x > 8) setSwipe({ id: row.id, x: Math.min(96, x) });
+                          else if (swipe?.id === row.id) setSwipe({ id: row.id, x: 0 });
+                        }}
+                        onTouchEnd={() => {
+                          if (swipe?.id === row.id && swipe.x >= 64) {
+                            setSwipe({ id: row.id, x: 88 });
+                          } else {
+                            setSwipe(null);
+                          }
+                          touchOrigin.current = null;
+                        }}
+                      >
+                        <div className="audit-recent-row-wrap">
+                          <button
+                            type="button"
+                            className="audit-recent-row"
+                            disabled={!!busy}
+                            onClick={() => {
+                              if (swipe?.id === row.id && swipe.x > 24) {
+                                setSwipe(null);
+                                return;
+                              }
+                              void openExisting(row);
+                            }}
+                          >
+                            <span>
+                              <strong>
+                                {auditKindLabel(row)}
+                                {' · '}
+                                {scopeLabel(row, bayName)}
+                              </strong>
+                              <small>
+                                {auditStatusLabel(row)}
+                                {' · '}
+                                {stamp(row.started_at)}
+                                {row.started_by_name ? ` · ${row.started_by_name}` : ''}
+                              </small>
+                            </span>
+                            <small>
+                              {row.found_count} found · {row.missing_count} missing · {row.extra_count} extra
+                            </small>
+                          </button>
+                          {!phone && (
+                            <button
+                              type="button"
+                              className="audit-text-btn audit-row-delete"
+                              disabled={!!busy}
+                              onClick={() => void deleteAudit(row.id)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {phone && openAudits.length > 0 && (
+              <p className="audit-hint audit-swipe-hint">Swipe right on a row, then tap Delete.</p>
+            )}
+          </section>
+
+          <section className="audit-recent">
+            <h2>Completed</h2>
+            {completedAudits.length === 0 ? (
+              <p className="audit-empty">No completed audits yet.</p>
+            ) : (
+              <ul className="audit-recent-list">
+                {completedAudits.map((row) => (
                   <li key={row.id}>
                     <button type="button" className="audit-recent-row" disabled={!!busy} onClick={() => void openExisting(row)}>
                       <span>
                         <strong>
-                          {row.kind === 'no_location' ? 'No location' : 'Location walk'}
+                          {auditKindLabel(row)}
                           {' · '}
                           {scopeLabel(row, bayName)}
                         </strong>
                         <small>
-                          {row.status === 'open' ? 'In progress' : row.status}
+                          {auditStatusLabel(row)}
                           {' · '}
-                          {stamp(row.started_at)}
+                          {stamp(row.finished_at || row.started_at)}
                           {row.started_by_name ? ` · ${row.started_by_name}` : ''}
                         </small>
                       </span>

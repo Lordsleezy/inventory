@@ -1,6 +1,6 @@
 -- pgTAP: location walk audit + bay scopes / no-location / defective / named.
 begin;
-select plan(26);
+select plan(28);
 
 do $$
 declare
@@ -200,6 +200,20 @@ select is(
   ),
   1,
   'defective bin lists the defective unit'
+);
+
+select lives_ok(
+  format($q$select public.portal_audit_delete(%L::uuid)$q$, current_setting('test.audit2')),
+  'delete an unfinished audit'
+);
+
+select is(
+  (
+    select count(*)::int from public.location_audits
+    where id = current_setting('test.audit2')::uuid
+  ),
+  0,
+  'deleted audit is gone'
 );
 
 select * from finish();
