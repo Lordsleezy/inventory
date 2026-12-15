@@ -135,6 +135,13 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /buildIdentifyCard/);
   assert.match(identifyFn, /receive_photo\.identify_catalog_retail/);
   assert.match(panel, /Staff phone hides online price UI/);
+  // Size/color live in photoSpecifics — completePhotoTitle must not append them again.
+  assert.match(identifyFn, /do not append them again/);
+  assert.match(identifyFn, /Prefer the full Floor card/);
+  assert.doesNotMatch(
+    identifyFn.slice(identifyFn.indexOf('function completePhotoTitle'), identifyFn.indexOf('function completePhotoTitle') + 700),
+    /code \? `Model \$\{code\}` : '', identity\.size, identity\.color/,
+  );
 });
 
 test('UPC lookup searches for stock photos when the barcode catalog has none', async () => {

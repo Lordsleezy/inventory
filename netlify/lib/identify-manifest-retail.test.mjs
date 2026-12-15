@@ -97,7 +97,7 @@ test("buildIdentifyCard carries stock photos for app Receive", () => {
   });
   assert.equal(card.merged.brand, "Seeday");
   assert.equal(card.stock_photos.length, 1);
-  assert.equal(card.receive.suggested, !!1); // pragma: allowlist secret
+  assert.equal(card.receive?.suggested, undefined);
 });
 
 test("mergeIdentifyCatalogRetail sets asking price without wiping title", () => {

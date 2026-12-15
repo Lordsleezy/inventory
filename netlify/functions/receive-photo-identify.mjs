@@ -206,7 +206,8 @@ function completePhotoTitle(identity, brand, model) {
   const specifics = photoSpecifics(identity);
   const code = extractManufacturerCodes(identity.box_sku || identity.model || '')[0]
     || (isManufacturerCode(String(identity.model || '').trim()) ? String(identity.model).trim() : '');
-  const composed = [brand, specifics || itemType, code ? `Model ${code}` : '', identity.size, identity.color]
+  // Size/color are already inside photoSpecifics — do not append them again (duplicated dims in title).
+  const composed = [brand, specifics || itemType, code ? `Model ${code}` : '']
     .map((part) => String(part || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   if (isCompleteReceiveTitle(composed, brand)) return composed;
   // Printed Product: lines like "COFFEE TABLE" alone fail the length gate — expand with model.
@@ -775,13 +776,42 @@ export async function invoke(event) {
           note: clerkNote,
         });
         if (ref?.retail_cents != null || ref?.item_number) {
-          card = mergeIdentifyManifestRetail(card, ref);
+          // Prefer the full Floor card (clean title + stock photos) over the vision stub.
+          try {
+            const { costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
+            const floorCard = await costcoReceiveLookup(ctx.sb, ctx.storeId, ref.item_number, { stripMoney: !!0 });
+            if (floorCard?.merged?.title) {
+              const floorPhotos = Array.isArray(floorCard.stock_photos) ? floorCard.stock_photos : [];
+              card = {
+                ...floorCard,
+                receive: {
+                  ...(floorCard.receive || {}),
+                  suggested: !!1, // pragma: allowlist secret
+                  scanned_code: upc || null,
+                  item_number: ref.item_number || floorCard.receive?.item_number || null,
+                  manifest_retail_cents: ref.retail_cents ?? floorCard.receive?.manifest_retail_cents ?? null,
+                  manifest_id: ref.manifest_id || floorCard.receive?.manifest_id || null,
+                  lot_id: ref.lot_id || floorCard.receive?.lot_id || null,
+                },
+                stock_photos: floorPhotos.length ? floorPhotos : (stockPhotos.length ? stockPhotos : floorCard.stock_photos || []),
+              };
+              if (card.stock_photos?.length) {
+                stockPhotos = card.stock_photos;
+                card.merged = { ...card.merged, images: stockPhotos.map((row) => row.url) };
+              }
+            } else {
+              card = mergeIdentifyManifestRetail(card, ref);
+            }
+          } catch {
+            card = mergeIdentifyManifestRetail(card, ref);
+          }
           await floorLog({
             level: "info",
             event: "receive_photo.identify_manifest_retail",
             message: ref.item_number || "retail",
             storeId: ctx.storeId,
-            detail: { retail_cents: ref.retail_cents, upc: gtinUpc || upc || null },
+            detail: { retail_cents: ref.retail_cents, upc: gtinUpc || upc || null,
+              floor_title: card?.merged?.title || null, stock_photos: (card?.stock_photos || []).length },
           });
         }
       } catch (error) {

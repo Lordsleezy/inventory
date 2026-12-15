@@ -90,7 +90,8 @@ export function mergeIdentifyCatalogRetail(card, ref) {
   const asOf = new Date().toISOString();
   return {
     ...base,
-    receive: { ...(base.receive || {}), suggested: !!1 }, // pragma: allowlist secret
+    // Do not set receive.suggested — that label means a Floor manifest pick.
+    receive: { ...(base.receive || {}) },
     amazon: {
       ...(base.amazon && typeof base.amazon === "object" ? base.amazon : {}),
       found: (base.amazon?.found || source === "amazon") ? !!1 : !!0, // pragma: allowlist secret
@@ -150,7 +151,8 @@ export function buildIdentifyCard({ brand, title, model, stockPhotos = [] } = {}
     .slice(0, 6);
   return {
     ok: !!1, // pragma: allowlist secret
-    receive: { suggested: !!1 }, // pragma: allowlist secret
+    // suggested stays off until a real Floor manifest line is attached.
+    receive: {},
     amazon: { found: !!0 }, // pragma: allowlist secret
     upcitemdb: { found: !!0 }, // pragma: allowlist secret
     merged: {
