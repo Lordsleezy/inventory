@@ -75,9 +75,41 @@ function minTitleScore(brand) {
   return realBrand(brand) ? 0.55 : 0.75;
 }
 
+
+const TITLE_COLORS = ["magenta", "cyan", "yellow", "ivory", "navy", "cream", "charcoal", "black", "white", "gold", "silver", "blue", "red", "green", "pink", "gray", "grey", "orange", "purple", "brown"];
+
+function canonColor(color) {
+  return color === "grey" ? "gray" : color;
+}
+
+/** Colors written in the title. "Blackout" is a fabric, not the color black. */
+function titleColors(text) {
+  const lower = String(text || "").toLowerCase().replace(/\bblackout\b/g, " ");
+  return TITLE_COLORS.filter((color) => new RegExp(`\\b${color}\\b`).test(lower)).map(canonColor);
+}
+
+function namedColorConflict(title, candidate) {
+  const left = titleColors(title);
+  const right = titleColors(candidate);
+  if (!left.length || !right.length) return !!0;
+  return !left.some((color) => right.includes(color));
+}
+
+const PRODUCT_KINDS = [[/\bear\s*buds?\b|\bearbuds?\b/i, "earbuds"], [/\bheadphones?\b/i, "headphones"]];
+
+function productKindConflict(title, candidate) {
+  const kinds = (value) => PRODUCT_KINDS.filter(([marker]) => marker.test(String(value || ""))).map(([, name]) => name);
+  const left = kinds(title);
+  const right = kinds(candidate);
+  if (!left.length || !right.length) return !!0;
+  return !left.some((kind) => right.includes(kind));
+}
+
 function sameProduct(brand, title, color, candidate) {
   if (accessoryMismatch(candidate, title)) return !!0;
   if (modelConflict(title, candidate)) return !!0;
+  if (namedColorConflict(title, candidate)) return !!0;
+  if (productKindConflict(title, candidate)) return !!0;
   if (colorConflict(color, candidate)) return !!0;
   const hasBrand = Boolean(realBrand(brand));
   if (hasBrand && !brandAgrees(brand, candidate)) return false;

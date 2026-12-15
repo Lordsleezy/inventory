@@ -57,8 +57,8 @@ async function defaultRetailUpcSearch(code, itemNumbers) {
   return null;
 }
 
-/** A unique same-length barcode within `max` digit changes. A tie stays unmatched. */
-export function nearestManifestLine(scanned, lines, max = 3) {
+/** A one-digit miss can be a bad scan. Two or more digits is a different color or model, so it is left unmatched. A tie stays unmatched. */
+export function nearestManifestLine(scanned, lines, max = 1) {
   const code = digits(scanned);
   if (code.length < 8) return null;
   let best = [];
@@ -692,7 +692,10 @@ export async function costcoReceiveLookup(sb, storeId, raw, { stripMoney = false
       });
       card.receive.suggested = true;
       card.receive.scanned_code = code;
-      return withCatalogStock(sb, storeId, ctx, near.line, card);
+      // The neighbor's catalog picture belongs to a different barcode. Show the title only.
+      card.stock_photos = [];
+      if (card.merged) card.merged = { ...card.merged, images: [] };
+      return card;
     }
     if (code.length >= 12) {
       const numbers = lines.flatMap(line => [line.tcin, line.item_number]);

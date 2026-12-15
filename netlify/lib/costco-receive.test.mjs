@@ -275,13 +275,56 @@ test("electronics MIR UPCs win over Costco TRA rows for the same barcode", () =>
   assert.equal(preferred.lot_id, "MIR-7102319");
 });
 
-test("a unique barcode within 3 digits suggests that line, and a tie does not", () => {
+test("a unique barcode one digit away suggests that line, and a tie does not", () => {
   const lines = [
     { upc_normalized: "079400536761", item_number: "2067097", description: "DEGREE MAX PROTECTION" },
     { upc_normalized: "079400513656", item_number: "1673482", description: "DOVE ADVANCED CARE" },
   ];
   assert.equal(nearestManifestLine("079400536762", lines).line.item_number, "2067097");
   assert.equal(nearestManifestLine("079400533746", lines), null);
+});
+
+
+test("a barcode two or three digits away is a different item", () => {
+  const lines = [
+    { upc_normalized: "195161016202", item_number: "1895383", description: "HP INK 218A CMY 3PK" },
+    { upc_normalized: "017817857611", item_number: "4449979", description: "BOSE QC EARBUDS" },
+  ];
+  assert.equal(nearestManifestLine("195161016240", lines), null);
+  assert.equal(nearestManifestLine("017817851381", lines), null);
+});
+
+test("a cyan cartridge photo is not used for a magenta toner", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "HP",
+    title: "HP 218A Magenta Toner Cartridge",
+    catalogs: [
+      { brand: "HP", title: "HP 218A Cyan Toner Cartridge W2181A", images: ["https://m.media-amazon.com/images/I/cyan.jpg"] },
+    ],
+  });
+  assert.deepEqual(images, []);
+});
+
+test("earbuds are not the stock photo for headphones", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Bose",
+    title: "Bose QuietComfort Headphones",
+    catalogs: [
+      { brand: "Bose", title: "Bose QC Earbuds", images: ["https://m.media-amazon.com/images/I/earbuds.jpg"] },
+    ],
+  });
+  assert.deepEqual(images, []);
+});
+
+test("blackout is not treated as the color black", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Threshold",
+    title: "Threshold Blackout Henna Window Curtain Panel",
+    catalogs: [
+      { brand: "Threshold", title: "Threshold Blackout Henna Window Curtain Panel", images: ["https://m.media-amazon.com/images/I/henna.jpg"] },
+    ],
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/henna.jpg"]);
 });
 
 test("a brand-matching catalog photo is kept and a replacement is not", () => {
