@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   acceptReceiveScanCode,
+  extractManufacturerCodes,
   isManufacturerCode,
   manufacturerCodeCandidates,
   normalizeManufacturerCode,
@@ -45,4 +46,12 @@ test("rejects short or letter-only noise", () => {
   assert.equal(isManufacturerCode("KF02"), !!0);
   assert.equal(isManufacturerCode("ABCDEF"), !!0);
   assert.equal(isManufacturerCode("ab"), !!0);
+});
+
+test("extracts color-variant Model: lists from compliance labels", () => {
+  const listed = "H26004BR / H26004WH / H26004BU01A";
+  assert.deepEqual(extractManufacturerCodes(listed), ["H26004BR", "H26004WH", "H26004BU01A"]);
+  assert.equal(acceptReceiveScanCode(listed), "H26004BR");
+  assert.ok(manufacturerCodeCandidates(listed).includes("H26004"));
+  assert.ok(manufacturerCodeCandidates("H26004BR").includes("H26004"));
 });

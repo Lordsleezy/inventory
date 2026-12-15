@@ -18,7 +18,7 @@ import { normalizeGtin } from "../lib/gtin-normalize.mjs";
 import { searchCatalogAsin, catalogItemByIdentifier } from "../lib/amazon.mjs";
 import { dimensionIdentityMatches } from "../lib/receive-dimensions.mjs";
 import { isCompleteReceiveTitle } from "../../shared/store-barcode.mjs";
-import { isManufacturerCode } from "../../shared/manufacturer-code.mjs";
+import { extractManufacturerCodes, isManufacturerCode } from "../../shared/manufacturer-code.mjs";
 import { lookupManufacturerCode } from "../lib/manufacturer-code-lookup.mjs";
 import { productQuery, searchProductImages } from "../lib/visual-product-search.mjs";
 import {
@@ -200,10 +200,18 @@ function photoSpecifics(identity) {
 }
 
 function completePhotoTitle(identity, brand, model) {
-  if (!String(identity.item_type || '').trim()) return '';
-  const specifics = photoSpecifics(identity) || model;
-  const composed = [brand, specifics].filter(Boolean).join(' ').trim();
-  return isCompleteReceiveTitle(composed, brand) ? composed : '';
+  const itemType = String(identity.item_type || '').trim();
+  if (!itemType) return '';
+  const specifics = photoSpecifics(identity);
+  const code = extractManufacturerCodes(identity.box_sku || identity.model || '')[0]
+    || (isManufacturerCode(String(identity.model || '').trim()) ? String(identity.model).trim() : '');
+  const composed = [brand, specifics || itemType, code ? `Model ${code}` : '', identity.size, identity.color]
+    .map((part) => String(part || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  if (isCompleteReceiveTitle(composed, brand)) return composed;
+  // Printed Product: lines like "COFFEE TABLE" alone fail the length gate — expand with model.
+  const fallback = [brand, itemType, 'with storage', code ? `Model ${code}` : model]
+    .map((part) => String(part || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  return isCompleteReceiveTitle(fallback, brand) ? fallback : '';
 }
 
 async function logUsage(ctx, identity, usage, costUsd) {
@@ -610,10 +618,18 @@ export async function invoke(event) {
   const identifyMs = Date.now() - t0;
 
   // Sealed cartons often only show a manufacturer SKU — resolve that into a receive fill.
+  // Compliance labels may list color variants: H26004BR / H26004WH / H26004BU01A.
   const printedSku = String(identity.box_sku || "").trim();
   const maybeFromModel = String(identity.model || "").trim();
-  const boxSku = isManufacturerCode(printedSku) ? printedSku
-    : (isManufacturerCode(maybeFromModel) ? maybeFromModel : "");
+  const maybeFromTitle = String(identity.title || "").trim();
+  const boxSku = (
+    extractManufacturerCodes(printedSku)[0]
+    || extractManufacturerCodes(maybeFromModel)[0]
+    || extractManufacturerCodes(maybeFromTitle)[0]
+    || (isManufacturerCode(printedSku) ? printedSku : "")
+    || (isManufacturerCode(maybeFromModel) ? maybeFromModel : "")
+    || ""
+  );
   let manufacturerCard = null;
   if (boxSku) {
     try {

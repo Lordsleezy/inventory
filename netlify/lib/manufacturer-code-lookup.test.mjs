@@ -100,3 +100,17 @@ test("known HOGA-F2240 carton resolves to Tribesigns side table", async () => {
   assert.equal(card?.manufacturer_code, "HOGA-F2240");
   assert.equal(card?.gtin?.upcA, "078756714694");
 });
+
+test("compliance Model: list H26004BR / H26004WH resolves to coffee table", async () => {
+  const card = await lookupManufacturerCode("store-1", "H26004BR / H26004WH / H26004BU01A", {
+    force: !!1,
+    deps: {
+      sb: mockSb(),
+      amazonKeywords: async () => { throw new Error("amazon should not be called for known seed"); },
+    },
+  });
+  assert.equal(card?.ok, !!1);
+  assert.equal(card?.merged?.brand, "oneinmil");
+  assert.match(card?.merged?.title || "", /coffee table/i);
+  assert.equal(card?.manufacturer_code, "H26004BR");
+});

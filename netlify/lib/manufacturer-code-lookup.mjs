@@ -3,6 +3,7 @@
  * Returns the same card shape upc-lookup uses so ReceivePanel can fill the form.
  */
 import {
+  extractManufacturerCodes,
   isManufacturerCode,
   manufacturerCodeCandidates,
   normalizeManufacturerCode,
@@ -84,6 +85,43 @@ const KNOWN = {
     upc: "078756714694",
     asin: "B0FDWGXTP4",
     package: { length_in: 28.15, width_in: 18.31, height_in: 5.63, weight_lb: 34.17 },
+  },
+  "H26004": {
+    brand: "oneinmil",
+    model: "H26004",
+    title: "oneinmil Farmhouse Coffee Table with Storage Organizer, Square",
+    description:
+      "Square farmhouse coffee table with barn-door storage. Carton compliance label often lists color variants H26004BR / H26004WH / H26004BU.",
+    category: "Furniture > Living Room > Coffee Tables",
+    upc: "724156457524",
+    asin: "B0CJTVC8T5",
+    package: { length_in: null, width_in: null, height_in: null, weight_lb: null },
+    note: "Confirm color: BR rustic brown, WH white, BU blue/variant. Label may list all three models.",
+  },
+  "H26004BR": {
+    brand: "oneinmil",
+    model: "H26004BR",
+    title: "oneinmil Farmhouse Coffee Table with Storage Organizer, Rustic Brown",
+    description: "Square farmhouse coffee table with barn-door storage, rustic brown.",
+    category: "Furniture > Living Room > Coffee Tables",
+    upc: "724156457524",
+    asin: "B0CJTVC8T5",
+  },
+  "H26004WH": {
+    brand: "oneinmil",
+    model: "H26004WH",
+    title: "oneinmil Farmhouse Coffee Table with Storage Organizer, White",
+    description: "Square farmhouse coffee table with barn-door storage, white.",
+    category: "Furniture > Living Room > Coffee Tables",
+    upc: "724156457456",
+    asin: "B0CJTVSL52",
+  },
+  "H26004BU01A": {
+    brand: "oneinmil",
+    model: "H26004BU01A",
+    title: "oneinmil Farmhouse Coffee Table with Storage Organizer (H26004BU)",
+    description: "Square farmhouse coffee table with barn-door storage; carton model H26004BU01A.",
+    category: "Furniture > Living Room > Coffee Tables",
   },
 };
 
@@ -237,9 +275,10 @@ function cardFromAmazon(code, item, priceCents) {
  * @returns {Promise<object|null>} upc-lookup shaped card, or null when not a manufacturer code / not found
  */
 export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps = {} } = {}) {
-  if (!isManufacturerCode(raw)) return null;
-  const code = normalizeManufacturerCode(raw);
-  const candidates = manufacturerCodeCandidates(code);
+  const extracted = extractManufacturerCodes(raw);
+  if (!extracted.length && !isManufacturerCode(raw)) return null;
+  const code = extracted[0] || normalizeManufacturerCode(raw);
+  const candidates = manufacturerCodeCandidates(raw);
   const sb = deps.sb || serviceClient();
 
   if (!force) {
