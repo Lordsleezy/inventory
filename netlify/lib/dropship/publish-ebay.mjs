@@ -1,5 +1,7 @@
 import { serviceClient } from "../server.mjs";
 import { ebayFetch } from "../ebay.mjs";
+import { enqueueDropshipAlert } from "./alerts.mjs";
+import { isDropshipSku } from "./types.mjs";
 
 async function quietGet(storeId, path) {
   try {
@@ -11,24 +13,26 @@ async function quietGet(storeId, path) {
     };
   }
 }
-import { enqueueDropshipAlert } from "./alerts.mjs";
-import { isDropshipSku } from "./types.mjs";
 
 /**
  * eBay publish for DS- items with hard guardrails.
- * Fail closed when packing-slip / blind shipping is unverified.
+ * opts.mode: "draft" | "active" (default active)
+ *   draft = inventory item + unpublished offer (inactive)
+ *   active = publish offer to a live listing
+ * Draft skips blind-shipping + sample gates so Paul can test the push path.
  */
 export async function publishDropshipToEbay(storeId, productId, opts = {}) {
+  const mode = String(opts.mode || opts.ebay_mode || "active").toLowerCase() === "draft" ? "draft" : "active";
   const sb = serviceClient();
   const { data: settings } = await sb.from("dropship_settings").select("*").eq("store_id", storeId).maybeSingle();
   if (!settings?.enabled) throw fail("dropship_off");
   if (settings.paused) throw fail(`dropship_paused:${settings.pause_reason || ""}`);
-  if (!settings.ebay_channel_on) throw fail("ebay_channel_off");
+  if (!settings.ebay_channel_on && !opts.forceChannel) throw fail("ebay_channel_off");
 
   const rules = settings.settings || {};
-  if (rules.cj_blind_shipping_verified !== true) {
+  if (mode === "active" && rules.cj_blind_shipping_verified !== true && rules.cj_blind_shipping_verified !== 1) {
     throw fail(
-      "blind_shipping_unverified: CJ packing slip / Open Box Industries branding not confirmed. No eBay publish until Paul sets cj_blind_shipping_verified.",
+      "blind_shipping_unverified: CJ packing slip / Open Box Industries branding not confirmed. No live eBay publish until packing slip is verified. Use mode=draft to stage inventory.",
     );
   }
 
@@ -40,9 +44,13 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     .maybeSingle();
   if (!product) throw fail("product_not_found");
   if (!isDropshipSku(product.sku)) throw fail("not_ds_sku");
-  if (product.channel !== "ebay") throw fail("wrong_channel");
-  if (settings.sample_gate_required !== false && rules.sample_gate_required !== false && !product.sample_verified) {
-    throw fail("sample_gate: order a sample to yourself and mark verified before publish");
+  if (
+    mode === "active" &&
+    settings.sample_gate_required !== false &&
+    rules.sample_gate_required !== false &&
+    !product.sample_verified
+  ) {
+    throw fail("sample_gate: order a sample to yourself and mark verified before live publish");
   }
 
   const cat = product.catalog;
@@ -51,39 +59,35 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     throw fail("warehouse_location_incomplete: city/state/zip required for eBay item location");
   }
 
-  // Selling limits
   const privileges = await getEbayPrivileges(storeId);
-  if (privileges?.listingLimitRemaining != null && privileges.listingLimitRemaining < 1) {
+  if (mode === "active" && privileges?.listingLimitRemaining != null && privileges.listingLimitRemaining < 1) {
     throw fail(`ebay_listing_limit:${privileges.listingLimitRemaining}`);
   }
 
-  // Daily publish cap
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const { count } = await sb
-    .from("dropship_products")
-    .select("id", { count: "exact", head: true })
-    .eq("store_id", storeId)
-    .eq("channel", "ebay")
-    .eq("status", "listed")
-    .gte("listed_at", start.toISOString());
-  if ((count || 0) >= (settings.daily_publish_cap ?? 5)) {
-    throw fail(`daily_publish_cap:${settings.daily_publish_cap}`);
+  if (mode === "active") {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const { count } = await sb
+      .from("dropship_products")
+      .select("id", { count: "exact", head: true })
+      .eq("store_id", storeId)
+      .eq("status", "listed")
+      .gte("listed_at", start.toISOString());
+    if ((count || 0) >= (settings.daily_publish_cap ?? 5)) {
+      throw fail(`daily_publish_cap:${settings.daily_publish_cap}`);
+    }
   }
 
-  const handlingDays = Math.max(
-    1,
-    Number(product.handling_days) || Number(cat.processing_days) || 5,
-  ) + Number(opts.handlingBufferDays ?? 2);
+  const handlingDays =
+    Math.max(1, Number(product.handling_days) || Number(cat.processing_days) || 5) +
+    Number(opts.handlingBufferDays ?? 2);
 
   const locKey = await ensureWarehouseLocation(storeId, cat);
 
-  // Create inventory item + offer with DS- SKU as custom label.
   const title = String(product.title).slice(0, 80);
   const images = product.image_url ? [product.image_url] : cat.image_url ? [cat.image_url] : [];
   if (!images.length) throw fail("no_image");
 
-  // Honest listings only: aspects from supplier/catalog data + cached category form — never invent.
   const aspects = await buildHonestAspects(storeId, cat, opts.categoryId);
   if (aspects.missingRequired?.length) {
     throw fail(`missing_required_aspects:${aspects.missingRequired.join(",")}`);
@@ -105,14 +109,13 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     },
   });
 
-  // Policies: reuse store defaults via existing helper paths when possible.
   const policies = await resolvePolicies(storeId);
   const offerBody = {
     sku: product.sku,
     marketplaceId: "EBAY_US",
     format: "FIXED_PRICE",
     availableQuantity: 1,
-    categoryId: String(opts.categoryId || "1"), // caller should pass a real category; 1 is placeholder fail-soft
+    categoryId: String(opts.categoryId || "1"),
     listingDescription: websiteStyleDescription(product, cat, handlingDays),
     listingPolicies: {
       fulfillmentPolicyId: policies.fulfillment,
@@ -130,58 +133,77 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     throw fail("ebay_policies_missing");
   }
 
-  // Prefer a fulfillment policy whose handling time >= our handlingDays — we cannot
-  // invent policy IDs here; surface for Paul if mismatch.
-  const created = await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer", offerBody);
-  const offerId = created.offerId;
-  let published;
-  try {
-    published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
-  } catch (err) {
-    await sb
-      .from("dropship_products")
-      .update({ status: "error", last_error: String(err.message || err).slice(0, 500), ebay_offer_id: offerId })
-      .eq("id", product.id);
-    throw err;
+  let offerId = product.ebay_offer_id || null;
+  if (offerId) {
+    try {
+      await ebayFetch(storeId, "PUT", `/sell/inventory/v1/offer/${offerId}`, offerBody);
+    } catch {
+      offerId = null;
+    }
+  }
+  if (!offerId) {
+    const created = await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer", offerBody);
+    offerId = created.offerId;
   }
 
-  const listingId = published.listingId || published.listing?.listingId || null;
-  await sb
-    .from("dropship_products")
-    .update({
-      status: "listed",
-      ebay_offer_id: offerId,
-      ebay_listing_id: listingId,
-      ebay_item_location: {
-        city: cat.warehouse_city,
-        state: cat.warehouse_region,
-        postal: cat.warehouse_postal,
-        country: "US",
-        merchantLocationKey: locKey,
-      },
-      handling_days: handlingDays,
-      listed_at: new Date().toISOString(),
-      last_error: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", product.id);
+  let listingId = product.ebay_listing_id || null;
+  if (mode === "active") {
+    try {
+      const published = await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${offerId}/publish`);
+      listingId = published.listingId || published.listing?.listingId || listingId;
+    } catch (err) {
+      await sb
+        .from("dropship_products")
+        .update({ status: "error", last_error: String(err.message || err).slice(0, 500), ebay_offer_id: offerId })
+        .eq("id", product.id);
+      throw err;
+    }
+  }
 
-  // Mirror into listings table so order sync / listing manager can see it, marked DS-.
+  const status = mode === "active" ? "listed" : "draft";
+  const productPatch = {
+    status,
+    channel: "ebay",
+    ebay_offer_id: offerId,
+    ebay_listing_id: listingId,
+    ebay_item_location: {
+      city: cat.warehouse_city,
+      state: cat.warehouse_region,
+      postal: cat.warehouse_postal,
+      country: "US",
+      merchantLocationKey: locKey,
+    },
+    handling_days: handlingDays,
+    listed_at: mode === "active" ? new Date().toISOString() : product.listed_at || null,
+    last_error: null,
+    updated_at: new Date().toISOString(),
+  };
+  let { error: productErr } = await sb.from("dropship_products").update(productPatch).eq("id", product.id);
+  if (productErr && mode === "draft" && /status|check/i.test(productErr.message || "")) {
+    // Migration not applied yet — keep approved until draft status exists.
+    ({ error: productErr } = await sb
+      .from("dropship_products")
+      .update({ ...productPatch, status: "approved" })
+      .eq("id", product.id));
+  }
+  if (productErr) throw productErr;
+
   await sb.from("listings").upsert(
     {
       store_id: storeId,
       sku: product.sku,
       channel: "ebay",
-      status: "listed",
+      // listings table has no "draft" — unpublished offer maps to not_listed
+      status: mode === "active" ? "listed" : "not_listed",
       listing_id: listingId,
       offer_id: offerId,
-      listed_at: new Date().toISOString(),
+      listed_at: mode === "active" ? new Date().toISOString() : null,
       delisted_at: null,
     },
     { onConflict: "store_id,sku,channel" },
   );
 
-  return { sku: product.sku, offerId, listingId, handlingDays, locKey };
+  return { sku: product.sku, offerId, listingId, handlingDays, locKey, mode, status };
 }
 
 export async function endAllDropshipEbayListings(storeId) {
@@ -257,7 +279,6 @@ async function ensureWarehouseLocation(storeId, cat) {
 }
 
 async function resolvePolicies(storeId) {
-  // Pull from store_settings or ebay account defaults if present.
   const sb = serviceClient();
   const { data } = await sb
     .from("store_settings")
@@ -293,7 +314,6 @@ function fail(message) {
   return err;
 }
 
-/** Build aspects only from known supplier fields + cached category aspects. No invented claims. */
 async function buildHonestAspects(storeId, cat, categoryId) {
   void storeId;
   const values = {};
@@ -313,7 +333,7 @@ async function buildHonestAspects(storeId, cat, categoryId) {
         if (!values[name]) missingRequired.push(name);
       }
     } catch {
-      /* cache optional — without a category id we still publish Brand/Type only */
+      /* cache optional */
     }
   }
   return { values, missingRequired };

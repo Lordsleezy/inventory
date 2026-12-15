@@ -22,6 +22,9 @@ import {
   quoteStatus,
 } from "../lib/dropship/hub.mjs";
 import { enrichCatalogQuotes } from "../lib/dropship/enrich-quotes.mjs";
+import { publishDropshipToWebsite } from "../lib/dropship/publish-website.mjs";
+import { pushHubSelections } from "../lib/dropship/hub-push.mjs";
+import { syncDropshipPrices } from "../lib/dropship/sync-prices.mjs";
 
 async function requireAdmin(event) {
   const { user, staff } = await staffFromEvent(event);
@@ -180,6 +183,33 @@ async function dropshipAdmin(event) {
   if (action === "publish_ebay") {
     try {
       const result = await publishDropshipToEbay(storeId, body.product_id, body);
+      return json(200, result);
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (action === "publish_website") {
+    try {
+      const result = await publishDropshipToWebsite(storeId, body.product_id, body);
+      return json(200, result);
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (action === "push_hub") {
+    try {
+      const result = await pushHubSelections(storeId, body, user.id);
+      return json(200, result);
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
+  if (action === "sync_prices") {
+    try {
+      const result = await syncDropshipPrices(storeId, body);
       return json(200, result);
     } catch (err) {
       return json(400, { error: err.message, code: err.code });

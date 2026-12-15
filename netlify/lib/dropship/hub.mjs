@@ -265,7 +265,7 @@ export async function quoteStatus(storeId, ids = []) {
   if (!list.length) return { quotes: [] };
   const { data, error } = await sb
     .from("supplier_catalog_items")
-    .select("id, cost_cents, shipping_cents, processing_days, raw")
+    .select("id, cost_cents, shipping_cents, ship_min_cents, ship_max_cents, processing_days, raw")
     .eq("store_id", storeId)
     .in("id", list);
   if (error) throw error;
@@ -275,14 +275,19 @@ export async function quoteStatus(storeId, ids = []) {
     if (!row) return { id, missing: !!1 };
     const floor = row.raw && typeof row.raw === "object" ? row.raw._floor || {} : {};
     const ship = Number(row.shipping_cents) || 0;
+    const shipMin = Number(row.ship_min_cents) > 0 ? Number(row.ship_min_cents) : Number(floor.freight_min_cents) || ship;
+    const shipMax = Number(row.ship_max_cents) > 0 ? Number(row.ship_max_cents) : Number(floor.freight_max_cents) || shipMin;
     const cost = Number(row.cost_cents) || 0;
     const days = floor.freight_days ?? row.processing_days ?? null;
     return {
       id,
       cost_cents: cost,
       shipping_cents: ship,
-      ship_quoted: ship > 0,
-      all_in_cents: ship > 0 ? cost + ship : null,
+      ship_min_cents: shipMin,
+      ship_max_cents: shipMax,
+      ship_quoted: ship > 0 || shipMin > 0,
+      all_in_cents: shipMin > 0 ? cost + shipMin : ship > 0 ? cost + ship : null,
+      all_in_max_cents: shipMax > 0 ? cost + shipMax : null,
       freight_method: floor.freight_method || null,
       freight_error: floor.freight_error || null,
       freight_days: days,

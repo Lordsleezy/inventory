@@ -567,6 +567,10 @@
 .ds-thumb-btn.on { border-color: #fff; }
 .ds-done { padding-top: 8px; }
 .ds-staged-bar { font-size: 13px; }
+.ds-hub-push { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid #333; border-radius: 12px; }
+.ds-push-panel { display: grid; gap: 10px; margin: 12px 0; }
+.ds-push-options { display: grid; gap: 8px; }
+.ds-push-options select.dropship-input { width: 100%; max-width: 420px; }
 .ds-staged-mini {
   display: flex;
   flex-wrap: wrap;
