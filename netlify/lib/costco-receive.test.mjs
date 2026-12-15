@@ -296,6 +296,26 @@ test("a brand-matching catalog photo is kept and a replacement is not", () => {
   assert.deepEqual(images, ["https://m.media-amazon.com/images/I/jolie.jpg"]);
 });
 
+test("Ninestars can carton does not take bag retention ring stock photos", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "NINESTARS",
+    title: "NINESTARS Dual Compartment Motion Sensor Can 18.5 Gallon",
+    catalogs: [
+      {
+        brand: "Nine Stars",
+        title: "Bag Retention Rings Compatible With Nine Stars Dzt-70-11r And Dzt-70-B2",
+        images: ["https://m.media-amazon.com/images/I/rings.jpg"],
+      },
+      {
+        brand: "NINESTARS",
+        title: "NINESTARS Dual Compartment Motion Sensor Trash Can 18.5 Gallon",
+        images: ["https://m.media-amazon.com/images/I/can.jpg"],
+      },
+    ],
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/can.jpg"]);
+});
+
 test("a different color is not used as the stock photo", () => {
   const images = chooseCatalogStockPhotos({
     brand: "Jolie",

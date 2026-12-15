@@ -30,7 +30,8 @@ import { judgeStockPhoto, keepStockJudgment, sameProductPhotos } from "../lib/st
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
 import { catalogStockPhotos, collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
-import { buildIdentifyCard, lookupIdentifyCatalogRetail, lookupIdentifyManifestRetail, mergeIdentifyCatalogRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
+import { buildIdentifyCard, lookupIdentifyManifestRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
+import { isAccessoryListing } from "../lib/stock-photo-match.mjs";
 const receiveModel = () => process.env.GEMINI_RECEIVE_MODEL || 'gemini-3.5-flash-lite';
 const retailModel = () => process.env.GEMINI_RETAIL_MODEL || 'gemini-3.1-flash-lite-preview';
 const STOCK_IMAGE_HOSTS = ['media-amazon.com', 'ssl-images-amazon.com', 'ebayimg.com', 'upcitemdb.com',
@@ -648,6 +649,11 @@ export async function invoke(event) {
   const shippingBoxLie = /shipping\s*box|shipping\s*suppl|cardboard\s*box|moving\s*box/i.test(
     `${title} ${brand} ${identity.category || ""} ${identity.item_type || ""}`,
   );
+  // Never let an Amazon "compatible with" accessory replace a sealed-carton product.
+  if (manufacturerCard?.merged?.title && isAccessoryListing(manufacturerCard.merged.title)
+    && !isAccessoryListing(title)) {
+    manufacturerCard = null;
+  }
   if (manufacturerCard?.merged?.title && (!titleComplete || shippingBoxLie || Number(identity.confidence || 0) < 0.7)) {
     const merged = manufacturerCard.merged;
     brand = String(merged.brand || brand).trim();
@@ -764,14 +770,14 @@ export async function invoke(event) {
         fieldCoverage: { ...(card.fieldCoverage || {}), images: card.fieldCoverage?.images || "amazon" },
       };
     }
-    // Floor Unit Retail first; otherwise catalog/eBay asking price for the same ask auto-fill.
+    // Ask comes from Floor Unit Retail on the manifest — not eBay/catalog browse.
     if (titleComplete && (brand || title)) {
       try {
         const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || (card?.gtin?.gtin14 ? String(card.gtin.gtin14).replace(/^0+/, "") : "");
         const ref = await lookupIdentifyManifestRetail(ctx.sb, ctx.storeId, {
           brand: brand || card?.merged?.brand || "",
           title: title || card?.merged?.title || "",
-          model: model || card?.merged?.model || "",
+          model: model || card?.merged?.model || boxSku || "",
           upc: gtinUpc || upc || "",
           note: clerkNote,
         });
@@ -780,7 +786,7 @@ export async function invoke(event) {
           try {
             const { costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
             const floorCard = await costcoReceiveLookup(ctx.sb, ctx.storeId, ref.item_number, { stripMoney: !!0 });
-            if (floorCard?.merged?.title) {
+            if (floorCard?.merged?.title && !(isAccessoryListing(floorCard.merged.title) && !isAccessoryListing(title))) {
               const floorPhotos = Array.isArray(floorCard.stock_photos) ? floorCard.stock_photos : [];
               card = {
                 ...floorCard,
@@ -821,37 +827,6 @@ export async function invoke(event) {
           message: String(error?.message || error).slice(0, 200),
           storeId: ctx.storeId,
         });
-      }
-      const haveRetail = Number(card?.receive?.manifest_retail_cents) > 0
-        || Number(card?.merged?.retail_cents) > 0
-        || Number(card?.amazon?.price_cents) > 0;
-      if (!haveRetail) {
-        try {
-          const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || "";
-          const catalog = await lookupIdentifyCatalogRetail({
-            brand: brand || card?.merged?.brand || "",
-            title: title || card?.merged?.title || "",
-            model: model || card?.merged?.model || "",
-            upc: gtinUpc || upc || "",
-          });
-          if (catalog?.retail_cents) {
-            card = mergeIdentifyCatalogRetail(card, catalog);
-            await floorLog({
-              level: "info",
-              event: "receive_photo.identify_catalog_retail",
-              message: catalog.source || "catalog",
-              storeId: ctx.storeId,
-              detail: { retail_cents: catalog.retail_cents },
-            });
-          }
-        } catch (error) {
-          await floorLog({
-            level: "warn",
-            event: "receive_photo.identify_catalog_retail_fail",
-            message: String(error?.message || error).slice(0, 200),
-            storeId: ctx.storeId,
-          });
-        }
       }
     }
     if (card?.stock_photos?.length) stockPhotos = card.stock_photos;

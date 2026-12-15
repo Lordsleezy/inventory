@@ -28,9 +28,14 @@ function brandAgrees(brand, text) {
   return Boolean(token) && String(text || "").toLowerCase().includes(token);
 }
 
+/** Marketplace accessory / spare-part listings — not the sealed carton product. */
+export function isAccessoryListing(title) {
+  return /\b(compatible\s+with|replacement|refill|cartridge|retention\s+rings?|bag\s+rings?|spare\s+parts?|filter\s+refill|lid\s+only)\b/i
+    .test(String(title || ""));
+}
+
 function accessoryMismatch(candidate, unitTitle) {
-  const bad = /\b(compatible|replacement|refill|cartridge)\b/i;
-  return bad.test(candidate || "") && !bad.test(unitTitle || "");
+  return isAccessoryListing(candidate) && !isAccessoryListing(unitTitle);
 }
 
 const GENERIC = new Set("with and for the led light lamp pack black white wireless motion security vanity mirror filtered shower set new pro item green tree home outdoor indoor decor decoration artificial plant plants".split(" "));

@@ -2208,16 +2208,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           };
           return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
         });
-        const priceIdentity = {
-          title: text(withPhotos.merged?.title),
-          brand: text(withPhotos.merged?.brand),
-          model: text(withPhotos.merged?.model) || '',
-          upc: identifyUpc,
-        };
-        if (priceIdentity.brand && priceIdentity.title) {
-          setPhotoIdentity(priceIdentity);
-          void findPhotoPrices(priceIdentity);
-        }
+        // Ask fills from Floor Unit Retail on the identify card — do not browse eBay/catalog for ask.
         try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
         return !!1;
       }

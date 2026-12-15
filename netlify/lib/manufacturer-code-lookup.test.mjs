@@ -124,6 +124,24 @@ test("compliance Model: list H26004BR / H26004WH resolves to coffee table", asyn
   assert.equal(card?.manufacturer_code, "H26004BR");
 });
 
+test("skips Amazon bag-ring accessories for a Ninestars can model", async () => {
+  const card = await lookupManufacturerCode("store-1", "DZT-70-R3", {
+    force: !!1,
+    deps: noPhotoDeps({
+      sb: mockSb(),
+      amazonKeywords: async () => ({
+        title: "Bag Retention Rings Compatible With Nine Stars Dzt-70-11r And Dzt-70-B2",
+        brand: "Nine Stars",
+        model: "DZT-70-11R",
+        asin: "B0ACCESSORY",
+      }),
+    }),
+  });
+  assert.equal(card?.ok, !!1);
+  assert.match(card?.merged?.title || "", /motion sensor can/i);
+  assert.doesNotMatch(card?.merged?.title || "", /retention rings/i);
+});
+
 test("rejects Amazon sibling SKU when MPN does not match carton code", async () => {
   const card = await lookupManufacturerCode("store-1", "CTG-PB-0013", {
     force: !!1,

@@ -40,3 +40,17 @@ test("a dining chair clerk note ranks chair lines above a cabinet vision title",
   });
   assert.equal(picked[0].item_number, "222");
 });
+
+test("Ninestars trash can carton prefers the can over bag retention rings", () => {
+  const lines = [
+    { item_number: "9001", brand: "NINESTARS", description: "BAG RETENTION RINGS COMPATIBLE WITH DZT-70", upc_normalized: "", lot_id: "MIR-1" },
+    { item_number: "9002", brand: "NINESTARS", description: "DUAL COMPARTMENT MOTION SENSOR CAN 18.5 GAL DZT-70-R3", upc_normalized: "", lot_id: "MIR-1" },
+  ];
+  const picked = shortlistManifestLines({
+    brand: "NINESTARS",
+    title: "NINESTARS Dual Compartment Motion Sensor Can 18.5 Gallon",
+    model: "DZT-70-R3",
+    lines,
+  });
+  assert.equal(picked[0].item_number, "9002");
+});

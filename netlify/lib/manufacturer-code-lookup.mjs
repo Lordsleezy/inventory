@@ -11,6 +11,7 @@ import {
 import { serviceClient } from "./server.mjs";
 import { catalogItemByIdentifier, competitivePriceByAsin, parseCatalogItem, marketplaceId, spapiFetch } from "./amazon.mjs";
 import { catalogStockPhotos } from "./receive-stock-photos.mjs";
+import { isAccessoryListing } from "./stock-photo-match.mjs";
 
 const EMPTY_PKG = () => ({ length_in: null, width_in: null, height_in: null, weight_lb: null });
 
@@ -141,6 +142,22 @@ const KNOWN = {
       "Seeday farmhouse nightstand with charging. Carton MODEL CTG-PB-0013; finish is dark/black in this carton.",
     category: "Furniture > Bedroom > Nightstands",
   },
+  "DZT-70-R3": {
+    brand: "NINESTARS",
+    model: "DZT-70-R3",
+    title: "NINESTARS Dual Compartment Motion Sensor Can, 18.5 Gallon (70L)",
+    description:
+      "Stainless dual-compartment motion sensor trash can. Carton Model DZT-70-R3 (not bag retention rings or sibling DZT-70-11R).",
+    category: "Home > Kitchen > Trash Cans",
+  },
+  "DZT70R3": {
+    brand: "NINESTARS",
+    model: "DZT-70-R3",
+    title: "NINESTARS Dual Compartment Motion Sensor Can, 18.5 Gallon (70L)",
+    description:
+      "Stainless dual-compartment motion sensor trash can. Carton Model DZT-70-R3 (not bag retention rings or sibling DZT-70-11R).",
+    category: "Home > Kitchen > Trash Cans",
+  },
 };
 
 function clean(v) {
@@ -242,7 +259,7 @@ async function writeCache(sb, code, aliases, payload) {
   }
 }
 
-async function amazonByKeywords(storeId, keywords) {
+async function amazonByKeywords(storeId, keywords, { code = "" } = {}) {
   const mp = marketplaceId();
   const path =
     `/catalog/2022-04-01/items?marketplaceIds=${mp}` +
@@ -251,7 +268,9 @@ async function amazonByKeywords(storeId, keywords) {
   try {
     const json = await spapiFetch(storeId, "GET", path);
     const items = (json?.items || []).map(parseCatalogItem).filter(Boolean);
-    return items[0] || null;
+    // Prefer the sealed product over "compatible with" rings / lids / refills.
+    const matched = items.filter((item) => item?.title && (!code || amazonModelMatches(code, item)));
+    return matched.find((item) => !isAccessoryListing(item.title)) || null;
   } catch (err) {
     if (/Unauthorized|403|Access/.test(String(err?.message || err))) throw err;
     return null;
@@ -402,8 +421,9 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
     }
     queries.push(`${key} furniture OR cabinet OR table OR desk`);
     for (const q of queries) {
-      const hit = await (deps.amazonKeywords || amazonByKeywords)(storeId, q);
+      const hit = await (deps.amazonKeywords || amazonByKeywords)(storeId, q, { code });
       if (hit?.title && amazonModelMatches(code, hit)) {
+        if (isAccessoryListing(hit.title)) continue;
         item = hit;
         break;
       }

@@ -131,10 +131,10 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /lookupIdentifyManifestRetail/);
   assert.match(identifyFn, /mergeIdentifyManifestRetail/);
   assert.match(identifyFn, /receive_photo\.identify_manifest_retail/);
-  assert.match(identifyFn, /lookupIdentifyCatalogRetail/);
+  assert.match(identifyFn, /isAccessoryListing/);
   assert.match(identifyFn, /buildIdentifyCard/);
-  assert.match(identifyFn, /receive_photo\.identify_catalog_retail/);
-  assert.match(panel, /Staff phone hides online price UI/);
+  assert.doesNotMatch(identifyFn, /lookupIdentifyCatalogRetail/);
+  assert.match(panel, /Ask fills from Floor Unit Retail/);
   // Size/color live in photoSpecifics — completePhotoTitle must not append them again.
   assert.match(identifyFn, /do not append them again/);
   assert.match(identifyFn, /Prefer the full Floor card/);
