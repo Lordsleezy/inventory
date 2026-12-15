@@ -10,9 +10,10 @@ export function identityCanPick({ brand, title }) {
 }
 
 /** Rank Floor manifest lines so electronics MIR lots and Costco TRA lots both get a fair pick. */
-export function shortlistManifestLines({ brand, title, upc, note, lines, limit = 450 }) {
+export function shortlistManifestLines({ brand, title, model, upc, note, lines, limit = 450 }) {
   const all = Array.isArray(lines) ? lines : [];
   const brandKey = String(brand || "").toLowerCase().trim();
+  const modelKey = String(model || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const titleWords = String(title || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [];
   const noteWords = noteTokens(note);
   const upcDigits = String(upc || "").replace(/\D/g, "");
@@ -24,10 +25,19 @@ export function shortlistManifestLines({ brand, title, upc, note, lines, limit =
     const u = String(line.upc_normalized || line.upc_raw || "").replace(/\D/g, "");
     if (brandKey && (b.includes(brandKey) || brandKey.includes(b) && b.length >= 2)) score += 5;
     if (brandKey && d.includes(brandKey)) score += 2;
+    if (modelKey.length >= 4) {
+      const blob = `${d} ${b} ${String(line.item_number || line.tcin || "").toLowerCase()}`.replace(/[^a-z0-9]/g, "");
+      if (blob.includes(modelKey)) score += 8;
+    }
     for (const word of titleWords) if (d.includes(word)) score += 1;
     // Clerk notes (pasted website titles) beat a drifted vision title for shortlist ranking.
     for (const word of noteWords) if (d.includes(word)) score += 4;
     if (noteWords.length && textConflictsWithNote(note, `${b} ${d}`)) score -= 8;
+    // Accessories on the same brand must not outrank the sealed carton product.
+    if (/\b(compatible|replacement|retention\s*rings?|bag\s*rings?|refill)\b/i.test(d)
+      && !/\b(compatible|replacement|retention\s*rings?|bag\s*rings?|refill)\b/i.test(String(title || ""))) {
+      score -= 10;
+    }
     if (upcDigits.length >= 8 && u) {
       if (u === upcDigits || u.endsWith(upcDigits.slice(-8)) || upcDigits.endsWith(u.slice(-8))) score += 8;
     }
@@ -41,7 +51,7 @@ export function shortlistManifestLines({ brand, title, upc, note, lines, limit =
 /** Ask Gemini to choose one item number from Floor manifests. An unknown product comes back blank. */
 export async function pickManifestItem({ brand, title, model: productModel, upc, note, lines }) {
   if (!identityCanPick({ brand, title })) return "";
-  const picked = shortlistManifestLines({ brand, title, upc, note, lines, limit: 450 });
+  const picked = shortlistManifestLines({ brand, title, model: productModel, upc, note, lines, limit: 450 });
   const rows = picked.map((line) => {
     const item = String(line.item_number || line.tcin || "").replace(/[|\n]/g, "");
     if (!item) return "";
@@ -66,6 +76,8 @@ export async function pickManifestItem({ brand, title, model: productModel, upc,
     "The list columns are item_number|brand|description|upc prefix|lot_id.",
     "Return the one item_number that is the same product. If none match, return an empty item_number.",
     "If the clerk note names a product type (for example dining chair), do not pick a conflicting type (for example corner cabinet).",
+    "Never pick replacement parts, bag rings, lids, filters, or 'compatible with' accessories when the photo is a sealed product carton.",
+    "When a manufacturer model is given, prefer the line that matches that model.",
     "Do not guess. Do not invent an item number.",
     rows.join("\n"),
   ].join("\n");

@@ -1290,10 +1290,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
       cost: '',
       ...(current.seed || {}),
-      // After seed: Floor Unit Retail → ask at 10% off; else Amazon/catalog retail (same 10% / used rules).
+      // Floor Unit Retail only — Floor already has the manifests. Never seed ask from Amazon/eBay/catalog.
       ask: current.seed?.ask
         || manifestAskDollars(r?.receive?.manifest_retail_cents)
-        || manifestAskDollars(retailNow?.cents)
         || '',
       costEstimate: false,
     };
@@ -1346,7 +1345,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setPhotoPrice(null);
     const prewarmed = Boolean(r?.prewarmed);
     const picking = r?.receive?.bucket === 'search';
-    if (!staffMode && !prewarmed && !identityNeeds.length && m?.title && m?.brand) {
+    // Do not browse eBay/catalog for ask. Floor Unit Retail on the identify/UPC card is the price source.
+    if (!appChrome && !staffMode && !prewarmed && !identityNeeds.length && m?.title && m?.brand
+      && !(Number(r?.receive?.manifest_retail_cents) > 0)) {
       const priceIdentity = { title: m.title, brand: m.brand, model: m.model || '',
         variant: initial.variant, size: initial.size, unit_count: 1 };
       setPhotoIdentity(priceIdentity);
@@ -1995,28 +1996,25 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             const price = data.price as PhotoPriceInfo;
             setPhotoPrice(price);
             const median = price.median_cents ?? price.low_cents ?? null;
-            // Staff phone hides online price UI — still seed ask when empty so AI scans are usable.
-            if (median != null && median > 0 && !askTouched.current) {
-              const ask = manifestAskDollars(median);
-              if (ask) {
-                setForm(prev => (askIsBlank(prev.ask) ? { ...prev, ask } : prev));
-                setQueue(q => q.map(row => {
-                  if (row.id !== (activeScan.current || current?.id)) return row;
-                  const prev = row.result || {};
-                  return {
-                    ...row,
-                    result: {
-                      ...prev,
-                      amazon: { ...(prev.amazon || {}), found: !!1, price_cents: median, price_source: source },
-                      merged: {
-                        ...(prev.merged || {}),
-                        retail_cents: prev.merged?.retail_cents || median,
-                        retail_source: prev.merged?.retail_source || source,
-                      },
+            // Online comps are reference only — never write ask. Ask comes from Floor Unit Retail.
+            if (median != null && median > 0) {
+              setQueue(q => q.map(row => {
+                if (row.id !== (activeScan.current || current?.id)) return row;
+                const prev = row.result || {};
+                if (Number(prev.receive?.manifest_retail_cents) > 0) return row;
+                return {
+                  ...row,
+                  result: {
+                    ...prev,
+                    amazon: { ...(prev.amazon || {}), found: !!1, price_cents: median, price_source: source },
+                    merged: {
+                      ...(prev.merged || {}),
+                      retail_cents: prev.merged?.retail_cents || median,
+                      retail_source: prev.merged?.retail_source || source,
                     },
-                  };
-                }));
-              }
+                  },
+                };
+              }));
             }
             console.info('receive_price_timing', { source, price_ms: Math.round(performance.now() - started), listings: data.price.count });
             return;
@@ -2088,7 +2086,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   }
 
   /** Verify barcode identity against the actual unit photo. A miss checks this lot before the open catalog. */
-  async function identifyMissPhoto(raw: File | null, alreadyStaged = !!0, clerkNote = ''): Promise<boolean> {
+  async function identifyMissPhoto(raw: File | File[] | null, alreadyStaged = !!0, clerkNote = ''): Promise<boolean> {
     const active = current ?? (appChrome ? {
       id: `photo-${Date.now()}`,
       upc: '',
@@ -2099,8 +2097,9 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     // Keep IndexedDB crash-recovery under the same key the form-load effect will read.
     if (!current) photoSessionKey.current = active.id;
     const identifyRequest = ++photoIdentifyRequest.current;
-    if (!raw) {
-      setPhotoIdError('Camera returned no photo. Try again, or choose a photo from your phone.');
+    const incoming = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(Boolean) as File[];
+    if (!incoming.length) {
+      setPhotoIdError('Camera returned no photo. Walk around the box and try again, or choose photos from your phone.');
       if (appChrome) throw new Error('no photo');
       return !!0;
     }
@@ -2110,27 +2109,36 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setPhotoIdError('');
     setPhotoPrice(null);
     setPhotoPriceError('');
-    if (!alreadyStaged) setFiles([raw]);
-    const file = await copyImageFile(raw);
-    if (identifyRequest !== photoIdentifyRequest.current) return !!0;
-    if (!file) {
-      setPhotoIdError('Could not read that photo. Try one clear picture of the box or label.');
+    if (!alreadyStaged) setFiles(incoming.slice(0, 6));
+    const copied: File[] = [];
+    for (const item of incoming.slice(0, 6)) {
+      const next = await copyImageFile(item);
+      if (next) copied.push(next);
+      if (identifyRequest !== photoIdentifyRequest.current) return !!0;
+    }
+    if (!copied.length) {
+      setPhotoIdError('Could not read those photos. Walk around the box again with steady light.');
       setPhotoIdBusy(!!0);
       if (appChrome) throw new Error('unreadable photo');
       return !!0;
     }
+    const file = copied[0];
     setError('');
     try {
-      if (!alreadyStaged) setFiles([file]);
-      if (!alreadyStaged) void savePendingPhotos(pendingPhotoKey(storeId, photoSessionKey.current), [file]);
+      if (!alreadyStaged) setFiles(copied);
+      if (!alreadyStaged) void savePendingPhotos(pendingPhotoKey(storeId, photoSessionKey.current), copied);
       if (!alreadyStaged) {
-        const staged = await stageUnitPhotos([file]);
+        const staged = await stageUnitPhotos(copied.slice(0, 4));
         if (identifyRequest !== photoIdentifyRequest.current) return !!0;
         setStagedPhotoPaths(staged);
       }
-      const upload = await identificationJpeg(file);
+      const uploads = [];
+      for (const item of copied.slice(0, 4)) uploads.push(await identificationJpeg(item));
       const compressedMs = performance.now() - photoStarted;
-      const image_base64 = await fileToBase64(upload);
+      const images_base64 = [];
+      for (const upload of uploads) images_base64.push(await fileToBase64(upload));
+      const image_base64 = images_base64[0];
+      const upload = uploads[0];
       if (appChrome) {
         // Manifest pick is best-effort. Timeouts / empty lots must still fall through to
         // identify_only so No barcode can fill title/brand from the photo + clerk note.
@@ -2141,6 +2149,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             upc: active.upc,
             note: String(clerkNote || '').trim().slice(0, 400) || undefined,
             image_base64,
+            images_base64,
             mime_type: upload.type || 'image/jpeg',
           });
           const card = lot.data?.card as Lookup | undefined;
@@ -2171,6 +2180,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           miss_id: active.result?.miss_id || null,
           note: String(clerkNote || '').trim().slice(0, 400) || undefined,
           image_base64,
+          images_base64,
           mime_type: upload.type || 'image/jpeg',
       });
       if (identifyRequest !== photoIdentifyRequest.current) return !!0;
@@ -2208,16 +2218,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           };
           return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
         });
-        const priceIdentity = {
-          title: text(withPhotos.merged?.title),
-          brand: text(withPhotos.merged?.brand),
-          model: text(withPhotos.merged?.model) || '',
-          upc: identifyUpc,
-        };
-        if (priceIdentity.brand && priceIdentity.title) {
-          setPhotoIdentity(priceIdentity);
-          void findPhotoPrices(priceIdentity);
-        }
+        // Ask fills from Floor Unit Retail on the identify card — do not browse eBay/catalog for ask.
         try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
         return !!1;
       }
@@ -2251,8 +2252,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoFill({ aspects: json.fill?.aspects || {} });
       setPhotoIdentity(identity);
       if (identifyStock.length) setStockPhotoUrls(identifyStock.slice(0, 6));
-      if (brand) void findPhotoPrices(identity);
-      else { setPhotoPrice(null); setPhotoPriceBusy(!!0); setPhotoPriceError('No brand was visible; set the selling price from the item itself.'); }
+      // Ask is Floor Unit Retail only — do not run eBay/catalog price search after identify.
+      setPhotoPrice(null);
+      setPhotoPriceBusy(!!0);
+      setPhotoPriceError('');
       photoCheckedFor.current = active.id;
       if (appChrome) {
         setLoadedId(null);
@@ -2452,8 +2455,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
           });
         }}
-        retailCents={result?.receive?.manifest_retail_cents ?? retailOf(result)?.cents ?? null}
-        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : (retailOf(result)?.cents != null ? 'catalog' : null)}
+        retailCents={result?.receive?.manifest_retail_cents ?? null}
+        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : null}
         manifestReference={manifestReference}
         form={form}
         update={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}
@@ -2487,7 +2490,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           };
           reader.readAsDataURL(file);
         }}
-        onIdentify={(file, note) => identifyMissPhoto(file, !!0, note || '')}
+        onIdentify={(files, note) => identifyMissPhoto(files, !!0, note || '')}
         identifying={photoIdBusy}
         identifyingStatus={photoIdStatus}
         noteStorageKey={`floor-receive-identify-note:${storeId}`}
@@ -3114,13 +3117,13 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             disabled={photoIdBusy}
             capture
             label={photoIdError ? 'Retry photo' : 'Yes — take photo'}
-            onFiles={files => { void identifyMissPhoto(files?.[0] || null); }}
+            onFiles={files => { void identifyMissPhoto(files?.length ? Array.from(files) : null); }}
           />
           <CaptureFileButton
             inputRef={missChooseFile}
             disabled={photoIdBusy}
             label="Choose photo"
-            onFiles={files => { void identifyMissPhoto(files?.[0] || null); }}
+            onFiles={files => { void identifyMissPhoto(files?.length ? Array.from(files) : null); }}
           />
           {photoVerifyPending && current?.result?.merged?.title && <button type="button" className="secondary" disabled={photoIdBusy} onClick={() => void choosePhotoIdentity(false)}>Keep barcode product</button>}
           <button type="button" className="secondary" onClick={dismissPhotoCheck}>Enter details myself</button>

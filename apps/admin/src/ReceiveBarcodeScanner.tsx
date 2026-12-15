@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { scannerLifecycle } from './scannerLifecycle';
 import { normalizeUpc } from './upcValidate';
 import { acceptReceiveScanCode, isManufacturerCode } from '../../../shared/manufacturer-code.mjs';
+import { MIN_IDENTIFY_SECONDS, startIdentifyWalkaround, type IdentifyWalkaround } from './receiveIdentifyCapture';
 
 const FORMATS = ['UPC-A', 'UPC-E', 'EAN-13', 'EAN-8', 'Code128', 'QRCode'] as const;
 
@@ -61,7 +62,8 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   onDetect: (code: string) => void;
   onClose: () => void;
   mode?: 'barcode' | 'photo';
-  onPhoto?: (file: File, note?: string) => void;
+  /** One or more walk-around stills from the live camera. */
+  onPhoto?: (files: File[], note?: string) => void;
   /** Photo mode: skip the Gemini scan and save a title as do-not-list defective. */
   onDefective?: () => void;
   banner?: ReactNode;
@@ -97,12 +99,17 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   const [torchOk, setTorchOk] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
   const [starting, setStarting] = useState(true);
+  const [recording, setRecording] = useState(!!0); // pragma: allowlist secret
+  const [recordSeconds, setRecordSeconds] = useState(0);
   const track = useRef<MediaStreamTrack | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const walkaround = useRef<IdentifyWalkaround | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
   const stopCamera = useRef<((dismiss: boolean) => void) | null>(null);
   const startScanLoop = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => { walkaround.current?.abort(); walkaround.current = null; }, []);
 
   useEffect(() => {
     document.body.classList.add('receive-scanner-open');
@@ -302,22 +309,43 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
 
   /** Always dismiss: lifecycle.stop() is a no-op when the camera already halted (iOS visibility blip). */
   function dismissScanner() {
-    stopCamera.current?.(true);
+    walkaround.current?.abort();
+    walkaround.current = null;
+    stopCamera.current?.(!!1); // pragma: allowlist secret
     close.current();
   }
 
-  function takePhoto() {
+  function toggleWalkaround() {
     if (identifying) return;
+    if (walkaround.current) {
+      walkaround.current.stop();
+      return;
+    }
     const el = video.current;
     if (!el?.videoWidth) { setErr('Camera is not ready yet.'); return; }
-    const shot = document.createElement('canvas');
-    shot.width = el.videoWidth;
-    shot.height = el.videoHeight;
-    shot.getContext('2d')?.drawImage(el, 0, 0);
-    shot.toBlob(blob => {
-      if (!blob) { setErr('Could not take the photo.'); return; }
-      onPhoto?.(new File([blob], 'item.jpg', { type: 'image/jpeg' }), clerkNote.trim() || undefined);
-    }, 'image/jpeg', 0.92);
+    setErr('');
+    setRecordSeconds(0);
+    try {
+      walkaround.current = startIdentifyWalkaround(el, {
+        onTick: (seconds) => setRecordSeconds(seconds),
+        onFinish: (stills) => {
+          walkaround.current = null;
+          setRecording(!!0); // pragma: allowlist secret
+          setRecordSeconds(0);
+          const files = stills.map((blob, index) => new File([blob], `item-${index + 1}.jpg`, { type: 'image/jpeg' }));
+          onPhoto?.(files, clerkNote.trim() || undefined);
+        },
+        onError: (error) => {
+          walkaround.current = null;
+          setRecording(!!0); // pragma: allowlist secret
+          setRecordSeconds(0);
+          setErr(error.message || 'Scan failed. Try again.');
+        },
+      });
+      setRecording(!!1); // pragma: allowlist secret
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Camera is not ready yet.');
+    }
   }
 
   function submitTyped() {
@@ -332,7 +360,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
   }
 
   return createPortal(
-    <div className={`receive-scanner${mode === 'photo' ? ' receive-scanner-photo' : ''}`} role="dialog" aria-modal={!!1} aria-label={mode === 'photo' ? 'Take item photo' : 'Scan barcode'}>
+    <div className={`receive-scanner${mode === 'photo' ? ' receive-scanner-photo' : ''}`} role="dialog" aria-modal={!!1} aria-label={mode === 'photo' ? 'Scan item box' : 'Scan barcode'}>
       <video ref={video} playsInline muted autoPlay />
       <div className="receive-scanner-shade" />
       {mode === 'barcode' && (
@@ -364,10 +392,10 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
               onChange={event => setClerkNote(event.target.value)}
             />
           </label>
-          <p className="receive-scanner-note-hint">This is not a search. Take a photo of the box after you save the note.</p>
+          <p className="receive-scanner-note-hint">This is not a search. After you save the note, walk the camera around the whole box.</p>
           <div className="receive-scanner-note-actions">
             <button type="button" className="secondary" onClick={() => { setClerkNote(''); setNoteOpen(!!0); }}>Clear</button>
-            <button type="button" onClick={() => setNoteOpen(!!0)}>Done — then take photo</button>
+            <button type="button" onClick={() => setNoteOpen(!!0)}>Done — then scan the box</button>
           </div>
         </div>
       )}
@@ -382,12 +410,25 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
         </button>
       )}
       {err && <p className="receive-scanner-error" role="alert">{err}</p>}
+      {mode === 'photo' && recording && (
+        <p className="receive-scanner-status" role="status">
+          {recordSeconds < MIN_IDENTIFY_SECONDS
+            ? `Walk every side of the box… ${Math.max(0, Math.ceil(MIN_IDENTIFY_SECONDS - recordSeconds))}s`
+            : `Recording ${Math.floor(recordSeconds)}s — tap stop when you have the labels`}
+        </p>
+      )}
       {mode === 'photo' && (
         <div className="receive-scanner-shutter-bar">
           {onDefective ? (
-            <button type="button" className="receive-scanner-defective" onClick={() => { stopCamera.current?.(!!1); onDefective(); }}>Defective</button>
+            <button type="button" className="receive-scanner-defective" disabled={recording || identifying} onClick={() => { walkaround.current?.abort(); stopCamera.current?.(!!1); onDefective(); }}>Defective</button>
           ) : <span />}
-          <button type="button" className="receive-scanner-shutter" aria-label="Take photo" onClick={takePhoto} disabled={identifying} />
+          <button
+            type="button"
+            className={`receive-scanner-shutter${recording ? ' is-recording' : ''}`}
+            aria-label={recording ? 'Stop box scan' : 'Start box scan'}
+            onClick={toggleWalkaround}
+            disabled={identifying}
+          />
           <span />
         </div>
       )}

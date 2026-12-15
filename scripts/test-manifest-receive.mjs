@@ -154,9 +154,9 @@ async function fields(page) {
 try {
   const baseline = await open({ reference: null });
   const baselineFields = await fields(baseline);
-  assert.equal(await baseline.getByText('Manifest retail:', { exact: false }).count(), 0);
+  assert.equal(await baseline.getByText('Floor Unit Retail:', { exact: !!0 } /* pragma: allowlist secret */).count(), 0);
   const matched = await open({ reference: ref });
-  await matched.locator('.manifest-receive-reference').filter({ hasText: 'Manifest retail: $49.99' }).first().waitFor();
+  await matched.locator('.manifest-receive-reference').filter({ hasText: 'Floor Unit Retail: $49.99' }).first().waitFor();
   await matched.getByText('Ask auto-set at 10% off: $44.99', { exact: true }).first().waitFor();
   assert.equal(await matched.locator('input[placeholder="0.00"]').inputValue(), '44.99', 'matched UPC auto-sets ask at 10% off Unit Retail');
   // Brand/title/cost/qty stay catalog-driven; only ask is filled from manifest MSRP.
@@ -186,13 +186,13 @@ try {
   assert.equal(await slow.locator('input[placeholder="0.00"]').inputValue(), '', 'receive form does not wait for manifest lookup');
   await slow.locator('input[placeholder="0.00"]').fill('29.95');
   await slow.evaluate(() => window.__release());
-  await slow.locator('.manifest-receive-reference').filter({ hasText: 'Manifest retail: $49.99' }).first().waitFor();
+  await slow.locator('.manifest-receive-reference').filter({ hasText: 'Floor Unit Retail: $49.99' }).first().waitFor();
   assert.equal(await slow.locator('input[placeholder="0.00"]').inputValue(), '29.95', 'late manifest response does not overwrite typed price');
   const failed = await open({ reference: null, failed: true });
   await failed.getByText('Manifest reference unavailable. Keep receiving or retry the scan.', { exact: true }).first().waitFor();
   assert.deepEqual(await fields(failed), baselineFields);
   const staff = await open({ staff: true, reference: { ...ref, warnings: [{ manifest_name: ref.manifest_name, total_qty: 14, defective_qty: 2, conditions: ['SALVAGE'] }] } });
-  await staff.locator('.manifest-receive-reference').filter({ hasText: 'Manifest retail: $49.99' }).first().waitFor();
+  await staff.locator('.manifest-receive-reference').filter({ hasText: 'Floor Unit Retail: $49.99' }).first().waitFor();
   assert.match(await staff.locator('.manifest-receive-reference').first().innerText(), /2 of 14/);
   assert.equal(await staff.locator('input[placeholder="Leave blank if unknown"]').count(), 0, 'clerk cost control stays hidden');
   assert.equal(await staff.evaluate(() => window.__calls.filter(call => call.table === 'store_manifests').length), 0, 'clerk needs only the narrow reference RPC');
@@ -226,7 +226,7 @@ try {
       { upc: '493240033691', price: '$39.99', ask: '35.99', storeLabel: true },
     ]) {
       const page = await scan(testCase.upc, { staff: isStaff, useFixtureReference: true, storeLabel: testCase.storeLabel });
-      await page.locator('.manifest-receive-reference').filter({ hasText: `Manifest retail: ${testCase.price}` }).first().waitFor();
+      await page.locator('.manifest-receive-reference').filter({ hasText: `Floor Unit Retail: ${testCase.price}` }).first().waitFor();
       if (testCase.storeLabel) await page.getByText(/store sticker/i).first().waitFor();
       if (isStaff) {
         assert.equal(await page.locator('input[placeholder="0.00"]').count(), 0, `${testCase.upc} staff confirm/unknown step has no ask field yet`);

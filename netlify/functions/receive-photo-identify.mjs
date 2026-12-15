@@ -30,7 +30,8 @@ import { judgeStockPhoto, keepStockJudgment, sameProductPhotos } from "../lib/st
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
 import { catalogStockPhotos, collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
-import { buildIdentifyCard, lookupIdentifyCatalogRetail, lookupIdentifyManifestRetail, mergeIdentifyCatalogRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
+import { buildIdentifyCard, lookupIdentifyManifestRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
+import { isAccessoryListing } from "../lib/stock-photo-match.mjs";
 const receiveModel = () => process.env.GEMINI_RECEIVE_MODEL || 'gemini-3.5-flash-lite';
 const retailModel = () => process.env.GEMINI_RETAIL_MODEL || 'gemini-3.1-flash-lite-preview';
 const STOCK_IMAGE_HOSTS = ['media-amazon.com', 'ssl-images-amazon.com', 'ebayimg.com', 'upcitemdb.com',
@@ -575,22 +576,37 @@ export async function invoke(event) {
       return json(502, { ok: false, error: 'price_lookup_failed', message: 'Online prices could not be found right now. Enter your price by hand.' });
     }
   }
-  const rawB64 = String(body.image_base64 || "").replace(/^data:[^;]+;base64,/, "");
-  if (!rawB64 || rawB64.length < 100) return json(400, { ok: false, error: "image_required" });
-
-  let bytes;
-  try {
-    bytes = Buffer.from(rawB64, 'base64');
-    // The browser sends a downscaled JPEG. Validate the format and cap bytes here
-    // so this endpoint does not load a platform-native image library in Lambda.
-    if (bytes.length < 2048 || bytes.length > 6 * 1024 * 1024 ||
-      bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new Error('invalid_jpeg');
-  } catch {
-    return json(400, { ok: false, error: 'invalid_image', message: 'That photo could not be read. Try one clear JPEG photo or fill the fields by hand.' });
+  function decodeIdentifyJpeg(raw) {
+    const rawB64 = String(raw || "").replace(/^data:[^;]+;base64,/, "");
+    if (!rawB64 || rawB64.length < 100) return null;
+    try {
+      const frame = Buffer.from(rawB64, "base64");
+      // The browser sends a downscaled JPEG. Validate the format and cap bytes here
+      // so this endpoint does not load a platform-native image library in Lambda.
+      if (frame.length < 2048 || frame.length > 6 * 1024 * 1024 ||
+        frame[0] !== 0xff || frame[1] !== 0xd8 || frame[2] !== 0xff) return null;
+      return frame;
+    } catch {
+      return null;
+    }
   }
+  const listed = Array.isArray(body.images_base64) ? body.images_base64 : [];
+  const frames = [];
+  for (const row of listed.slice(0, 4)) {
+    const decoded = decodeIdentifyJpeg(row);
+    if (decoded) frames.push(decoded);
+  }
+  if (!frames.length) {
+    const one = decodeIdentifyJpeg(body.image_base64);
+    if (one) frames.push(one);
+  }
+  if (!frames.length) {
+    return json(400, { ok: !!0, error: "image_required", message: "Those box photos could not be read. Walk around the box again or fill the fields by hand." }); // pragma: allowlist secret
+  }
+  const bytes = frames[0];
 
   const upc = String(body.upc || "").trim();
-  const gtin = upc ? normalizeGtin(upc) : { ok: false };
+  const gtin = upc ? normalizeGtin(upc) : { ok: !!0 }; // pragma: allowlist secret
   const t0 = Date.now();
 
   const denied = await budgetError(ctx);
@@ -600,7 +616,7 @@ export async function invoke(event) {
   const clerkNote = String(body.note || body.clerk_note || "").trim().slice(0, 400);
   let identified;
   try {
-    identified = await identifyFrames([bytes], { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: !!1, clerkNote });
+    identified = await identifyFrames(frames, { modelName: receiveModel(), maxOutputTokens: 1100, receivePhoto: !!1, clerkNote });
   } catch (e) {
     const upstream = String(e?.message || e).slice(0, 400);
     await floorLog({ level: 'error', event: 'receive_photo.identify_failed', message: upstream, storeId: ctx.storeId,
@@ -648,6 +664,11 @@ export async function invoke(event) {
   const shippingBoxLie = /shipping\s*box|shipping\s*suppl|cardboard\s*box|moving\s*box/i.test(
     `${title} ${brand} ${identity.category || ""} ${identity.item_type || ""}`,
   );
+  // Never let an Amazon "compatible with" accessory replace a sealed-carton product.
+  if (manufacturerCard?.merged?.title && isAccessoryListing(manufacturerCard.merged.title)
+    && !isAccessoryListing(title)) {
+    manufacturerCard = null;
+  }
   if (manufacturerCard?.merged?.title && (!titleComplete || shippingBoxLie || Number(identity.confidence || 0) < 0.7)) {
     const merged = manufacturerCard.merged;
     brand = String(merged.brand || brand).trim();
@@ -764,14 +785,14 @@ export async function invoke(event) {
         fieldCoverage: { ...(card.fieldCoverage || {}), images: card.fieldCoverage?.images || "amazon" },
       };
     }
-    // Floor Unit Retail first; otherwise catalog/eBay asking price for the same ask auto-fill.
+    // Ask comes from Floor Unit Retail on the manifest — not eBay/catalog browse.
     if (titleComplete && (brand || title)) {
       try {
         const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || (card?.gtin?.gtin14 ? String(card.gtin.gtin14).replace(/^0+/, "") : "");
         const ref = await lookupIdentifyManifestRetail(ctx.sb, ctx.storeId, {
           brand: brand || card?.merged?.brand || "",
           title: title || card?.merged?.title || "",
-          model: model || card?.merged?.model || "",
+          model: model || card?.merged?.model || boxSku || "",
           upc: gtinUpc || upc || "",
           note: clerkNote,
         });
@@ -780,7 +801,7 @@ export async function invoke(event) {
           try {
             const { costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
             const floorCard = await costcoReceiveLookup(ctx.sb, ctx.storeId, ref.item_number, { stripMoney: !!0 });
-            if (floorCard?.merged?.title) {
+            if (floorCard?.merged?.title && !(isAccessoryListing(floorCard.merged.title) && !isAccessoryListing(title))) {
               const floorPhotos = Array.isArray(floorCard.stock_photos) ? floorCard.stock_photos : [];
               card = {
                 ...floorCard,
@@ -821,37 +842,6 @@ export async function invoke(event) {
           message: String(error?.message || error).slice(0, 200),
           storeId: ctx.storeId,
         });
-      }
-      const haveRetail = Number(card?.receive?.manifest_retail_cents) > 0
-        || Number(card?.merged?.retail_cents) > 0
-        || Number(card?.amazon?.price_cents) > 0;
-      if (!haveRetail) {
-        try {
-          const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || "";
-          const catalog = await lookupIdentifyCatalogRetail({
-            brand: brand || card?.merged?.brand || "",
-            title: title || card?.merged?.title || "",
-            model: model || card?.merged?.model || "",
-            upc: gtinUpc || upc || "",
-          });
-          if (catalog?.retail_cents) {
-            card = mergeIdentifyCatalogRetail(card, catalog);
-            await floorLog({
-              level: "info",
-              event: "receive_photo.identify_catalog_retail",
-              message: catalog.source || "catalog",
-              storeId: ctx.storeId,
-              detail: { retail_cents: catalog.retail_cents },
-            });
-          }
-        } catch (error) {
-          await floorLog({
-            level: "warn",
-            event: "receive_photo.identify_catalog_retail_fail",
-            message: String(error?.message || error).slice(0, 200),
-            storeId: ctx.storeId,
-          });
-        }
       }
     }
     if (card?.stock_photos?.length) stockPhotos = card.stock_photos;
