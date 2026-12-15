@@ -293,3 +293,218 @@
     align-items: stretch;
   }
 }
+
+/* Phone / app-mode: inherit dark shell — light cards + inherited white text are unreadable. */
+html.app-mode .audit-phone,
+.audit-phone {
+  color: #fff;
+  padding: 12px 16px 5rem;
+  gap: 1rem;
+}
+
+html.app-mode .audit-phone .audit-header p,
+html.app-mode .audit-phone .audit-hint,
+html.app-mode .audit-phone .audit-progress,
+html.app-mode .audit-phone .audit-empty,
+.audit-phone .audit-header p,
+.audit-phone .audit-hint,
+.audit-phone .audit-progress,
+.audit-phone .audit-empty {
+  color: #8e8e93;
+}
+
+html.app-mode .audit-phone .audit-header h1,
+html.app-mode .audit-phone .audit-subheader h2,
+html.app-mode .audit-phone .audit-section-title,
+html.app-mode .audit-phone .audit-recent h2,
+.audit-phone .audit-header h1,
+.audit-phone .audit-subheader h2,
+.audit-phone .audit-section-title,
+.audit-phone .audit-recent h2 {
+  color: #fff;
+}
+
+html.app-mode .audit-phone .audit-text-btn,
+.audit-phone .audit-text-btn {
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.5rem 0;
+}
+
+html.app-mode .audit-phone .audit-type-card,
+html.app-mode .audit-phone .audit-recent-row,
+html.app-mode .audit-phone .audit-loc-row,
+html.app-mode .audit-phone .audit-expected-row,
+html.app-mode .audit-phone .audit-extra-list li,
+html.app-mode .audit-phone .audit-extras-empty,
+html.app-mode .audit-phone .audit-modal-card,
+.audit-phone .audit-type-card,
+.audit-phone .audit-recent-row,
+.audit-phone .audit-loc-row,
+.audit-phone .audit-expected-row,
+.audit-phone .audit-extra-list li,
+.audit-phone .audit-extras-empty,
+.audit-phone .audit-modal-card {
+  background: #1c1c1e;
+  border-color: #3a3a3c;
+  color: #fff;
+}
+
+html.app-mode .audit-phone .audit-type-card.muted,
+.audit-phone .audit-type-card.muted {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: #48484a;
+}
+
+html.app-mode .audit-phone .audit-type-card span,
+html.app-mode .audit-phone .audit-recent-row small,
+html.app-mode .audit-phone .audit-loc-row small,
+html.app-mode .audit-phone .audit-expected-row small,
+html.app-mode .audit-phone .audit-extra-list small,
+.audit-phone .audit-type-card span,
+.audit-phone .audit-recent-row small,
+.audit-phone .audit-loc-row small,
+.audit-phone .audit-expected-row small,
+.audit-phone .audit-extra-list small {
+  color: #8e8e93;
+}
+
+html.app-mode .audit-phone .audit-expected-row strong,
+html.app-mode .audit-phone .audit-extra-list strong,
+html.app-mode .audit-phone .audit-type-card strong,
+html.app-mode .audit-phone .audit-recent-row strong,
+html.app-mode .audit-phone .audit-loc-row span:first-child,
+.audit-phone .audit-expected-row strong,
+.audit-phone .audit-extra-list strong,
+.audit-phone .audit-type-card strong,
+.audit-phone .audit-recent-row strong,
+.audit-phone .audit-loc-row span:first-child {
+  color: #fff;
+}
+
+html.app-mode .audit-phone .audit-loc-row.done,
+html.app-mode .audit-phone .audit-expected-row.mark-found,
+.audit-phone .audit-loc-row.done,
+.audit-phone .audit-expected-row.mark-found {
+  border-color: #fff;
+}
+
+html.app-mode .audit-phone .audit-expected-row.mark-missing,
+.audit-phone .audit-expected-row.mark-missing {
+  border-style: dashed;
+  border-color: #8e8e93;
+}
+
+html.app-mode .audit-phone .audit-field,
+html.app-mode .audit-phone .audit-extra-actions,
+html.app-mode .audit-phone .audit-extra-actions legend,
+.audit-phone .audit-field,
+.audit-phone .audit-extra-actions,
+.audit-phone .audit-extra-actions legend {
+  color: #fff;
+}
+
+html.app-mode .audit-phone .audit-field input,
+html.app-mode .audit-phone .audit-field select,
+.audit-phone .audit-field input,
+.audit-phone .audit-field select {
+  background: #2c2c2e;
+  border-color: #3a3a3c;
+  color: #fff;
+}
+
+html.app-mode .audit-phone .audit-primary,
+.audit-phone .audit-primary {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+  border-radius: 12px;
+  font-weight: 700;
+  min-height: 48px;
+}
+
+html.app-mode .audit-phone .audit-primary:disabled,
+.audit-phone .audit-primary:disabled {
+  opacity: 0.45;
+  color: #000;
+}
+
+html.app-mode .audit-phone .audit-mark-actions button,
+.audit-phone .audit-mark-actions button {
+  background: #2c2c2e;
+  color: #fff;
+  border-color: #3a3a3c;
+  border-radius: 10px;
+  min-height: 40px;
+}
+
+html.app-mode .audit-phone .audit-mark-actions button.active,
+.audit-phone .audit-mark-actions button.active {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+
+html.app-mode .audit-phone .audit-bin-footer,
+.audit-phone .audit-bin-footer {
+  background: linear-gradient(transparent, #000 35%);
+  padding: 1rem 0 calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+html.app-mode .audit-phone .audit-bin-footer .audit-primary,
+.audit-phone .audit-bin-footer .audit-primary {
+  width: 100%;
+}
+
+html.app-mode .audit-phone .audit-modal,
+.audit-phone .audit-modal {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+html.app-mode .audit-phone .audit-error,
+.audit-phone .audit-error {
+  color: #ff453a;
+}
+
+html.app-mode .audit-phone .audit-recent-list,
+html.app-mode .audit-phone .audit-loc-list,
+html.app-mode .audit-phone .audit-expected-list,
+html.app-mode .audit-phone .audit-extra-list,
+.audit-phone .audit-recent-list,
+.audit-phone .audit-loc-list,
+.audit-phone .audit-expected-list,
+.audit-phone .audit-extra-list {
+  gap: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1c1c1e;
+}
+
+html.app-mode .audit-phone .audit-recent-row,
+html.app-mode .audit-phone .audit-loc-row,
+html.app-mode .audit-phone .audit-expected-row,
+html.app-mode .audit-phone .audit-extra-list li,
+.audit-phone .audit-recent-row,
+.audit-phone .audit-loc-row,
+.audit-phone .audit-expected-row,
+.audit-phone .audit-extra-list li {
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  border-bottom: 1px solid #3a3a3c;
+}
+
+html.app-mode .audit-phone .audit-recent-list > li:last-child .audit-recent-row,
+html.app-mode .audit-phone .audit-loc-list > li:last-child .audit-loc-row,
+html.app-mode .audit-phone .audit-expected-list > .audit-expected-row:last-child,
+html.app-mode .audit-phone .audit-extra-list > li:last-child,
+.audit-phone .audit-recent-list > li:last-child .audit-recent-row,
+.audit-phone .audit-loc-list > li:last-child .audit-loc-row,
+.audit-phone .audit-expected-list > .audit-expected-row:last-child,
+.audit-phone .audit-extra-list > li:last-child {
+  border-bottom: 0;
+}
