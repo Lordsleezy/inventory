@@ -34,7 +34,7 @@ export function ManifestReceiveReference({ result, showMoney = true }: { result:
   return <span className="manifest-receive-reference">
     {identity ? <span className="manifest-receive-identity" role="status">{identity}</span> : null}
     {showMoney && reference.retail_cents != null && <span style={{ display: 'block', fontWeight: 700 }} role="status">
-      Manifest retail: {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(reference.retail_cents / 100)}
+      Floor Unit Retail: {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(reference.retail_cents / 100)}
       {manifestAskFromRetailCents(reference.retail_cents) != null && (
         <small style={{ display: 'block', fontWeight: 400 }}>
           Ask auto-set at 10% off:{' '}
