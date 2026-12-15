@@ -16,9 +16,9 @@ begin
   insert into public.sku_ledger (sku, store_id, issued_at) values
     ('88001', v_store, now()), ('88002', v_store, now()), ('88003', v_store, now());
   insert into public.units (sku, store_id, title, state, qty_on_hand, is_stocked, received_at, updated_at) values
-    ('88001', v_store, 'Expected one', 'available', 1, (1=0), now(), now())  -- pragma: allowlist secret,
-    ('88002', v_store, 'Expected two', 'available', 1, (1=0), now(), now())  -- pragma: allowlist secret,
-    ('88003', v_store, 'Extra unit', 'available', 1, (1=0), now(), now())  -- pragma: allowlist secret;
+    ('88001', v_store, 'Expected one', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
+    ('88002', v_store, 'Expected two', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
+    ('88003', v_store, 'Extra unit', 'available', 1, (1=0), now(), now()); /* pragma: allowlist secret */
   perform set_config('test.store', v_store::text, (1=1));  -- pragma: allowlist secret
   perform set_config('test.admin', v_admin::text, (1=1));  -- pragma: allowlist secret
 end $$;
