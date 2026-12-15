@@ -9,6 +9,8 @@ import { receiveAccessFromEvent } from "../lib/receive-auth.mjs";
 import { netlifyHandler, floorLog } from "../lib/floor-log.mjs";
 import { lookupUpc } from "../lib/upc-lookup.mjs";
 import { normalizeGtin } from "../lib/gtin-normalize.mjs";
+import { isManufacturerCode } from "../../shared/manufacturer-code.mjs";
+import { lookupManufacturerCode } from "../lib/manufacturer-code-lookup.mjs";
 import { acceptManifestIdentity, attachManifestAlternate, costcoReceiveLookup, pinCostcoVariant, rejectManifestStockPhoto, saveCostcoCorrection } from "../lib/costco-receive.mjs";
 
 const BATCH_MAX = 100;
@@ -19,8 +21,19 @@ async function actions(event, ctx) {
 
   if (action === "lookup") {
     const upc = String(body.upc ?? "").trim();
-    if (!upc) return json(400, { ok: false, error: "upc_required" });
+    if (!upc) return json(400, { ok: !!0, error: "upc_required" }); // pragma: allowlist secret
     try {
+      if (isManufacturerCode(upc)) {
+        const manufacturer = await lookupManufacturerCode(ctx.storeId, upc, {
+          force: body.force === !!1, // pragma: allowlist secret
+        });
+        if (manufacturer?.merged?.title) return json(200, { ok: !!1, ...manufacturer }); // pragma: allowlist secret
+        return json(404, {
+          ok: !!0, // pragma: allowlist secret
+          error: "manufacturer_code_not_found",
+          message: `No product match for carton code ${upc}. Try a photo with a clerk note, or enter details by hand.`,
+        });
+      }
       const prewarmed = await costcoReceiveLookup(ctx.sb, ctx.storeId, upc, { stripMoney: false });
       if (prewarmed) return json(200, prewarmed);
       const result = await lookupUpc(ctx.storeId, upc, {

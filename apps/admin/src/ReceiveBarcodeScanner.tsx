@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { scannerLifecycle } from './scannerLifecycle';
 import { normalizeUpc } from './upcValidate';
+import { acceptReceiveScanCode, isManufacturerCode } from '../../../shared/manufacturer-code.mjs';
 
-const FORMATS = ['UPC-A', 'UPC-E', 'EAN-13', 'EAN-8'] as const;
+const FORMATS = ['UPC-A', 'UPC-E', 'EAN-13', 'EAN-8', 'Code128', 'QRCode'] as const;
 
 function checkDigitOk(code: string) {
   let sum = 0;
@@ -13,8 +14,10 @@ function checkDigitOk(code: string) {
   return Number(code.at(-1)) === (10 - (sum % 10)) % 10;
 }
 
-/** UPC-A, UPC-E, EAN-13, and EAN-8. Returns the digits to look up, or null. */
+/** UPC/EAN digits, or manufacturer carton Code-128 / QR SKUs. */
 export function acceptedBarcode(raw: string): string | null {
+  const manufacturer = acceptReceiveScanCode(raw);
+  if (manufacturer && isManufacturerCode(manufacturer)) return manufacturer;
   const digits = String(raw || '').replace(/\D/g, '');
   if (digits.length === 8 && digits[0] !== '0') return checkDigitOk(digits) ? digits : null;
   const parsed = normalizeUpc(digits);
