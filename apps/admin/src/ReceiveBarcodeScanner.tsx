@@ -54,11 +54,13 @@ function cameraErrorMessage(e: unknown) {
   return 'Camera unavailable. Type the digits under the barcode, or tap Tap to start camera.';
 }
 
-export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onPhoto, onDefective, banner, identifying = !!0, identifyingStatus = '', noteStorageKey }: {
+export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onPhoto, onDefective, onSkip, skipLabel, banner, identifying = !!0, identifyingStatus = '', noteStorageKey }: {
   onDetect: (code: string) => void;
   onClose: () => void;
   mode?: 'barcode' | 'photo';
   onPhoto?: (file: File, note?: string) => void;
+  onSkip?: () => void;
+  skipLabel?: string;
   /** Photo mode: skip the Gemini scan and save a title as do-not-list defective. */
   onDefective?: () => void;
   banner?: ReactNode;
@@ -391,6 +393,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
       {mode === 'barcode' && <form className="receive-scanner-type" onSubmit={event => { event.preventDefault(); submitTyped(); }}>
         <label>Type UPC<input inputMode="numeric" autoComplete="off" value={typed} onChange={event => { setTyped(event.target.value); if (err) setErr(''); }} /></label>
         <button type="submit">Look up</button>
+        {onSkip && <button type="button" className="receive-scanner-skip" onClick={onSkip}>{skipLabel || 'Skip'}</button>}
       </form>}
     </div>,
     document.body,

@@ -22,3 +22,4 @@ import './design/safe-v2.css';
 import './reports.css';
 import './design/desk.css';
 import './appMode/phoneEditType.css';
+import './paul-ui.css';

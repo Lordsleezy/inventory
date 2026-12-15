@@ -201,6 +201,8 @@ type Props = {
   /** Prefill / enqueue a UPC from an earlier camera capture. */
   initialUpc?: string | null;
   onAppCancel?: () => void;
+  /** Paul's paper receive. Other logins keep the current steps. */
+  paulUi?: boolean;
 };
 
 type Pkg = { length_in?: number | null; width_in?: number | null; height_in?: number | null; weight_lb?: number | null };
@@ -632,7 +634,7 @@ async function decodeFile(file: File): Promise<string | null> {
 
 /* ================================================================================================ */
 
-export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome, staffMode = false, storePhoneMode = false, initialManual, initialEntry = 'scan', initialUpc, onAppCancel }: Props) {
+export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome, staffMode = false, storePhoneMode = false, initialManual, initialEntry = 'scan', initialUpc, onAppCancel, paulUi = false }: Props) {
   const [options, setOptions] = useState<Options | null>(null);
   const [receiveLocations, setReceiveLocations] = useState<ReceiveLocation[]>([]);
   const [selectedLocation, setSelectedLocation] = useState(() => {
@@ -2408,6 +2410,19 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         onCancel={() => onAppCancel?.()}
         onClear={() => { setQueue([]); setPhotoCandidate(null); setFiles([]); setError(''); }}
         onScan={code => { setError(''); enqueue(code); }}
+        paulUi={paulUi}
+        onCaptureUpc={(code) => {
+          setForm(prev => ({ ...prev, upc: code, noUpc: false }));
+          const item = result?.receive?.item_number;
+          if (!item) return;
+          void fetch(floorFunctionUrl('upc-lookup'), {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'attach_alternate', upc: code, item_number: item }),
+          }).then(async saved => {
+            if (!saved.ok) setError('That barcode was not saved on the manifest line. You can still finish this item.');
+          }).catch(() => setError('That barcode was not saved on the manifest line. You can still finish this item.'));
+        }}
         onReject={() => { setPhotoCandidate(null); setPhotoVerifyPending(false); }}
         onAccept={async () => {
           const item = result?.receive?.item_number;

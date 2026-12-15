@@ -38,7 +38,7 @@ import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
 import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, type DeskAccess } from './deskNav';
-import { viewerCanSeeSafeCash, viewerIsBrooke } from './books/personMerge';
+import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsPaul } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
 const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'logs'];
@@ -359,6 +359,11 @@ export function App() {
   const [staffSession, setStaffSession] = useState<StaffSession | null>(null);
   const safeCashOnly = deskAccess === 'staff' && viewerCanSeeSafeCash(staffSession?.displayName, session?.user.email);
   const brookeCommissionOnly = deskAccess === 'staff' && viewerIsBrooke(staffSession?.displayName, session?.user.email);
+  const paulUi = viewerIsPaul(staffSession?.displayName, session?.user.email);
+  useEffect(() => {
+    document.documentElement.classList.toggle('paul-ui', paulUi);
+    return () => document.documentElement.classList.remove('paul-ui');
+  }, [paulUi]);
   const deskOpts = { safeCash: safeCashOnly };
   const [accessReady, setAccessReady] = useState(false);
   const [nav, setNav] = useState<NavState>(() => desktopLanding(parseNavFromLocation()));
@@ -805,6 +810,7 @@ export function App() {
         ownerAccess={deskAccess === 'owner'}
         safeCash={safeCashOnly}
         commissionTab={brookeCommissionOnly}
+        paulUi={paulUi}
         staffSession={staffSession}
         money={money}
         stamp={stamp}
