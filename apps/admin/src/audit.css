@@ -517,11 +517,21 @@ html.app-mode .audit-phone .audit-error,
   min-width: 0;
 }
 
-.audit-row-delete {
+.audit-row-delete,
+.audit-row-rename {
   flex: 0 0 auto;
   padding: 0 0.85rem;
   border-left: 1px solid #ccc;
   background: #fff;
+}
+
+html.app-mode .audit-phone .audit-row-delete,
+html.app-mode .audit-phone .audit-row-rename,
+.audit-phone .audit-row-delete,
+.audit-phone .audit-row-rename {
+  border-left-color: #3a3a3c;
+  background: #1c1c1e;
+  color: #fff;
 }
 
 .audit-swipe-hint {
