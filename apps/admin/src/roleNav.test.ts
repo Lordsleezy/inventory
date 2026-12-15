@@ -12,20 +12,20 @@ function labelsIn(src: string): string[] {
 }
 
 test('phone tab bar: admin, owner, and staff floor tabs', () => {
-  assert.deepEqual(phoneTabIds('admin'), ['inventory', 'receive', 'register', 'orders', 'locations', 'more']);
-  assert.deepEqual(phoneTabIds('owner'), ['inventory', 'receive', 'register', 'orders', 'locations', 'more']);
-  assert.deepEqual(phoneTabIds('staff'), ['inventory', 'receive', 'register', 'orders', 'locations', 'settings']);
+  assert.deepEqual(phoneTabIds('admin'), ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'more']);
+  assert.deepEqual(phoneTabIds('owner'), ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'more']);
+  assert.deepEqual(phoneTabIds('staff'), ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'settings']);
   assert.deepEqual(
     phoneTabIds('staff', { safeCash: !!1 }),
-    ['inventory', 'receive', 'register', 'orders', 'locations', 'more', 'settings'],
+    ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'more', 'settings'],
   );
   assert.deepEqual(
     phoneTabIds('staff', { commission: !!1 }),
-    ['inventory', 'receive', 'register', 'orders', 'locations', 'commission', 'settings'],
+    ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'commission', 'settings'],
   );
   assert.deepEqual(
     phoneTabIds('staff', { safeCash: !!1, commission: !!1 }),
-    ['inventory', 'receive', 'register', 'orders', 'locations', 'commission', 'more', 'settings'],
+    ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'commission', 'more', 'settings'],
   );
   assert.ok(!phoneTabIds('admin', { commission: !!1 }).includes('commission'));
   assert.ok(!phoneTabIds('staff', { safeCash: !!1 }).includes('commission'));
@@ -43,8 +43,8 @@ test('desktop nav: admin keeps channels and money, owner and staff do not', () =
   assert.ok(admin.includes('Cameras'));
   assert.ok(owner.includes('Cameras'));
   assert.equal(staff.includes('Cameras'), false);
-  assert.deepEqual(owner, ['Register', 'Orders', 'Inventory', 'Receive', 'Manifests', 'Locations', 'Numbers', 'Reports', 'Safe', 'Cameras', 'Settings']);
-  assert.deepEqual(staff, ['Register', 'Inventory', 'Receive', 'Orders', 'Locations', 'Settings']);
+  assert.deepEqual(owner, ['Register', 'Orders', 'Inventory', 'Receive', 'Manifests', 'Locations', 'Audit', 'Numbers', 'Reports', 'Safe', 'Cameras', 'Settings']);
+  assert.deepEqual(staff, ['Register', 'Inventory', 'Receive', 'Orders', 'Locations', 'Audit', 'Settings']);
   assert.equal(deskNavGroups('admin'), DESK_GROUPS);
   assert.equal(deskAllowedPages('admin'), null);
   assert.equal(deskAllowedPages('owner')?.includes('ebay'), false);

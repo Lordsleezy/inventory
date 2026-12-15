@@ -1,0 +1,72 @@
+-- pgTAP: location walk audit (20261231150000_location_audit.sql).
+begin;
+select plan(10);
+
+do $$
+declare
+  v_store uuid;
+  v_admin uuid := gen_random_uuid();
+begin
+  insert into auth.users (id) values (v_admin);
+  insert into public.stores default values returning id into v_store;
+  insert into public.staff (user_id, store_id, display_name, role) values
+    (v_admin, v_store, 'Paul', 'owner');
+  perform public.pgtap_sync_owner_portal_admins(v_store);
+  perform public.seed_store_settings(v_store, 'Audit Store');
+  insert into public.sku_ledger (sku, store_id, issued_at) values
+    ('88001', v_store, now()), ('88002', v_store, now()), ('88003', v_store, now());
+  insert into public.units (sku, store_id, title, state, qty_on_hand, is_stocked, received_at, updated_at) values
+    ('88001', v_store, 'Expected one', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
+    ('88002', v_store, 'Expected two', 'available', 1, (1=0), now(), now()), /* pragma: allowlist secret */
+    ('88003', v_store, 'Extra unit', 'available', 1, (1=0), now(), now()); /* pragma: allowlist secret */
+  perform set_config('test.store', v_store::text, (1=1));  -- pragma: allowlist secret
+  perform set_config('test.admin', v_admin::text, (1=1));  -- pragma: allowlist secret
+end $$;
+
+select set_config('request.jwt.claim.sub', current_setting('test.admin'), (1=1));  -- pragma: allowlist secret
+select set_config('request.jwt.claim.role', 'authenticated', (1=1));  -- pragma: allowlist secret
+
+select lives_ok($$select public.portal_set_bay(1, array[2, 2])$$, 'lay out bay 1');
+select lives_ok($$select public.portal_move_location_stock('88001', '1-1-1', 1, null)$$, 'shelve expected one');
+select lives_ok($$select public.portal_move_location_stock('88002', '1-1-1', 1, null)$$, 'shelve expected two');
+
+select lives_ok($$select public.portal_audit_start(1)$$, 'start bay-scoped walk');
+select set_config('test.audit', (select id::text from public.location_audits order by started_at desc limit 1), (1=1));  -- pragma: allowlist secret
+
+select is(
+  (select jsonb_array_length(public.portal_audit_bin(current_setting('test.audit')::uuid, '1-1-1') -> 'expected')),
+  2,
+  'bin shows two expected units'
+);
+
+select lives_ok(
+  format($q$select public.portal_audit_mark(%L::uuid, '1-1-1', '88001', 'found')$q$, current_setting('test.audit')),
+  'mark expected unit found'
+);
+
+select lives_ok(
+  format($q$select public.portal_audit_add_extra(%L::uuid, '1-1-1', '88003', 'belongs', null)$q$, current_setting('test.audit')),
+  'add extra that belongs here'
+);
+
+select is(
+  (select quantity from public.unit_location_stock
+    where store_id = current_setting('test.store')::uuid and sku = '88003' and location_code = '1-1-1'),
+  1,
+  'belongs here moved the extra into the bin'
+);
+
+select lives_ok(
+  format($q$select public.portal_audit_finish_bin(%L::uuid, '1-1-1')$q$, current_setting('test.audit')),
+  'finish bin marks remaining missing'
+);
+
+select is(
+  (select status from public.location_audit_marks
+    where audit_id = current_setting('test.audit')::uuid and sku = '88002' and location_code = '1-1-1'),
+  'missing',
+  'unmarked expected unit becomes missing'
+);
+
+select * from finish();
+rollback;
