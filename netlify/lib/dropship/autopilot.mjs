@@ -108,8 +108,45 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   const stock = await adapter.liveStock(ctx, cat.supplier_product_id, cat.supplier_variant_id);
   if (!stock.inStock || stock.stockQty < 1) return pauseOrder(order, "out_of_stock");
 
+  // Live freight for the real ship-to zip — fail closed if over the quoted max band.
+  const quotedMax =
+    Number(product.ship_max_cents) > 0
+      ? Number(product.ship_max_cents)
+      : Number(cat.ship_max_cents) > 0
+        ? Number(cat.ship_max_cents)
+        : Number(product.shipping_cents) || Number(cat.shipping_cents) || 0;
+  const quotedItem = Number(product.cost_cents) || Number(cat.cost_cents) || 0;
+  const bufferCents = Math.max(0, Number(rules.place_overage_buffer_cents) || 300);
+  let liveShip = quotedMax;
+  let liveItem = quotedItem;
+  try {
+    const stockDetail = await adapter.getProduct?.(ctx, cat.supplier_product_id, cat.supplier_variant_id);
+    if (stockDetail?.costCents > 0) liveItem = stockDetail.costCents;
+    const est = await adapter.shippingEstimate(ctx, {
+      supplierVariantId: cat.supplier_variant_id,
+      sku: cat.raw?.variant?.sku || cat.raw?.sku || undefined,
+      warehouseId: cat.warehouse_id || stockDetail?.warehouseId,
+      quantity: 1,
+      address: { country: addr.country || "US", postal: addr.postal },
+      fallbackShippingCents: null,
+    });
+    if (Number(est?.shippingCents) > 0) liveShip = Number(est.shippingCents);
+    else if (Number(est?.shipMaxCents) > 0) liveShip = Number(est.shipMaxCents);
+  } catch (err) {
+    return pauseOrder(order, `freight_requote_failed:${String(err?.message || err).slice(0, 120)}`);
+  }
+  const liveAllIn = liveItem + liveShip;
+  const allowedAllIn = quotedItem + quotedMax + bufferCents;
+  if (!(liveShip > 0)) return pauseOrder(order, "freight_requote_empty");
+  if (liveAllIn > allowedAllIn) {
+    return pauseOrder(
+      order,
+      `freight_over_max:live_${liveAllIn}_allowed_${allowedAllIn}_buffer_${bufferCents}`,
+    );
+  }
+
   const bal = await adapter.getBalance(ctx);
-  if (bal.balanceCents != null && bal.balanceCents < (product.cost_cents || 0) + (product.shipping_cents || 0)) {
+  if (bal.balanceCents != null && bal.balanceCents < liveAllIn) {
     return pauseOrder(order, "balance_too_low");
   }
 
@@ -137,14 +174,28 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
       remark: "Blind ship. Packing slip and invoice: Open Box Industries only. No supplier branding. Fulfil this order only; no marketing use of buyer data.",
     });
 
+    const charged = Number(placed.chargedCents) || 0;
+    if (charged > 0 && charged > allowedAllIn) {
+      await enqueueDropshipAlert(
+        storeId,
+        order.sku,
+        `CJ charged ${charged}¢ over allowed ${allowedAllIn}¢ for order ${order.id} — review wallet.`,
+        { kind_detail: "charge_over_max", order_id: order.id, charged, allowedAllIn },
+      );
+    }
+
     const patch = {
       status: "placed",
       supplier_order_id: placed.supplierOrderId,
       placed_at: new Date().toISOString(),
-      cost_cents: placed.chargedCents,
+      cost_cents: charged || liveAllIn,
       pause_reason: null,
       updated_at: new Date().toISOString(),
-      raw: { ...(order.raw || {}), place: placed.raw },
+      raw: {
+        ...(order.raw || {}),
+        place: placed.raw,
+        freight_guard: { liveItem, liveShip, liveAllIn, quotedItem, quotedMax, bufferCents, allowedAllIn },
+      },
     };
     if (opts.userId) patch.placed_by = opts.userId;
     await sb.from("dropship_orders").update(patch).eq("id", order.id);

@@ -165,13 +165,18 @@ export const cjAdapter = {
               .filter((row) => row.cents > 0)
               .sort((a, b) => a.cents - b.cents);
             const best = priced[0] || null;
+            const worst = priced[priced.length - 1] || null;
             if (best) {
+              const dayVals = priced.map((p) => p.days).filter((d) => Number(d) > 0);
               return {
                 shippingCents: best.cents,
-                daysMin: best.days,
-                daysMax: best.days,
+                shipMinCents: best.cents,
+                shipMaxCents: worst?.cents || best.cents,
+                daysMin: dayVals.length ? Math.min(...dayVals) : best.days,
+                daysMax: dayVals.length ? Math.max(...dayVals) : best.days,
                 method: best.method,
-                options: priced.length,
+                methodMax: worst?.method || best.method,
+                options: priced,
                 startCountryCode: start,
               };
             }

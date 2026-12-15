@@ -153,11 +153,26 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
           method = method || "listed";
         }
         if (ship > 0) {
-          patch.shipping_cents = ship;
-          floor.freight_cents = ship;
+          const shipMin = Number(est?.shipMinCents) > 0 ? Number(est.shipMinCents) : ship;
+          const shipMax = Number(est?.shipMaxCents) > 0 ? Number(est.shipMaxCents) : shipMin;
+          patch.shipping_cents = shipMin;
+          // Columns added in 20261215100000 — also mirrored on raw._floor for older DBs.
+          patch.ship_min_cents = shipMin;
+          patch.ship_max_cents = shipMax;
+          floor.freight_cents = shipMin;
+          floor.freight_min_cents = shipMin;
+          floor.freight_max_cents = shipMax;
           floor.freight_method = method;
+          floor.freight_method_max = est?.methodMax || method;
           floor.freight_zip = zip;
           floor.freight_at = new Date().toISOString();
+          floor.freight_options = Array.isArray(est?.options)
+            ? est.options.slice(0, 8).map((o) => ({
+                cents: o.cents,
+                days: o.days,
+                method: o.method,
+              }))
+            : undefined;
           const days =
             Number(est?.daysMin) > 0
               ? Number(est.daysMin)
@@ -166,6 +181,8 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
                 : null;
           if (days != null) {
             floor.freight_days = days;
+            floor.freight_days_min = Number(est?.daysMin) || days;
+            floor.freight_days_max = Number(est?.daysMax) || days;
             // Prefer live logistic aging over stale list deliveryCycle.
             patch.processing_days = days;
           }
@@ -196,11 +213,17 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
 
       patch.raw = { ...raw, _floor: floor };
       patch.updated_at = new Date().toISOString();
-      const { error: uerr } = await sb.from("supplier_catalog_items").update(patch).eq("id", row.id);
+      let uerr = (await sb.from("supplier_catalog_items").update(patch).eq("id", row.id)).error;
+      if (uerr && /ship_min_cents|ship_max_cents/i.test(uerr.message || "")) {
+        const { ship_min_cents: _a, ship_max_cents: _b, ...legacy } = patch;
+        uerr = (await sb.from("supplier_catalog_items").update(legacy).eq("id", row.id)).error;
+      }
       if (uerr) throw uerr;
       out.push({
         id: row.id,
         shipping_cents: patch.shipping_cents ?? row.shipping_cents,
+        ship_min_cents: floor.freight_min_cents ?? patch.ship_min_cents ?? null,
+        ship_max_cents: floor.freight_max_cents ?? patch.ship_max_cents ?? null,
         cost_cents: patch.cost_cents ?? row.cost_cents,
         processing_days: patch.processing_days ?? row.processing_days ?? floor.freight_days ?? null,
         freight_days: floor.freight_days ?? null,

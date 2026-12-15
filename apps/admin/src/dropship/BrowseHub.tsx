@@ -15,6 +15,9 @@ type CatalogItem = {
   ship_missing?: boolean;
   ship_quoted?: boolean;
   quoted_ship_cents?: number | null;
+  ship_min_cents?: number | null;
+  ship_max_cents?: number | null;
+  all_in_max_cents?: number | null;
   freight_method?: string | null;
   freight_error?: string | null;
   freight_days?: number | null;
@@ -219,24 +222,29 @@ export function BrowseHub({
               const row = byId.get(it.id);
               if (!row) return it;
               const ship = Number(row.shipping_cents) || 0;
+              const shipMin = Number(row.ship_min_cents) > 0 ? Number(row.ship_min_cents) : ship;
+              const shipMax = Number(row.ship_max_cents) > 0 ? Number(row.ship_max_cents) : shipMin;
               const cost = Number(row.cost_cents ?? it.item_cents ?? it.cost_cents) || 0;
               const err = (row.freight_error as string) || (row.error as string) || null;
               const daysRaw = row.freight_days ?? row.processing_days;
               const days = Number(daysRaw) > 0 ? Number(daysRaw) : null;
-              if (!(ship > 0) && !err) return it;
+              if (!(ship > 0 || shipMin > 0) && !err) return it;
               return {
                 ...it,
                 cost_cents: cost,
                 item_cents: cost,
-                shipping_cents: ship > 0 ? ship : it.shipping_cents,
-                quoted_ship_cents: ship > 0 ? ship : it.quoted_ship_cents ?? null,
-                ship_cents: ship > 0 ? ship : it.ship_cents,
-                all_in_cents: ship > 0 ? cost + ship : it.all_in_cents,
-                ship_quoted: ship > 0,
-                ship_estimated: ship > 0 ? !!0 : it.ship_estimated,
-                ship_missing: ship > 0 ? !!0 : it.ship_missing,
+                shipping_cents: shipMin > 0 ? shipMin : it.shipping_cents,
+                quoted_ship_cents: shipMin > 0 ? shipMin : it.quoted_ship_cents ?? null,
+                ship_min_cents: shipMin > 0 ? shipMin : it.ship_min_cents,
+                ship_max_cents: shipMax > 0 ? shipMax : it.ship_max_cents,
+                ship_cents: shipMin > 0 ? shipMin : it.ship_cents,
+                all_in_cents: shipMin > 0 ? cost + shipMin : it.all_in_cents,
+                all_in_max_cents: shipMax > 0 ? cost + shipMax : it.all_in_max_cents,
+                ship_quoted: shipMin > 0 || ship > 0,
+                ship_estimated: shipMin > 0 ? !!0 : it.ship_estimated,
+                ship_missing: shipMin > 0 ? !!0 : it.ship_missing,
                 freight_method: (row.freight_method as string) || it.freight_method || null,
-                freight_error: ship > 0 ? null : err || it.freight_error || null,
+                freight_error: shipMin > 0 ? null : err || it.freight_error || null,
                 freight_days: days ?? it.freight_days ?? null,
                 processing_days: days ?? it.processing_days,
               };
@@ -494,14 +502,24 @@ export function BrowseHub({
               <div>
                 <span>Ship</span>
                 <b>
-                  {focusShip > 0 ? money(focusShip) : '—'}
+                  {focusShip > 0
+                    ? Number(focus?.ship_max_cents) > focusShip
+                      ? `${money(focusShip)}–${money(Number(focus?.ship_max_cents))}`
+                      : money(focusShip)
+                    : '—'}
                   {focusShip > 0 && !shipQuoted ? ' est.' : ''}
                   {focus?.freight_method ? ` · ${focus.freight_method}` : ''}
                 </b>
               </div>
               <div>
                 <span>All-in</span>
-                <b>{focusAllIn > 0 ? money(focusAllIn) : '—'}</b>
+                <b>
+                  {focusAllIn > 0
+                    ? Number(focus?.all_in_max_cents) > focusAllIn
+                      ? `${money(focusAllIn)}–${money(Number(focus?.all_in_max_cents))}`
+                      : money(focusAllIn)
+                    : '—'}
+                </b>
               </div>
               <div>
                 <span>Sell / Make</span>
@@ -738,13 +756,22 @@ export function BrowseHub({
   }
 
   if (step === 'done') {
+    const packingOk = desk?.settings?.cj_blind_shipping_verified === !!1;
     return (
       <div className="ds-shop ds-done">
         <h2 className="ds-shop-title">Queued {lastPushed || 'items'} to the hub</h2>
         <p className="dropship-muted">
-          Staged for the marketplaces you picked. Live listing push is next once eBay channel + packing slip are
-          unlocked — nothing placed with CJ yet.
+          Staged — nothing placed with CJ yet. Push draft eBay inventory (unpublished), live eBay, and/or website
+          below. Draft skips packing-slip + sample gates so you can test the API path.
         </p>
+        <HubPushPanel
+          call={call}
+          run={run}
+          busy={busy}
+          loadHub={loadHub}
+          onChanged={onChanged}
+          verified={packingOk}
+        />
         <div className="dropship-actions">
           <button type="button" className="dropship-btn" onClick={() => setStep('browse')}>
             Keep browsing
@@ -779,7 +806,7 @@ export function BrowseHub({
       <div className="ds-shop-head">
         <h2 className="ds-shop-title">Browse CJ</h2>
         <p className="dropship-muted">
-          Item = CJ buy. Ship/All-in = that variant’s CJ freight (carrier shown). Every card on this
+          Item = CJ buy. Ship/All-in = CJ freight band (min–max when CJ returns multiple methods). Every card on this
           page gets quoted (batches of 4) — cards stay put, no reshuffle. Refresh re-pulls rates.
         </p>
         {quoteNote ? <p className="dropship-muted">{quoteNote}</p> : null}
@@ -914,16 +941,26 @@ export function BrowseHub({
                   <span className="ds-card-cost">
                     Item {money(item.item_cents ?? item.cost_cents ?? 0)}
                     {' · '}
-                    {item.ship_quoted || Number(item.shipping_cents) > 0 ? (
+                    {item.ship_quoted || Number(item.shipping_cents) > 0 || Number(item.ship_min_cents) > 0 ? (
                       <>
-                        Ship {money(item.quoted_ship_cents ?? item.shipping_cents ?? 0)}
+                        Ship{' '}
+                        {Number(item.ship_max_cents) > Number(item.ship_min_cents || item.quoted_ship_cents || item.shipping_cents || 0)
+                          ? `${money(Number(item.ship_min_cents || item.quoted_ship_cents || item.shipping_cents || 0))}–${money(Number(item.ship_max_cents))}`
+                          : money(item.quoted_ship_cents ?? item.shipping_cents ?? 0)}
                         {item.freight_method ? ` (${item.freight_method})` : ''}
                         {' · '}
                         All-in{' '}
-                        {money(
-                          (item.item_cents ?? item.cost_cents ?? 0) +
-                            (item.quoted_ship_cents ?? item.shipping_cents ?? 0),
-                        )}
+                        {Number(item.all_in_max_cents) >
+                        (item.item_cents ?? item.cost_cents ?? 0) +
+                          (item.ship_min_cents ?? item.quoted_ship_cents ?? item.shipping_cents ?? 0)
+                          ? `${money(
+                              (item.item_cents ?? item.cost_cents ?? 0) +
+                                (item.ship_min_cents ?? item.quoted_ship_cents ?? item.shipping_cents ?? 0),
+                            )}–${money(Number(item.all_in_max_cents))}`
+                          : money(
+                              (item.item_cents ?? item.cost_cents ?? 0) +
+                                (item.quoted_ship_cents ?? item.shipping_cents ?? 0),
+                            )}
                       </>
                     ) : item.freight_error ? (
                       <>Ship unavailable · All-in —</>
@@ -991,8 +1028,17 @@ export function BrowseHub({
       )}
 
       {hub.length || stagedCount ? (
-        <div className="ds-staged-bar">
+        <div className="ds-staged-bar ds-hub-push">
           <span className="dropship-muted">Staged in hub: {hub.length || stagedCount}</span>
+          <HubPushPanel
+            call={call}
+            run={run}
+            busy={busy}
+            loadHub={loadHub}
+            onChanged={onChanged}
+            verified={Boolean(desk?.settings?.cj_blind_shipping_verified)}
+            selectionIds={hub.map((h) => h.id)}
+          />
         </div>
       ) : null}
 
@@ -1008,6 +1054,101 @@ export function BrowseHub({
           </button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function HubPushPanel({
+  call,
+  run,
+  busy,
+  loadHub,
+  onChanged,
+  verified,
+  selectionIds,
+}: {
+  call: (action: string, body?: Record<string, unknown>) => Promise<any>;
+  run: (label: string, fn: () => Promise<void>) => void;
+  busy: string;
+  loadHub: () => Promise<void>;
+  onChanged: () => void;
+  verified: boolean;
+  selectionIds?: string[];
+}) {
+  const [ebayMode, setEbayMode] = useState<'none' | 'draft' | 'active'>('draft');
+  const [website, setWebsite] = useState(true);
+  const [note, setNote] = useState('');
+
+  async function push() {
+    let ids = selectionIds || [];
+    if (!ids.length) {
+      const hub = await call('list_hub', { status: 'staged', limit: 40 });
+      ids = (hub.selections || hub.rows || []).map((r: { id: string }) => r.id);
+    }
+    if (!ids.length) {
+      setNote('No staged hub items to push.');
+      return;
+    }
+    const r = await call('push_hub', {
+      selection_ids: ids,
+      ebay_mode: ebayMode,
+      website,
+    });
+    setNote(
+      `Pushed ${r.pushed || 0}` +
+        (r.failed ? ` · ${r.failed} failed` : '') +
+        (Array.isArray(r.results)
+          ? `: ${r.results
+              .slice(0, 5)
+              .map((row: any) => (row.ok ? row.sku : row.error))
+              .join(' · ')}`
+          : ''),
+    );
+    await loadHub();
+    onChanged();
+  }
+
+  return (
+    <div className="ds-push-panel">
+      <div className="ds-panel-label">Push from hub</div>
+      <div className="ds-push-options">
+        <label className="ds-channel-row">
+          <span>eBay</span>
+          <select
+            className="dropship-input"
+            value={ebayMode}
+            disabled={!!busy}
+            onChange={(e) => setEbayMode(e.target.value as 'none' | 'draft' | 'active')}
+          >
+            <option value="none">Don’t push eBay</option>
+            <option value="draft">Draft / inactive inventory (unpublished offer)</option>
+            <option value="active" disabled={!verified}>
+              Active live listing{!verified ? ' (needs packing slip verified)' : ''}
+            </option>
+          </select>
+        </label>
+        <label className="ds-channel-row on">
+          <input
+            type="checkbox"
+            checked={website}
+            disabled={!!busy}
+            onChange={(e) => setWebsite(e.target.checked)}
+          />
+          <span className="ds-channel-copy">
+            <strong>Website</strong>
+            <span className="dropship-muted">List on openboxindustries.com</span>
+          </span>
+        </label>
+      </div>
+      <button
+        type="button"
+        className="dropship-btn ds-primary"
+        disabled={!!busy || (ebayMode === 'none' && !website)}
+        onClick={() => run('push channels', () => push())}
+      >
+        Push selected channels
+      </button>
+      {note ? <p className="dropship-muted">{note}</p> : null}
     </div>
   );
 }
