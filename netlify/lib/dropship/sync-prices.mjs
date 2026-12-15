@@ -168,16 +168,23 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         await reviseChannelPrice(storeId, product, nextPrice);
       }
 
-      if (aggregateStock >= 0) {
+      const catalogStock = effectiveCatalogStock(cat.stock_qty, cat.raw);
+      // product/query often returns empty per-variant inventories. Never push zeros
+      // over a healthy listV2 warehouse count — keep prior eBay qty instead.
+      const trustVariantStock = aggregateStock > 0;
+      const websiteQty = trustVariantStock ? aggregateStock : catalogStock;
+      if (websiteQty >= 0) {
         await sb
           .from("units")
-          .update({ qty_on_hand: Math.max(0, aggregateStock), updated_at: now })
+          .update({ qty_on_hand: Math.max(0, websiteQty), updated_at: now })
           .eq("store_id", storeId)
           .eq("sku", product.sku)
           .eq("fulfillment_override", "dropship");
       }
 
-      const stockPush = await reviseVariantStockOnEbay(storeId, product, nextMeta);
+      const stockPush = trustVariantStock
+        ? await reviseVariantStockOnEbay(storeId, product, nextMeta)
+        : { updated: 0, skipped: "cj_variant_stock_empty_kept_prior" };
 
       out.push({
         sku: product.sku,

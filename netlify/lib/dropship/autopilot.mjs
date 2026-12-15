@@ -118,7 +118,11 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   const cat = product?.catalog;
   if (!cat?.ships_from_us) return pauseOrder(order, "not_us_warehouse");
 
-  const mapped = resolveCjVariantFromEbaySku(order.sku, product?.listing_meta);
+  const listingMeta =
+    product?.listing_meta ||
+    product?.catalog?.raw?.dropshipListingMeta ||
+    null;
+  const mapped = resolveCjVariantFromEbaySku(order.sku, listingMeta);
   const supplierVariantId =
     mapped?.cjVid || cat.supplier_variant_id || null;
   const supplierVariantSku =
