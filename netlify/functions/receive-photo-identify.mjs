@@ -30,6 +30,7 @@ import { judgeStockPhoto, keepStockJudgment, sameProductPhotos } from "../lib/st
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
 import { catalogStockPhotos, collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
+import { lookupIdentifyManifestRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
 const receiveModel = () => process.env.GEMINI_RECEIVE_MODEL || 'gemini-3.5-flash-lite';
 const retailModel = () => process.env.GEMINI_RETAIL_MODEL || 'gemini-3.1-flash-lite-preview';
 const STOCK_IMAGE_HOSTS = ['media-amazon.com', 'ssl-images-amazon.com', 'ebayimg.com', 'upcitemdb.com',
@@ -759,9 +760,43 @@ export async function invoke(event) {
         });
       }
     }
+    // Staff Receive auto-fills ask from Floor Unit Retail only — attach it when pick matches.
+    if (titleComplete && (brand || title)) {
+      try {
+        const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || (card?.gtin?.gtin14 ? String(card.gtin.gtin14).replace(/^0+/, "") : "");
+        const ref = await lookupIdentifyManifestRetail(ctx.sb, ctx.storeId, {
+          brand: brand || card?.merged?.brand || "",
+          title: title || card?.merged?.title || "",
+          model: model || card?.merged?.model || "",
+          upc: gtinUpc || upc || "",
+          note: clerkNote,
+        });
+        if (ref?.retail_cents != null || ref?.item_number) {
+          card = mergeIdentifyManifestRetail(card || {
+            merged: { title, brand, model: model || null, not_found: !!0 },
+            amazon: { found: !!0 },
+            upcitemdb: { found: !!0 },
+          }, ref);
+          await floorLog({
+            level: "info",
+            event: "receive_photo.identify_manifest_retail",
+            message: ref.item_number || "retail",
+            storeId: ctx.storeId,
+            detail: { retail_cents: ref.retail_cents, upc: gtinUpc || upc || null },
+          });
+        }
+      } catch (error) {
+        await floorLog({
+          level: "warn",
+          event: "receive_photo.identify_manifest_retail_fail",
+          message: String(error?.message || error).slice(0, 200),
+          storeId: ctx.storeId,
+        });
+      }
+    }
     await floorLog({ level: 'info', event: 'receive_photo.identified', message: title || brand,
       storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length,
-        stock_photos: stockPhotos.length } });
+        stock_photos: stockPhotos.length, manifest_retail_cents: card?.receive?.manifest_retail_cents ?? null } });
     return json(200, { ok: !!1, // pragma: allowlist secret
       identity: { ...identity, brand, model, title, title_complete: titleComplete },
       fill: photoFill(identity, brand, model, titleComplete ? title : ''),

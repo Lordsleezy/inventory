@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mergeIdentifyManifestRetail, lookupIdentifyManifestRetail } from "./identify-manifest-retail.mjs";
+
+test("mergeIdentifyManifestRetail attaches Unit Retail and a catalog UPC", () => {
+  const card = {
+    manufacturer_code: "HOGA-F2240",
+    merged: { title: "Coffee table", brand: "Hogarth" },
+    gtin: { gtin14: null, upcA: null, ean13: null },
+  };
+  const next = mergeIdentifyManifestRetail(card, {
+    item_number: "1234567",
+    retail_cents: 24999,
+    upc_normalized: "763704758256",
+    manifest_id: "m1",
+    lot_id: "TRA-1",
+  });
+  assert.equal(next.receive.manifest_retail_cents, 24999);
+  assert.equal(next.receive.item_number, "1234567");
+  assert.equal(next.receive.suggested, !!1); // pragma: allowlist secret
+  assert.equal(next.gtin.upcA, "763704758256");
+  assert.equal(next.merged.title, "Coffee table");
+});
+
+test("mergeIdentifyManifestRetail keeps an existing GTIN", () => {
+  const card = {
+    gtin: { gtin14: "00763704758256", upcA: "763704758256", ean13: null },
+    receive: { bucket: "ready" },
+  };
+  const next = mergeIdentifyManifestRetail(card, {
+    item_number: "999",
+    retail_cents: 1000,
+    upc_normalized: "111111111111",
+  });
+  assert.equal(next.gtin.upcA, "763704758256");
+  assert.equal(next.receive.manifest_retail_cents, 1000);
+  assert.equal(next.receive.bucket, "ready");
+});
+
+test("lookupIdentifyManifestRetail returns Unit Retail for a picked item", async () => {
+  const ref = await lookupIdentifyManifestRetail(
+    {},
+    "store",
+    { brand: "Hogarth", title: "Coffee table", model: "F2240", note: "" },
+    {
+      loadStoreManifestLines: async () => [{ item_number: "1234567", tcin: "1234567", brand: "Hogarth", description: "Coffee table" }],
+      pickManifestItem: async () => "1234567",
+      findManifestLine: async () => ({
+        line: {
+          tcin: "1234567",
+          item_number: "1234567",
+          unit_retail_cents: 24999,
+          upc_normalized: "763704758256",
+          brand: "Hogarth",
+          description: "Coffee table",
+          manifest_id: "m1",
+          lot_id: "TRA-1",
+        },
+      }),
+    },
+  );
+  assert.deepEqual(ref, {
+    item_number: "1234567",
+    retail_cents: 24999,
+    upc_normalized: "763704758256",
+    manifest_id: "m1",
+    lot_id: "TRA-1",
+  });
+});
+
+test("lookupIdentifyManifestRetail returns null when pick finds nothing", async () => {
+  const ref = await lookupIdentifyManifestRetail(
+    {},
+    "store",
+    { brand: "X", title: "Y" },
+    {
+      loadStoreManifestLines: async () => [{ item_number: "1", brand: "A", description: "B" }],
+      pickManifestItem: async () => "",
+      findManifestLine: async () => ({ line: null }),
+    },
+  );
+  assert.equal(ref, null);
+});
