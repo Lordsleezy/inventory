@@ -145,8 +145,10 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   // Size/color live in photoSpecifics — completePhotoTitle must not append them again.
   assert.match(identifyFn, /do not append them again/);
   assert.match(identifyFn, /Prefer the full Floor card/);
+  assert.match(identifyFn, /withCartonFeatures/);
+  assert.match(identifyFn, /Prefer carton Model: \/ box_sku/);
   assert.doesNotMatch(
-    identifyFn.slice(identifyFn.indexOf('function completePhotoTitle'), identifyFn.indexOf('function completePhotoTitle') + 700),
+    identifyFn.slice(identifyFn.indexOf('function completePhotoTitle'), identifyFn.indexOf('function completePhotoTitle') + 1200),
     /code \? `Model \$\{code\}` : '', identity\.size, identity\.color/,
   );
 });

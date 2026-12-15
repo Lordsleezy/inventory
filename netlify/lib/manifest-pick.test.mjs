@@ -54,3 +54,18 @@ test("Ninestars trash can carton prefers the can over bag retention rings", () =
   });
   assert.equal(picked[0].item_number, "9002");
 });
+
+test("VIANIS LIGHTING carton model V81281 ranks the wall sconce over unrelated lines", () => {
+  const lines = [
+    { item_number: "100", brand: "ACHIM", description: "BUFFALO CHECK CURTAIN", upc_normalized: "", lot_id: "TRA-1" },
+    { item_number: "81281", brand: "VIANIS", description: "DUSK TO DAWN OUTDOOR WALL SCONCE V81281", upc_normalized: "", lot_id: "MIR-2" },
+    { item_number: "200", brand: "Home", description: "OUTDOOR WALL LIGHT GENERIC", upc_normalized: "", lot_id: "TRA-1" },
+  ];
+  const picked = shortlistManifestLines({
+    brand: "VIANIS LIGHTING",
+    title: "Vianis Dusk To Dawn Outdoor Wall Sconce Model V81281",
+    model: "V81281",
+    lines,
+  });
+  assert.equal(picked[0].item_number, "81281");
+});
