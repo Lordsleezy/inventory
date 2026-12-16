@@ -6,6 +6,7 @@ import { ManifestSearchBox } from '../ManifestSearchBox';
 import { BundleReceive } from '../BundleReceive';
 import { AppItemDetail } from './AppItemDetail';
 import { ReceiveWorkStatus } from '../ReceiveWorkStatus';
+import { ReceiveRulesGate, type ReceiveEntryMethod } from '../ReceiveRulesGate';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 
 type Props = {
@@ -16,12 +17,15 @@ type Props = {
   onSaved: () => void;
 };
 
+type Gate = 'rules' | 'choose' | null;
+
 /** Native Receive home; opens the shared ReceivePanel form after scan / camera / manual. */
 export function AppReceive({ client, storeId, accessToken, staffMode = false, onSaved }: Props) {
   // Scope this layout to the store phone: an installed Android PWA signed in as
   // an active clerk. iPhone and desktop/admin Receive keep their current UI.
   const storePhoneMode = staffMode && isAndroid() && isStandaloneApp();
-  const [phase, setPhase] = useState<'home' | 'form' | 'bundle'>('form');
+  const [gate, setGate] = useState<Gate>('rules');
+  const [phase, setPhase] = useState<'home' | 'form' | 'bundle'>('home');
   useEffect(() => {
     if (phase !== 'home') return;
     const raw = sessionStorage.getItem('floor:last-receive-timing');
@@ -42,7 +46,24 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
 
   function openForm(asManual: boolean) {
     setManual(asManual);
+    setGate(null);
     setPhase('form');
+  }
+
+  function pickMethod(method: ReceiveEntryMethod) {
+    setPendingUpc(null);
+    if (method === 'barcode') {
+      setEntry('scan');
+      openForm(false);
+      return;
+    }
+    if (method === 'video') {
+      setEntry('identify');
+      openForm(false);
+      return;
+    }
+    setEntry('scan');
+    openForm(true);
   }
 
   useEffect(() => {
@@ -90,6 +111,9 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
             onSaved();
             setPendingUpc(null);
             setManual(false);
+            setEntry('scan');
+            setPhase('home');
+            setGate('choose');
           }}
           appChrome
           initialManual={manual}
@@ -100,6 +124,7 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
             setManual(false);
             setEntry('scan');
             setPhase('home');
+            setGate('choose');
           }}
         />
       </div>
@@ -155,6 +180,14 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
           </button>
         ))}
       </div>
+
+      {gate ? (
+        <ReceiveRulesGate
+          key={gate}
+          startAt={gate}
+          onPick={pickMethod}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import './receive-rules-gate.css';
+
+export type ReceiveEntryMethod = 'barcode' | 'video' | 'manual';
+
+export const RECEIVE_CHECKLIST: { title: string; body: string }[] = [
+  {
+    title: '1. Find the UPC',
+    body: 'Look on the box for a barcode with a number under it. A real UPC is only digits (no letters), usually 12 numbers. Example: 885909950824. If it has letters, or it’s a model like V81281BR, that is not a UPC.',
+  },
+  {
+    title: '2. If you found a UPC',
+    body: 'Use Barcode scan, or type those digits in. Do not use video scan when there is a UPC.',
+  },
+  {
+    title: '3. If there is no UPC',
+    body: 'Choose Video scan. You will do a video scan next.',
+  },
+  {
+    title: '4. How to do the video scan',
+    body: 'The scan lasts 20 seconds. You can move the camera the whole time. Point it at every useful part of the box: product pictures, model numbers, brand, and any other identifiers. Keep it clear and steady — not blurry, not dark.',
+  },
+  {
+    title: '5. Check the photo on screen',
+    body: 'Ask: does this look like the same item on the box (same shape, same color/finish)? If yes → keep going. If no → tap Wrong photo. Keep tapping until it’s right, or until no photos are left.',
+  },
+  {
+    title: '6. If the title is right but there is still no good photo',
+    body: 'Take the item out of the box. Take one clear photo yourself — fill the frame, plain background, no blur, no hand covering it.',
+  },
+  {
+    title: '7. Don’t confuse ratings with the model',
+    body: 'Numbers like 110-120V, 100W, or E26 are not the model. Only use the real model printed on the box.',
+  },
+  {
+    title: '8. Set condition and price',
+    body: 'Clear use (worn, dirty from use, obviously used) → mark Used → 50% off. Unused / open box (new or nearly new, even if the box was opened) → 30% off. Small defects only (tiny scratch, light scuff) → do not mark Used.',
+  },
+  {
+    title: '9. Do not list / do not ship',
+    body: 'Heavy boxes cost a lot to ship (example: a 50 lb box can be $100+). Still receive the item. Only turn on Do not list / Do not ship when shipping would eat most of the money — like shipping about $100 on a cheap item. If the item is worth a lot (example: about $1000) and shipping is only a small part, do not mark Do not list / Do not ship.',
+  },
+  {
+    title: '10. Can’t identify the item',
+    body: 'If scan and video still can’t tell what it is: take it out of the box, assemble it if needed, take several clear photos, then enter it by hand (manual entry).',
+  },
+  {
+    title: '11. Still unsure? Do not guess',
+    body: 'If you still can’t tell what the product is, or you’re not sure: do not guess. Put it aside in an organized pile you know where to find. Submit a ticket to admin.',
+  },
+];
+
+type Props = {
+  onPick: (method: ReceiveEntryMethod) => void;
+  /** Optional: start on the method list (skip rules for this visit). */
+  startAt?: 'rules' | 'choose';
+};
+
+/** Blocking Receive training sheet, then Barcode / Video / Manual chooser. */
+export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
+  const [step, setStep] = useState<'rules' | 'choose'>(startAt);
+
+  if (step === 'choose') {
+    return (
+      <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby="receive-entry-title">
+        <div className="receive-rules-card receive-entry-card">
+          <h2 id="receive-entry-title">How are you receiving this item?</h2>
+          <p className="receive-rules-sub">Pick one to start.</p>
+          <div className="receive-entry-list">
+            <button type="button" className="receive-entry-row" onClick={() => onPick('barcode')}>
+              <span>
+                <strong>Barcode scan</strong>
+                <small>Use when the box has a UPC</small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" className="receive-entry-row" onClick={() => onPick('video')}>
+              <span>
+                <strong>Video scan</strong>
+                <small>Use when there is no UPC</small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" className="receive-entry-row" onClick={() => onPick('manual')}>
+              <span>
+                <strong>Manual entry</strong>
+                <small>Type it in by hand</small>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+          <button type="button" className="receive-rules-back" onClick={() => setStep('rules')}>
+            Back to checklist
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby="receive-rules-title">
+      <div className="receive-rules-card">
+        <h2 id="receive-rules-title">READ BEFORE DOING INVENTORY</h2>
+        <p className="receive-rules-sub">Receive checklist</p>
+        <div className="receive-rules-scroll" tabIndex={0}>
+          <ol className="receive-rules-list">
+            {RECEIVE_CHECKLIST.map((rule) => (
+              <li key={rule.title}>
+                <strong>{rule.title}</strong>
+                <p>{rule.body}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="receive-rules-scroll-end" aria-hidden="true" />
+        </div>
+        <div className="receive-rules-footer">
+          <button type="button" className="receive-rules-continue" onClick={() => setStep('choose')}>
+            Continue
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
