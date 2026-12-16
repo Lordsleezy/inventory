@@ -7,6 +7,7 @@ import { BooksPage } from '../BooksPage';
 import { ManifestsPage } from '../ManifestsPage';
 import { LocationsPage } from '../LocationsPage';
 import { AuditPage } from '../AuditPage';
+import { TicketsPage } from '../TicketsPage';
 import { InsightsPage } from '../InsightsPage';
 import { AppTabPanel } from './AppTabPanel';
 import { useAwaitableRefresh } from './useAwaitableRefresh';
@@ -36,7 +37,7 @@ import { LiveBuildBanner } from '../LiveBuildBanner';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 
-export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'audit' | 'commission';
+export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'audit' | 'tickets' | 'commission';
 
 type Props = {
   client: SupabaseClient;
@@ -158,6 +159,16 @@ const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: bool
     ),
   },
   {
+    id: 'tickets',
+    label: 'Tickets',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M4 7h16v10H4z" />
+        <path d="M8 7v10M16 7v10M4 12h4M16 12h4" />
+      </svg>
+    ),
+  },
+  {
     id: 'commission',
     label: 'Payout',
     associateOnly: !!1,
@@ -230,14 +241,17 @@ export function AppModeShell({
   const [ordersKey, setOrdersKey] = useState(0);
   const [locKey, setLocKey] = useState(0);
   const [auditKey, setAuditKey] = useState(0);
+  const [ticketsKey, setTicketsKey] = useState(0);
   const bumpInv = useCallback(() => setInvKey((n) => n + 1), []);
   const bumpOrders = useCallback(() => setOrdersKey((n) => n + 1), []);
   const bumpLoc = useCallback(() => setLocKey((n) => n + 1), []);
   const bumpAudit = useCallback(() => setAuditKey((n) => n + 1), []);
+  const bumpTickets = useCallback(() => setTicketsKey((n) => n + 1), []);
   const invPull = useAwaitableRefresh(bumpInv);
   const ordersPull = useAwaitableRefresh(bumpOrders);
   const locPull = useAwaitableRefresh(bumpLoc);
   const auditPull = useAwaitableRefresh(bumpAudit);
+  const ticketsPull = useAwaitableRefresh(bumpTickets);
   const scrollPos = useRef<Record<string, number>>({});
   const reportsOpenRef = useRef(onReportsOpen);
   reportsOpenRef.current = onReportsOpen;
@@ -569,6 +583,21 @@ export function AppModeShell({
               variant="app"
               refreshKey={auditKey}
               onPullReady={auditPull.ready}
+            />
+          )}
+        </AppTabPanel>
+
+        <AppTabPanel
+          tab="tickets"
+          hidden={tab !== 'tickets'}
+          onPullRefresh={ticketsPull.pull}
+        >
+          {tab === 'tickets' && (
+            <TicketsPage
+              client={client}
+              variant="app"
+              refreshKey={ticketsKey}
+              onPullReady={ticketsPull.ready}
             />
           )}
         </AppTabPanel>

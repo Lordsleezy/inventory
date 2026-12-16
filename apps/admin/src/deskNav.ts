@@ -30,6 +30,7 @@ export const DESK_GROUPS: DeskGroup[] = [
       { page: 'manifests', label: 'Manifests', hint: 'Inbound lots' },
       { page: 'locations', label: 'Locations', hint: 'Bays & bins' },
       { page: 'audit', label: 'Audit', hint: 'Count the floor' },
+      { page: 'tickets', label: 'Tickets', hint: "Can't scan & tech" },
     ],
   },
   {
@@ -79,6 +80,7 @@ export const OWNER_DESK_GROUPS: DeskGroup[] = [
       { page: 'manifests', label: 'Manifests', hint: 'Inbound lots' },
       { page: 'locations', label: 'Locations', hint: 'Bays & bins' },
       { page: 'audit', label: 'Audit', hint: 'Count the floor' },
+      { page: 'tickets', label: 'Tickets', hint: "Can't scan & tech" },
     ],
   },
   {
@@ -131,6 +133,7 @@ export const ASSOCIATE_LINKS: DeskLink[] = [
   { page: 'orders', label: 'Orders', hint: 'Ship & track' },
   { page: 'locations', label: 'Locations', hint: 'Bays & bins' },
   { page: 'audit', label: 'Audit', hint: 'Count the floor' },
+  { page: 'tickets', label: 'Tickets', hint: "Can't scan & tech" },
   { page: 'settings', label: 'Settings', hint: 'Your account' },
 ];
 
@@ -153,18 +156,18 @@ export type DeskAccess = 'admin' | 'owner' | 'staff';
 
 /** Visual order of the phone tab bar. Membership is filtered per desk. */
 /** Catch-all tab (More or Settings) is always last. */
-export const PHONE_TAB_ORDER = ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'commission', 'returns', 'more', 'settings'] as const;
+export const PHONE_TAB_ORDER = ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'commission', 'returns', 'more', 'settings'] as const;
 
 const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
-  admin: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'more'],
-  owner: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'more'],
-  staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'settings'],
+  admin: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'more'],
+  owner: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'more'],
+  staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'settings'],
 };
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean }): string[] {
   const allowed = new Set<string>(
     access === 'staff' && opts?.safeCash
-      ? ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'more', 'settings']
+      ? ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'more', 'settings']
       : PHONE_TAB_MEMBERSHIP[access],
   );
   // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
@@ -200,9 +203,9 @@ export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean })
 export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean }): MainPage[] | null {
   if (access === 'admin') return null;
   if (access === 'owner') {
-    return ['home', 'register', 'inventory', 'orders', 'locations', 'audit', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];
+    return ['home', 'register', 'inventory', 'orders', 'locations', 'audit', 'tickets', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];
   }
-  const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'locations', 'audit', 'settings'];
+  const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'locations', 'audit', 'tickets', 'settings'];
   if (opts?.safeCash) pages.push('withdrawals', 'receipts');
   return pages;
 }

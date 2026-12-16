@@ -19,6 +19,7 @@ export type MainPage =
   | 'manifests'
   | 'locations'
   | 'audit'
+  | 'tickets'
   | 'insights'
   | 'dropship'
   | 'cameras'
@@ -59,6 +60,7 @@ const LEGACY: Record<string, { page: MainPage; tab?: ReportTab; inventoryTab?: I
   manifests: { page: 'manifests' },
   locations: { page: 'locations' },
   audit: { page: 'audit' },
+  tickets: { page: 'tickets' },
   projections: { page: 'insights' },
   insights: { page: 'insights' },
   dropship: { page: 'dropship' },
@@ -105,6 +107,7 @@ const MAIN: MainPage[] = [
   'manifests',
   'locations',
   'audit',
+  'tickets',
   'insights',
   'dropship',
   'cameras',

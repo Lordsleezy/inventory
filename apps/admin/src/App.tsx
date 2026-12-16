@@ -12,6 +12,7 @@ import './books.css';
 import { ManifestsPage } from './ManifestsPage';
 import { LocationsPage } from './LocationsPage';
 import { AuditPage } from './AuditPage';
+import { TicketsPage } from './TicketsPage';
 import { InsightsPage } from './InsightsPage';
 import { DropshipPage } from './dropship/DropshipPage';
 import { LogsPage } from './LogsPage';
@@ -42,7 +43,7 @@ import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, type DeskAccess } f
 import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
-const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'logs'];
+const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'tickets', 'logs'];
 import { errText } from './errText';
 import { isStandaloneApp, shouldShowInstallGate, usePhoneAppShell } from './appMode/isAppMode';
 import { InstallGate } from './appMode/InstallGate';
@@ -865,6 +866,7 @@ export function App() {
     manifests: 'Manifests',
     locations: 'Locations',
     audit: 'Audit',
+    tickets: 'Tickets',
     insights: 'Insights',
     dropship: 'Dropship',
     cameras: 'Cameras',
@@ -1029,6 +1031,9 @@ export function App() {
   )}
   {(fullAccess || registerOnly) && page === 'audit' && (
     <AuditPage client={sb} />
+  )}
+  {(fullAccess || registerOnly) && page === 'tickets' && (
+    <TicketsPage client={sb} />
   )}
   {fullAccess && page === 'insights' && <InsightsPage client={sb} money={money} />}
   {fullAccess && page === 'dropship' && (
