@@ -41,7 +41,7 @@ test('owner nav uses grouped sidebar', () => {
 test('owner allowed pages include cameras and exclude channels', () => {
   const pages = deskAllowedPages('owner');
   assert.ok(pages);
-  for (const page of ['reports', 'withdrawals', 'manifests', 'books', 'cameras', 'register', 'inventory', 'orders'] as const) {
+  for (const page of ['reports', 'withdrawals', 'manifests', 'books', 'cameras', 'register', 'inventory', 'orders', 'tickets'] as const) {
     assert.ok(pages.includes(page), page);
   }
   for (const page of ['sales', 'returns', 'ebay', 'depop', 'amazon', 'dropship', 'insights'] as const) {
@@ -61,7 +61,7 @@ test('Jacob and Brooke staff can open Safe, other staff cannot', () => {
   assert.ok(labels.includes('Receipts'));
   assert.equal(labels.includes('Numbers'), false);
   assert.deepEqual(deskNavGroups('staff').flatMap((g) => g.links.map((l) => l.label)), [
-    'Register', 'Inventory', 'Receive', 'Orders', 'Locations', 'Audit', 'Settings',
+    'Register', 'Inventory', 'Receive', 'Orders', 'Locations', 'Audit', 'Tickets', 'Settings',
   ]);
 });
 
@@ -71,5 +71,5 @@ test('owner jump grid has six outline destinations', () => {
     OWNER_JUMP_LINKS.map((l) => l.label),
     ['Numbers', 'Reports', 'Safe', 'Manifests', 'Cameras', 'Locations'],
   );
-  assert.equal(ASSOCIATE_LINKS.length, 7);
+  assert.equal(ASSOCIATE_LINKS.length, 8);
 });
