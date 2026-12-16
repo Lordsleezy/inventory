@@ -15,8 +15,10 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   assert.match(gate, /Receive issue ticket/);
   assert.doesNotMatch(gate, /\bcarton\b/i);
   assert.match(gate, /Continue/);
-  assert.match(gate, /Scroll to the bottom first/);
-  assert.match(gate, /Scroll for more rules/);
+  assert.match(gate, /Scroll to bottom to continue/);
+  assert.doesNotMatch(gate, /Scroll for more rules/);
+  assert.match(gate, /Don.t ask again for today/);
+  assert.match(gate, /setReceiveRulesSkippedToday/);
   assert.match(gate, /scroll all the way down/);
   assert.match(gate, /disabled=\{!readAll\}/);
   assert.match(gate, /Barcode scan/);
@@ -26,11 +28,13 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
 
   const app = await readFile(new URL('./appMode/AppReceive.tsx', import.meta.url), 'utf8');
   assert.match(app, /ReceiveRulesGate/);
+  assert.match(app, /isReceiveRulesSkippedToday/);
   assert.match(app, /pickMethod/);
   assert.match(app, /setGate\('choose'\)/);
 
   const desk = await readFile(new URL('./GatedReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(desk, /ReceiveRulesGate/);
+  assert.match(desk, /isReceiveRulesSkippedToday/);
   assert.match(desk, /initialManual/);
 
   const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');

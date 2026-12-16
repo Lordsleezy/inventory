@@ -3,6 +3,32 @@ import './receive-rules-gate.css';
 
 export type ReceiveEntryMethod = 'barcode' | 'video' | 'manual';
 
+const SKIP_DAY_KEY = 'floor:receive-rules-skip-day';
+
+/** Local calendar day YYYY-MM-DD for “don’t ask again today”. */
+export function receiveRulesDayKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function isReceiveRulesSkippedToday(now = new Date()) {
+  try {
+    return localStorage.getItem(SKIP_DAY_KEY) === receiveRulesDayKey(now);
+  } catch {
+    return false;
+  }
+}
+
+export function setReceiveRulesSkippedToday(now = new Date()) {
+  try {
+    localStorage.setItem(SKIP_DAY_KEY, receiveRulesDayKey(now));
+  } catch {
+    /* private mode */
+  }
+}
+
 export const RECEIVE_CHECKLIST: { title: string; body: string }[] = [
   {
     title: '1. Find the UPC',
@@ -72,6 +98,7 @@ function nearBottom(el: HTMLElement) {
 export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
   const [step, setStep] = useState<'rules' | 'choose'>(startAt);
   const [readAll, setReadAll] = useState(false);
+  const [skipToday, setSkipToday] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,6 +115,11 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
       ro?.disconnect();
     };
   }, [step]);
+
+  function continueFromRules() {
+    if (skipToday) setReceiveRulesSkippedToday();
+    setStep('choose');
+  }
 
   if (step === 'choose') {
     return (
@@ -118,9 +150,11 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
               <span aria-hidden="true">›</span>
             </button>
           </div>
-          <button type="button" className="receive-rules-back" onClick={() => setStep('rules')}>
-            Back to checklist
-          </button>
+          {!isReceiveRulesSkippedToday() ? (
+            <button type="button" className="receive-rules-back" onClick={() => setStep('rules')}>
+              Back to checklist
+            </button>
+          ) : null}
         </div>
       </div>
     );
@@ -147,21 +181,26 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
             </ol>
             <p className="receive-rules-end-mark">— End of checklist —</p>
           </div>
-          {!readAll ? (
-            <div className="receive-rules-more" aria-hidden="true">
-              ↓ Scroll for more rules
-            </div>
-          ) : null}
         </div>
         <div className="receive-rules-footer">
           <button
             type="button"
             className="receive-rules-continue"
             disabled={!readAll}
-            onClick={() => setStep('choose')}
+            onClick={continueFromRules}
           >
-            {readAll ? 'Continue' : 'Scroll to the bottom first'}
+            {readAll ? 'Continue' : 'Scroll to bottom to continue'}
           </button>
+          {readAll ? (
+            <label className="receive-rules-skip-today">
+              <input
+                type="checkbox"
+                checked={skipToday}
+                onChange={(e) => setSkipToday(e.target.checked)}
+              />
+              Don’t ask again for today
+            </label>
+          ) : null}
         </div>
       </div>
     </div>

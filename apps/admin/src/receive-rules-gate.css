@@ -146,6 +146,27 @@
 
 .receive-rules-footer {
   padding-top: 4px;
+  display: grid;
+  gap: 10px;
+}
+
+.receive-rules-skip-today {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #3a4654;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.receive-rules-skip-today input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: #18202a;
 }
 
 .receive-rules-continue {
@@ -236,8 +257,13 @@ html.dark .receive-rules-card {
 html.dark .receive-rules-sub,
 html.dark .receive-entry-row small,
 html.dark .receive-rules-back,
-html.dark .receive-rules-end-mark {
+html.dark .receive-rules-end-mark,
+html.dark .receive-rules-skip-today {
   color: #9aa7b5;
+}
+
+html.dark .receive-rules-skip-today input {
+  accent-color: #e8eef4;
 }
 
 html.dark .receive-rules-scroll {
