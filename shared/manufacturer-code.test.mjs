@@ -3,10 +3,17 @@ import assert from "node:assert/strict";
 import {
   acceptReceiveScanCode,
   extractManufacturerCodes,
+  extractPrintedBoxSku,
   isManufacturerCode,
   manufacturerCodeCandidates,
   normalizeManufacturerCode,
 } from "./manufacturer-code.mjs";
+
+test("short carton models like V81281 count as manufacturer codes", () => {
+  assert.equal(isManufacturerCode("V81281"), !!1);
+  assert.equal(extractPrintedBoxSku("Dusk To Dawn Outdoor Wall Sconce Model: V81281"), "V81281");
+  assert.equal(extractPrintedBoxSku("Aluminum Frame", "Model: V81281 1 YEAR"), "V81281");
+});
 
 test("carton SKU KF020315US-01XD-A002 is a manufacturer code", () => {
   assert.equal(isManufacturerCode("KF020315US-01XD-A002"), !!1);

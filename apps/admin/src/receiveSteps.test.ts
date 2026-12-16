@@ -158,6 +158,13 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /resolveIdentifyStockPhotos/);
   assert.match(identifyFn, /receive_photo\.stock_avenues/);
   assert.match(identifyFn, /receive_photo\.stock_cleaned_fallback/);
+  assert.match(identifyFn, /receiveIdentifyModel/);
+  assert.match(identifyFn, /identityReadyForStockSearch/);
+  assert.match(identifyFn, /extractPrintedBoxSku/);
+  assert.match(identifyFn, /skipped_weak_identity/);
+  const identifyGuards = await readFile(new URL('../../../netlify/lib/receive-identify-guards.mjs', import.meta.url), 'utf8');
+  assert.match(identifyGuards, /gemini-3\.8-flash/);
+  assert.match(identifyGuards, /flash-lite/);
   assert.doesNotMatch(
     identifyFn.slice(identifyFn.indexOf('function completePhotoTitle'), identifyFn.indexOf('function completePhotoTitle') + 1200),
     /code \? `Model \$\{code\}` : '', identity\.size, identity\.color/,

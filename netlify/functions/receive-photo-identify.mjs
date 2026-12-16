@@ -18,7 +18,11 @@ import { normalizeGtin } from "../lib/gtin-normalize.mjs";
 import { searchCatalogAsin, catalogItemByIdentifier } from "../lib/amazon.mjs";
 import { dimensionIdentityMatches } from "../lib/receive-dimensions.mjs";
 import { isCompleteReceiveTitle, titleHasBrand } from "../../shared/store-barcode.mjs";
-import { extractManufacturerCodes, isManufacturerCode } from "../../shared/manufacturer-code.mjs";
+import {
+  extractManufacturerCodes,
+  extractPrintedBoxSku,
+  isManufacturerCode,
+} from "../../shared/manufacturer-code.mjs";
 import { lookupManufacturerCode } from "../lib/manufacturer-code-lookup.mjs";
 import { productQuery, searchProductImages } from "../lib/visual-product-search.mjs";
 import {
@@ -38,7 +42,8 @@ import { buildIdentifyCard, lookupIdentifyManifestRetail, mergeIdentifyManifestR
 import { isAccessoryListing } from "../lib/stock-photo-match.mjs";
 import { seekMatchingStockPhotos } from "../lib/receive-stock-avenues.mjs";
 import { cleanClerkPhotoJpeg, jpegDataUrl } from "../lib/receive-clerk-photo-clean.mjs";
-const receiveModel = () => process.env.GEMINI_RECEIVE_MODEL || 'gemini-3.5-flash-lite';
+import { identityReadyForStockSearch, receiveIdentifyModel } from "../lib/receive-identify-guards.mjs";
+const receiveModel = () => receiveIdentifyModel();
 const retailModel = () => process.env.GEMINI_RETAIL_MODEL || 'gemini-3.1-flash-lite-preview';
 const STOCK_IMAGE_HOSTS = ['media-amazon.com', 'ssl-images-amazon.com', 'ebayimg.com', 'upcitemdb.com',
   'salsify.com', 'walmartimages.com', 'target.com', 'bestbuy.com', 'homedepot.com', 'lowes.com', 'costco.com',
@@ -242,41 +247,59 @@ function sharpestFrame(frames) {
 async function resolveIdentifyStockPhotos(ctx, {
   seedPhotos = [],
   frames,
-  title, brand, upc, boxSku, model, identity,
+  title, brand, upc, boxSku, model, identity, titleComplete = !!0,
 } = {}) {
   const clerkBytes = sharpestFrame(frames);
   let stockPhotos = [];
   let avenue = null;
   let tried = [];
-  try {
-    const found = await seekMatchingStockPhotos({
-      storeId: ctx.storeId,
-      brand,
-      title,
-      model,
-      boxSku,
-      color: String(identity?.color || "").trim(),
-      identity: { ...identity, upc },
-      clerkBytes,
-      seedPhotos,
-    });
-    stockPhotos = found.photos || [];
-    avenue = found.avenue;
-    tried = found.tried || [];
+  const ready = identityReadyForStockSearch({ brand, title, boxSku, titleComplete });
+  if (!ready) {
     await floorLog({
       level: "info",
       event: "receive_photo.stock_avenues",
-      message: avenue || "none",
+      message: "skipped_weak_identity",
       storeId: ctx.storeId,
-      detail: { tried, kept: stockPhotos.length, title: String(title || "").slice(0, 80), box_sku: boxSku || null },
+      detail: {
+        tried: [],
+        kept: 0,
+        title: String(title || "").slice(0, 80),
+        box_sku: boxSku || null,
+        brand: brand || null,
+        title_complete: !!titleComplete,
+      },
     });
-  } catch (error) {
-    await floorLog({
-      level: "warn",
-      event: "receive_photo.stock_avenues_fail",
-      message: String(error?.message || error).slice(0, 200),
-      storeId: ctx.storeId,
-    });
+  } else {
+    try {
+      const found = await seekMatchingStockPhotos({
+        storeId: ctx.storeId,
+        brand,
+        title,
+        model,
+        boxSku,
+        color: String(identity?.color || "").trim(),
+        identity: { ...identity, upc },
+        clerkBytes,
+        seedPhotos,
+      });
+      stockPhotos = found.photos || [];
+      avenue = found.avenue;
+      tried = found.tried || [];
+      await floorLog({
+        level: "info",
+        event: "receive_photo.stock_avenues",
+        message: avenue || "none",
+        storeId: ctx.storeId,
+        detail: { tried, kept: stockPhotos.length, title: String(title || "").slice(0, 80), box_sku: boxSku || null },
+      });
+    } catch (error) {
+      await floorLog({
+        level: "warn",
+        event: "receive_photo.stock_avenues_fail",
+        message: String(error?.message || error).slice(0, 200),
+        storeId: ctx.storeId,
+      });
+    }
   }
 
   if (stockPhotos.length || !clerkBytes) {
@@ -758,14 +781,17 @@ export async function invoke(event) {
   const printedSku = String(identity.box_sku || "").trim();
   const maybeFromModel = String(identity.model || "").trim();
   const maybeFromTitle = String(identity.title || "").trim();
+  const maybeFromDescription = String(identity.description || "").trim();
   const boxSku = (
     extractManufacturerCodes(printedSku)[0]
     || extractManufacturerCodes(maybeFromModel)[0]
     || extractManufacturerCodes(maybeFromTitle)[0]
+    || extractPrintedBoxSku(printedSku, maybeFromModel, maybeFromTitle, maybeFromDescription, identity.item_type)
     || (isManufacturerCode(printedSku) ? printedSku : "")
     || (isManufacturerCode(maybeFromModel) ? maybeFromModel : "")
     || ""
   );
+  if (boxSku && !identity.box_sku) identity = { ...identity, box_sku: boxSku };
   let manufacturerCard = null;
   if (boxSku) {
     try {
@@ -892,6 +918,7 @@ export async function invoke(event) {
       boxSku,
       model,
       identity,
+      titleComplete,
     });
     card = {
       ...card,
@@ -1006,6 +1033,7 @@ export async function invoke(event) {
       seedPhotos: stockPhotos,
       frames,
       title, brand, upc, boxSku, model, identity,
+      titleComplete,
     });
     stockPhotos = resolved.stockPhotos;
     if (card) {

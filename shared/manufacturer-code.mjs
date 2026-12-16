@@ -7,7 +7,8 @@
 /** Raw scanner / typed value looks like a manufacturer carton code, not UPC digits. */
 export function isManufacturerCode(raw) {
   const text = String(raw || "").trim();
-  if (!text || text.length < 6 || text.length > 48) return !!0;
+  // V81281-style short carton models are 5–6 chars; longer pantries stay under 48.
+  if (!text || text.length < 5 || text.length > 48) return !!0;
   // Pure digit barcodes (UPC/EAN/Costco item #) stay on the GTIN path.
   if (/^\d{4,14}$/.test(text.replace(/[\s,-]/g, ""))) return !!0;
   // Must include a letter somewhere and mostly stay alphanumeric.
@@ -37,6 +38,22 @@ export function extractManufacturerCodes(raw) {
     if (!out.includes(code)) out.push(code);
   }
   return out;
+}
+
+/**
+ * Pull a printed Model: / SKU: carton code from OCR-ish identity text when box_sku was missed.
+ * "… Model: V81281" / "SKU: HOGA-F2240" → that code.
+ */
+export function extractPrintedBoxSku(...blobs) {
+  const text = blobs.map((part) => String(part || "")).join("\n");
+  if (!text.trim()) return "";
+  const labeled = text.match(/\b(?:model|sku|mpn|item\s*#?)\s*[:#-]?\s*([A-Za-z0-9][A-Za-z0-9._\/+-]{3,47})\b/i);
+  if (labeled?.[1]) {
+    const fromLabel = extractManufacturerCodes(labeled[1])[0]
+      || (isManufacturerCode(labeled[1]) ? normalizeManufacturerCode(labeled[1]) : "");
+    if (fromLabel) return fromLabel;
+  }
+  return extractManufacturerCodes(text)[0] || "";
 }
 
 /** Uppercase, strip spaces; keep hyphens for display variants. */

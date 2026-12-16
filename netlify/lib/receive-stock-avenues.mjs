@@ -59,13 +59,15 @@ export function stockSearchQueries({ brand, title, model, boxSku, identity } = {
   const hint = shapeHint(identity);
   const itemType = String(identity?.item_type || "").trim();
   // Model-bearing avenues first. brand_title last — it finds sibling SKUs of the same brand.
+  // Skip model_code / web_model when box_sku is missing — empty-code searches invent sibling sconces.
+  const hasCode = stockModelKey(code).length >= 4;
   return [
-    { id: "model_code", query: [maker, code].filter(Boolean).join(" ").trim() },
-    { id: "web_model", query: [code, maker, hint || itemType || name].filter(Boolean).join(" ").trim() },
-    { id: "brand_model_type", query: [maker, code, itemType || hint, name].filter(Boolean).join(" ").trim() },
+    hasCode ? { id: "model_code", query: [maker, code].filter(Boolean).join(" ").trim() } : null,
+    hasCode ? { id: "web_model", query: [code, maker, hint || itemType || name].filter(Boolean).join(" ").trim() } : null,
+    hasCode ? { id: "brand_model_type", query: [maker, code, itemType || hint, name].filter(Boolean).join(" ").trim() } : null,
     { id: "web_title", query: [maker, name, hint, code].filter(Boolean).join(" ").trim() },
     { id: "brand_title", query: [maker, name].filter(Boolean).join(" ").trim() },
-  ].filter((row) => row.query.length >= 4);
+  ].filter((row) => row && row.query.length >= 4);
 }
 
 async function matchAgainstCarton(rows, clerkB64, identity, deps) {

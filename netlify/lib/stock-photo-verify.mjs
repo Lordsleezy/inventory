@@ -1,6 +1,11 @@
 /** Vision check for a stock photo. A similar name from another year is not a match. */
 
-const model = () => process.env.GEMINI_RECEIVE_MODEL || "gemini-3.5-flash-lite";
+/** Match receive identify — lite is too weak for silhouette / sibling SKU checks. */
+const model = () => {
+  const named = String(process.env.GEMINI_RECEIVE_MODEL || "").trim();
+  if (named && !/flash-lite/i.test(named)) return named;
+  return process.env.GEMINI_VIDEO_MODEL || "gemini-3.8-flash";
+};
 
 export function keepStockJudgment(row) {
   const shot = String(row?.shot || "");

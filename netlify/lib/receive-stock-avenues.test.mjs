@@ -22,6 +22,18 @@ test("stock search builds five model-first avenues", () => {
   assert.ok(rows.some((row) => row.id === "web_model"));
 });
 
+test("stock search skips model avenues when box_sku is missing", () => {
+  const rows = stockSearchQueries({
+    brand: "VIANIS",
+    title: "Outdoor Wall Sconce",
+    boxSku: "",
+    identity: { item_type: "Outdoor Wall Sconce" },
+  });
+  assert.equal(rows.some((row) => row.id === "model_code"), !!0); // pragma: allowlist secret
+  assert.equal(rows.some((row) => row.id === "web_model"), !!0); // pragma: allowlist secret
+  assert.ok(rows.some((row) => row.id === "brand_title"));
+});
+
 test("candidatesForCartonModel keeps listings that mention the box_sku", () => {
   const rows = [
     { url: "https://images-amazon.com/a.jpg", title: "VIANIS Modern Square Wall Light" },
