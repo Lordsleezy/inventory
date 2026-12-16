@@ -8,6 +8,9 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   assert.match(gate, /Receive checklist/);
   assert.match(gate, /885909950824/);
   assert.match(gate, /Wrong photo/);
+  assert.match(gate, /last step \(Review\)/);
+  assert.match(gate, /missing parts/i);
+  assert.match(gate, /Mark the item Used/);
   assert.match(gate, /Do not list \/ Do not ship/);
   assert.match(gate, /Submit a ticket to admin/);
   assert.doesNotMatch(gate, /\bcarton\b/i);

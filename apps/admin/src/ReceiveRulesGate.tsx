@@ -29,23 +29,31 @@ export const RECEIVE_CHECKLIST: { title: string; body: string }[] = [
     body: 'Take the item out of the box. Take one clear photo yourself — fill the frame, plain background, no blur, no hand covering it.',
   },
   {
-    title: '7. Don’t confuse ratings with the model',
+    title: '7. No photo or wrong photo? Use the notes on Review',
+    body: 'On every item with no photo or a wrong photo: on the last step (Review), write notes. Put the color/finish, and any other important details. If it was used, say how it was used. If anything is missing, say that too.',
+  },
+  {
+    title: '8. Missing parts',
+    body: 'If parts are missing: on the last step (Review), write “missing parts” and list what is missing if you know. Mark the item Used.',
+  },
+  {
+    title: '9. Don’t confuse ratings with the model',
     body: 'Numbers like 110-120V, 100W, or E26 are not the model. Only use the real model printed on the box.',
   },
   {
-    title: '8. Set condition and price',
+    title: '10. Set condition and price',
     body: 'Clear use (worn, dirty from use, obviously used) → mark Used → 50% off. Unused / open box (new or nearly new, even if the box was opened) → 30% off. Small defects only (tiny scratch, light scuff) → do not mark Used.',
   },
   {
-    title: '9. Do not list / do not ship',
+    title: '11. Do not list / do not ship',
     body: 'Heavy boxes cost a lot to ship (example: a 50 lb box can be $100+). Still receive the item. Only turn on Do not list / Do not ship when shipping would eat most of the money — like shipping about $100 on a cheap item. If the item is worth a lot (example: about $1000) and shipping is only a small part, do not mark Do not list / Do not ship.',
   },
   {
-    title: '10. Can’t identify the item',
+    title: '12. Can’t identify the item',
     body: 'If scan and video still can’t tell what it is: take it out of the box, assemble it if needed, take several clear photos, then enter it by hand (manual entry).',
   },
   {
-    title: '11. Still unsure? Do not guess',
+    title: '13. Still unsure? Do not guess',
     body: 'If you still can’t tell what the product is, or you’re not sure: do not guess. Put it aside in an organized pile you know where to find. Submit a ticket to admin.',
   },
 ];
