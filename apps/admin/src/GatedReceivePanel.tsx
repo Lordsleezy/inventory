@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { ReceivePanel } from './ReceivePanel';
+import { ReceiveRulesGate, type ReceiveEntryMethod } from './ReceiveRulesGate';
+
+type Props = {
+  client: SupabaseClient;
+  storeId: string;
+  accessToken: string;
+  staffMode?: boolean;
+  onSaved: () => void;
+};
+
+/** Desk Receive: rules → method chooser → ReceivePanel. */
+export function GatedReceivePanel({ client, storeId, accessToken, staffMode = false, onSaved }: Props) {
+  const [gate, setGate] = useState<'rules' | 'choose' | null>('rules');
+  const [method, setMethod] = useState<ReceiveEntryMethod | null>(null);
+  const [runId, setRunId] = useState(0);
+
+  function pick(next: ReceiveEntryMethod) {
+    setMethod(next);
+    setGate(null);
+    setRunId((n) => n + 1);
+  }
+
+  if (gate) {
+    return (
+      <div className="receive-home" style={{ minHeight: '60vh', position: 'relative' }}>
+        <h1>Receive</h1>
+        <p>Read the checklist, then pick how to start.</p>
+        <ReceiveRulesGate key={gate} startAt={gate} onPick={pick} />
+      </div>
+    );
+  }
+
+  const initialEntry = method === 'video' ? 'identify' : 'scan';
+  const initialManual = method === 'manual';
+
+  return (
+    <ReceivePanel
+      key={runId}
+      client={client}
+      storeId={storeId}
+      accessToken={accessToken}
+      staffMode={staffMode}
+      initialEntry={initialEntry}
+      initialManual={initialManual}
+      onSaved={() => {
+        onSaved();
+        setMethod(null);
+        setGate('choose');
+      }}
+    />
+  );
+}

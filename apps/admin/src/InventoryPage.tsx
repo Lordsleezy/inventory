@@ -2,7 +2,7 @@ import { ReceiveGroupRow, type GroupedInventory } from './ReceiveGroupRow';
 import { useEffect, useState } from 'react';
 import { displayProductTitle } from '@floor/store';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ReceivePanel } from './ReceivePanel';
+import { GatedReceivePanel } from './GatedReceivePanel';
 import { ATTENTION_SECTIONS, NeedsAttentionPanel, useAttentionCounts } from './NeedsAttentionPanel';
 import { UnitEditDrawer } from './UnitEditDrawer';
 import { LookupTestPage } from './LookupTestPage';
@@ -183,7 +183,7 @@ export function InventoryPage({
   if (staffTabs && tab === 'receive') {
     return <>
       <header><div><div className="eyebrow">RECEIVE</div><h1>Receive</h1><p>Scan a UPC to look up product data, then receive with a real photo.</p></div></header>
-      <ReceivePanel client={client} storeId={storeId} accessToken={accessToken} staffMode onSaved={() => setRefresh(n => n + 1)} />
+      <GatedReceivePanel client={client} storeId={storeId} accessToken={accessToken} staffMode onSaved={() => setRefresh(n => n + 1)} />
     </>;
   }
 
@@ -210,7 +210,7 @@ export function InventoryPage({
         {ATTENTION_SECTIONS.map(([id, text]) => <button type="button" key={id} className={queue === id ? 'active' : ''} onClick={() => onAttentionSection(id)}>{text}{counts[id] !== undefined && <small>{counts[id]}</small>}</button>)}
       </div>
     )}
-    {!listTab && tab === 'merge-duplicates' ? <StockMergePage client={client} money={money} /> : !listTab && tab === 'fix-titles' ? <FixTitlesPage client={client} onChanged={() => { setRefresh(n => n + 1); onCostChanged(); }} /> : !listTab && tab === 'left-store' ? <DispositionsPanel client={client} money={money} stamp={stamp} kind={null} title="Replaced and given away" hint="Undo puts a unit back in stock and reverses its cost and commission effects." refreshKey={refresh} onChanged={() => { setRefresh(n => n + 1); onCostChanged(); }} /> : !listTab && tab === 'missing-category' ? <CategoryPanel client={client} storeId={storeId} /> : !listTab && tab === 'lookup-test' ? <LookupTestPage accessToken={accessToken} /> : !listTab && tab === 'products' ? <FloorProductsPage client={client} /> : !listTab && tab === 'measure-mat' ? <MarkerMatPage /> : !listTab && tab === 'receive' ? <ReceivePanel client={client} storeId={storeId} accessToken={accessToken} staffMode={staffTabs} onSaved={() => setRefresh(n => n + 1)} /> : queue ? <NeedsAttentionPanel client={client} storeId={storeId} money={money} stamp={stamp} section={queue} onCostChanged={() => { setRefresh(n => n + 1); onCostChanged(); }} /> : <>
+    {!listTab && tab === 'merge-duplicates' ? <StockMergePage client={client} money={money} /> : !listTab && tab === 'fix-titles' ? <FixTitlesPage client={client} onChanged={() => { setRefresh(n => n + 1); onCostChanged(); }} /> : !listTab && tab === 'left-store' ? <DispositionsPanel client={client} money={money} stamp={stamp} kind={null} title="Replaced and given away" hint="Undo puts a unit back in stock and reverses its cost and commission effects." refreshKey={refresh} onChanged={() => { setRefresh(n => n + 1); onCostChanged(); }} /> : !listTab && tab === 'missing-category' ? <CategoryPanel client={client} storeId={storeId} /> : !listTab && tab === 'lookup-test' ? <LookupTestPage accessToken={accessToken} /> : !listTab && tab === 'products' ? <FloorProductsPage client={client} /> : !listTab && tab === 'measure-mat' ? <MarkerMatPage /> : !listTab && tab === 'receive' ? <GatedReceivePanel client={client} storeId={storeId} accessToken={accessToken} staffMode={staffTabs} onSaved={() => setRefresh(n => n + 1)} /> : queue ? <NeedsAttentionPanel client={client} storeId={storeId} money={money} stamp={stamp} section={queue} onCostChanged={() => { setRefresh(n => n + 1); onCostChanged(); }} /> : <>
     {cardBucket && <h2>{INVENTORY_BUCKET_LABELS[cardBucket]}</h2>}
     <div className="inventory-controls">
       <label>Search<input type="search" placeholder="SKU, brand, model or title" value={query} onChange={e => change(() => setQuery(e.target.value))} /></label>

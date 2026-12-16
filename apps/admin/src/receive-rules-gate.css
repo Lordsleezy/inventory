@@ -1,0 +1,195 @@
+/* Receive rules + entry chooser — centered card, scrollable checklist */
+
+.receive-rules-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10060;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  background: #0b111899;
+  box-sizing: border-box;
+}
+
+.receive-rules-card {
+  width: min(420px, 100%);
+  max-height: min(72dvh, 640px);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 8px;
+  background: #fff;
+  color: #18202a;
+  border-radius: 16px;
+  padding: 18px 16px 14px;
+  box-shadow: 0 18px 50px #0b111866;
+  overflow: hidden;
+}
+
+.receive-rules-card h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 4.6vw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.receive-rules-sub {
+  margin: 0;
+  color: #5d6b7a;
+  font-size: 0.92rem;
+}
+
+.receive-rules-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 6px;
+  mask-image: linear-gradient(#000 0%, #000 calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(#000 0%, #000 calc(100% - 28px), transparent 100%);
+}
+
+.receive-rules-list {
+  margin: 0;
+  padding: 0 0 36px;
+  list-style: none;
+  display: grid;
+  gap: 0;
+}
+
+.receive-rules-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid #e5eaf0;
+  display: grid;
+  gap: 4px;
+}
+
+.receive-rules-list li:last-child {
+  border-bottom: 0;
+}
+
+.receive-rules-list strong {
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+
+.receive-rules-list p {
+  margin: 0;
+  color: #3a4654;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  font-weight: 400;
+}
+
+.receive-rules-scroll-end {
+  height: 8px;
+}
+
+.receive-rules-footer {
+  padding-top: 4px;
+}
+
+.receive-rules-continue {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #18202a;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.receive-entry-card {
+  grid-template-rows: auto auto auto auto;
+  max-height: none;
+}
+
+.receive-entry-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.receive-entry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid #c9d2dc;
+  border-radius: 12px;
+  background: #fff;
+  color: #18202a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.receive-entry-row span:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.receive-entry-row strong {
+  font-size: 1.02rem;
+}
+
+.receive-entry-row small {
+  color: #5d6b7a;
+  font-size: 0.85rem;
+}
+
+.receive-entry-row > span:last-child {
+  font-size: 1.4rem;
+  color: #8a97a6;
+  line-height: 1;
+}
+
+.receive-rules-back {
+  margin-top: 4px;
+  border: 0;
+  background: transparent;
+  color: #5d6b7a;
+  font: inherit;
+  font-weight: 600;
+  min-height: 40px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+html.dark .receive-rules-card {
+  background: #1c2430;
+  color: #e8eef4;
+}
+
+html.dark .receive-rules-sub,
+html.dark .receive-entry-row small,
+html.dark .receive-rules-back {
+  color: #9aa7b5;
+}
+
+html.dark .receive-rules-list p {
+  color: #c5d0db;
+}
+
+html.dark .receive-rules-list li {
+  border-bottom-color: #2f3a48;
+}
+
+html.dark .receive-rules-continue {
+  background: #e8eef4;
+  color: #121820;
+}
+
+html.dark .receive-entry-row {
+  background: #232d3a;
+  border-color: #3a4553;
+  color: #e8eef4;
+}
