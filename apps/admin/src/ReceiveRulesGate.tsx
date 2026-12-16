@@ -90,8 +90,15 @@ type Props = {
   startAt?: 'rules' | 'choose';
 };
 
-function nearBottom(el: HTMLElement) {
-  return el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+function distanceFromBottom(el: HTMLElement) {
+  return el.scrollHeight - (el.scrollTop + el.clientHeight);
+}
+
+/** Latch at the bottom; only unlock after scrolling clearly back up (stops footer flicker). */
+function updateReadAll(el: HTMLElement, wasRead: boolean) {
+  const left = distanceFromBottom(el);
+  if (wasRead) return left > 72 ? false : true;
+  return left <= 28;
 }
 
 /** Blocking Receive training sheet, then Barcode / Video / Manual chooser. */
@@ -105,14 +112,11 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
     if (step !== 'rules') return;
     const el = scrollRef.current;
     if (!el) return;
-    const check = () => setReadAll(nearBottom(el));
+    const check = () => setReadAll((was) => updateReadAll(el, was));
     check();
     el.addEventListener('scroll', check, { passive: true });
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
-    ro?.observe(el);
     return () => {
       el.removeEventListener('scroll', check);
-      ro?.disconnect();
     };
   }, [step]);
 
@@ -191,16 +195,15 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
           >
             {readAll ? 'Continue' : 'Scroll to bottom to continue'}
           </button>
-          {readAll ? (
-            <label className="receive-rules-skip-today">
-              <input
-                type="checkbox"
-                checked={skipToday}
-                onChange={(e) => setSkipToday(e.target.checked)}
-              />
-              Don’t ask again for today
-            </label>
-          ) : null}
+          <label className={`receive-rules-skip-today${readAll ? '' : ' receive-rules-skip-today-reserve'}`}>
+            <input
+              type="checkbox"
+              checked={skipToday}
+              disabled={!readAll}
+              onChange={(e) => setSkipToday(e.target.checked)}
+            />
+            Don’t ask again for today
+          </label>
         </div>
       </div>
     </div>

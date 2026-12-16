@@ -10,8 +10,14 @@ type Props = {
   backLabel?: string;
 };
 
-function nearBottom(el: HTMLElement) {
-  return el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+function distanceFromBottom(el: HTMLElement) {
+  return el.scrollHeight - (el.scrollTop + el.clientHeight);
+}
+
+function updateReadAll(el: HTMLElement, wasRead: boolean) {
+  const left = distanceFromBottom(el);
+  if (wasRead) return left > 72 ? false : true;
+  return left <= 28;
 }
 
 /** Blocking job guide — scroll to the end, then continue. Same shell as Receive. */
@@ -22,14 +28,11 @@ export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const check = () => setReadAll(nearBottom(el));
+    const check = () => setReadAll((was) => updateReadAll(el, was));
     check();
     el.addEventListener('scroll', check, { passive: true });
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
-    ro?.observe(el);
     return () => {
       el.removeEventListener('scroll', check);
-      ro?.disconnect();
     };
   }, [guide.id]);
 
@@ -54,11 +57,9 @@ export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }
             </ol>
             <p className="receive-rules-end-mark">— End of checklist —</p>
           </div>
-          {!readAll ? (
-            <div className="receive-rules-more" aria-hidden>
-              ↓ Scroll for more
-            </div>
-          ) : null}
+          <div className={`receive-rules-more${readAll ? ' receive-rules-more-hidden' : ''}`} aria-hidden>
+            ↓ Scroll for more
+          </div>
         </div>
         <div className="receive-rules-footer">
           <button
