@@ -144,6 +144,12 @@
   50% { transform: translateY(4px); }
 }
 
+.receive-rules-more-hidden {
+  visibility: hidden;
+  opacity: 0;
+  animation: none;
+}
+
 .receive-rules-footer {
   padding-top: 4px;
   display: grid;
@@ -167,6 +173,12 @@
   height: 18px;
   flex: none;
   accent-color: #18202a;
+}
+
+/* Keep footer height stable so unlocking Continue does not resize the scroll box. */
+.receive-rules-skip-today-reserve {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .receive-rules-continue {

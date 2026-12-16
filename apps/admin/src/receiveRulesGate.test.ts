@@ -18,6 +18,8 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   assert.match(gate, /Scroll to bottom to continue/);
   assert.doesNotMatch(gate, /Scroll for more rules/);
   assert.match(gate, /Don.t ask again for today/);
+  assert.match(gate, /receive-rules-skip-today-reserve/);
+  assert.match(gate, /updateReadAll/);
   assert.match(gate, /setReceiveRulesSkippedToday/);
   assert.match(gate, /scroll all the way down/);
   assert.match(gate, /disabled=\{!readAll\}/);
