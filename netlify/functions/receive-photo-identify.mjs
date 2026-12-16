@@ -345,13 +345,15 @@ async function finishIdentifyManifestAndStock(ctx, {
             upc: gtinUpc || upc || null,
           },
         });
-        // No Floor line — look up online asking price so Receive can still seed ask.
+        // No Floor line — Google / Amazon the SKU the way a human would.
         try {
           const catalog = await lookupIdentifyCatalogRetail({
             brand: brand || nextCard?.merged?.brand || "",
             title: title || nextCard?.merged?.title || "",
             model: boxSku || nextCard?.merged?.model || model || "",
             upc: gtinUpc || upc || "",
+            color: String(identity?.color || "").trim(),
+            storeId: ctx.storeId,
           });
           if (catalog?.retail_cents) {
             nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
@@ -360,8 +362,39 @@ async function finishIdentifyManifestAndStock(ctx, {
               event: "receive_photo.identify_catalog_retail",
               message: catalog.source || "catalog",
               storeId: ctx.storeId,
-              detail: { retail_cents: catalog.retail_cents },
+              detail: {
+                retail_cents: catalog.retail_cents,
+                asin: catalog.asin || null,
+                photos: (catalog.photos || []).length,
+              },
             });
+          } else {
+            await floorLog({
+              level: "info",
+              event: "receive_photo.identify_catalog_retail_miss",
+              message: title || brand || "miss",
+              storeId: ctx.storeId,
+              detail: {
+                brand: brand || null,
+                model: boxSku || model || null,
+                asin: catalog?.asin || null,
+                photos: (catalog?.photos || []).length,
+              },
+            });
+          }
+          // Amazon MAIN heroes even when buy-box was empty — seed stock avenues.
+          if (catalog?.photos?.length) {
+            nextPhotos = catalog.photos;
+            if (nextCard) {
+              nextCard = {
+                ...nextCard,
+                stock_photos: nextPhotos,
+                merged: {
+                  ...(nextCard.merged || {}),
+                  images: nextPhotos.map((row) => row.url),
+                },
+              };
+            }
           }
         } catch (catalogError) {
           await floorLog({
@@ -385,6 +418,8 @@ async function finishIdentifyManifestAndStock(ctx, {
           title: title || nextCard?.merged?.title || "",
           model: boxSku || nextCard?.merged?.model || model || "",
           upc: upc || "",
+          color: String(identity?.color || "").trim(),
+          storeId: ctx.storeId,
         });
         if (catalog?.retail_cents) {
           nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
@@ -393,9 +428,10 @@ async function finishIdentifyManifestAndStock(ctx, {
             event: "receive_photo.identify_catalog_retail",
             message: catalog.source || "catalog",
             storeId: ctx.storeId,
-            detail: { retail_cents: catalog.retail_cents, after: "manifest_fail" },
+            detail: { retail_cents: catalog.retail_cents, after: "manifest_fail", asin: catalog.asin || null },
           });
         }
+        if (catalog?.photos?.length) nextPhotos = catalog.photos;
       } catch { /* ask stays blank */ }
     }
   }

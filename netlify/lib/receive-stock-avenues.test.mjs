@@ -57,6 +57,58 @@ test("candidatesForCartonModel keeps listings that mention the box_sku", () => {
   assert.match(kept[0].title, /V81281/);
 });
 
+test("amazon MAIN hero wins before web lifestyle avenues", async () => {
+  const found = await seekMatchingStockPhotos({
+    storeId: "store",
+    brand: "VIANIS",
+    title: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze",
+    boxSku: "V81281",
+    color: "Oil Rubbed Bronze",
+    clerkBytes: Buffer.from("clerk"),
+    deps: {
+      lookupAmazonRetailAndMainPhotos: async () => ({
+        retail_cents: 4999,
+        source: "amazon_buybox",
+        asin: "B0CY5GJSWF",
+        photos: [{ url: "https://m.media-amazon.com/images/I/main-lantern.jpg", source: "amazon", shot: "product" }],
+      }),
+      filterStockPhotosAgainstCarton: async (rows) => rows.filter((row) => /main-lantern/.test(row.url)),
+      searchProductImages: async () => {
+        throw new Error("web search should not run when amazon_main hits");
+      },
+    },
+  });
+  assert.equal(found.avenue, "amazon_main");
+  assert.equal(found.photos[0].url, "https://m.media-amazon.com/images/I/main-lantern.jpg");
+  assert.ok(found.tried.includes("amazon_main"));
+  assert.equal(found.tried.includes("finish_sku"), !!0); // pragma: allowlist secret
+});
+
+test("amazon MAIN still wins when carton silhouette compare rejects the cutout", async () => {
+  const found = await seekMatchingStockPhotos({
+    storeId: "store",
+    brand: "VIANIS",
+    title: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze",
+    boxSku: "V81281",
+    color: "Oil Rubbed Bronze",
+    clerkBytes: Buffer.from("clerk"),
+    deps: {
+      lookupAmazonRetailAndMainPhotos: async () => ({
+        retail_cents: 4999,
+        source: "amazon_buybox",
+        asin: "B0CY5GJSWF",
+        photos: [{ url: "https://m.media-amazon.com/images/I/main-lantern.jpg", source: "amazon", shot: "product" }],
+      }),
+      filterStockPhotosAgainstCarton: async () => [],
+      searchProductImages: async () => {
+        throw new Error("web search should not run when amazon_main keeps MAIN");
+      },
+    },
+  });
+  assert.equal(found.avenue, "amazon_main");
+  assert.equal(found.photos[0].url, "https://m.media-amazon.com/images/I/main-lantern.jpg");
+});
+
 test("avenues stop at the first carton-matched stock photo", async () => {
   const found = await seekMatchingStockPhotos({
     storeId: "store",
@@ -67,6 +119,7 @@ test("avenues stop at the first carton-matched stock photo", async () => {
     clerkBytes: Buffer.from("clerk"),
     seedPhotos: [{ url: "https://images-amazon.com/square.jpg", source: "amazon" }],
     deps: {
+      lookupAmazonRetailAndMainPhotos: async () => ({ retail_cents: null, photos: [], asin: null }),
       filterStockPhotosAgainstCarton: async (rows) => {
         const hit = rows.find((row) => /lantern|bronze/.test(`${row.url} ${row.title || ""}`));
         return hit ? [hit] : [];
@@ -91,6 +144,7 @@ test("avenues stop at the first carton-matched stock photo", async () => {
   assert.equal(found.avenue, "finish_sku");
   assert.equal(found.photos[0].url, "https://images-amazon.com/bronze-lantern.jpg");
   assert.ok(found.tried.includes("seed_card"));
+  assert.ok(found.tried.includes("amazon_main"));
   assert.ok(found.tried.includes("finish_sku"));
   assert.equal(found.tried.includes("web_model"), !!0); // pragma: allowlist secret
 });
@@ -103,6 +157,7 @@ test("brand_title without the carton model falls through to cleaned-clerk (empty
     boxSku: "V81281",
     clerkBytes: Buffer.from("clerk"),
     deps: {
+      lookupAmazonRetailAndMainPhotos: async () => ({ retail_cents: null, photos: [], asin: null }),
       catalogStockPhotos: async (_store, { title }) => {
         // model_code / brand_model_type find nothing useful; brand_title returns a sibling URL.
         if (/V81281/.test(title || "")) return [];
@@ -126,4 +181,5 @@ test("brand_title without the carton model falls through to cleaned-clerk (empty
   assert.deepEqual(found.photos, []);
   assert.ok(found.tried.includes("brand_title"));
   assert.ok(found.tried.includes("web_model"));
+  assert.ok(found.tried.includes("amazon_main"));
 });

@@ -140,6 +140,11 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /lookupIdentifyCatalogRetail/);
   assert.match(identifyFn, /mergeIdentifyCatalogRetail/);
   assert.match(identifyFn, /receive_photo\.identify_catalog_retail/);
+  assert.match(identifyFn, /identify_catalog_retail_miss/);
+  const webRetail = await readFile(new URL('../../../netlify/lib/identify-web-retail.mjs', import.meta.url), 'utf8');
+  assert.match(webRetail, /lookupGeminiWebRetail/);
+  assert.match(webRetail, /lookupAmazonRetailAndMainPhotos/);
+  assert.match(webRetail, /googleSearch/);
   assert.match(identifyFn, /matchScanToManifest/);
   assert.match(identifyFn, /match_method/);
   assert.match(identifyFn, /isAccessoryListing/);
@@ -169,6 +174,7 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /finish_sku/);
   const avenuesLib = await readFile(new URL('../../../netlify/lib/receive-stock-avenues.mjs', import.meta.url), 'utf8');
   assert.match(avenuesLib, /finish_sku/);
+  assert.match(avenuesLib, /amazon_main/);
   assert.match(avenuesLib, /Oil Rubbed Bronze/);
   assert.doesNotMatch(avenuesLib, /preferFinishCandidates/);
   assert.doesNotMatch(avenuesLib, /Sibling finishes are demoted/);
