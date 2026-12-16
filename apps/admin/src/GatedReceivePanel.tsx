@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ReceivePanel } from './ReceivePanel';
-import { ReceiveRulesGate, type ReceiveEntryMethod } from './ReceiveRulesGate';
+import { ReceiveRulesGate, isReceiveRulesSkippedToday, type ReceiveEntryMethod } from './ReceiveRulesGate';
 
 type Props = {
   client: SupabaseClient;
@@ -13,7 +13,7 @@ type Props = {
 
 /** Desk Receive: rules → method chooser → ReceivePanel. */
 export function GatedReceivePanel({ client, storeId, accessToken, staffMode = false, onSaved }: Props) {
-  const [gate, setGate] = useState<'rules' | 'choose' | null>('rules');
+  const [gate, setGate] = useState<'rules' | 'choose' | null>(() => (isReceiveRulesSkippedToday() ? 'choose' : 'rules'));
   const [method, setMethod] = useState<ReceiveEntryMethod | null>(null);
   const [runId, setRunId] = useState(0);
 

@@ -6,7 +6,7 @@ import { ManifestSearchBox } from '../ManifestSearchBox';
 import { BundleReceive } from '../BundleReceive';
 import { AppItemDetail } from './AppItemDetail';
 import { ReceiveWorkStatus } from '../ReceiveWorkStatus';
-import { ReceiveRulesGate, type ReceiveEntryMethod } from '../ReceiveRulesGate';
+import { ReceiveRulesGate, isReceiveRulesSkippedToday, type ReceiveEntryMethod } from '../ReceiveRulesGate';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 
 type Props = {
@@ -24,7 +24,7 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
   // Scope this layout to the store phone: an installed Android PWA signed in as
   // an active clerk. iPhone and desktop/admin Receive keep their current UI.
   const storePhoneMode = staffMode && isAndroid() && isStandaloneApp();
-  const [gate, setGate] = useState<Gate>('rules');
+  const [gate, setGate] = useState<Gate>(() => (isReceiveRulesSkippedToday() ? 'choose' : 'rules'));
   const [phase, setPhase] = useState<'home' | 'form' | 'bundle'>('home');
   useEffect(() => {
     if (phase !== 'home') return;
