@@ -167,15 +167,36 @@ export async function lookupAmazonRetailAndMainPhotos(storeId, { brand, title, m
   const asin = String(match?.asin || "").trim().toUpperCase();
   if (!/^B0[A-Z0-9]{8}$/i.test(asin)) return empty;
 
+  // Keyword search returns the first hit — reject when it's a different product family
+  // (e.g. Yinleader transformer for an outdoor light fixture carton).
+  const { enrichIdentityAgrees } = await import("./receive-identify-enrich.mjs");
+  if (!enrichIdentityAgrees(
+    { brand, title, model: productModel },
+    { brand: match?.brand || "", title: match?.title || "", model: productModel },
+  )) {
+    return empty;
+  }
+
   let photos = [];
+  let itemTitle = match?.title || keywords;
+  let itemBrand = match?.brand || brand || "";
   try {
     const item = await catalogItemByIdentifier(storeId, "ASIN", asin);
+    itemTitle = item?.title || itemTitle;
+    itemBrand = item?.brand || itemBrand;
+    if (!enrichIdentityAgrees(
+      { brand, title, model: productModel },
+      { brand: itemBrand, title: itemTitle, model: item?.model || productModel },
+    )) {
+      return empty;
+    }
     const urls = Array.isArray(item?.images) ? item.images : [];
     photos = urls.filter((url) => /^https:\/\//i.test(url)).slice(0, 4).map((url) => ({
       url,
       source: "amazon",
       shot: "product",
-      title: item?.title || keywords,
+      title: itemTitle,
+      brand: itemBrand,
     }));
   } catch { /* price may still work */ }
 
@@ -189,5 +210,5 @@ export async function lookupAmazonRetailAndMainPhotos(storeId, { brand, title, m
     }
   } catch { /* Gemini web already tried */ }
 
-  return { retail_cents, source, photos, asin };
+  return { retail_cents, source, photos, asin, title: itemTitle, brand: itemBrand };
 }

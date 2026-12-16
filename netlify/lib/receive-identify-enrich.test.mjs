@@ -3,11 +3,60 @@ import assert from "node:assert/strict";
 import {
   enrichCacheKey,
   enrichIdentifyCatalog,
+  enrichIdentityAgrees,
   enrichShapeHint,
   lookupEnrichPhotos,
   lookupEnrichPrice,
   rankEnrichPhotos,
 } from "./receive-identify-enrich.mjs";
+
+test("enrichIdentityAgrees rejects a transformer hit for a light fixture carton", () => {
+  assert.equal(enrichIdentityAgrees(
+    {
+      brand: "VIANIS LIGHTING",
+      title: "Outdoor Wet Location Light Fixture with Beveled Glass and Aluminum Housing",
+      model: "V81281BR",
+    },
+    {
+      brand: "Yinleader",
+      title: "Yinleader Step Up/Down Voltage Transformer YLG-3000",
+      category: "TRANSFORMER",
+    },
+  ), !!0);
+  assert.equal(enrichIdentityAgrees(
+    {
+      brand: "VIANIS LIGHTING",
+      title: "Outdoor Wet Location Light Fixture with Beveled Glass",
+      model: "V81281BR",
+    },
+    {
+      brand: "VIANIS",
+      title: "VIANIS V81281BR Dusk to Dawn Outdoor Wall Sconce Oil Rubbed Bronze",
+    },
+  ), !!1);
+});
+
+test("rankEnrichPhotos drops transformer web hits for a lantern carton", () => {
+  const ranked = rankEnrichPhotos([
+    {
+      url: "https://example.com/transformer.jpg",
+      title: "Yinleader Step Up/Down Voltage Transformer YLG-3000",
+      brand: "Yinleader",
+    },
+    {
+      url: "https://example.com/round.jpg",
+      title: "VIANIS V81281BR Oil Rubbed Bronze Round Finial Beveled Glass Lantern",
+      brand: "VIANIS LIGHTING",
+    },
+  ], {
+    brand: "VIANIS LIGHTING",
+    model: "V81281BR",
+    title: "Outdoor Wet Location Light Fixture with Beveled Glass",
+    description: "Traditional round lantern with finial",
+  });
+  assert.equal(ranked.length, 1);
+  assert.match(ranked[0].url, /round\.jpg/);
+});
 
 test("rankEnrichPhotos prefers round/finial model hits over rectangular siblings", () => {
   const ranked = rankEnrichPhotos([

@@ -1139,6 +1139,33 @@ export async function invoke(event) {
     && !isAccessoryListing(title)) {
     manufacturerCard = null;
   }
+  // Reject catalog hits that are a different product family (transformer vs light fixture).
+  if (manufacturerCard?.merged?.title && titleComplete && title) {
+    const { enrichIdentityAgrees } = await import("../lib/receive-identify-enrich.mjs");
+    if (!enrichIdentityAgrees(
+      { brand, title, model: boxSku || model, description: identity.description, item_type: identity.item_type },
+      {
+        brand: manufacturerCard.merged.brand,
+        title: manufacturerCard.merged.title,
+        category: manufacturerCard.merged.category,
+        model: manufacturerCard.merged.model,
+      },
+    )) {
+      await floorLog({
+        level: "info",
+        event: "receive_photo.manufacturer_identity_reject",
+        message: manufacturerCard.merged.title,
+        storeId: ctx.storeId,
+        detail: {
+          carton_title: title,
+          carton_brand: brand || null,
+          catalog_brand: manufacturerCard.merged.brand || null,
+          catalog_category: manufacturerCard.merged.category || null,
+        },
+      });
+      manufacturerCard = null;
+    }
+  }
   if (manufacturerCard?.merged?.title && (!titleComplete || shippingBoxLie || Number(identity.confidence || 0) < 0.7)) {
     const merged = manufacturerCard.merged;
     const amazonTitle = String(merged.title || '').trim();
@@ -1148,9 +1175,13 @@ export async function invoke(event) {
       || (/\bdusk\s+to\s+dawn\b/i.test(title) && !/\bdusk\s+to\s+dawn\b/i.test(amazonTitle))
       || (/\bdual\s+compartment\b/i.test(title) && !/\bdual\s+compartment\b/i.test(amazonTitle))
     );
-    brand = String(merged.brand || brand).trim();
-    model = String(merged.model || boxSku || model).trim();
-    if (!visionWins) {
+    // When the carton title wins, keep the carton brand too — never graft Yinleader onto a lantern.
+    if (visionWins) {
+      brand = String(brand || merged.brand || "").trim();
+      model = String(boxSku || model || merged.model || "").trim();
+    } else {
+      brand = String(merged.brand || brand).trim();
+      model = String(merged.model || boxSku || model).trim();
       // Amazon title may omit carton feature words still present on the box photo.
       title = withCartonFeatures(amazonTitle || title, identity) || amazonTitle || title;
     }
@@ -1160,15 +1191,15 @@ export async function invoke(event) {
       brand,
       model,
       title,
-      item_type: identity.item_type || merged.category || "",
-      category: merged.category || identity.category || "",
+      item_type: identity.item_type || (visionWins ? identity.item_type : merged.category) || "",
+      category: visionWins ? (identity.category || "") : (merged.category || identity.category || ""),
       description: visionWins ? (identity.description || merged.description || "") : (merged.description || identity.description || ""),
       box_sku: identity.box_sku || boxSku,
       manufacturer_code: manufacturerCard.manufacturer_code || boxSku,
       confidence: Math.max(Number(identity.confidence || 0), 0.9),
     };
   } else if (manufacturerCard?.merged?.title && titleComplete) {
-    // Photos/MPN from catalog; keep the printed carton title for Receive.
+    // Photos/MPN from catalog; keep the printed carton title + brand for Receive.
     model = String(boxSku || manufacturerCard.merged.model || model).trim();
     identity = {
       ...identity,
@@ -1176,6 +1207,25 @@ export async function invoke(event) {
       box_sku: identity.box_sku || boxSku,
       manufacturer_code: manufacturerCard.manufacturer_code || boxSku,
     };
+    // Prefer carton brand when Amazon brand disagrees.
+    if (brand && manufacturerCard.merged.brand
+      && brand.toLowerCase() !== String(manufacturerCard.merged.brand).toLowerCase()) {
+      manufacturerCard = {
+        ...manufacturerCard,
+        merged: {
+          ...manufacturerCard.merged,
+          title,
+          brand,
+          model: boxSku || manufacturerCard.merged.model || model,
+        },
+        stock_photos: [],
+      };
+    } else if (title && title !== manufacturerCard.merged.title) {
+      manufacturerCard = {
+        ...manufacturerCard,
+        merged: { ...manufacturerCard.merged, title, brand: brand || manufacturerCard.merged.brand, model: model || manufacturerCard.merged.model },
+      };
+    }
   }
 
   if (body.action === 'identify_manifest') {

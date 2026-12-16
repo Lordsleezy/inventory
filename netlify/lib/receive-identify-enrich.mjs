@@ -15,6 +15,69 @@ import { finishModelSku, finishSearchPhrase } from "./receive-stock-avenues.mjs"
 const CACHE_PREFIX = "receive-enrich-v2";
 const CACHE_TTL_MS = 30 * 86400_000;
 
+/**
+ * Hard reject when a catalog/web hit is a different kind of product.
+ * Example: outdoor light fixture carton must not pick up a voltage transformer.
+ */
+const PRODUCT_TYPE_GROUPS = [
+  {
+    name: "lighting",
+    any: /\b(light|lighting|sconce|lantern|fixture|lamp|chandelier|flush\s*mount|wallchiere|pendant)\b/i,
+  },
+  {
+    name: "transformer",
+    any: /\b(transformer|voltage\s*converter|step\s*up\/?down|yinleader|ylg-?\d+)\b/i,
+  },
+  {
+    name: "furniture",
+    any: /\b(nightstand|dresser|sofa|cabinet|bookshelf|armoire|headboard|mattress)\b/i,
+  },
+  {
+    name: "plumbing",
+    any: /\b(faucet|vanity\s*sink|toilet|shower\s*door|bidet)\b/i,
+  },
+];
+
+function productTypeHits(text) {
+  const blob = String(text || "");
+  return PRODUCT_TYPE_GROUPS.filter((group) => group.any.test(blob)).map((group) => group.name);
+}
+
+/** Whether candidate brand/title can stand in for the identified carton product. */
+export function enrichIdentityAgrees(identity = {}, candidate = {}) {
+  const wantBrand = String(identity.brand || "").trim();
+  const wantTitle = String(identity.title || "").trim();
+  const wantModel = String(identity.model || "").trim();
+  const wantBlob = `${wantBrand} ${wantTitle} ${wantModel} ${identity.description || ""} ${identity.item_type || ""}`;
+  const gotBrand = String(candidate.brand || "").trim();
+  const gotTitle = String(candidate.title || candidate.product_name || "").trim();
+  const gotBlob = `${gotBrand} ${gotTitle} ${candidate.category || ""} ${candidate.model || ""}`;
+  if (!gotBlob.trim()) return !!0; // pragma: allowlist secret
+
+  const wantTypes = productTypeHits(wantBlob);
+  const gotTypes = productTypeHits(gotBlob);
+  if (wantTypes.length && gotTypes.length && !wantTypes.some((type) => gotTypes.includes(type))) {
+    return !!0; // pragma: allowlist secret
+  }
+
+  const wantBrandKey = wantBrand.toLowerCase().split(/[^a-z0-9]+/).find((word) => word.length > 2) || "";
+  const gotBrandKey = gotBrand.toLowerCase().split(/[^a-z0-9]+/).find((word) => word.length > 2) || "";
+  if (wantBrandKey && gotBrandKey && wantBrandKey !== gotBrandKey) {
+    // Different real brands only OK when the model code is clearly shared.
+    const modelKey = wantModel.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!(modelKey.length >= 5 && gotBlob.toLowerCase().includes(modelKey))) {
+      return !!0; // pragma: allowlist secret
+    }
+  }
+
+  // Transformer / converter listings are never a wet-location light fixture.
+  if (/\btransformer\b|\bvoltage\s*converter\b/i.test(gotBlob)
+    && /\b(light|sconce|lantern|fixture|lamp)\b/i.test(wantBlob)) {
+    return !!0; // pragma: allowlist secret
+  }
+  return !!1; // pragma: allowlist secret
+}
+
 /** Carton line-art cues → prefer round/finial lanterns over rectangular siblings. */
 export function enrichShapeHint({ title, description, item_type, model } = {}) {
   const blob = `${title || ""} ${description || ""} ${item_type || ""} ${model || ""}`;
@@ -35,7 +98,14 @@ export function rankEnrichPhotos(photos, identity = {}) {
   const modelKey = String(identity.model || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const wantRound = /\bfinial\b|\bbeveled\b|\bround\b|\bglobe\b|\bbulbous\b|\b19\.5\b/i
     .test(`${identity.title || ""} ${identity.description || ""} ${identity.item_type || ""}`);
-  const scored = (Array.isArray(photos) ? photos : []).map((row) => {
+  const scored = (Array.isArray(photos) ? photos : [])
+    .filter((row) => enrichIdentityAgrees(identity, {
+      title: row?.title || "",
+      brand: row?.brand || "",
+      category: row?.category || "",
+      model: row?.model || "",
+    }))
+    .map((row) => {
     const title = String(row?.title || "");
     const blob = `${title} ${row?.url || ""}`.toLowerCase();
     let score = 0;
@@ -114,15 +184,27 @@ export async function lookupEnrichPrice({
       model: identity.model,
       color: identity.color,
     }, deps);
-    if (amazon?.photos?.length) amazonPhotos = amazon.photos;
-    if (amazon?.asin) amazonAsin = amazon.asin;
-    if (amazon?.retail_cents > 0) {
-      return {
-        retail_cents: amazon.retail_cents,
-        source: amazon.source || "amazon",
-        asin: amazonAsin,
-        photos: amazonPhotos,
-      };
+    const amazonOk = !amazon?.asin || enrichIdentityAgrees(identity, {
+      brand: amazon.brand || "",
+      title: amazon.title || amazon.photos?.[0]?.title || identity.title,
+      model: identity.model,
+    });
+    if (amazonOk) {
+      if (amazon?.photos?.length) {
+        amazonPhotos = amazon.photos.filter((row) => enrichIdentityAgrees(identity, {
+          title: row?.title || "",
+          brand: amazon.brand || identity.brand,
+        }));
+      }
+      if (amazon?.asin) amazonAsin = amazon.asin;
+      if (amazon?.retail_cents > 0) {
+        return {
+          retail_cents: amazon.retail_cents,
+          source: amazon.source || "amazon",
+          asin: amazonAsin,
+          photos: amazonPhotos,
+        };
+      }
     }
   } catch { /* eBay next */ }
 
