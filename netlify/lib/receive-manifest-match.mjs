@@ -68,7 +68,8 @@ export async function matchScanToManifest({
   const byModel = exactModelManifestMatch({ model, lines: rows, note });
   if (byModel) return { item_number: byModel.item, line: byModel.line, method: "model" };
 
-  // Carton model printed but absent from Floor → stop. Do not Gemini-guess a sibling.
+  // Carton model printed but absent from Floor (incl. finish SKU → base model) → stop.
+  // Do not Gemini-guess a sibling "frame" / "light" line.
   const modelKey = normalizeModelKey(model);
   if (modelKey.length >= 4) {
     const modelHits = exactModelManifestLines({ model, lines: rows });

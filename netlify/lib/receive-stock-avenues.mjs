@@ -128,7 +128,8 @@ export function stockSearchQueries({ brand, title, model, boxSku, color, identit
 async function matchAgainstCarton(rows, clerkB64, identity, deps) {
   const filter = deps.filterStockPhotosAgainstCarton || filterStockPhotosAgainstCarton;
   if (!clerkB64 || !rows.length) return [];
-  return filter(rows, clerkB64, "image/jpeg", identity, { limit: 3, deps });
+  // Check more candidates so a marketing collage does not block a MAIN product hero later in the list.
+  return filter(rows, clerkB64, "image/jpeg", identity, { limit: 8, deps });
 }
 
 /**

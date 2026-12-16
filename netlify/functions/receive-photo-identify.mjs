@@ -243,6 +243,141 @@ function sharpestFrame(frames) {
   return list[0];
 }
 
+/** After vision identify: Floor Unit Retail, then MAIN stock hero (not lifestyle/marketing). */
+async function finishIdentifyManifestAndStock(ctx, {
+  card = null,
+  stockPhotos = [],
+  frames = [],
+  title = "",
+  brand = "",
+  upc = "",
+  boxSku = "",
+  model = "",
+  identity = {},
+  titleComplete = !!0, // pragma: allowlist secret
+  clerkNote = "",
+  shippingBoxLie = !!0, // pragma: allowlist secret
+} = {}) {
+  let nextCard = card;
+  let nextPhotos = Array.isArray(stockPhotos) ? stockPhotos : [];
+  let matchMethod = null;
+  if (titleComplete && (brand || title)) {
+    try {
+      const gtinUpc = nextCard?.gtin?.upcA || nextCard?.gtin?.ean13
+        || (nextCard?.gtin?.gtin14 ? String(nextCard.gtin.gtin14).replace(/^0+/, "") : "");
+      const ref = await lookupIdentifyManifestRetail(ctx.sb, ctx.storeId, {
+        brand: brand || nextCard?.merged?.brand || "",
+        title: title || nextCard?.merged?.title || "",
+        // Prefer carton Model: / box_sku so V81281 ranks over a prose item_type in `model`.
+        model: boxSku || nextCard?.merged?.model || model || "",
+        upc: gtinUpc || upc || "",
+        note: clerkNote,
+      });
+      if (ref?.retail_cents != null || ref?.item_number) {
+        matchMethod = ref.match_method || null;
+        // Prefer the full Floor card (clean title + stock photos) over the vision stub.
+        try {
+          const { costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
+          const floorCard = await costcoReceiveLookup(ctx.sb, ctx.storeId, ref.item_number, { stripMoney: !!0 }); // pragma: allowlist secret
+          if (floorCard?.merged?.title && !(isAccessoryListing(floorCard.merged.title) && !isAccessoryListing(title))) {
+            const floorPhotos = Array.isArray(floorCard.stock_photos) ? floorCard.stock_photos : [];
+            const floorTitle = String(floorCard.merged.title || "").trim();
+            const keepCartonTitle = titleComplete && title
+              && (title.length + 8 >= floorTitle.length || /\bdusk\s+to\s+dawn\b/i.test(title))
+              && !shippingBoxLie;
+            nextCard = {
+              ...floorCard,
+              merged: {
+                ...floorCard.merged,
+                title: keepCartonTitle ? title : floorCard.merged.title,
+                brand: brand || floorCard.merged.brand,
+                model: boxSku || floorCard.merged.model || model || null,
+              },
+              receive: {
+                ...(floorCard.receive || {}),
+                suggested: !!1, // pragma: allowlist secret
+                scanned_code: upc || null,
+                item_number: ref.item_number || floorCard.receive?.item_number || null,
+                manifest_retail_cents: ref.retail_cents ?? floorCard.receive?.manifest_retail_cents ?? null,
+                manifest_id: ref.manifest_id || floorCard.receive?.manifest_id || null,
+                lot_id: ref.lot_id || floorCard.receive?.lot_id || null,
+              },
+              stock_photos: floorPhotos.length ? floorPhotos : (nextPhotos.length ? nextPhotos : floorCard.stock_photos || []),
+            };
+            if (nextCard.stock_photos?.length) {
+              nextPhotos = nextCard.stock_photos;
+              nextCard.merged = { ...nextCard.merged, images: nextPhotos.map((row) => row.url) };
+            }
+          } else {
+            nextCard = mergeIdentifyManifestRetail(nextCard, ref);
+          }
+        } catch {
+          nextCard = mergeIdentifyManifestRetail(nextCard, ref);
+        }
+        await floorLog({
+          level: "info",
+          event: "receive_photo.identify_manifest_retail",
+          message: ref.item_number || "retail",
+          storeId: ctx.storeId,
+          detail: {
+            retail_cents: ref.retail_cents,
+            upc: gtinUpc || upc || null,
+            floor_title: nextCard?.merged?.title || null,
+            stock_photos: (nextCard?.stock_photos || []).length,
+            match_method: ref.match_method || null,
+          },
+        });
+      } else {
+        await floorLog({
+          level: "info",
+          event: "receive_photo.identify_manifest_retail_miss",
+          message: title || brand || "miss",
+          storeId: ctx.storeId,
+          detail: {
+            brand: brand || null,
+            model: boxSku || model || null,
+            upc: gtinUpc || upc || null,
+          },
+        });
+      }
+    } catch (error) {
+      await floorLog({
+        level: "warn",
+        event: "receive_photo.identify_manifest_retail_fail",
+        message: String(error?.message || error).slice(0, 200),
+        storeId: ctx.storeId,
+      });
+    }
+  }
+  if (nextCard?.stock_photos?.length) nextPhotos = nextCard.stock_photos;
+  const resolved = await resolveIdentifyStockPhotos(ctx, {
+    seedPhotos: nextPhotos,
+    frames,
+    title,
+    brand,
+    upc,
+    boxSku,
+    model,
+    identity,
+    titleComplete,
+  });
+  nextPhotos = resolved.stockPhotos;
+  if (nextCard) {
+    nextCard = {
+      ...nextCard,
+      stock_photos: nextPhotos,
+      merged: { ...(nextCard.merged || {}), images: nextPhotos.map((row) => row.url || row) },
+      fieldCoverage: {
+        ...(nextCard.fieldCoverage || {}),
+        images: nextPhotos.length ? (resolved.cleaned ? "cleaned" : nextCard.fieldCoverage?.images || "amazon") : null,
+      },
+    };
+  } else if (titleComplete && (brand || title) && nextPhotos.length) {
+    nextCard = buildIdentifyCard({ brand, title, model, stockPhotos: nextPhotos });
+  }
+  return { card: nextCard, stockPhotos: nextPhotos, avenue: resolved.avenue, matchMethod };
+}
+
 /** Five automatic stock avenues, then a cleaned clerk-frame main photo. */
 async function resolveIdentifyStockPhotos(ctx, {
   seedPhotos = [],
@@ -691,6 +826,81 @@ export async function invoke(event) {
     await floorLog({ level: 'error', event: 'receive_photo.key_unavailable', message: 'Production GEMINI_API_KEY is empty or masked', storeId: ctx.storeId });
     return json(503, { ok: false, error: 'photo_identification_unavailable', message: 'Photo identification is temporarily unavailable. Retry or fill the fields by hand.' });
   }
+  if (body.action === 'finish_identify') {
+    // After identify_only: attach Floor Unit Retail, then MAIN stock hero — then client shows confirm.
+    const apiKeyFinish = String(process.env.GEMINI_API_KEY || "").trim();
+    if (!apiKeyFinish || /\*{3,}/.test(apiKeyFinish)) {
+      return json(503, { ok: !!0, error: "photo_identification_unavailable", message: "Photo identification is temporarily unavailable. Retry or fill the fields by hand." }); // pragma: allowlist secret
+    }
+    const brand = String(body.brand || body.identity?.brand || "").trim();
+    const title = String(body.title || body.identity?.title || "").trim();
+    const model = String(body.model || body.identity?.model || "").trim();
+    const boxSku = String(body.box_sku || body.identity?.box_sku || "").trim();
+    const upc = String(body.upc || "").replace(/\D/g, "");
+    const titleComplete = body.title_complete !== !!0 && body.title_complete !== false; // pragma: allowlist secret
+    const clerkNote = String(body.note || body.clerk_note || "").trim().slice(0, 400);
+    const color = String(body.color || body.identity?.color || "").trim();
+    let card = body.card && typeof body.card === "object" ? body.card : null;
+    let stockPhotos = Array.isArray(card?.stock_photos) ? card.stock_photos : [];
+    if (!card?.merged?.title && titleComplete && (brand || title)) {
+      card = buildIdentifyCard({ brand, title, model: boxSku || model, stockPhotos });
+    }
+    function decodeFinishJpeg(raw) {
+      const rawB64 = String(raw || "").replace(/^data:[^;]+;base64,/, "");
+      if (!rawB64 || rawB64.length < 100) return null;
+      try {
+        const frame = Buffer.from(rawB64, "base64");
+        if (frame.length < 2048 || frame.length > 6 * 1024 * 1024
+          || frame[0] !== 0xff || frame[1] !== 0xd8 || frame[2] !== 0xff) return null;
+        return frame;
+      } catch {
+        return null;
+      }
+    }
+    const frames = [];
+    const listed = Array.isArray(body.images_base64) ? body.images_base64 : [];
+    for (const row of listed.slice(0, 4)) {
+      const decoded = decodeFinishJpeg(row);
+      if (decoded) frames.push(decoded);
+    }
+    if (!frames.length) {
+      const one = decodeFinishJpeg(body.image_base64);
+      if (one) frames.push(one);
+    }
+    const finished = await finishIdentifyManifestAndStock(ctx, {
+      card,
+      stockPhotos,
+      frames,
+      title,
+      brand,
+      upc,
+      boxSku,
+      model,
+      identity: { brand, title, model, color, upc },
+      titleComplete,
+      clerkNote,
+      shippingBoxLie: !!0, // pragma: allowlist secret
+    });
+    await floorLog({
+      level: "info",
+      event: "receive_photo.finish_identify",
+      message: title || brand,
+      storeId: ctx.storeId,
+      detail: {
+        stock_photos: finished.stockPhotos.length,
+        stock_avenue: finished.avenue,
+        manifest_retail_cents: finished.card?.receive?.manifest_retail_cents ?? null,
+        match_method: finished.matchMethod || null,
+      },
+    });
+    return json(200, {
+      ok: !!1, // pragma: allowlist secret
+      card: finished.card,
+      stock_photos: finished.stockPhotos,
+      timing: {},
+    });
+  }
+
   if (body.action === 'prices') {
     if (!['upcitemdb', 'ebay'].includes(body.source)) {
       const denied = await budgetError(ctx);
@@ -983,113 +1193,41 @@ export async function invoke(event) {
         fieldCoverage: { ...(card.fieldCoverage || {}), images: card.fieldCoverage?.images || "amazon" },
       };
     }
-    // Ask comes from Floor Unit Retail on the manifest — not eBay/catalog browse.
-    if (titleComplete && (brand || title)) {
-      try {
-        const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || (card?.gtin?.gtin14 ? String(card.gtin.gtin14).replace(/^0+/, "") : "");
-        const ref = await lookupIdentifyManifestRetail(ctx.sb, ctx.storeId, {
-          brand: brand || card?.merged?.brand || "",
-          title: title || card?.merged?.title || "",
-          // Prefer carton Model: / box_sku so V81281 ranks over a prose item_type in `model`.
-          model: boxSku || card?.merged?.model || model || "",
-          upc: gtinUpc || upc || "",
-          note: clerkNote,
-        });
-        if (ref?.retail_cents != null || ref?.item_number) {
-          // Prefer the full Floor card (clean title + stock photos) over the vision stub.
-          try {
-            const { costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
-            const floorCard = await costcoReceiveLookup(ctx.sb, ctx.storeId, ref.item_number, { stripMoney: !!0 });
-            if (floorCard?.merged?.title && !(isAccessoryListing(floorCard.merged.title) && !isAccessoryListing(title))) {
-              const floorPhotos = Array.isArray(floorCard.stock_photos) ? floorCard.stock_photos : [];
-              const floorTitle = String(floorCard.merged.title || "").trim();
-              // Keep a richer carton headline (Dusk To Dawn …) when Floor's sheet title is thinner.
-              const keepCartonTitle = titleComplete && title
-                && (title.length + 8 >= floorTitle.length || /\bdusk\s+to\s+dawn\b/i.test(title))
-                && !shippingBoxLie;
-              card = {
-                ...floorCard,
-                merged: {
-                  ...floorCard.merged,
-                  title: keepCartonTitle ? title : floorCard.merged.title,
-                  brand: brand || floorCard.merged.brand,
-                  model: boxSku || floorCard.merged.model || model || null,
-                },
-                receive: {
-                  ...(floorCard.receive || {}),
-                  suggested: !!1, // pragma: allowlist secret
-                  scanned_code: upc || null,
-                  item_number: ref.item_number || floorCard.receive?.item_number || null,
-                  manifest_retail_cents: ref.retail_cents ?? floorCard.receive?.manifest_retail_cents ?? null,
-                  manifest_id: ref.manifest_id || floorCard.receive?.manifest_id || null,
-                  lot_id: ref.lot_id || floorCard.receive?.lot_id || null,
-                },
-                stock_photos: floorPhotos.length ? floorPhotos : (stockPhotos.length ? stockPhotos : floorCard.stock_photos || []),
-              };
-              if (card.stock_photos?.length) {
-                stockPhotos = card.stock_photos;
-                card.merged = { ...card.merged, images: stockPhotos.map((row) => row.url) };
-              }
-            } else {
-              card = mergeIdentifyManifestRetail(card, ref);
-            }
-          } catch {
-            card = mergeIdentifyManifestRetail(card, ref);
-          }
-          await floorLog({
-            level: "info",
-            event: "receive_photo.identify_manifest_retail",
-            message: ref.item_number || "retail",
-            storeId: ctx.storeId,
-            detail: {
-              retail_cents: ref.retail_cents,
-              upc: gtinUpc || upc || null,
-              floor_title: card?.merged?.title || null,
-              stock_photos: (card?.stock_photos || []).length,
-              match_method: ref.match_method || null,
-            },
-          });
-        }
-      } catch (error) {
-        await floorLog({
-          level: "warn",
-          event: "receive_photo.identify_manifest_retail_fail",
-          message: String(error?.message || error).slice(0, 200),
-          storeId: ctx.storeId,
-        });
-      }
-    }
-    if (card?.stock_photos?.length) stockPhotos = card.stock_photos;
-    const resolved = await resolveIdentifyStockPhotos(ctx, {
-      seedPhotos: stockPhotos,
-      frames,
-      title, brand, upc, boxSku, model, identity,
-      titleComplete,
-    });
-    stockPhotos = resolved.stockPhotos;
-    if (card) {
-      card = {
-        ...card,
-        stock_photos: stockPhotos,
-        merged: { ...(card.merged || {}), images: stockPhotos.map((row) => row.url || row) },
-        fieldCoverage: {
-          ...(card.fieldCoverage || {}),
-          images: stockPhotos.length ? (resolved.cleaned ? "cleaned" : card.fieldCoverage?.images || "amazon") : null,
-        },
-      };
-    } else if (titleComplete && (brand || title) && stockPhotos.length) {
-      card = buildIdentifyCard({ brand, title, model, stockPhotos });
+    // Client finish_identify runs manifesto + stock after this returns identity.
+    // Keep a one-shot path when defer_finish is off (desktop / older clients).
+    const deferFinish = body.defer_finish === !!1 || body.defer_finish === true; // pragma: allowlist secret
+    let stockAvenue = null;
+    if (!deferFinish) {
+      const finished = await finishIdentifyManifestAndStock(ctx, {
+        card,
+        stockPhotos,
+        frames,
+        title,
+        brand,
+        upc,
+        boxSku,
+        model,
+        identity,
+        titleComplete,
+        clerkNote,
+        shippingBoxLie,
+      });
+      card = finished.card;
+      stockPhotos = finished.stockPhotos;
+      stockAvenue = finished.avenue;
     }
     await floorLog({ level: 'info', event: 'receive_photo.identified', message: title || brand,
       storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length,
-        stock_photos: stockPhotos.length, stock_avenue: resolved.avenue,
+        stock_photos: stockPhotos.length, stock_avenue: stockAvenue,
+        defer_finish: deferFinish,
         manifest_retail_cents: card?.receive?.manifest_retail_cents ?? null,
         catalog_retail_cents: card?.merged?.retail_cents ?? card?.amazon?.price_cents ?? null } });
     return json(200, { ok: !!1, // pragma: allowlist secret
-      identity: { ...identity, brand, model, title, title_complete: titleComplete },
+      identity: { ...identity, brand, model, title, title_complete: titleComplete, box_sku: boxSku || null, color: identity.color || null },
       fill: photoFill(identity, brand, model, titleComplete ? title : ''),
       card,
       stock_photos: stockPhotos,
+      defer_finish: deferFinish,
       timing: { identify_ms: identifyMs }, cost_usd: costUsd });
   }
 

@@ -155,6 +155,9 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   // Size/color live in photoSpecifics — completePhotoTitle must not append them again.
   assert.match(identifyFn, /do not append them again/);
   assert.match(identifyFn, /Prefer the full Floor card/);
+  assert.match(identifyFn, /finishIdentifyManifestAndStock/);
+  assert.match(identifyFn, /finish_identify/);
+  assert.match(identifyFn, /identify_manifest_retail_miss/);
   assert.match(identifyFn, /withCartonFeatures/);
   assert.match(identifyFn, /Prefer carton Model: \/ box_sku/);
   assert.match(identifyFn, /resolveIdentifyStockPhotos/);
@@ -190,8 +193,10 @@ test('No barcode identify waits for the server and only advances on a real fill'
   const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(panel, /xhr\.timeout = 55000/);
   assert.match(panel, /Identifying product/);
-  assert.match(panel, /never check manifests before identify/i);
-  assert.doesNotMatch(panel, /Checking Floor manifests/);
+  assert.match(panel, /Never check manifests before identity/i);
+  assert.match(panel, /Checking Floor manifests/);
+  assert.match(panel, /action: 'finish_identify'/);
+  assert.match(panel, /defer_finish/);
   assert.doesNotMatch(panel, /action: 'identify_manifest'/);
   assert.match(panel, /photoSessionKey\.current = active\.id/);
   assert.match(panel, /priorPhotoSessionKey/);

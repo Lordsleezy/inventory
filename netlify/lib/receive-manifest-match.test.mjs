@@ -44,6 +44,11 @@ test("exact model match attaches Floor Unit Retail without Gemini", () => {
   assert.equal(hit.item, "81281");
 });
 
+test("finish SKU V81281BR still matches a Floor line that prints V81281", () => {
+  const hit = exactModelManifestMatch({ model: "V81281BR", lines, note: "" });
+  assert.equal(hit.item, "81281");
+});
+
 test("matchScanToManifest uses UPC before model", async () => {
   let picked = !!0; // pragma: allowlist secret
   const paired = await matchScanToManifest({
