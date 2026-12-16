@@ -260,7 +260,7 @@ test('Wrong photo cycles finish variants for the same model', async () => {
   const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(panel, /finish_variant_photos/);
   assert.match(panel, /finishVariantsFetched/);
-  assert.match(panel, /Color: chosen\.finish/);
+  assert.match(panel, /Color: finish/);
   const identify = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
   assert.match(identify, /finish_variant_photos/);
   assert.match(identify, /lookupFinishVariantPhotos/);

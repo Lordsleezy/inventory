@@ -2484,15 +2484,15 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
               } catch { /* keep remaining enrich photos */ }
             }
             setStockPhotoUrls(next);
-            const chosen = next[0];
-            if (chosen?.finish) {
+            const finish = String(next[0]?.finish || '').trim();
+            if (finish) {
               setForm((prev) => {
                 const hasColor = /\b(bronze|black|white|nickel|gold|orb|brass)\b/i.test(prev.title);
-                const title = hasColor ? prev.title : `${prev.title} ${chosen.finish}`.replace(/\s+/g, ' ').trim();
-                return { ...prev, variant: chosen.finish, title };
+                const title = hasColor ? prev.title : `${prev.title} ${finish}`.replace(/\s+/g, ' ').trim();
+                return { ...prev, variant: finish, title };
               });
               setPhotoFill((prev) => ({
-                aspects: { ...(prev?.aspects || {}), Color: chosen.finish },
+                aspects: { ...(prev?.aspects || {}), Color: finish },
               }));
             }
             if (!url || !item) return;
