@@ -87,12 +87,12 @@ test("grade map reports closest Used for mid grades on appliances", () => {
 
 test("trading cards send Ungraded plus the Floor grade's card condition", () => {
   const allowed = [{ conditionId: "4000", name: "Ungraded" }, { conditionId: "3000", name: "Used" }];
-  assert.equal(cardConditionDescriptorId("Excellent"), "400015");
-  assert.equal(cardConditionDescriptorId("Good"), "400016");
+  assert.equal(cardConditionDescriptorId("Excellent"), "400011");
+  assert.equal(cardConditionDescriptorId("Good"), "400012");
   assert.equal(cardConditionDescriptorId("New"), "400010");
   const payload = ungradedCardPayload("Excellent", allowed);
   assert.equal(payload.conditionId, "4000");
-  assert.deepEqual(payload.conditionDescriptors, [{ name: "40001", values: ["400015"] }]);
+  assert.deepEqual(payload.conditionDescriptors, [{ name: "40001", values: ["400011"] }]);
   assert.equal(ungradedCardPayload("Excellent", [{ conditionId: "3000", name: "Used" }]), null);
 });
 
