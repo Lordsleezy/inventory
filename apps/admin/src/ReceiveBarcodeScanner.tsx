@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { scannerLifecycle } from './scannerLifecycle';
 import { normalizeUpc } from './upcValidate';
 import { acceptReceiveScanCode, isManufacturerCode } from '../../../shared/manufacturer-code.mjs';
-import { MIN_IDENTIFY_SECONDS, startIdentifyWalkaround, type IdentifyWalkaround } from './receiveIdentifyCapture';
+import { IDENTIFY_SCAN_SECONDS, startIdentifyWalkaround, type IdentifyWalkaround } from './receiveIdentifyCapture';
 
 const FORMATS = ['UPC-A', 'UPC-E', 'EAN-13', 'EAN-8', 'Code128', 'QRCode'] as const;
 
@@ -315,12 +315,8 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
     close.current();
   }
 
-  function toggleWalkaround() {
-    if (identifying) return;
-    if (walkaround.current) {
-      walkaround.current.stop();
-      return;
-    }
+  function startWalkaround() {
+    if (identifying || walkaround.current) return;
     const el = video.current;
     if (!el?.videoWidth) { setErr('Camera is not ready yet.'); return; }
     setErr('');
@@ -392,7 +388,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
               onChange={event => setClerkNote(event.target.value)}
             />
           </label>
-          <p className="receive-scanner-note-hint">This is not a search. After you save the note, walk the camera around the whole box.</p>
+          <p className="receive-scanner-note-hint">This is not a search. After you save the note, tap scan — a 10 second walk-around captures every side.</p>
           <div className="receive-scanner-note-actions">
             <button type="button" className="secondary" onClick={() => { setClerkNote(''); setNoteOpen(!!0); }}>Clear</button>
             <button type="button" onClick={() => setNoteOpen(!!0)}>Done — then scan the box</button>
@@ -412,9 +408,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
       {err && <p className="receive-scanner-error" role="alert">{err}</p>}
       {mode === 'photo' && recording && (
         <p className="receive-scanner-status" role="status">
-          {recordSeconds < MIN_IDENTIFY_SECONDS
-            ? `Walk every side of the box… ${Math.max(0, Math.ceil(MIN_IDENTIFY_SECONDS - recordSeconds))}s`
-            : `Recording ${Math.floor(recordSeconds)}s — tap stop when you have the labels`}
+          {`Walk every side of the box… ${Math.max(0, Math.ceil(IDENTIFY_SCAN_SECONDS - recordSeconds))}s`}
         </p>
       )}
       {mode === 'photo' && (
@@ -425,9 +419,9 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
           <button
             type="button"
             className={`receive-scanner-shutter${recording ? ' is-recording' : ''}`}
-            aria-label={recording ? 'Stop box scan' : 'Start box scan'}
-            onClick={toggleWalkaround}
-            disabled={identifying}
+            aria-label={recording ? 'Scanning box' : 'Start 10 second box scan'}
+            onClick={startWalkaround}
+            disabled={identifying || recording}
           />
           <span />
         </div>

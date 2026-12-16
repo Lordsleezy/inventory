@@ -27,16 +27,17 @@ import {
   saveFloorProduct,
 } from "../lib/floor-products.mjs";
 import {
-  filterStockPhotosAgainstCarton,
   judgeStockPhoto,
   keepStockJudgment,
   sameProductPhotos,
 } from "../lib/stock-photo-verify.mjs";
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
-import { catalogStockPhotos, collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
+import { collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
 import { buildIdentifyCard, lookupIdentifyManifestRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
 import { isAccessoryListing } from "../lib/stock-photo-match.mjs";
+import { seekMatchingStockPhotos } from "../lib/receive-stock-avenues.mjs";
+import { cleanClerkPhotoJpeg, jpegDataUrl } from "../lib/receive-clerk-photo-clean.mjs";
 const receiveModel = () => process.env.GEMINI_RECEIVE_MODEL || 'gemini-3.5-flash-lite';
 const retailModel = () => process.env.GEMINI_RETAIL_MODEL || 'gemini-3.1-flash-lite-preview';
 const STOCK_IMAGE_HOSTS = ['media-amazon.com', 'ssl-images-amazon.com', 'ebayimg.com', 'upcitemdb.com',
@@ -229,51 +230,83 @@ function cartonPrintedName(identity) {
   return withCartonFeatures(printed, identity);
 }
 
-/** Drop sibling-SKU catalog images that do not match the carton walk-around photo. */
-async function stockPhotosMatchingCarton(ctx, stockPhotos, clerkBytes, {
-  title, brand, upc, boxSku, model, description,
+function sharpestFrame(frames) {
+  const list = Array.isArray(frames) ? frames.filter(Boolean) : [];
+  if (!list.length) return null;
+  // Prefer a mid walk-around frame when several exist (often a labeled side).
+  if (list.length >= 3) return list[Math.min(2, list.length - 1)] || list[0];
+  return list[0];
+}
+
+/** Five automatic stock avenues, then a cleaned clerk-frame main photo. */
+async function resolveIdentifyStockPhotos(ctx, {
+  seedPhotos = [],
+  frames,
+  title, brand, upc, boxSku, model, identity,
 } = {}) {
-  const rows = (Array.isArray(stockPhotos) ? stockPhotos : [])
-    .map((row) => (typeof row === "string" ? { url: row, source: "catalog" } : row))
-    .filter((row) => row?.url);
-  const clerkB64 = clerkBytes && Buffer.isBuffer(clerkBytes)
-    ? clerkBytes.toString("base64")
-    : String(clerkBytes || "");
-  if (!rows.length || !clerkB64) return rows;
+  const clerkBytes = sharpestFrame(frames);
+  let stockPhotos = [];
+  let avenue = null;
+  let tried = [];
   try {
-    const kept = await filterStockPhotosAgainstCarton(
-      rows,
-      clerkB64,
-      "image/jpeg",
-      {
-        description: title || description || "",
-        brand: brand || "",
-        upc: upc || "",
-        item_number: boxSku || model || "",
-        expanded_title: title || "",
-        expanded_description: description || "",
-      },
-      { limit: 4 },
-    );
-    if (kept.length !== rows.length) {
-      await floorLog({
-        level: "info",
-        event: "receive_photo.stock_carton_filter",
-        message: `${kept.length}/${rows.length}`,
-        storeId: ctx.storeId,
-        detail: { title: String(title || "").slice(0, 80), box_sku: boxSku || null },
-      });
-    }
-    return kept;
+    const found = await seekMatchingStockPhotos({
+      storeId: ctx.storeId,
+      brand,
+      title,
+      model,
+      boxSku,
+      color: String(identity?.color || "").trim(),
+      identity: { ...identity, upc },
+      clerkBytes,
+      seedPhotos,
+    });
+    stockPhotos = found.photos || [];
+    avenue = found.avenue;
+    tried = found.tried || [];
+    await floorLog({
+      level: "info",
+      event: "receive_photo.stock_avenues",
+      message: avenue || "none",
+      storeId: ctx.storeId,
+      detail: { tried, kept: stockPhotos.length, title: String(title || "").slice(0, 80), box_sku: boxSku || null },
+    });
   } catch (error) {
     await floorLog({
       level: "warn",
-      event: "receive_photo.stock_carton_filter_fail",
+      event: "receive_photo.stock_avenues_fail",
       message: String(error?.message || error).slice(0, 200),
       storeId: ctx.storeId,
     });
-    // Fail closed — a wrong square lantern is worse than an empty stock slot.
-    return [];
+  }
+
+  if (stockPhotos.length || !clerkBytes) {
+    return { stockPhotos, avenue, tried, cleaned: !!0 }; // pragma: allowlist secret
+  }
+
+  try {
+    const cleaned = await cleanClerkPhotoJpeg(clerkBytes);
+    const url = jpegDataUrl(cleaned.bytes);
+    await floorLog({
+      level: "info",
+      event: "receive_photo.stock_cleaned_fallback",
+      message: cleaned.source,
+      storeId: ctx.storeId,
+      detail: { tried, title: String(title || "").slice(0, 80) },
+    });
+    return {
+      stockPhotos: [{ url, source: "cleaned" }],
+      avenue: "cleaned_clerk",
+      tried,
+      cleaned: !!1, // pragma: allowlist secret
+    };
+  } catch (error) {
+    await floorLog({
+      level: "warn",
+      event: "receive_photo.stock_cleaned_fail",
+      message: String(error?.message || error).slice(0, 200),
+      storeId: ctx.storeId,
+    });
+    return { stockPhotos: [], avenue: null, tried, cleaned: !!0 }; // pragma: allowlist secret
   }
 }
 
@@ -850,18 +883,20 @@ export async function invoke(event) {
 
     await floorLog({ level: "info", event: "receive_photo.manifest_pick", message: item, storeId: ctx.storeId,
       detail: { upc, title, note_len: clerkNote.length } });
-    const matchedPhotos = await stockPhotosMatchingCarton(ctx, card.stock_photos || card.merged?.images || [], frames[0], {
+    const resolved = await resolveIdentifyStockPhotos(ctx, {
+      seedPhotos: card.stock_photos || card.merged?.images || [],
+      frames,
       title: card.merged?.title || title,
       brand: card.merged?.brand || brand,
       upc,
       boxSku,
       model,
-      description: identity.description || "",
+      identity,
     });
     card = {
       ...card,
-      stock_photos: matchedPhotos,
-      merged: { ...card.merged, images: matchedPhotos.map((row) => row.url || row) },
+      stock_photos: resolved.stockPhotos,
+      merged: { ...card.merged, images: resolved.stockPhotos.map((row) => row.url || row) },
     };
     return json(200, { ok: !!1, card }); // pragma: allowlist secret
   }
@@ -884,23 +919,6 @@ export async function invoke(event) {
       };
     }
     let stockPhotos = Array.isArray(card?.stock_photos) ? card.stock_photos : [];
-    if (!stockPhotos.length && titleComplete && (brand || title)) {
-      try {
-        const urls = await catalogStockPhotos(ctx.storeId, {
-          brand,
-          title: [title, model, boxSku].filter(Boolean).join(" ").slice(0, 150),
-          color: String(identity.color || "").trim(),
-        });
-        stockPhotos = (urls || []).slice(0, 6).map((url) => ({ url, source: "amazon" }));
-      } catch (error) {
-        await floorLog({
-          level: "warn",
-          event: "receive_photo.stock_photos_fail",
-          message: String(error?.message || error).slice(0, 200),
-          storeId: ctx.storeId,
-        });
-      }
-    }
     // Always return a card for a complete AI title so app Receive gets photos + ask fill.
     if (titleComplete && (brand || title) && !card?.merged?.title) {
       card = buildIdentifyCard({ brand, title, model, stockPhotos });
@@ -984,19 +1002,28 @@ export async function invoke(event) {
       }
     }
     if (card?.stock_photos?.length) stockPhotos = card.stock_photos;
-    stockPhotos = await stockPhotosMatchingCarton(ctx, stockPhotos, frames[0], {
-      title, brand, upc, boxSku, model, description: identity.description || "",
+    const resolved = await resolveIdentifyStockPhotos(ctx, {
+      seedPhotos: stockPhotos,
+      frames,
+      title, brand, upc, boxSku, model, identity,
     });
+    stockPhotos = resolved.stockPhotos;
     if (card) {
       card = {
         ...card,
         stock_photos: stockPhotos,
         merged: { ...(card.merged || {}), images: stockPhotos.map((row) => row.url || row) },
+        fieldCoverage: {
+          ...(card.fieldCoverage || {}),
+          images: stockPhotos.length ? (resolved.cleaned ? "cleaned" : card.fieldCoverage?.images || "amazon") : null,
+        },
       };
+    } else if (titleComplete && (brand || title) && stockPhotos.length) {
+      card = buildIdentifyCard({ brand, title, model, stockPhotos });
     }
     await floorLog({ level: 'info', event: 'receive_photo.identified', message: title || brand,
       storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length,
-        stock_photos: stockPhotos.length,
+        stock_photos: stockPhotos.length, stock_avenue: resolved.avenue,
         manifest_retail_cents: card?.receive?.manifest_retail_cents ?? null,
         catalog_retail_cents: card?.merged?.retail_cents ?? card?.amazon?.price_cents ?? null } });
     return json(200, { ok: !!1, // pragma: allowlist secret

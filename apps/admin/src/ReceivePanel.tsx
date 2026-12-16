@@ -1597,7 +1597,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     let acceptedStockPhotoUrl = titleOnlyReceive ? '' : stockPhotoSourceUrl;
     const stockUrl = String(stockPhotoUrls[0]?.url || '');
     const stockCode = String(current?.upc || result?.receive?.item_number || '');
-    if (!titleOnlyReceive && !acceptedStockPhotoPath && !manual && stockUrl && stockCode) {
+    // Cleaned clerk frames are data: URLs — keep them for confirm display only; unit photos are the save path.
+    if (!titleOnlyReceive && !acceptedStockPhotoPath && !manual && stockUrl && stockCode && /^https:\/\//i.test(stockUrl)) {
       acceptedStockPhotoUrl = stockUrl;
       acceptedStockPhotoPath = await stageStockPhoto(stockUrl, current?.upc || '', current?.id || '') || '';
     }
@@ -2128,12 +2129,12 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       if (!alreadyStaged) setFiles(copied);
       if (!alreadyStaged) void savePendingPhotos(pendingPhotoKey(storeId, photoSessionKey.current), copied);
       if (!alreadyStaged) {
-        const staged = await stageUnitPhotos(copied.slice(0, 4));
+        const staged = await stageUnitPhotos(copied.slice(0, 6));
         if (identifyRequest !== photoIdentifyRequest.current) return !!0;
         setStagedPhotoPaths(staged);
       }
       const uploads = [];
-      for (const item of copied.slice(0, 4)) uploads.push(await identificationJpeg(item));
+      for (const item of copied.slice(0, 6)) uploads.push(await identificationJpeg(item));
       const compressedMs = performance.now() - photoStarted;
       const images_base64 = [];
       for (const upload of uploads) images_base64.push(await fileToBase64(upload));
