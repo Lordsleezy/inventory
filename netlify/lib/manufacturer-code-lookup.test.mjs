@@ -190,6 +190,25 @@ test("System 2 enrich fills blank ask and photos on manufacturer hits", async ()
   });
   assert.equal(card?.merged?.retail_cents, 8072);
   assert.equal(card?.stock_photos?.length, 1);
+  assert.equal(card?.merged?.aspects?.Color, "Oil Rubbed Bronze");
+});
+
+test("V81281BR rejects white powder-coat Amazon sibling", async () => {
+  const card = await lookupManufacturerCode("store-1", "V81281BR", {
+    force: !!1,
+    deps: noPhotoDeps({
+      sb: mockSb(),
+      amazonKeywords: async () => ({
+        title: "VIANIS LIGHTING Dusk To Dawn Outdoor Wall Sconce White Powder Coat V81281",
+        brand: "VIANIS LIGHTING",
+        model: "V81281",
+        asin: "B0WHITEVIANIS",
+        images: ["https://example.com/white.jpg"],
+      }),
+      priceByAsin: async () => null,
+    }),
+  });
+  assert.equal(card, null);
 });
 
 test("enriches known seed with ASIN catalog images", async () => {

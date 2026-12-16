@@ -87,6 +87,40 @@ test("titled System 2 enrich seeds skip Gemini carton-compare", async () => {
   assert.match(found.photos[0].url, /walmartimages/);
 });
 
+test("untitled Amazon MAIN seeds skip carton-compare when finish is known", async () => {
+  let comparedSeed = !!0; // pragma: allowlist secret
+  const found = await seekMatchingStockPhotos({
+    storeId: "store",
+    brand: "VIANIS LIGHTING",
+    title: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze",
+    boxSku: "V81281BR",
+    color: "Oil Rubbed Bronze",
+    clerkBytes: Buffer.from("clerk"),
+    seedPhotos: [{
+      url: "https://m.media-amazon.com/images/I/white-main.jpg",
+      source: "amazon",
+    }],
+    deps: {
+      filterStockPhotosAgainstCarton: async (rows) => {
+        if (rows.some((row) => /white-main/.test(row?.url || ""))) {
+          comparedSeed = !!1; // pragma: allowlist secret
+        }
+        return rows.filter((row) => /bronze-lantern/.test(row?.url || ""));
+      },
+      searchProductImages: async () => ([{
+        image: "https://images.example.com/bronze-lantern.jpg",
+        url: "https://www.amazon.com/dp/B0BRONZE",
+        title: "VIANIS V81281BR Oil Rubbed Bronze Wall Sconce",
+      }]),
+      catalogStockPhotos: async () => [],
+      lookupAmazonRetailAndMainPhotos: async () => ({ photos: [] }),
+    },
+  });
+  assert.equal(comparedSeed, !!0); // pragma: allowlist secret
+  assert.equal(found.avenue, "finish_sku");
+  assert.match(found.photos[0].url, /bronze-lantern/);
+});
+
 test("web finish_sku wins before Amazon MAIN backup", async () => {
   const found = await seekMatchingStockPhotos({
     storeId: "store",

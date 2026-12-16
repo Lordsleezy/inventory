@@ -159,7 +159,9 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /manufacturer_identity_reject/);
   assert.match(identifyFn, /When the carton title wins, keep the carton brand too/);
   assert.match(enrichLib, /rankEnrichPhotos/);
-  assert.match(enrichLib, /receive-enrich-v2/);
+  assert.match(enrichLib, /receive-enrich-v3-finish/);
+  assert.match(enrichLib, /enrichFinishConflicts/);
+  assert.match(enrichLib, /enrichWantedFinish/);
   assert.match(identifyFn, /matchScanToManifest/);
   assert.match(identifyFn, /match_method/);
   assert.match(identifyFn, /isAccessoryListing/);

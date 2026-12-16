@@ -164,18 +164,53 @@ function clean(v) {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
+/** Finish suffix on carton codes (V81281BR / H26004WH). */
+function manufacturerFinishSuffix(code) {
+  const want = normalizeManufacturerCode(code);
+  const match = want.match(/(BR|WH|BK|BU|BN|GR|GY|OE|NT|WAL|WHT|BLK)\d*[A-Z]?$/i);
+  return match ? match[1].toUpperCase().replace(/^WHT$/, "WH").replace(/^BLK$/, "BK") : "";
+}
+
 /** Require Amazon MPN/title to mention the scanned carton code (not a sibling SKU). */
 function amazonModelMatches(code, item) {
   const want = normalizeManufacturerCode(code);
   if (!want) return !!0;
+  const titleBlob = `${item?.title || ""} ${item?.model || ""} ${item?.part_number || ""}`;
   const hay = normalizeManufacturerCode(
     [item?.model, item?.part_number, item?.title, item?.asin].filter(Boolean).join(" "),
   );
   if (!hay) return !!0;
   if (hay.includes(want)) return !!1;
-  // Color-suffixed scans: H26004BR may list as H26004
+  // Color-suffixed scans: H26004BR may list as H26004 — but never a conflicting finish,
+  // and never a finish-less white Amazon default for a bronze carton code.
   const stem = want.replace(/(BR|WH|BK|BU|BN|GR|GY|OE|NT|WAL|WHT|BLK)\d*[A-Z]?$/i, "");
-  if (stem.length >= 5 && stem !== want && hay.includes(stem)) return !!1;
+  if (stem.length >= 5 && stem !== want && hay.includes(stem)) {
+    const wantFinish = manufacturerFinishSuffix(want);
+    if (wantFinish) {
+      const sibling = hay.match(new RegExp(`${stem}(BR|WH|BK|BU|BN|WHT|BLK)`, "i"));
+      if (sibling) {
+        const got = sibling[1].toUpperCase().replace(/^WHT$/, "WH").replace(/^BLK$/, "BK");
+        if (got && got !== wantFinish) return !!0;
+      }
+      if (wantFinish === "BR"
+        && /\bwhite\b|\bwht\b|powder[\s-]*coat/i.test(titleBlob)
+        && !/\bbronze\b|\borb\b|oil[\s-]*rubbed/i.test(titleBlob)) {
+        return !!0;
+      }
+      if (wantFinish === "WH"
+        && /\bbronze\b|\borb\b|oil[\s-]*rubbed|\bblack\b/i.test(titleBlob)
+        && !/\bwhite\b/i.test(titleBlob)) {
+        return !!0;
+      }
+      const finishCue = wantFinish === "BR" ? /\bbronze\b|\borb\b|oil[\s-]*rubbed/i
+        : wantFinish === "WH" ? /\bwhite\b|\bwht\b|powder/i
+        : wantFinish === "BK" ? /\bblack\b|\bmatte/i
+        : null;
+      // Stem-only hit without finish words → wrong-color MAIN photos (white for V81281BR).
+      if (finishCue && !finishCue.test(titleBlob)) return !!0;
+    }
+    return !!1;
+  }
   return !!0;
 }
 
@@ -278,6 +313,12 @@ async function amazonByKeywords(storeId, keywords, { code = "" } = {}) {
 }
 
 function cardFromAmazon(code, item, priceCents) {
+  const finish = manufacturerFinishSuffix(code);
+  const finishColor = finish === "BR" ? "Oil Rubbed Bronze"
+    : finish === "WH" ? "White"
+    : finish === "BK" ? "Matte Black"
+    : finish === "BU" ? "Blue"
+    : "";
   const merged = {
     title: clean(item.title),
     brand: clean(item.brand),
@@ -288,6 +329,7 @@ function cardFromAmazon(code, item, priceCents) {
     aspects: {
       ...(item.brand ? { Brand: item.brand } : {}),
       ...(item.model || item.part_number ? { MPN: item.model || item.part_number } : {}),
+      ...(finishColor ? { Color: finishColor } : {}),
     },
     package: item.package || EMPTY_PKG(),
     images: Array.isArray(item.images) ? item.images : [],

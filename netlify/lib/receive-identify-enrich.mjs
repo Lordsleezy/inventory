@@ -10,10 +10,51 @@
  */
 import { createHash } from "node:crypto";
 import { medianReference, upcOfferPrices } from "./receive-price.mjs";
-import { finishModelSku, finishSearchPhrase } from "./receive-stock-avenues.mjs";
+import { finishModelSku, finishSearchPhrase, finishSkuSuffix } from "./receive-stock-avenues.mjs";
 
-const CACHE_PREFIX = "receive-enrich-v2";
+const CACHE_PREFIX = "receive-enrich-v3-finish";
 const CACHE_TTL_MS = 30 * 86400_000;
+
+/** Carton finish from color, title, or model suffix (V81281BR → BR / Oil Rubbed Bronze). */
+export function enrichWantedFinish(identity = {}) {
+  const color = String(identity.color || "").trim();
+  const title = String(identity.title || "").trim();
+  const model = String(identity.model || "").trim().toUpperCase();
+  const fromPhrase = finishSearchPhrase(color, title);
+  if (fromPhrase) return { phrase: fromPhrase, suffix: finishSkuSuffix(color, title) || finishSkuSuffix(fromPhrase, "") };
+  const suffixMatch = model.match(/(BR|WH|BK|NK|GD)$/i);
+  if (suffixMatch) {
+    const suffix = suffixMatch[1].toUpperCase();
+    return { phrase: finishSearchPhrase(suffix, "") || suffix, suffix };
+  }
+  return { phrase: "", suffix: "" };
+}
+
+/** Hard reject white/black/nickel siblings when the carton finish is Oil Rubbed Bronze (BR). */
+export function enrichFinishConflicts(identity = {}, candidate = {}) {
+  const wanted = enrichWantedFinish(identity);
+  if (!wanted.suffix && !wanted.phrase) return !!0; // pragma: allowlist secret
+  const got = `${candidate.title || ""} ${candidate.brand || ""} ${candidate.model || ""} ${candidate.url || ""}`;
+  const gotSuffix = finishSkuSuffix("", got) || (String(candidate.model || "").toUpperCase().match(/(BR|WH|BK|NK|GD)$/) || [])[1] || "";
+  if (wanted.suffix && gotSuffix && wanted.suffix !== gotSuffix) return !!1; // pragma: allowlist secret
+  // Text cues when the listing omits WH/BR codes.
+  if (wanted.suffix === "BR") {
+    if (/\bwhite\b|\bpowder[\s-]*coat|\bwht\b/i.test(got) && !/\bbronze\b|\borb\b|oil[\s-]*rubbed/i.test(got)) {
+      return !!1; // pragma: allowlist secret
+    }
+  }
+  if (wanted.suffix === "WH") {
+    if (/\bbronze\b|\borb\b|oil[\s-]*rubbed|\bblack\b/i.test(got) && !/\bwhite\b/i.test(got)) {
+      return !!1; // pragma: allowlist secret
+    }
+  }
+  if (wanted.suffix === "BK") {
+    if (/\bwhite\b|\bbronze\b|\borb\b|oil[\s-]*rubbed/i.test(got) && !/\bblack\b/i.test(got)) {
+      return !!1; // pragma: allowlist secret
+    }
+  }
+  return !!0; // pragma: allowlist secret
+}
 
 /**
  * Hard reject when a catalog/web hit is a different kind of product.
@@ -75,6 +116,14 @@ export function enrichIdentityAgrees(identity = {}, candidate = {}) {
     && /\b(light|sconce|lantern|fixture|lamp)\b/i.test(wantBlob)) {
     return !!0; // pragma: allowlist secret
   }
+  if (enrichFinishConflicts(identity, {
+    title: gotTitle,
+    brand: gotBrand,
+    model: candidate.model || "",
+    url: candidate.url || "",
+  })) {
+    return !!0; // pragma: allowlist secret
+  }
   return !!1; // pragma: allowlist secret
 }
 
@@ -96,6 +145,7 @@ export function enrichShapeHint({ title, description, item_type, model } = {}) {
  */
 export function rankEnrichPhotos(photos, identity = {}) {
   const modelKey = String(identity.model || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const wanted = enrichWantedFinish(identity);
   const wantRound = /\bfinial\b|\bbeveled\b|\bround\b|\bglobe\b|\bbulbous\b|\b19\.5\b/i
     .test(`${identity.title || ""} ${identity.description || ""} ${identity.item_type || ""}`);
   const scored = (Array.isArray(photos) ? photos : [])
@@ -104,12 +154,18 @@ export function rankEnrichPhotos(photos, identity = {}) {
       brand: row?.brand || "",
       category: row?.category || "",
       model: row?.model || "",
+      url: row?.url || "",
     }))
     .map((row) => {
     const title = String(row?.title || "");
     const blob = `${title} ${row?.url || ""}`.toLowerCase();
     let score = 0;
     if (modelKey.length >= 4 && blob.includes(modelKey)) score += 8;
+    if (wanted.suffix && blob.includes(wanted.suffix.toLowerCase())) score += 6;
+    if (wanted.phrase && blob.includes(wanted.phrase.toLowerCase())) score += 6;
+    if (wanted.suffix === "BR" && /\bbronze\b|\borb\b|oil[\s-]*rubbed/.test(blob)) score += 5;
+    if (wanted.suffix === "BR" && /\bwhite\b|\bwht\b/.test(blob)) score -= 12;
+    if (wanted.suffix === "WH" && /\bwhite\b/.test(blob)) score += 5;
     if (/\bround\b|\bglobe\b|\bbulbous\b|\bfinial\b|\bbeveled\b/.test(blob)) score += 5;
     if (/\b19\.5\b|\b19 5\b/.test(blob)) score += 3;
     if (/\b(2|3|4)\s*-?\s*pack\b/.test(blob)) score -= 4;
@@ -235,10 +291,12 @@ export async function lookupEnrichPrice({
 export async function lookupEnrichPhotos({
   brand, title, model, color, description, item_type,
 } = {}, deps = {}) {
-  const finish = finishSearchPhrase(color, title) || String(color || "").trim();
-  const sku = finishModelSku(model, finish, title) || String(model || "").trim();
+  const wanted = enrichWantedFinish({ brand, title, model, color });
+  const finish = finishSearchPhrase(color, title) || wanted.phrase || String(color || "").trim();
+  const sku = finishModelSku(model, finish || wanted.suffix, title) || String(model || "").trim();
   const shape = enrichShapeHint({ title, description, item_type, model });
-  const query = [brand, sku || model, finish, shape, title]
+  // Always put finish SKU + phrase first so white siblings lose to V81281BR / ORB.
+  const query = [brand, sku || model, finish, "finish", shape, title]
     .filter(Boolean)
     .join(" ")
     .replace(/\s+/g, " ")
@@ -261,7 +319,7 @@ export async function lookupEnrichPhotos({
     // Prefer single-unit product shots over multipack collage listings.
     const singles = mapped.filter((row) => !/\b(2|3|4)\s*-?\s*pack\b/i.test(row.title || ""));
     const ranked = rankEnrichPhotos(singles.length ? singles : mapped, {
-      title, model, description, item_type,
+      brand, title, model, color: finish || color, description, item_type,
     });
     return ranked.slice(0, 6);
   } catch {
@@ -278,8 +336,10 @@ export async function enrichIdentifyCatalog({
   storeId = null,
   brand, title, model, upc, color, description, item_type,
 } = {}, deps = {}) {
-  const identity = { brand, title, model, upc, color, description, item_type };
-  const key = enrichCacheKey({ brand, title, model, color, upc });
+  const wanted = enrichWantedFinish({ brand, title, model, color });
+  const finishColor = String(color || "").trim() || wanted.phrase || "";
+  const identity = { brand, title, model, upc, color: finishColor, description, item_type };
+  const key = enrichCacheKey({ brand, title, model, color: finishColor, upc });
 
   if (sb && storeId && key && !deps.skipCache) {
     try {
@@ -303,8 +363,8 @@ export async function enrichIdentifyCatalog({
   }
 
   const [priced, webPhotos] = await Promise.all([
-    lookupEnrichPrice({ ...identity, storeId }, deps),
-    lookupEnrichPhotos(identity, deps),
+    lookupEnrichPrice({ ...identity, color: finishColor, storeId }, deps),
+    lookupEnrichPhotos({ ...identity, color: finishColor }, deps),
   ]);
 
   const photos = [];
@@ -366,6 +426,17 @@ export async function fillLookupCardFromEnrich(card, {
   const title = String(merged.title || "").trim();
   const model = String(merged.model || card.manufacturer_code || "").trim();
   if (!title && !brand && !model) return card;
+  const color = String(merged.aspects?.Color || merged.aspects?.color || "").trim()
+    || finishSearchPhrase("", `${title} ${model} ${card.manufacturer_code || ""}`)
+    || "";
+  const identity = {
+    brand,
+    title,
+    model: finishModelSku(model, color, title) || model,
+    color,
+    description: String(merged.description || "").trim(),
+    item_type: String(merged.category || "").trim(),
+  };
 
   const haveRetail = Number(merged.retail_cents || card.amazon?.price_cents || 0) > 0
     || Number(card.receive?.manifest_retail_cents || 0) > 0;
@@ -373,7 +444,30 @@ export async function fillLookupCardFromEnrich(card, {
     ...(Array.isArray(card.stock_photos) ? card.stock_photos : []),
     ...((Array.isArray(merged.images) ? merged.images : []).map((url) => ({ url, source: "catalog" }))),
   ].filter((row) => row?.url && /^https:\/\//i.test(row.url));
-  if (haveRetail && existingPhotos.length) return card;
+  // Drop catalog photos that are a conflicting finish (white MAIN on a BR carton).
+  const finishOkPhotos = existingPhotos.filter((row) => enrichIdentityAgrees(identity, {
+    brand,
+    title: row?.title || title,
+    model,
+    url: row?.url || "",
+  }));
+  if (haveRetail && finishOkPhotos.length) {
+    if (finishOkPhotos.length !== existingPhotos.length) {
+      return {
+        ...card,
+        stock_photos: finishOkPhotos.slice(0, 6),
+        merged: {
+          ...merged,
+          images: finishOkPhotos.slice(0, 6).map((row) => row.url),
+          aspects: {
+            ...(merged.aspects || {}),
+            ...(color ? { Color: color } : {}),
+          },
+        },
+      };
+    }
+    return card;
+  }
 
   const enrichIdentify = deps.enrichIdentifyCatalog || enrichIdentifyCatalog;
   let found;
@@ -381,20 +475,43 @@ export async function fillLookupCardFromEnrich(card, {
     found = await enrichIdentify({
       sb: sb || deps.sb || null,
       storeId,
-      brand,
-      title,
-      model,
+      brand: identity.brand,
+      title: identity.title,
+      model: identity.model,
       upc: String(upc || card.gtin?.upcA || card.gtin?.ean13 || "").replace(/\D/g, ""),
-      color: String(merged.aspects?.Color || merged.aspects?.color || "").trim(),
-      description: String(merged.description || "").trim(),
-      item_type: String(merged.category || "").trim(),
+      color: identity.color,
+      description: identity.description,
+      item_type: identity.item_type,
     }, deps);
   } catch {
     return card;
   }
-  if (!found?.retail_cents && !(found?.photos || []).length) return card;
+  if (!found?.retail_cents && !(found?.photos || []).length) {
+    if (finishOkPhotos.length !== existingPhotos.length && finishOkPhotos.length) {
+      return {
+        ...card,
+        stock_photos: finishOkPhotos.slice(0, 6),
+        merged: {
+          ...merged,
+          images: finishOkPhotos.slice(0, 6).map((row) => row.url),
+          aspects: {
+            ...(merged.aspects || {}),
+            ...(color ? { Color: color } : {}),
+          },
+        },
+      };
+    }
+    return card;
+  }
 
   let next = { ...card, merged: { ...merged } };
+  if (color) {
+    next.merged = {
+      ...next.merged,
+      aspects: { ...(next.merged.aspects || {}), Color: color },
+      ...(identity.model && identity.model !== model ? { model: identity.model } : {}),
+    };
+  }
   if (!haveRetail && found.retail_cents > 0) {
     const source = String(found.source || "catalog").slice(0, 40);
     const asOf = new Date().toISOString();
@@ -418,7 +535,8 @@ export async function fillLookupCardFromEnrich(card, {
       price: next.fieldCoverage?.price || source,
     };
   }
-  if (!existingPhotos.length && (found.photos || []).length) {
+  // Replace missing or wrong-finish catalog photos with finish-aware enrich hits.
+  if (!finishOkPhotos.length && (found.photos || []).length) {
     const photos = found.photos.slice(0, 6);
     next.stock_photos = photos;
     next.merged = {

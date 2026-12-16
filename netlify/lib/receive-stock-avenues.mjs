@@ -44,6 +44,8 @@ export function stockModelKey(value) {
  * Carton labels print V81281BR next to "Oil Rubbed Bronze".
  */
 export function finishSkuSuffix(color, title = "") {
+  const raw = String(color || "").trim();
+  if (/^(br|bk|wh|nk|gd)$/i.test(raw)) return raw.toUpperCase();
   const blob = `${color || ""} ${title || ""}`.toLowerCase();
   if (!blob.trim()) return "";
   if (/oil[\s-]*rubbed[\s-]*bronze|\borb\b|bronze/.test(blob)) return "BR";
@@ -58,7 +60,7 @@ export function finishSkuSuffix(color, title = "") {
 export function finishSearchPhrase(color, title = "") {
   const raw = String(color || "").trim();
   if (raw && !/^(br|bk|wh|nk|gd)$/i.test(raw)) return raw;
-  const suffix = finishSkuSuffix(color, title);
+  const suffix = finishSkuSuffix(color, title) || (/^(br|bk|wh|nk|gd)$/i.test(raw) ? raw.toUpperCase() : "");
   if (suffix === "BR") return "Oil Rubbed Bronze";
   if (suffix === "BK") return "Matte Black";
   if (suffix === "WH") return "White";
@@ -185,20 +187,35 @@ export async function seekMatchingStockPhotos({
         {
           brand: brief.brand,
           title: brief.expanded_title || brief.description,
-          model: code,
+          model: finishModelSku(code, finish, title) || code,
+          color: brief.color || finish,
           description: brief.expanded_description,
           item_type: identity?.item_type || "",
         },
-        { brand: row?.brand || brief.brand, title: row?.title || "", category: row?.category || "" },
+        {
+          brand: row?.brand || brief.brand,
+          title: row?.title || "",
+          category: row?.category || "",
+          model: row?.model || "",
+          url: row?.url || "",
+        },
       );
     });
     if (identityChecked.length) {
       return { photos: identityChecked.slice(0, 6), avenue: "enrich_catalog", tried };
     }
-    // Manufacturer seed cards often attach a sibling SKU of the same brand — require the carton model in titled rows.
-    const seeded = stockModelKey(code).length >= 4 ? candidatesForCartonModel(seed, code) : seed;
-    const matched = await matchAgainstCarton(seeded.length ? seeded : seed, clerkB64, brief, deps);
-    if (matched.length) return { photos: matched, avenue: "seed_card", tried };
+    // Untitled Amazon MAIN seeds share the lantern silhouette across finishes — carton
+    // compare cannot tell white from Oil Rubbed Bronze. When finish is known, skip to
+    // finish_sku web search instead of accepting the wrong-color MAIN.
+    const finishKnown = Boolean(
+      finishSearchPhrase(finish, title) || finishSkuSuffix(finish, title) || finishSkuSuffix("", title),
+    );
+    if (!finishKnown) {
+      // Manufacturer seed cards often attach a sibling SKU of the same brand — require the carton model in titled rows.
+      const seeded = stockModelKey(code).length >= 4 ? candidatesForCartonModel(seed, code) : seed;
+      const matched = await matchAgainstCarton(seeded.length ? seeded : seed, clerkB64, brief, deps);
+      if (matched.length) return { photos: matched, avenue: "seed_card", tried };
+    }
   }
 
   // Google / web image search for the finish SKU first (same as a human image search).

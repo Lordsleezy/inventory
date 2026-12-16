@@ -1135,7 +1135,7 @@ export async function invoke(event) {
   const maybeFromModel = String(identity.model || "").trim();
   const maybeFromTitle = String(identity.title || "").trim();
   const maybeFromDescription = String(identity.description || "").trim();
-  const boxSku = (
+  let boxSku = (
     extractManufacturerCodes(printedSku)[0]
     || extractManufacturerCodes(maybeFromModel)[0]
     || extractManufacturerCodes(maybeFromTitle)[0]
@@ -1145,6 +1145,17 @@ export async function invoke(event) {
     || ""
   );
   if (boxSku && !identity.box_sku) identity = { ...identity, box_sku: boxSku };
+  // Carton color (Oil Rubbed Bronze) + bare model V81281 → look up V81281BR, not the white sibling.
+  const cartonFinishColor = String(identity.color || "").trim()
+    || finishSearchPhrase("", `${title} ${boxSku || model || ""}`)
+    || "";
+  const finishBoxSku = finishModelSku(boxSku, cartonFinishColor, title) || boxSku;
+  if (finishBoxSku && finishBoxSku !== boxSku) {
+    boxSku = finishBoxSku;
+    identity = { ...identity, box_sku: boxSku, color: cartonFinishColor || identity.color || "" };
+  } else if (cartonFinishColor && !identity.color) {
+    identity = { ...identity, color: cartonFinishColor };
+  }
   let manufacturerCard = null;
   if (boxSku) {
     try {
@@ -1170,7 +1181,14 @@ export async function invoke(event) {
   if (manufacturerCard?.merged?.title && titleComplete && title) {
     const { enrichIdentityAgrees } = await import("../lib/receive-identify-enrich.mjs");
     if (!enrichIdentityAgrees(
-      { brand, title, model: boxSku || model, description: identity.description, item_type: identity.item_type },
+      {
+        brand,
+        title,
+        model: boxSku || model,
+        color: String(identity.color || cartonFinishColor || "").trim(),
+        description: identity.description,
+        item_type: identity.item_type,
+      },
       {
         brand: manufacturerCard.merged.brand,
         title: manufacturerCard.merged.title,

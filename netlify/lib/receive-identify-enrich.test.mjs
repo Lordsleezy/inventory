@@ -5,10 +5,60 @@ import {
   enrichIdentifyCatalog,
   enrichIdentityAgrees,
   enrichShapeHint,
+  enrichWantedFinish,
   lookupEnrichPhotos,
   lookupEnrichPrice,
   rankEnrichPhotos,
 } from "./receive-identify-enrich.mjs";
+
+test("enrichIdentityAgrees rejects white finish when carton is Oil Rubbed Bronze / BR", () => {
+  assert.equal(enrichIdentityAgrees(
+    {
+      brand: "VIANIS LIGHTING",
+      title: "Dusk To Dawn Outdoor Wall Sconce V81281",
+      model: "V81281BR",
+      color: "Oil Rubbed Bronze",
+    },
+    {
+      brand: "VIANIS LIGHTING",
+      title: "VIANIS Outdoor Wall Sconce White Powder Coat V81281WH",
+      url: "https://example.com/white.jpg",
+    },
+  ), !!0);
+  assert.equal(enrichIdentityAgrees(
+    {
+      brand: "VIANIS LIGHTING",
+      title: "Dusk To Dawn Outdoor Wall Sconce",
+      model: "V81281BR",
+    },
+    {
+      brand: "VIANIS",
+      title: "VIANIS V81281BR Oil Rubbed Bronze Dusk to Dawn Outdoor Wall Sconce",
+    },
+  ), !!1);
+});
+
+test("rankEnrichPhotos prefers bronze BR over white WH siblings", () => {
+  const ranked = rankEnrichPhotos([
+    {
+      url: "https://example.com/white.jpg",
+      title: "VIANIS Outdoor Wall Sconce White V81281WH",
+      brand: "VIANIS LIGHTING",
+    },
+    {
+      url: "https://example.com/bronze.jpg",
+      title: "VIANIS V81281BR Oil Rubbed Bronze Dusk to Dawn Wall Sconce",
+      brand: "VIANIS LIGHTING",
+    },
+  ], {
+    brand: "VIANIS LIGHTING",
+    model: "V81281BR",
+    title: "Dusk To Dawn Outdoor Wall Sconce",
+    color: "Oil Rubbed Bronze",
+  });
+  assert.equal(ranked.length, 1);
+  assert.match(ranked[0].url, /bronze\.jpg/);
+});
 
 test("enrichIdentityAgrees rejects a transformer hit for a light fixture carton", () => {
   assert.equal(enrichIdentityAgrees(
@@ -82,6 +132,54 @@ test("rankEnrichPhotos prefers round/finial model hits over rectangular siblings
     title: "19.5 Inch Oil Rubbed Bronze",
     description: "finial beveled glass",
   }), /round globe finial/i);
+});
+
+test("enrichWantedFinish reads BR from V81281BR when color text is missing", () => {
+  const wanted = enrichWantedFinish({ model: "V81281BR", title: "Dusk To Dawn Outdoor Wall Sconce" });
+  assert.equal(wanted.suffix, "BR");
+  assert.match(wanted.phrase, /Oil Rubbed Bronze/i);
+});
+
+test("fillLookupCardFromEnrich replaces white catalog photos for a BR finish SKU", async () => {
+  const { fillLookupCardFromEnrich } = await import("./receive-identify-enrich.mjs");
+  const card = await fillLookupCardFromEnrich(
+    {
+      manufacturer_code: "V81281BR",
+      merged: {
+        brand: "VIANIS LIGHTING",
+        title: "Dusk To Dawn Outdoor Wall Sconce V81281BR",
+        model: "V81281BR",
+        aspects: { Color: "Oil Rubbed Bronze" },
+        images: ["https://example.com/white-main.jpg"],
+        retail_cents: 6557,
+      },
+      stock_photos: [{
+        url: "https://example.com/white-main.jpg",
+        source: "amazon",
+        title: "VIANIS Outdoor Wall Sconce White Powder Coat V81281WH",
+      }],
+      amazon: { found: !!1, price_cents: 6557 },
+    },
+    { storeId: "store" },
+    {
+      enrichIdentifyCatalog: async ({ color, model }) => {
+        assert.match(String(color), /Oil Rubbed Bronze/i);
+        assert.match(String(model), /V81281BR/i);
+        return {
+          retail_cents: 6557,
+          source: "ebay",
+          photos: [{
+            url: "https://example.com/bronze.jpg",
+            source: "web",
+            title: "VIANIS V81281BR Oil Rubbed Bronze Wall Sconce",
+          }],
+          asin: null,
+        };
+      },
+    },
+  );
+  assert.equal(card.stock_photos?.[0]?.url, "https://example.com/bronze.jpg");
+  assert.match(card.merged?.aspects?.Color || "", /Oil Rubbed Bronze/i);
 });
 
 test("enrichCacheKey is stable for the same SKU identity", () => {
