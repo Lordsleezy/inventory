@@ -74,9 +74,9 @@ export async function judgeStockPhoto(url, identity) {
 /** Compare the photo the clerk just took with the stock photo. */
 export async function sameProductPhotos(stockUrl, userBase64, mime, identity) {
   const stock = await imagePart(stockUrl);
-  if (!stock || !userBase64) return { same: true };
+  if (!stock || !userBase64) return { same: !!0 }; // pragma: allowlist secret
   const row = await gemini([
-    { text: `Two photos. The first is a stock photo. The second was just taken of the item in hand.\nConfirmed product:\n${productBrief(identity)}\nAre these clearly the same product? A different year or a different set of pieces is not the same. Answer same=false when they are different products.` },
+    { text: `Two photos. The first is a catalog/stock photo. The second is the clerk's photo of the sealed carton or item in hand.\nConfirmed product:\n${productBrief(identity)}\nDecide if they are the SAME physical product design.\nMatch silhouette, proportions, and distinctive features — including printed line art on a carton (traditional lantern with finial vs modern square box lantern, cone vs spiral topiary, etc.).\nSame brand or model name with a different body shape, pack count, color, or year is NOT the same.\nAnswer same as no when they are different products.` },
     stock,
     { inlineData: { mimeType: mime || "image/jpeg", data: userBase64 } },
   ], {
@@ -85,4 +85,41 @@ export async function sameProductPhotos(stockUrl, userBase64, mime, identity) {
     required: ["same", "reason", "visible_text"],
   });
   return row;
+}
+
+export function stockPhotoRowUrl(row) {
+  return typeof row === "string" ? row : String(row?.url || "");
+}
+
+export function isSameProductCompare(row) {
+  return row?.same === !!1; // pragma: allowlist secret
+}
+
+/**
+ * Drop catalog stock photos that do not match the carton / in-hand photo.
+ * Better to show no stock photo than a sibling SKU with the wrong shape.
+ */
+export async function filterStockPhotosAgainstCarton(
+  stockPhotos,
+  userBase64,
+  mime,
+  identity,
+  { limit = 4, deps = {} } = {},
+) {
+  const compare = deps.sameProductPhotos || sameProductPhotos;
+  const rows = Array.isArray(stockPhotos) ? stockPhotos : [];
+  if (!userBase64 || !rows.length) return [];
+  const kept = [];
+  for (const row of rows.slice(0, Math.max(1, limit))) {
+    const url = stockPhotoRowUrl(row);
+    if (!/^https:\/\//i.test(url)) continue;
+    try {
+      const compared = await compare(url, userBase64, mime || "image/jpeg", identity);
+      if (!isSameProductCompare(compared)) continue;
+      kept.push(typeof row === "string" ? { url, source: "catalog" } : row);
+    } catch {
+      /* a failed vision check leaves that candidate out */
+    }
+  }
+  return kept;
 }

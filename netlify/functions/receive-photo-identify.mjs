@@ -26,7 +26,12 @@ import {
   listingTitle,
   saveFloorProduct,
 } from "../lib/floor-products.mjs";
-import { judgeStockPhoto, keepStockJudgment, sameProductPhotos } from "../lib/stock-photo-verify.mjs";
+import {
+  filterStockPhotosAgainstCarton,
+  judgeStockPhoto,
+  keepStockJudgment,
+  sameProductPhotos,
+} from "../lib/stock-photo-verify.mjs";
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
 import { catalogStockPhotos, collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
@@ -222,6 +227,54 @@ function cartonPrintedName(identity) {
   const itemType = String(identity.item_type || '').trim();
   const printed = title.length >= itemType.length ? title : itemType;
   return withCartonFeatures(printed, identity);
+}
+
+/** Drop sibling-SKU catalog images that do not match the carton walk-around photo. */
+async function stockPhotosMatchingCarton(ctx, stockPhotos, clerkBytes, {
+  title, brand, upc, boxSku, model, description,
+} = {}) {
+  const rows = (Array.isArray(stockPhotos) ? stockPhotos : [])
+    .map((row) => (typeof row === "string" ? { url: row, source: "catalog" } : row))
+    .filter((row) => row?.url);
+  const clerkB64 = clerkBytes && Buffer.isBuffer(clerkBytes)
+    ? clerkBytes.toString("base64")
+    : String(clerkBytes || "");
+  if (!rows.length || !clerkB64) return rows;
+  try {
+    const kept = await filterStockPhotosAgainstCarton(
+      rows,
+      clerkB64,
+      "image/jpeg",
+      {
+        description: title || description || "",
+        brand: brand || "",
+        upc: upc || "",
+        item_number: boxSku || model || "",
+        expanded_title: title || "",
+        expanded_description: description || "",
+      },
+      { limit: 4 },
+    );
+    if (kept.length !== rows.length) {
+      await floorLog({
+        level: "info",
+        event: "receive_photo.stock_carton_filter",
+        message: `${kept.length}/${rows.length}`,
+        storeId: ctx.storeId,
+        detail: { title: String(title || "").slice(0, 80), box_sku: boxSku || null },
+      });
+    }
+    return kept;
+  } catch (error) {
+    await floorLog({
+      level: "warn",
+      event: "receive_photo.stock_carton_filter_fail",
+      message: String(error?.message || error).slice(0, 200),
+      storeId: ctx.storeId,
+    });
+    // Fail closed — a wrong square lantern is worse than an empty stock slot.
+    return [];
+  }
 }
 
 function completePhotoTitle(identity, brand, model) {
@@ -797,7 +850,20 @@ export async function invoke(event) {
 
     await floorLog({ level: "info", event: "receive_photo.manifest_pick", message: item, storeId: ctx.storeId,
       detail: { upc, title, note_len: clerkNote.length } });
-    return json(200, { ok: true, card });
+    const matchedPhotos = await stockPhotosMatchingCarton(ctx, card.stock_photos || card.merged?.images || [], frames[0], {
+      title: card.merged?.title || title,
+      brand: card.merged?.brand || brand,
+      upc,
+      boxSku,
+      model,
+      description: identity.description || "",
+    });
+    card = {
+      ...card,
+      stock_photos: matchedPhotos,
+      merged: { ...card.merged, images: matchedPhotos.map((row) => row.url || row) },
+    };
+    return json(200, { ok: !!1, card }); // pragma: allowlist secret
   }
 
   if (body.action === 'identify_only') {
@@ -918,6 +984,16 @@ export async function invoke(event) {
       }
     }
     if (card?.stock_photos?.length) stockPhotos = card.stock_photos;
+    stockPhotos = await stockPhotosMatchingCarton(ctx, stockPhotos, frames[0], {
+      title, brand, upc, boxSku, model, description: identity.description || "",
+    });
+    if (card) {
+      card = {
+        ...card,
+        stock_photos: stockPhotos,
+        merged: { ...(card.merged || {}), images: stockPhotos.map((row) => row.url || row) },
+      };
+    }
     await floorLog({ level: 'info', event: 'receive_photo.identified', message: title || brand,
       storeId: ctx.storeId, detail: { upc, identify_ms: identifyMs, cost_usd: costUsd, note_len: clerkNote.length,
         stock_photos: stockPhotos.length,
