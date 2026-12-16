@@ -174,32 +174,8 @@ export async function seekMatchingStockPhotos({
     if (matched.length) return { photos: matched, avenue: "seed_card", tried };
   }
 
-  // Amazon MAIN hero first (finish SKU / model) — same as googling the carton code on Amazon.
-  tried.push("amazon_main");
-  try {
-    const lookupAmazon = deps.lookupAmazonRetailAndMainPhotos
-      || (await import("./identify-web-retail.mjs")).lookupAmazonRetailAndMainPhotos;
-    const amazon = await lookupAmazon(storeId, {
-      brand,
-      title,
-      model: finishModelSku(code, finish, title) || code,
-      color: finishSearchPhrase(finish, title) || finish,
-    }, deps);
-    const mains = uniqUrls(amazon?.photos || []);
-    if (mains.length) {
-      const matched = await matchAgainstCarton(mains, clerkB64, brief, deps);
-      if (matched.length) return { photos: matched, avenue: "amazon_main", tried };
-      // Amazon MAIN for the finish SKU is already the product hero (not lifestyle A+).
-      // Keep it even when carton silhouette compare disagrees — otherwise confirm shows
-      // "No stock photo" for fixtures whose box art doesn't match the cutout.
-      return { photos: mains.slice(0, 3), avenue: "amazon_main", tried };
-    }
-  } catch {
-    /* fall through to web avenues */
-  }
-
-  // When the carton printed a finish (Oil Rubbed Bronze → V81281BR), search that exact
-  // identity string first. No color ranking / preferences — query text only.
+  // Google / web image search for the finish SKU first (same as a human image search).
+  // Amazon MAIN is only a backup when DuckDuckGo / listing pages miss.
   const queries = stockSearchQueries({ brand, title, model, boxSku, color: finish, identity }).slice(0, 6);
   for (const row of queries) {
     tried.push(row.id);
@@ -249,6 +225,27 @@ export async function seekMatchingStockPhotos({
     } catch {
       /* try the next avenue */
     }
+  }
+
+  // Amazon MAIN only after Google/web avenues miss.
+  tried.push("amazon_main");
+  try {
+    const lookupAmazon = deps.lookupAmazonRetailAndMainPhotos
+      || (await import("./identify-web-retail.mjs")).lookupAmazonRetailAndMainPhotos;
+    const amazon = await lookupAmazon(storeId, {
+      brand,
+      title,
+      model: finishModelSku(code, finish, title) || code,
+      color: finishSearchPhrase(finish, title) || finish,
+    }, deps);
+    const mains = uniqUrls(amazon?.photos || []);
+    if (mains.length) {
+      const matched = await matchAgainstCarton(mains, clerkB64, brief, deps);
+      if (matched.length) return { photos: matched, avenue: "amazon_main", tried };
+      return { photos: mains.slice(0, 3), avenue: "amazon_main", tried };
+    }
+  } catch {
+    /* cleaned clerk fallback handles empty */
   }
 
   return { photos: [], avenue: null, tried };

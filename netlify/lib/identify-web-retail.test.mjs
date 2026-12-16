@@ -6,6 +6,7 @@ import { lookupIdentifyCatalogRetail } from "./identify-manifest-retail.mjs";
 test("lookupGeminiWebRetail extracts a median from grounded retailer prices", async () => {
   let calls = 0;
   const ref = await lookupGeminiWebRetail(
+    // Product `model` must not break the Gemini model-name helper (prior live bug).
     { brand: "VIANIS", title: "Dusk To Dawn Outdoor Wall Sconce", model: "V81281BR", color: "Oil Rubbed Bronze" },
     {
       fetchGemini: async (_parts, opts = {}) => {
@@ -29,6 +30,7 @@ test("lookupGeminiWebRetail extracts a median from grounded retailer prices", as
                 pack_size: 1,
                 approximate: !!0, // pragma: allowlist secret
                 product_name: "VIANIS V81281BR",
+                image_url: "https://m.media-amazon.com/images/I/main-lantern.jpg",
               },
               {
                 store: "Walmart",
@@ -47,6 +49,36 @@ test("lookupGeminiWebRetail extracts a median from grounded retailer prices", as
   assert.equal(calls, 2);
   assert.equal(ref?.source, "gemini_web");
   assert.equal(ref?.retail_cents, 4999);
+  assert.equal(ref?.photos?.[0]?.url, "https://m.media-amazon.com/images/I/main-lantern.jpg");
+  assert.equal(ref?.photos?.[0]?.source, "google");
+});
+
+test("lookupGeminiWebRetail still works when product model looks like a function name", async () => {
+  // Regression: destructured `model` shadowed geminiModelName → TypeError model is not a function.
+  let sawUrl = "";
+  const originalFetch = globalThis.fetch;
+  const previousKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key-not-real";
+  globalThis.fetch = async (url) => {
+    sawUrl = String(url);
+    return {
+      ok: !!0, // pragma: allowlist secret
+      status: 500,
+      json: async () => ({ error: { message: "forced" } }),
+    };
+  };
+  try {
+    await assert.rejects(
+      () => lookupGeminiWebRetail({ brand: "VIANIS", title: "Wall Sconce", model: "V81281BR" }),
+      /forced|gemini_/,
+    );
+    assert.match(sawUrl, /gemini-3|generateContent/);
+    assert.doesNotMatch(sawUrl, /V81281BR/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousKey == null) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousKey;
+  }
 });
 
 test("lookupAmazonRetailAndMainPhotos returns MAIN images and buy-box cents", async () => {
@@ -72,7 +104,9 @@ test("lookupAmazonRetailAndMainPhotos returns MAIN images and buy-box cents", as
   assert.equal(found.photos[0].shot, "product");
 });
 
-test("lookupIdentifyCatalogRetail falls through to Gemini web when eBay is empty", async () => {
+test("lookupIdentifyCatalogRetail Googles with Gemini before Amazon or eBay", async () => {
+  let amazonCalls = 0;
+  let ebayCalls = 0;
   const ref = await lookupIdentifyCatalogRetail(
     {
       brand: "VIANIS LIGHTING",
@@ -83,11 +117,24 @@ test("lookupIdentifyCatalogRetail falls through to Gemini web when eBay is empty
       upc: "",
     },
     {
-      lookupAmazonRetailAndMainPhotos: async () => ({ retail_cents: null, source: null, photos: [], asin: null }),
-      receiveBrowsePrices: async () => [],
-      lookupGeminiWebRetail: async () => ({ retail_cents: 4999, source: "gemini_web" }),
+      lookupGeminiWebRetail: async () => ({
+        retail_cents: 4999,
+        source: "gemini_web",
+        photos: [{ url: "https://example.com/lantern.jpg", source: "google", shot: "product" }],
+      }),
+      lookupAmazonRetailAndMainPhotos: async () => {
+        amazonCalls += 1;
+        return { retail_cents: null, source: null, photos: [], asin: null };
+      },
+      receiveBrowsePrices: async () => {
+        ebayCalls += 1;
+        return [];
+      },
     },
   );
   assert.equal(ref?.source, "gemini_web");
   assert.equal(ref?.retail_cents, 4999);
+  assert.equal(ref?.photos?.[0]?.source, "google");
+  assert.equal(amazonCalls, 0);
+  assert.equal(ebayCalls, 0);
 });

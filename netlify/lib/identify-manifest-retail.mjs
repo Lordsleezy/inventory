@@ -132,7 +132,7 @@ export function mergeIdentifyCatalogRetail(card, ref) {
 
 /**
  * Best-effort online asking price for an AI-identified product (no Floor Unit Retail).
- * Order: UPC offers → Amazon buy box → eBay Browse → Gemini Google Search (human google).
+ * Order: UPC offers → Gemini Google Search (literally google it) → Amazon buy box → eBay Browse.
  */
 export async function lookupIdentifyCatalogRetail({
   brand, title, model, upc, color, storeId,
@@ -154,11 +154,38 @@ export async function lookupIdentifyCatalogRetail({
       const reference = medianReference(upcOfferPrices(recorded, identity), identity);
       const cents = reference?.median_cents ?? reference?.low_cents ?? null;
       if (cents > 0) return { retail_cents: cents, source: "upcitemdb" };
-    } catch { /* try Amazon / eBay / Gemini next */ }
+    } catch { /* try Gemini / Amazon / eBay next */ }
   }
 
-  let amazonPhotos = [];
+  let seedPhotos = [];
   let amazonAsin = null;
+
+  // Google first — same thing a human would do. Do not wait on Amazon SP-API.
+  try {
+    const lookupGemini = deps.lookupGeminiWebRetail
+      || (await import("./identify-web-retail.mjs")).lookupGeminiWebRetail;
+    const web = await lookupGemini({
+      brand: identity.brand,
+      title: identity.title,
+      model: identity.model,
+      color: identity.color,
+    }, deps);
+    if (web?.photos?.length) seedPhotos = web.photos;
+    if (web?.retail_cents > 0) {
+      return {
+        retail_cents: web.retail_cents,
+        source: web.source || "gemini_web",
+        photos: seedPhotos,
+        asin: null,
+        prices: web.prices,
+      };
+    }
+  } catch (error) {
+    if (deps.onGeminiError) {
+      try { deps.onGeminiError(error); } catch { /* logging must not break retail */ }
+    }
+  }
+
   try {
     const lookupAmazon = deps.lookupAmazonRetailAndMainPhotos
       || (await import("./identify-web-retail.mjs")).lookupAmazonRetailAndMainPhotos;
@@ -168,17 +195,17 @@ export async function lookupIdentifyCatalogRetail({
       model: identity.model,
       color: identity.color,
     }, deps);
-    if (amazon?.photos?.length) amazonPhotos = amazon.photos;
+    if (amazon?.photos?.length && !seedPhotos.length) seedPhotos = amazon.photos;
     if (amazon?.asin) amazonAsin = amazon.asin;
     if (amazon?.retail_cents > 0) {
       return {
         retail_cents: amazon.retail_cents,
         source: amazon.source || "amazon",
-        photos: amazonPhotos,
+        photos: seedPhotos.length ? seedPhotos : (amazon.photos || []),
         asin: amazonAsin,
       };
     }
-  } catch { /* try eBay / Gemini */ }
+  } catch { /* try eBay */ }
 
   try {
     const receiveBrowsePrices = deps.receiveBrowsePrices || (await import("./ebay-catalog.mjs")).receiveBrowsePrices;
@@ -189,37 +216,17 @@ export async function lookupIdentifyCatalogRetail({
       return {
         retail_cents: cents,
         source: "ebay",
-        photos: amazonPhotos,
+        photos: seedPhotos,
         asin: amazonAsin,
-      };
-    }
-  } catch { /* Gemini Google Search next */ }
-
-  try {
-    const lookupGemini = deps.lookupGeminiWebRetail
-      || (await import("./identify-web-retail.mjs")).lookupGeminiWebRetail;
-    const web = await lookupGemini({
-      brand: identity.brand,
-      title: identity.title,
-      model: identity.model,
-      color: identity.color,
-    }, deps);
-    if (web?.retail_cents > 0) {
-      return {
-        retail_cents: web.retail_cents,
-        source: web.source || "gemini_web",
-        photos: amazonPhotos,
-        asin: amazonAsin,
-        prices: web.prices,
       };
     }
   } catch { /* leave ask blank */ }
 
-  if (amazonPhotos.length) {
+  if (seedPhotos.length) {
     return {
       retail_cents: null,
-      source: "amazon_photos_only",
-      photos: amazonPhotos,
+      source: "web_photos_only",
+      photos: seedPhotos,
       asin: amazonAsin,
     };
   }

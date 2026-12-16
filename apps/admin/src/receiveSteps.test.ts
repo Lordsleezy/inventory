@@ -145,6 +145,11 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(webRetail, /lookupGeminiWebRetail/);
   assert.match(webRetail, /lookupAmazonRetailAndMainPhotos/);
   assert.match(webRetail, /googleSearch/);
+  assert.match(webRetail, /geminiModelName/);
+  assert.match(webRetail, /Do NOT name a local `model`/);
+  const catalogRetail = await readFile(new URL('../../../netlify/lib/identify-manifest-retail.mjs', import.meta.url), 'utf8');
+  assert.match(catalogRetail, /Gemini Google Search \(literally google it\)/);
+  assert.match(identifyFn, /identify_gemini_web_fail/);
   assert.match(identifyFn, /matchScanToManifest/);
   assert.match(identifyFn, /match_method/);
   assert.match(identifyFn, /isAccessoryListing/);

@@ -354,6 +354,19 @@ async function finishIdentifyManifestAndStock(ctx, {
             upc: gtinUpc || upc || "",
             color: String(identity?.color || "").trim(),
             storeId: ctx.storeId,
+          }, {
+            onGeminiError: (error) => {
+              void floorLog({
+                level: "warn",
+                event: "receive_photo.identify_gemini_web_fail",
+                message: String(error?.message || error).slice(0, 200),
+                storeId: ctx.storeId,
+                detail: {
+                  brand: brand || null,
+                  model: boxSku || model || null,
+                },
+              });
+            },
           });
           if (catalog?.retail_cents) {
             nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
@@ -364,6 +377,7 @@ async function finishIdentifyManifestAndStock(ctx, {
               storeId: ctx.storeId,
               detail: {
                 retail_cents: catalog.retail_cents,
+                source: catalog.source || null,
                 asin: catalog.asin || null,
                 photos: (catalog.photos || []).length,
               },
