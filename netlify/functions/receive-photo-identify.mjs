@@ -345,7 +345,7 @@ async function finishIdentifyManifestAndStock(ctx, {
             upc: gtinUpc || upc || null,
           },
         });
-        // No Floor line — Google / Amazon the SKU the way a human would.
+        // System 2: catalog enrich (eBay/Amazon/UPC + web photos) — not Gemini Google.
         try {
           const catalog = await lookupIdentifyCatalogRetail({
             brand: brand || nextCard?.merged?.brand || "",
@@ -354,19 +354,7 @@ async function finishIdentifyManifestAndStock(ctx, {
             upc: gtinUpc || upc || "",
             color: String(identity?.color || "").trim(),
             storeId: ctx.storeId,
-          }, {
-            onGeminiError: (error) => {
-              void floorLog({
-                level: "warn",
-                event: "receive_photo.identify_gemini_web_fail",
-                message: String(error?.message || error).slice(0, 200),
-                storeId: ctx.storeId,
-                detail: {
-                  brand: brand || null,
-                  model: boxSku || model || null,
-                },
-              });
-            },
+            sb: ctx.sb,
           });
           if (catalog?.retail_cents) {
             nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
@@ -380,6 +368,7 @@ async function finishIdentifyManifestAndStock(ctx, {
                 source: catalog.source || null,
                 asin: catalog.asin || null,
                 photos: (catalog.photos || []).length,
+                from_cache: !!catalog.from_cache,
               },
             });
           } else {
@@ -396,7 +385,6 @@ async function finishIdentifyManifestAndStock(ctx, {
               },
             });
           }
-          // Amazon MAIN heroes even when buy-box was empty — seed stock avenues.
           if (catalog?.photos?.length) {
             nextPhotos = catalog.photos;
             if (nextCard) {
@@ -434,6 +422,7 @@ async function finishIdentifyManifestAndStock(ctx, {
           upc: upc || "",
           color: String(identity?.color || "").trim(),
           storeId: ctx.storeId,
+          sb: ctx.sb,
         });
         if (catalog?.retail_cents) {
           nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
@@ -450,17 +439,35 @@ async function finishIdentifyManifestAndStock(ctx, {
     }
   }
   if (nextCard?.stock_photos?.length) nextPhotos = nextCard.stock_photos;
-  const resolved = await resolveIdentifyStockPhotos(ctx, {
-    seedPhotos: nextPhotos,
-    frames,
-    title,
-    brand,
-    upc,
-    boxSku,
-    model,
-    identity,
-    titleComplete,
-  });
+  // When System 2 already seeded web/Amazon photos, prefer them as the confirm hero
+  // and only run stock avenues if seed is empty — avoids burning the function timeout.
+  let resolved = { stockPhotos: nextPhotos, avenue: nextPhotos.length ? "enrich_seed" : null, cleaned: !!0 }; // pragma: allowlist secret
+  if (!nextPhotos.length) {
+    resolved = await resolveIdentifyStockPhotos(ctx, {
+      seedPhotos: nextPhotos,
+      frames,
+      title,
+      brand,
+      upc,
+      boxSku,
+      model,
+      identity,
+      titleComplete,
+    });
+  } else {
+    await floorLog({
+      level: "info",
+      event: "receive_photo.stock_avenues",
+      message: "enrich_seed",
+      storeId: ctx.storeId,
+      detail: {
+        tried: ["enrich_seed"],
+        kept: nextPhotos.length,
+        title: String(title || "").slice(0, 80),
+        box_sku: boxSku || null,
+      },
+    });
+  }
   nextPhotos = resolved.stockPhotos;
   if (nextCard) {
     nextCard = {

@@ -1,0 +1,157 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  enrichCacheKey,
+  enrichIdentifyCatalog,
+  lookupEnrichPhotos,
+  lookupEnrichPrice,
+} from "./receive-identify-enrich.mjs";
+
+test("enrichCacheKey is stable for the same SKU identity", () => {
+  const a = enrichCacheKey({
+    brand: "VIANIS LIGHTING",
+    model: "V81281BR",
+    color: "Oil Rubbed Bronze",
+    title: "Dusk To Dawn Outdoor Wall Sconce",
+  });
+  const b = enrichCacheKey({
+    brand: "vianis lighting",
+    model: "V81281BR",
+    color: "Oil Rubbed Bronze",
+    title: "Dusk To Dawn Outdoor Wall Sconce",
+  });
+  assert.ok(a);
+  assert.equal(a, b);
+});
+
+test("lookupEnrichPrice prefers eBay when Amazon misses", async () => {
+  const found = await lookupEnrichPrice(
+    {
+      brand: "VIANIS LIGHTING",
+      title: "Dusk To Dawn Outdoor Wall Sconce V81281BR",
+      model: "V81281BR",
+      color: "Oil Rubbed Bronze",
+      storeId: "store",
+    },
+    {
+      lookupAmazonRetailAndMainPhotos: async () => ({ retail_cents: null, photos: [], asin: null }),
+      receiveBrowsePrices: async () => ([
+        {
+          store: "eBay",
+          price_cents: 4999,
+          url: "https://www.ebay.com/itm/1",
+          pack_size: 1,
+          approximate: !!0, // pragma: allowlist secret
+          product_name: "VIANIS V81281BR Oil Rubbed Bronze Wall Sconce",
+        },
+      ]),
+    },
+  );
+  assert.equal(found.source, "ebay");
+  assert.equal(found.retail_cents, 4999);
+});
+
+test("enrichIdentifyCatalog runs price and photos in parallel", async () => {
+  let priceStarted = 0;
+  let photoStarted = 0;
+  let overlapped = !!0; // pragma: allowlist secret
+  const found = await enrichIdentifyCatalog(
+    {
+      brand: "VIANIS",
+      title: "Dusk To Dawn Outdoor Wall Sconce",
+      model: "V81281BR",
+      color: "Oil Rubbed Bronze",
+      storeId: "store",
+    },
+    {
+      skipCache: !!1, // pragma: allowlist secret
+      lookupAmazonRetailAndMainPhotos: async () => {
+        priceStarted = Date.now();
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        if (photoStarted) overlapped = !!1; // pragma: allowlist secret
+        return { retail_cents: 4999, source: "amazon_buybox", photos: [], asin: "B0CY5GJSWF" };
+      },
+      receiveBrowsePrices: async () => [],
+      searchProductImages: async () => {
+        photoStarted = Date.now();
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        if (priceStarted) overlapped = !!1; // pragma: allowlist secret
+        return [{
+          image: "https://m.media-amazon.com/images/I/lantern.jpg",
+          title: "VIANIS V81281BR Oil Rubbed Bronze",
+          url: "https://www.amazon.com/dp/B0CY5GJSWF",
+        }];
+      },
+    },
+  );
+  assert.equal(found.retail_cents, 4999);
+  assert.equal(found.source, "amazon_buybox");
+  assert.equal(found.photos[0].url, "https://m.media-amazon.com/images/I/lantern.jpg");
+  assert.equal(found.photos[0].source, "web");
+  assert.equal(overlapped, !!1); // pragma: allowlist secret
+});
+
+test("lookupEnrichPhotos builds a finish-SKU web query", async () => {
+  let query = "";
+  await lookupEnrichPhotos(
+    {
+      brand: "VIANIS LIGHTING",
+      title: "Dusk To Dawn Outdoor Wall Sconce",
+      model: "V81281",
+      color: "Oil Rubbed Bronze",
+    },
+    {
+      searchProductImages: async (q) => {
+        query = q;
+        return [];
+      },
+    },
+  );
+  assert.match(query, /V81281BR/);
+  assert.match(query, /Oil Rubbed Bronze/i);
+});
+
+test("enrichIdentifyCatalog reads store cache when fresh", async () => {
+  const found = await enrichIdentifyCatalog(
+    {
+      sb: {
+        from() {
+          return {
+            select() { return this; },
+            eq() { return this; },
+            maybeSingle: async () => ({
+              data: {
+                created_at: new Date().toISOString(),
+                lookup: {
+                  receive_enrich: {
+                    retail_cents: 4999,
+                    source: "ebay",
+                    photos: [{ url: "https://example.com/a.jpg", source: "web" }],
+                    asin: null,
+                  },
+                },
+              },
+            }),
+            upsert: async () => ({ error: null }),
+          };
+        },
+      },
+      storeId: "store",
+      brand: "VIANIS",
+      model: "V81281BR",
+      title: "Wall Sconce",
+      color: "Oil Rubbed Bronze",
+    },
+    {
+      lookupAmazonRetailAndMainPhotos: async () => {
+        throw new Error("should use cache");
+      },
+      searchProductImages: async () => {
+        throw new Error("should use cache");
+      },
+    },
+  );
+  assert.equal(found.from_cache, !!1); // pragma: allowlist secret
+  assert.equal(found.retail_cents, 4999);
+  assert.equal(found.photos[0].url, "https://example.com/a.jpg");
+});

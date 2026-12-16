@@ -104,9 +104,7 @@ test("lookupAmazonRetailAndMainPhotos returns MAIN images and buy-box cents", as
   assert.equal(found.photos[0].shot, "product");
 });
 
-test("lookupIdentifyCatalogRetail Googles with Gemini before Amazon or eBay", async () => {
-  let amazonCalls = 0;
-  let ebayCalls = 0;
+test("lookupIdentifyCatalogRetail uses System 2 catalog enrich", async () => {
   const ref = await lookupIdentifyCatalogRetail(
     {
       brand: "VIANIS LIGHTING",
@@ -117,24 +115,15 @@ test("lookupIdentifyCatalogRetail Googles with Gemini before Amazon or eBay", as
       upc: "",
     },
     {
-      lookupGeminiWebRetail: async () => ({
+      enrichIdentifyCatalog: async () => ({
         retail_cents: 4999,
-        source: "gemini_web",
-        photos: [{ url: "https://example.com/lantern.jpg", source: "google", shot: "product" }],
+        source: "ebay",
+        photos: [{ url: "https://example.com/lantern.jpg", source: "web", shot: "product" }],
+        asin: null,
       }),
-      lookupAmazonRetailAndMainPhotos: async () => {
-        amazonCalls += 1;
-        return { retail_cents: null, source: null, photos: [], asin: null };
-      },
-      receiveBrowsePrices: async () => {
-        ebayCalls += 1;
-        return [];
-      },
     },
   );
-  assert.equal(ref?.source, "gemini_web");
+  assert.equal(ref?.source, "ebay");
   assert.equal(ref?.retail_cents, 4999);
-  assert.equal(ref?.photos?.[0]?.source, "google");
-  assert.equal(amazonCalls, 0);
-  assert.equal(ebayCalls, 0);
+  assert.equal(ref?.photos?.[0]?.source, "web");
 });

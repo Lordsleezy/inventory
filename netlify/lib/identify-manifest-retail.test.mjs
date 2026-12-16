@@ -183,15 +183,16 @@ test("mergeIdentifyCatalogRetail sets asking price without wiping title", () => 
   assert.equal(next.amazon.price_cents, 12999);
 });
 
-test("lookupIdentifyCatalogRetail uses eBay Browse when Google and Amazon miss", async () => {
+test("lookupIdentifyCatalogRetail uses System 2 enrich when manifesto misses", async () => {
   const ref = await lookupIdentifyCatalogRetail(
     { brand: "Seeday", title: "Farmhouse Nightstand", upc: "" },
     {
-      lookupGeminiWebRetail: async () => null,
-      lookupAmazonRetailAndMainPhotos: async () => ({ retail_cents: null, photos: [], asin: null }),
-      receiveBrowsePrices: async () => ([
-        { store: "eBay", price_cents: 11900, url: "https://www.ebay.com/itm/1", pack_size: 1, approximate: !!0, product_name: "Seeday Farmhouse Nightstand" },
-      ]),
+      enrichIdentifyCatalog: async () => ({
+        retail_cents: 11900,
+        source: "ebay",
+        photos: [],
+        asin: null,
+      }),
     },
   );
   assert.equal(ref?.source, "ebay");

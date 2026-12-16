@@ -7,8 +7,6 @@ import { textConflictsWithNote } from "./clerk-note-identity.mjs";
 import { findManifestLine } from "./costco-receive.mjs";
 import { coerceRetailCents } from "./manifest-retail-cents.mjs";
 import { matchScanToManifest } from "./receive-manifest-match.mjs";
-import { medianReference, upcOfferPrices } from "./receive-price.mjs";
-
 export { coerceRetailCents } from "./manifest-retail-cents.mjs";
 
 /** Merge Unit Retail (+ item # / UPC) onto an identify card without replacing catalog fields. */
@@ -131,11 +129,11 @@ export function mergeIdentifyCatalogRetail(card, ref) {
 }
 
 /**
- * Best-effort online asking price for an AI-identified product (no Floor Unit Retail).
- * Order: UPC offers → Gemini Google Search (literally google it) → Amazon buy box → eBay Browse.
+ * System 2 catalog enrich for an AI-identified product (no Floor Unit Retail).
+ * Parallel UPC / Amazon / eBay price + DuckDuckGo photos — not Gemini Google Search.
  */
 export async function lookupIdentifyCatalogRetail({
-  brand, title, model, upc, color, storeId,
+  brand, title, model, upc, color, storeId, sb,
 } = {}, deps = {}) {
   const identity = {
     brand: String(brand || "").trim(),
@@ -143,94 +141,24 @@ export async function lookupIdentifyCatalogRetail({
     model: String(model || "").trim(),
     upc: String(upc || "").replace(/\D/g, ""),
     color: String(color || "").trim(),
-    unit_count: 1,
   };
-  if (!identity.title && !identity.brand) return null;
+  if (!identity.title && !identity.brand && !identity.model) return null;
 
-  if (/^\d{8,14}$/.test(identity.upc)) {
-    try {
-      const upcitemdbLookup = deps.upcitemdbLookup || (await import("./upc-lookup.mjs")).upcitemdbLookup;
-      const recorded = await upcitemdbLookup(identity.upc);
-      const reference = medianReference(upcOfferPrices(recorded, identity), identity);
-      const cents = reference?.median_cents ?? reference?.low_cents ?? null;
-      if (cents > 0) return { retail_cents: cents, source: "upcitemdb" };
-    } catch { /* try Gemini / Amazon / eBay next */ }
-  }
-
-  let seedPhotos = [];
-  let amazonAsin = null;
-
-  // Google first — same thing a human would do. Do not wait on Amazon SP-API.
-  try {
-    const lookupGemini = deps.lookupGeminiWebRetail
-      || (await import("./identify-web-retail.mjs")).lookupGeminiWebRetail;
-    const web = await lookupGemini({
-      brand: identity.brand,
-      title: identity.title,
-      model: identity.model,
-      color: identity.color,
-    }, deps);
-    if (web?.photos?.length) seedPhotos = web.photos;
-    if (web?.retail_cents > 0) {
-      return {
-        retail_cents: web.retail_cents,
-        source: web.source || "gemini_web",
-        photos: seedPhotos,
-        asin: null,
-        prices: web.prices,
-      };
-    }
-  } catch (error) {
-    if (deps.onGeminiError) {
-      try { deps.onGeminiError(error); } catch { /* logging must not break retail */ }
-    }
-  }
-
-  try {
-    const lookupAmazon = deps.lookupAmazonRetailAndMainPhotos
-      || (await import("./identify-web-retail.mjs")).lookupAmazonRetailAndMainPhotos;
-    const amazon = await lookupAmazon(storeId, {
-      brand: identity.brand,
-      title: identity.title,
-      model: identity.model,
-      color: identity.color,
-    }, deps);
-    if (amazon?.photos?.length && !seedPhotos.length) seedPhotos = amazon.photos;
-    if (amazon?.asin) amazonAsin = amazon.asin;
-    if (amazon?.retail_cents > 0) {
-      return {
-        retail_cents: amazon.retail_cents,
-        source: amazon.source || "amazon",
-        photos: seedPhotos.length ? seedPhotos : (amazon.photos || []),
-        asin: amazonAsin,
-      };
-    }
-  } catch { /* try eBay */ }
-
-  try {
-    const receiveBrowsePrices = deps.receiveBrowsePrices || (await import("./ebay-catalog.mjs")).receiveBrowsePrices;
-    const prices = await receiveBrowsePrices(identity);
-    const reference = medianReference(prices || [], identity);
-    const cents = reference?.median_cents ?? reference?.low_cents ?? null;
-    if (cents > 0) {
-      return {
-        retail_cents: cents,
-        source: "ebay",
-        photos: seedPhotos,
-        asin: amazonAsin,
-      };
-    }
-  } catch { /* leave ask blank */ }
-
-  if (seedPhotos.length) {
-    return {
-      retail_cents: null,
-      source: "web_photos_only",
-      photos: seedPhotos,
-      asin: amazonAsin,
-    };
-  }
-  return null;
+  const enrichIdentifyCatalog = deps.enrichIdentifyCatalog
+    || (await import("./receive-identify-enrich.mjs")).enrichIdentifyCatalog;
+  const found = await enrichIdentifyCatalog({
+    sb: sb || deps.sb || null,
+    storeId,
+    ...identity,
+  }, deps);
+  if (!found?.retail_cents && !(found?.photos || []).length) return null;
+  return {
+    retail_cents: found.retail_cents,
+    source: found.source,
+    photos: found.photos || [],
+    asin: found.asin || null,
+    from_cache: !!found.from_cache,
+  };
 }
 
 /** Build a minimal identify card so app Receive can show title, photos, and ask. */
