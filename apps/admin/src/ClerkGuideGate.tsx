@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClerkGuide } from './clerkGuides';
+import { setClerkGuideSkippedToday, type ClerkGuide } from './clerkGuides';
 import './receive-rules-gate.css';
 
 type Props = {
@@ -24,6 +24,7 @@ function updateReadAll(el: HTMLElement, wasRead: boolean) {
 /** Blocking job guide — scroll to the end, then continue. Same shell as Receive. */
 export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }: Props) {
   const [readAll, setReadAll] = useState(false);
+  const [skipToday, setSkipToday] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,7 +32,6 @@ export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }
     if (!el) return;
     setReadAll(false);
     const check = () => setReadAll((was) => updateReadAll(el, was));
-    // Layout may settle after paint — re-check so short/tall guides both lock correctly.
     check();
     const t = window.setTimeout(check, 50);
     el.addEventListener('scroll', check, { passive: true });
@@ -40,6 +40,11 @@ export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }
       el.removeEventListener('scroll', check);
     };
   }, [guide.id]);
+
+  function continueGuide() {
+    if (skipToday) setClerkGuideSkippedToday(guide.id);
+    onContinue();
+  }
 
   return (
     <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby={`clerk-guide-${guide.id}`}>
@@ -68,10 +73,19 @@ export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }
             type="button"
             className="receive-rules-continue"
             disabled={!readAll}
-            onClick={onContinue}
+            onClick={continueGuide}
           >
             {readAll ? guide.continueLabel : 'Scroll to bottom to continue'}
           </button>
+          <label className={`receive-rules-skip-today${readAll ? '' : ' receive-rules-skip-today-reserve'}`}>
+            <input
+              type="checkbox"
+              checked={skipToday}
+              disabled={!readAll}
+              onChange={(e) => setSkipToday(e.target.checked)}
+            />
+            Don’t ask again for today
+          </label>
           {onBack ? (
             <button type="button" className="receive-rules-back" onClick={onBack}>
               {backLabel}

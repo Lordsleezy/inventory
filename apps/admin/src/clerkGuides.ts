@@ -18,6 +18,33 @@ export type ClerkGuide = {
   steps: ClerkGuideStep[];
 };
 
+
+const SKIP_PREFIX = 'floor:clerk-guide-skip:';
+
+/** Local calendar day YYYY-MM-DD. */
+export function clerkGuideDayKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function isClerkGuideSkippedToday(id: ClerkGuideId, now = new Date()) {
+  try {
+    return localStorage.getItem(SKIP_PREFIX + id) === clerkGuideDayKey(now);
+  } catch {
+    return false;
+  }
+}
+
+export function setClerkGuideSkippedToday(id: ClerkGuideId, now = new Date()) {
+  try {
+    localStorage.setItem(SKIP_PREFIX + id, clerkGuideDayKey(now));
+  } catch {
+    /* private mode */
+  }
+}
+
 const TICKETS_TIP: ClerkGuideStep = {
   title: 'If you have any issues',
   body: 'Navigate to the Tickets tab and submit a ticket.',
@@ -43,7 +70,7 @@ export const ORDERS_GUIDE: ClerkGuide = {
     },
     {
       title: '4. Needs label — admin only',
-      body: 'An administrator buys or uploads the shipping label. When the label is ready, the order moves to To ship. Clerks do not buy labels.',
+      body: 'An administrator buys or uploads the shipping label. When the label is ready, the order moves to To ship.',
     },
     {
       title: '5. To ship — do these two steps first',
@@ -212,7 +239,10 @@ export const TICKETS_GUIDE: ClerkGuide = {
       title: '4. Other',
       body: 'For any other issues, select Other.',
     },
-    TICKETS_TIP,
+    {
+      title: '5. My tickets',
+      body: 'Your submitted tickets stay under My tickets. You can see when each one is resolved. After it is resolved, send a follow-up if you still need help.',
+    },
   ],
 };
 

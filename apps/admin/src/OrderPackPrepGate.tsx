@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ORDER_PACK_GUIDE } from './clerkGuides';
+import { ORDER_PACK_GUIDE, setClerkGuideSkippedToday } from './clerkGuides';
 import './receive-rules-gate.css';
 
 type Props = {
@@ -24,8 +24,15 @@ export function markOrderPackPrepDone(orderKey: string) {
   } catch { /* ignore */ }
 }
 
-function nearBottom(el: HTMLElement) {
-  return el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+function distanceFromBottom(el: HTMLElement) {
+  return el.scrollHeight - (el.scrollTop + el.clientHeight);
+}
+
+/** Latch at the bottom; only unlock after scrolling clearly back up. */
+function updateReadAll(el: HTMLElement, wasRead: boolean) {
+  const left = distanceFromBottom(el);
+  if (wasRead) return left > 72 ? false : true;
+  return left <= 28;
 }
 
 /**
@@ -37,29 +44,36 @@ export function OrderPackPrepGate({ orderKey, onReady, onCancel }: Props) {
   const [readAll, setReadAll] = useState(false);
   const [gotItem, setGotItem] = useState(false);
   const [printedLabel, setPrintedLabel] = useState(false);
+  const [skipToday, setSkipToday] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const check = () => setReadAll(nearBottom(el));
+    setReadAll(false);
+    const check = () => setReadAll((was) => updateReadAll(el, was));
     check();
+    const t = window.setTimeout(check, 50);
     el.addEventListener('scroll', check, { passive: true });
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
-    ro?.observe(el);
     return () => {
+      window.clearTimeout(t);
       el.removeEventListener('scroll', check);
-      ro?.disconnect();
     };
   }, [orderKey]);
 
   const canContinue = readAll && gotItem && printedLabel;
 
+  function continuePrep() {
+    if (skipToday) setClerkGuideSkippedToday(guide.id);
+    markOrderPackPrepDone(orderKey);
+    onReady();
+  }
+
   return (
     <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby="order-pack-prep-title">
       <div className="receive-rules-card">
         <h2 id="order-pack-prep-title">{guide.headline}</h2>
-        <p className="receive-rules-sub">{guide.sub}</p>
+        <p className="receive-rules-sub">{guide.sub} · scroll all the way down</p>
         <div className="receive-rules-scroll-wrap">
           <div
             className={`receive-rules-scroll${readAll ? ' receive-rules-scroll-done' : ''}`}
@@ -86,21 +100,13 @@ export function OrderPackPrepGate({ orderKey, onReady, onCancel }: Props) {
             </div>
             <p className="receive-rules-end-mark">— End of checklist —</p>
           </div>
-          {!readAll ? (
-            <div className="receive-rules-more" aria-hidden>
-              ↓ Scroll for more
-            </div>
-          ) : null}
         </div>
         <div className="receive-rules-footer">
           <button
             type="button"
             className="receive-rules-continue"
             disabled={!canContinue}
-            onClick={() => {
-              markOrderPackPrepDone(orderKey);
-              onReady();
-            }}
+            onClick={continuePrep}
           >
             {!readAll
               ? 'Scroll to the bottom first'
@@ -108,6 +114,15 @@ export function OrderPackPrepGate({ orderKey, onReady, onCancel }: Props) {
                 ? 'Check the first two steps'
                 : guide.continueLabel}
           </button>
+          <label className={`receive-rules-skip-today${readAll ? '' : ' receive-rules-skip-today-reserve'}`}>
+            <input
+              type="checkbox"
+              checked={skipToday}
+              disabled={!readAll}
+              onChange={(e) => setSkipToday(e.target.checked)}
+            />
+            Don’t ask again for today
+          </label>
           {onCancel ? (
             <button type="button" className="receive-rules-back" onClick={onCancel}>
               Back to list

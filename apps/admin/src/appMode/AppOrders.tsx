@@ -40,7 +40,7 @@ import { packagedInitialsError } from '../packagedInitials';
 import { PackagedInitialsModal } from '../packagedInitialsModal';
 import { orderSegShowsSearch, shipmentMatchesQuery } from '../orderSearch';
 import { ClerkGuideGate } from '../ClerkGuideGate';
-import { ORDERS_GUIDE } from '../clerkGuides';
+import { isClerkGuideSkippedToday, ORDERS_GUIDE } from '../clerkGuides';
 import { OrderPackPrepGate, orderPackPrepDone } from '../OrderPackPrepGate';
 
 type Seg = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
@@ -66,7 +66,7 @@ type TrackEvent = { status?: string; status_detail?: string | null; location?: s
 
 export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
-  const [showGuide, setShowGuide] = useState(true);
+  const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
   const [shipTarget, setShipTarget] = useState<WebOrder | null>(null);
   const [scanOut, setScanOut] = useState(false);
@@ -251,12 +251,12 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       setPackPrepReady(false);
       return;
     }
-    setPackPrepReady(orderPackPrepDone(open.id));
+    setPackPrepReady(orderPackPrepDone(open.id) || isClerkGuideSkippedToday('order_pack'));
   }, [open?.id]);
 
   useEffect(() => {
     if (!openShipment) return;
-    setPackPrepReady(orderPackPrepDone(openShipment.lead.id));
+    setPackPrepReady(orderPackPrepDone(openShipment.lead.id) || isClerkGuideSkippedToday('order_pack'));
   }, [openShipment?.lead.id]);
 
   const selectMode = isAdmin && bundlePickMode && (seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip');

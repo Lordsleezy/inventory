@@ -23,12 +23,20 @@ test('clerk guides cover Orders pack pipeline in professional language', () => {
 });
 
 test('every remaining clerk guide ends with the Tickets tip', () => {
-  for (const g of [ORDERS_GUIDE, INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE, TICKETS_GUIDE, ORDER_PACK_GUIDE]) {
+  for (const g of [ORDERS_GUIDE, INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE, ORDER_PACK_GUIDE]) {
     assert.ok(g.steps.length >= 4, g.id);
     assert.ok(g.continueLabel.length > 3, g.id);
     const last = g.steps[g.steps.length - 1];
     assert.match(last.body, TICKETS_TIP, g.id);
   }
+});
+
+test('Tickets guide covers My tickets and follow-ups', () => {
+  assert.ok(TICKETS_GUIDE.steps.length >= 4);
+  const text = TICKETS_GUIDE.steps.map((s) => `${s.title} ${s.body}`).join(' ');
+  assert.match(text, /My tickets/i);
+  assert.match(text, /follow-up/i);
+  assert.match(text, /resolved/i);
 });
 
 test('Tickets guide is the welcome copy with four types', () => {
@@ -57,7 +65,7 @@ test('Orders and tickets are wired into the phone shell', async () => {
   const orders = await readFile(path.join(root, 'appMode', 'AppOrders.tsx'), 'utf8');
   const tickets = await readFile(path.join(root, 'TicketsPage.tsx'), 'utf8');
   assert.match(shell, /INVENTORY_GUIDE/);
-  assert.match(shell, /LOCATIONS_GUIDE/);
+  assert.doesNotMatch(shell, /LOCATIONS_GUIDE/);
   assert.match(shell, /REGISTER_GUIDE/);
   assert.match(shell, /requireGuide/);
   assert.match(orders, /ORDERS_GUIDE/);
@@ -66,3 +74,28 @@ test('Orders and tickets are wired into the phone shell', async () => {
   assert.match(tickets, /cant_scan/);
   assert.doesNotMatch(tickets, /receive_issue.*hint/);
 });
+
+test('Orders guide no longer says clerks do not buy labels', () => {
+  const text = ORDERS_GUIDE.steps.map((s) => s.body).join(' ');
+  assert.doesNotMatch(text, /Clerks do not buy labels/i);
+});
+
+test('clerk guide gates support skip-for-today like Receive', async () => {
+  const guides = await readFile(path.join(root, 'clerkGuides.ts'), 'utf8');
+  const gate = await readFile(path.join(root, 'ClerkGuideGate.tsx'), 'utf8');
+  const pack = await readFile(path.join(root, 'OrderPackPrepGate.tsx'), 'utf8');
+  const guided = await readFile(path.join(root, 'GuidedClerkPage.tsx'), 'utf8');
+  assert.match(guides, /setClerkGuideSkippedToday/);
+  assert.match(guides, /isClerkGuideSkippedToday/);
+  assert.match(gate, /Don’t ask again for today/);
+  assert.match(gate, /setClerkGuideSkippedToday/);
+  assert.match(pack, /Don’t ask again for today/);
+  assert.match(guided, /isClerkGuideSkippedToday/);
+});
+
+test('Locations tab has no clerk guide popup', async () => {
+  const shell = await readFile(path.join(root, 'appMode', 'AppModeShell.tsx'), 'utf8');
+  assert.doesNotMatch(shell, /LOCATIONS_GUIDE/);
+  assert.match(shell, /tab === 'locations'/);
+});
+

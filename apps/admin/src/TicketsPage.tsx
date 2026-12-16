@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errText } from './errText';
 import { ClerkGuideGate } from './ClerkGuideGate';
-import { TICKETS_GUIDE } from './clerkGuides';
+import { isClerkGuideSkippedToday, TICKETS_GUIDE } from './clerkGuides';
 import './tickets.css';
 
 export type DeskTicketKind =
@@ -17,6 +17,14 @@ export type DeskTicketKind =
   | 'other';
 export type DeskTicketStatus = 'open' | 'in_progress' | 'done';
 export type DeskTicketFilter = 'active' | 'open' | 'in_progress' | 'done' | 'all';
+
+export type DeskTicketFollowup = {
+  id: string;
+  body: string;
+  created_by: string;
+  created_by_name: string;
+  created_at: string;
+};
 
 export type DeskTicket = {
   id: string;
@@ -33,6 +41,7 @@ export type DeskTicket = {
   resolved_by: string | null;
   resolved_by_name: string | null;
   admin_note: string | null;
+  followups?: DeskTicketFollowup[];
 };
 
 type Props = {
@@ -44,6 +53,8 @@ type Props = {
   onPullReady?: () => void;
   /** When set (phone), show job guide once before the queue. */
   requireGuide?: boolean;
+  /** Store-wide Queue + triage. Clerks get My tickets only. */
+  canManageQueue?: boolean;
 };
 
 /** Types clerks can file now. Older kinds still display in the queue. */
@@ -66,10 +77,16 @@ const KIND_LABELS: Record<string, string> = {
   other: 'Other',
 };
 
-const FILTERS: { id: DeskTicketFilter; label: string }[] = [
+const ADMIN_FILTERS: { id: DeskTicketFilter; label: string }[] = [
   { id: 'active', label: 'Open' },
   { id: 'in_progress', label: 'In progress' },
   { id: 'done', label: 'Done' },
+  { id: 'all', label: 'All' },
+];
+
+const CLERK_FILTERS: { id: DeskTicketFilter; label: string }[] = [
+  { id: 'active', label: 'Submitted' },
+  { id: 'done', label: 'Resolved' },
   { id: 'all', label: 'All' },
 ];
 
@@ -77,10 +94,10 @@ function kindLabel(kind: string) {
   return KIND_LABELS[kind] || kind;
 }
 
-function statusLabel(status: DeskTicketStatus) {
+function statusLabel(status: DeskTicketStatus, clerkView: boolean) {
   if (status === 'in_progress') return 'In progress';
-  if (status === 'done') return 'Done';
-  return 'Open';
+  if (status === 'done') return clerkView ? 'Resolved' : 'Done';
+  return clerkView ? 'Submitted' : 'Open';
 }
 
 function stamp(iso: string) {
@@ -104,6 +121,13 @@ function friendly(err: unknown) {
   return raw;
 }
 
+function normalizeTicket(row: DeskTicket): DeskTicket {
+  return {
+    ...row,
+    followups: Array.isArray(row.followups) ? row.followups : [],
+  };
+}
+
 export function TicketsPage({
   client,
   variant = 'desktop',
@@ -112,29 +136,37 @@ export function TicketsPage({
   refreshKey = 0,
   onPullReady,
   requireGuide = false,
+  canManageQueue = false,
 }: Props) {
   const phone = variant === 'app';
-  const [showGuide, setShowGuide] = useState(requireGuide);
-  const [filter, setFilter] = useState<DeskTicketFilter>('active');
+  const clerkView = !canManageQueue;
+  const filters = canManageQueue ? ADMIN_FILTERS : CLERK_FILTERS;
+  const [showGuide, setShowGuide] = useState(() => requireGuide && !isClerkGuideSkippedToday('tickets'));
+  const [filter, setFilter] = useState<DeskTicketFilter>(canManageQueue ? 'active' : 'all');
   const [rows, setRows] = useState<DeskTicket[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [kind, setKind] = useState<DeskTicketKind>('cant_scan');
   const [body, setBody] = useState('');
   const [sku, setSku] = useState('');
   const [upc, setUpc] = useState('');
+  const [followDrafts, setFollowDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setError('');
     setLoading(true);
     try {
-      const { data, error: rpcError } = await client.rpc('portal_desk_ticket_list', {
-        p_status: filter,
-        p_limit: 100,
-      });
+      const { data, error: rpcError } = await client.rpc(
+        canManageQueue ? 'portal_desk_ticket_list' : 'portal_desk_ticket_list_mine',
+        {
+          p_status: filter,
+          p_limit: 100,
+        },
+      );
       if (rpcError) throw rpcError;
-      setRows(Array.isArray(data) ? (data as DeskTicket[]) : []);
+      const list = Array.isArray(data) ? (data as DeskTicket[]) : [];
+      setRows(list.map(normalizeTicket));
     } catch (err) {
       setError(friendly(err));
       setRows([]);
@@ -142,7 +174,7 @@ export function TicketsPage({
       setLoading(false);
       onPullReady?.();
     }
-  }, [client, filter, onPullReady]);
+  }, [canManageQueue, client, filter, onPullReady]);
 
   useEffect(() => {
     void load();
@@ -174,7 +206,7 @@ export function TicketsPage({
       setBody('');
       setSku('');
       setUpc('');
-      setFilter('active');
+      setFilter(canManageQueue ? 'active' : 'all');
       await load();
     } catch (err) {
       setError(friendly(err));
@@ -184,7 +216,7 @@ export function TicketsPage({
   }
 
   async function setStatus(id: string, status: DeskTicketStatus) {
-    if (busy) return;
+    if (busy || !canManageQueue) return;
     setBusy(true);
     setError('');
     try {
@@ -201,6 +233,32 @@ export function TicketsPage({
     }
   }
 
+  async function sendFollowup(id: string) {
+    if (busy) return;
+    const note = (followDrafts[id] || '').trim();
+    if (!note) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error: rpcError } = await client.rpc('portal_desk_ticket_followup', {
+        p_id: id,
+        p_body: note,
+      });
+      if (rpcError) throw rpcError;
+      setFollowDrafts((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      setFilter(canManageQueue ? 'active' : 'all');
+      await load();
+    } catch (err) {
+      setError(friendly(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className={`tickets-page${phone ? ' tickets-phone' : ''}`}>
       <header className="tickets-header">
@@ -209,7 +267,11 @@ export function TicketsPage({
         ) : null}
         {!phone && <div className="eyebrow">FLOOR</div>}
         <h1>Tickets</h1>
-        <p>File the right issue type so the floor can clear it fast. Everyone on the store sees the open queue.</p>
+        <p>
+          {canManageQueue
+            ? 'Triage the store queue. Clerks file tickets and follow up on their own submissions.'
+            : 'Submit a ticket, track whether it was resolved, and follow up if you still need help.'}
+        </p>
       </header>
 
       <section className="tickets-compose" aria-label="New ticket">
@@ -254,15 +316,15 @@ export function TicketsPage({
         </div>
       </section>
 
-      <section className="tickets-list-card" aria-label="Ticket queue">
+      <section className="tickets-list-card" aria-label={canManageQueue ? 'Ticket queue' : 'My tickets'}>
         <div className="tickets-item-top">
-          <h2 className="tickets-section-title">Queue</h2>
+          <h2 className="tickets-section-title">{canManageQueue ? 'Queue' : 'My tickets'}</h2>
           <button type="button" className="secondary" disabled={loading || busy} onClick={() => void load()}>
             Refresh
           </button>
         </div>
         <div className="tickets-filters" role="tablist" aria-label="Filter tickets">
-          {FILTERS.map((f) => (
+          {filters.map((f) => (
             <button
               key={f.id}
               type="button"
@@ -277,7 +339,9 @@ export function TicketsPage({
         </div>
         {error ? <p className="tickets-error" role="alert">{error}</p> : null}
         {loading ? <p className="tickets-empty">Loading…</p> : null}
-        {!loading && rows.length === 0 ? <p className="tickets-empty">No tickets in this view.</p> : null}
+        {!loading && rows.length === 0 ? (
+          <p className="tickets-empty">{clerkView ? 'No tickets submitted yet.' : 'No tickets in this view.'}</p>
+        ) : null}
         {!loading && rows.length > 0 ? (
           <ul className="tickets-list">
             {rows.map((row) => (
@@ -285,40 +349,78 @@ export function TicketsPage({
                 <div className="tickets-item-top">
                   <div className="tickets-badges">
                     <span className="tickets-badge">{kindLabel(row.kind)}</span>
-                    <span className={`tickets-badge status-${row.status}`}>{statusLabel(row.status)}</span>
+                    <span className={`tickets-badge status-${row.status}`}>{statusLabel(row.status, clerkView)}</span>
                   </div>
                   <small className="tickets-meta">{stamp(row.created_at)}</small>
                 </div>
                 <p className="tickets-body">{row.body}</p>
                 <p className="tickets-meta">
-                  {row.created_by_name}
+                  {canManageQueue ? row.created_by_name : 'You'}
                   {row.sku ? ` · SKU ${row.sku}` : ''}
                   {row.upc ? ` · UPC ${row.upc}` : ''}
-                  {row.status === 'done' && row.resolved_by_name ? ` · Done by ${row.resolved_by_name}` : ''}
+                  {row.status === 'done' && row.resolved_by_name
+                    ? ` · Resolved by ${row.resolved_by_name}${row.resolved_at ? ` · ${stamp(row.resolved_at)}` : ''}`
+                    : ''}
+                  {row.status === 'done' && !row.resolved_by_name ? ' · Resolved' : ''}
                 </p>
                 {row.admin_note ? <p className="tickets-meta">Note: {row.admin_note}</p> : null}
-                <div className="tickets-actions">
-                  {row.status === 'open' ? (
-                    <button type="button" className="primary" disabled={busy} onClick={() => void setStatus(row.id, 'in_progress')}>
-                      Start
-                    </button>
-                  ) : null}
-                  {row.status !== 'done' ? (
-                    <button type="button" className="primary" disabled={busy} onClick={() => void setStatus(row.id, 'done')}>
-                      Done
-                    </button>
-                  ) : null}
-                  {row.status === 'done' ? (
-                    <button type="button" disabled={busy} onClick={() => void setStatus(row.id, 'open')}>
-                      Reopen
-                    </button>
-                  ) : null}
-                  {row.status === 'in_progress' ? (
-                    <button type="button" disabled={busy} onClick={() => void setStatus(row.id, 'open')}>
-                      Back to open
-                    </button>
-                  ) : null}
-                </div>
+                {(row.followups?.length ?? 0) > 0 ? (
+                  <ul className="tickets-followups">
+                    {row.followups!.map((fu) => (
+                      <li key={fu.id}>
+                        <strong>Follow-up</strong>
+                        <span className="tickets-meta"> · {fu.created_by_name} · {stamp(fu.created_at)}</span>
+                        <p className="tickets-body">{fu.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {canManageQueue ? (
+                  <div className="tickets-actions">
+                    {row.status === 'open' ? (
+                      <button type="button" className="primary" disabled={busy} onClick={() => void setStatus(row.id, 'in_progress')}>
+                        Start
+                      </button>
+                    ) : null}
+                    {row.status !== 'done' ? (
+                      <button type="button" className="primary" disabled={busy} onClick={() => void setStatus(row.id, 'done')}>
+                        Done
+                      </button>
+                    ) : null}
+                    {row.status === 'done' ? (
+                      <button type="button" disabled={busy} onClick={() => void setStatus(row.id, 'open')}>
+                        Reopen
+                      </button>
+                    ) : null}
+                    {row.status === 'in_progress' ? (
+                      <button type="button" disabled={busy} onClick={() => void setStatus(row.id, 'open')}>
+                        Back to open
+                      </button>
+                    ) : null}
+                  </div>
+                ) : row.status === 'done' ? (
+                  <div className="tickets-followup-compose">
+                    <label>
+                      Follow up
+                      <textarea
+                        value={followDrafts[row.id] || ''}
+                        onChange={(e) => setFollowDrafts((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                        maxLength={2000}
+                        placeholder="Still need help? Add a follow-up — this reopens the ticket."
+                      />
+                    </label>
+                    <div className="tickets-actions">
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={busy || !(followDrafts[row.id] || '').trim()}
+                        onClick={() => void sendFollowup(row.id)}
+                      >
+                        Send follow-up
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
