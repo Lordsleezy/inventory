@@ -689,6 +689,7 @@ export function AppModeShell({
               onBack={leaveMorePage}
               backLabel="More"
               requireGuide
+              canManageQueue={fullAccess}
             />
           </div>
         )}

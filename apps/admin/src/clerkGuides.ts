@@ -239,7 +239,10 @@ export const TICKETS_GUIDE: ClerkGuide = {
       title: '4. Other',
       body: 'For any other issues, select Other.',
     },
-    TICKETS_TIP,
+    {
+      title: '5. My tickets',
+      body: 'Your submitted tickets stay under My tickets. You can see when each one is resolved. After it is resolved, send a follow-up if you still need help.',
+    },
   ],
 };
 

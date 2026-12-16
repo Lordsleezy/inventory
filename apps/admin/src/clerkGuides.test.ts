@@ -23,12 +23,20 @@ test('clerk guides cover Orders pack pipeline in professional language', () => {
 });
 
 test('every remaining clerk guide ends with the Tickets tip', () => {
-  for (const g of [ORDERS_GUIDE, INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE, TICKETS_GUIDE, ORDER_PACK_GUIDE]) {
+  for (const g of [ORDERS_GUIDE, INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE, ORDER_PACK_GUIDE]) {
     assert.ok(g.steps.length >= 4, g.id);
     assert.ok(g.continueLabel.length > 3, g.id);
     const last = g.steps[g.steps.length - 1];
     assert.match(last.body, TICKETS_TIP, g.id);
   }
+});
+
+test('Tickets guide covers My tickets and follow-ups', () => {
+  assert.ok(TICKETS_GUIDE.steps.length >= 4);
+  const text = TICKETS_GUIDE.steps.map((s) => `${s.title} ${s.body}`).join(' ');
+  assert.match(text, /My tickets/i);
+  assert.match(text, /follow-up/i);
+  assert.match(text, /resolved/i);
 });
 
 test('Tickets guide is the welcome copy with four types', () => {

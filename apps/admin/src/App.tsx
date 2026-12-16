@@ -1033,7 +1033,7 @@ export function App() {
     <AuditPage client={sb} />
   )}
   {(fullAccess || registerOnly) && page === 'tickets' && (
-    <TicketsPage client={sb} />
+    <TicketsPage client={sb} canManageQueue={fullAccess} />
   )}
   {fullAccess && page === 'insights' && <InsightsPage client={sb} money={money} />}
   {fullAccess && page === 'dropship' && (
