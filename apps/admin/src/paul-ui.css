@@ -723,3 +723,50 @@ html.paul-ui.app-mode .receive-rules-continue:not(:disabled) {
   background-color: #1c1a17 !important;
   color: #f7f4ef !important;
 }
+
+
+/* === Beat the blanket transparent wipe (must stay last) === */
+html.paul-ui.app-mode .app-mode-root .receive-rules-gate {
+  background: rgba(28, 26, 23, 0.72) !important;
+  background-color: rgba(28, 26, 23, 0.72) !important;
+  backdrop-filter: blur(2px);
+}
+html.paul-ui.app-mode .app-mode-root .receive-rules-card,
+html.paul-ui.app-mode .app-mode-root .receive-entry-card,
+html.paul-ui.app-mode .app-mode-root .receive-rules-scroll,
+html.paul-ui.app-mode .app-mode-root .receive-rules-footer,
+html.paul-ui.app-mode .app-mode-root .receive-rules-scroll-wrap {
+  background: #f7f4ef !important;
+  background-color: #f7f4ef !important;
+  color: #1c1a17 !important;
+}
+html.paul-ui.app-mode .app-mode-root .receive-rules-scroll {
+  background: #fff !important;
+  background-color: #fff !important;
+}
+html.paul-ui.app-mode .app-mode-root .receive-entry-row {
+  background: #fff !important;
+  background-color: #fff !important;
+}
+/* Hide home chrome under an open gate so text cannot bleed through */
+html.paul-ui.app-mode .receive-home:has(.receive-rules-gate) > :not(.receive-rules-gate) {
+  visibility: hidden !important;
+}
+html.paul-ui.app-mode .app-mode-root .tickets-compose,
+html.paul-ui.app-mode .app-mode-root .tickets-list-card,
+html.paul-ui.app-mode .app-mode-root .tickets-page,
+html.paul-ui.app-mode .app-mode-root .nr-sheet-card,
+html.paul-ui.app-mode .app-mode-root .nr-checkout,
+html.paul-ui.app-mode .app-mode-root .packaged-initials-panel,
+html.paul-ui.app-mode .app-mode-root .money-sheet,
+html.paul-ui.app-mode .app-mode-root .dropship-page,
+html.paul-ui.app-mode .app-mode-root .audit-panel,
+html.paul-ui.app-mode .app-mode-root .audit-modal-card {
+  background: #f7f4ef !important;
+  background-color: #f7f4ef !important;
+}
+html.paul-ui.app-mode .app-mode-root .receive-rules-continue:not(:disabled) {
+  background: #1c1a17 !important;
+  background-color: #1c1a17 !important;
+  color: #f7f4ef !important;
+}

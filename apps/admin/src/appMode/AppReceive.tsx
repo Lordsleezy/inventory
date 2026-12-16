@@ -146,6 +146,16 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
     </div>;
   }
 
+  if (gate) {
+    return (
+      <ReceiveRulesGate
+        key={gate}
+        startAt={gate}
+        onPick={pickMethod}
+      />
+    );
+  }
+
   return (
     <div className="receive-home">
       <h1>Receive</h1>
@@ -183,13 +193,6 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
         ))}
       </div>
 
-      {gate ? (
-        <ReceiveRulesGate
-          key={gate}
-          startAt={gate}
-          onPick={pickMethod}
-        />
-      ) : null}
     </div>
   );
 }
