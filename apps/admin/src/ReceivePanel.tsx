@@ -2140,43 +2140,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       for (const upload of uploads) images_base64.push(await fileToBase64(upload));
       const image_base64 = images_base64[0];
       const upload = uploads[0];
-      if (appChrome) {
-        // Manifest pick is best-effort. Timeouts / empty lots must still fall through to
-        // identify_only so No barcode can fill title/brand from the photo + clerk note.
-        try {
-          setPhotoIdStatus('Checking Floor manifests…');
-          const lot = await postIdentifyPhoto(accessToken, {
-            action: 'identify_manifest',
-            upc: active.upc,
-            note: String(clerkNote || '').trim().slice(0, 400) || undefined,
-            image_base64,
-            images_base64,
-            mime_type: upload.type || 'image/jpeg',
-          });
-          const card = lot.data?.card as Lookup | undefined;
-          // Only keep the early Floor hit when Unit Retail came with it. Otherwise fall
-          // through to identify_only, which re-pairs the scan and attaches manifesto ask.
-          const retailOk = Number(card?.receive?.manifest_retail_cents) > 0;
-          if (lot.status >= 200 && lot.status < 300 && card?.merged?.title && retailOk) {
-            setLoadedId(null);
-            setPhotoCandidate(null);
-            setStockPhotoUrls((card.stock_photos || card.merged?.images?.map((url: string) => ({ url: String(url), source: 'catalog' })) || []).slice(0, 6) as { url: string; source: string }[]);
-            setQueue(q => {
-              const next = {
-                id: active.id,
-                upc: active.upc,
-                status: 'ready' as const,
-                result: { ...card, receive: { ...card.receive, suggested: !!1, scanned_code: active.upc || null } },
-              };
-              return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
-            });
-            try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
-            return !!1;
-          }
-        } catch {
-          /* continue to identify_only */
-        }
-      }
+      // Identify the product first. Floor manifesto Unit Retail attaches inside
+      // identify_only after identity is known — never check manifests before identify.
       setPhotoIdStatus('Identifying product…');
       const photoResponse = await postIdentifyPhoto(accessToken, {
           action: 'identify_only',

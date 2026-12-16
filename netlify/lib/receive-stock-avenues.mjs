@@ -1,7 +1,8 @@
 /**
  * Up to five automatic stock-photo avenues for Receive identify.
+ * Finish/color first (V81281BR / Oil Rubbed Bronze), then model, then title.
  * Each avenue is filtered against the carton walk-around; first match wins.
- * After all five miss, callers should clean the clerk photo as the main shot.
+ * After all miss, callers should clean the clerk photo as the main shot.
  */
 import { catalogStockPhotos } from "./receive-stock-photos.mjs";
 import { searchProductImages } from "./visual-product-search.mjs";
@@ -33,6 +34,45 @@ export function stockModelKey(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+/**
+ * Finish/color from identity or title → short SKU suffix used on cartons (BR / WH / BK).
+ * Carton labels print V81281BR next to "Oil Rubbed Bronze".
+ */
+export function finishSkuSuffix(color, title = "") {
+  const blob = `${color || ""} ${title || ""}`.toLowerCase();
+  if (!blob.trim()) return "";
+  if (/oil[\s-]*rubbed[\s-]*bronze|\borb\b|bronze/.test(blob)) return "BR";
+  if (/\bmatte\s*black\b|\bblack\b/.test(blob)) return "BK";
+  if (/\bwhite\b|\bpowder[\s-]*coat/.test(blob)) return "WH";
+  if (/\bnickel\b|\bbrushed\s*nickel\b/.test(blob)) return "NK";
+  if (/\bgold\b|\bbrass\b/.test(blob)) return "GD";
+  return "";
+}
+
+/** Human finish phrase for search (Oil Rubbed Bronze). */
+export function finishSearchPhrase(color, title = "") {
+  const raw = String(color || "").trim();
+  if (raw && !/^(br|bk|wh|nk|gd)$/i.test(raw)) return raw;
+  const suffix = finishSkuSuffix(color, title);
+  if (suffix === "BR") return "Oil Rubbed Bronze";
+  if (suffix === "BK") return "Matte Black";
+  if (suffix === "WH") return "White";
+  if (suffix === "NK") return "Brushed Nickel";
+  if (suffix === "GD") return "Gold";
+  return raw;
+}
+
+/** Model + finish SKU when carton has V81281 and finish BR → V81281BR. */
+export function finishModelSku(boxSku, color, title = "") {
+  const code = String(boxSku || "").trim().toUpperCase();
+  if (!code) return "";
+  const suffix = finishSkuSuffix(color, title);
+  if (!suffix) return code;
+  // Already carries the finish suffix (V81281BR / V81121BR).
+  if (new RegExp(`${suffix}$`, "i").test(code)) return code;
+  return `${code}${suffix}`;
+}
+
 /** Drop sibling listings that never mention the carton Model: / box_sku. */
 export function candidatesForCartonModel(rows, boxSku, { allowUntitled = !!1 } = {}) { // pragma: allowlist secret
   const key = stockModelKey(boxSku);
@@ -40,7 +80,8 @@ export function candidatesForCartonModel(rows, boxSku, { allowUntitled = !!1 } =
   const list = Array.isArray(rows) ? rows : [];
   const withModel = list.filter((row) => {
     const blob = stockModelKey(`${row?.title || ""} ${row?.url || ""} ${typeof row === "string" ? row : ""}`);
-    return blob.includes(key);
+    // V81281 matches V81281BR titles/URLs.
+    return blob.includes(key) || key.includes(blob.slice(0, key.length));
   });
   if (withModel.length) return withModel;
   // Catalog URLs often omit the model in the path — keep untitled URL-only rows for vision,
@@ -52,21 +93,35 @@ export function candidatesForCartonModel(rows, boxSku, { allowUntitled = !!1 } =
   });
 }
 
-export function stockSearchQueries({ brand, title, model, boxSku, identity } = {}) {
+/**
+ * Search order mirrors a human: finish SKU → finish phrase + model → model → title.
+ */
+export function stockSearchQueries({ brand, title, model, boxSku, color, identity } = {}) {
   const code = String(boxSku || model || "").trim();
   const name = String(title || "").trim();
   const maker = String(brand || "").trim();
   const hint = shapeHint(identity);
   const itemType = String(identity?.item_type || "").trim();
-  // Model-bearing avenues first. brand_title last — it finds sibling SKUs of the same brand.
-  // Skip model_code / web_model when box_sku is missing — empty-code searches invent sibling sconces.
+  const finish = finishSearchPhrase(color || identity?.color, name);
+  const finishSku = finishModelSku(code, color || identity?.color, name);
   const hasCode = stockModelKey(code).length >= 4;
+  const hasFinish = Boolean(finish || (finishSku && finishSku !== code.toUpperCase()));
+
   return [
-    hasCode ? { id: "model_code", query: [maker, code].filter(Boolean).join(" ").trim() } : null,
-    hasCode ? { id: "web_model", query: [code, maker, hint || itemType || name].filter(Boolean).join(" ").trim() } : null,
-    hasCode ? { id: "brand_model_type", query: [maker, code, itemType || hint, name].filter(Boolean).join(" ").trim() } : null,
-    { id: "web_title", query: [maker, name, hint, code].filter(Boolean).join(" ").trim() },
-    { id: "brand_title", query: [maker, name].filter(Boolean).join(" ").trim() },
+    // Exact carton finish SKU (V81281BR) — what a human types after reading the label.
+    hasCode && hasFinish
+      ? { id: "finish_sku", query: [maker, finishSku, finish].filter(Boolean).join(" ").trim() }
+      : null,
+    hasCode && finish
+      ? { id: "finish_web", query: [maker, code, finish, hint || itemType || name].filter(Boolean).join(" ").trim() }
+      : null,
+    hasCode ? { id: "model_code", query: [maker, finishSku || code, finish].filter(Boolean).join(" ").trim() } : null,
+    hasCode ? { id: "web_model", query: [finishSku || code, maker, finish, hint || itemType || name].filter(Boolean).join(" ").trim() } : null,
+    hasCode
+      ? { id: "brand_model_type", query: [maker, finishSku || code, finish, itemType || hint, name].filter(Boolean).join(" ").trim() }
+      : null,
+    { id: "web_title", query: [maker, name, finish, hint, code].filter(Boolean).join(" ").trim() },
+    { id: "brand_title", query: [maker, name, finish].filter(Boolean).join(" ").trim() },
   ].filter((row) => row && row.query.length >= 4);
 }
 
@@ -95,14 +150,15 @@ export async function seekMatchingStockPhotos({
     ? clerkBytes.toString("base64")
     : String(clerkBytes || "");
   const code = String(boxSku || model || "").trim();
+  const finish = String(color || identity?.color || "").trim();
   const brief = {
     brand: brand || "",
     description: title || identity?.description || "",
     expanded_title: title || "",
     expanded_description: identity?.description || "",
-    item_number: code,
+    item_number: finishModelSku(code, finish, title) || code,
     upc: identity?.upc || "",
-    color: String(color || identity?.color || "").trim(),
+    color: finishSearchPhrase(finish, title) || finish,
   };
   const tried = [];
   const catalog = deps.catalogStockPhotos || catalogStockPhotos;
@@ -117,23 +173,40 @@ export async function seekMatchingStockPhotos({
     if (matched.length) return { photos: matched, avenue: "seed_card", tried };
   }
 
-  const queries = stockSearchQueries({ brand, title, model, boxSku, identity }).slice(0, 5);
+  // When the carton printed a finish (Oil Rubbed Bronze → V81281BR), search that exact
+  // identity string first. No color ranking / preferences — query text only.
+  const queries = stockSearchQueries({ brand, title, model, boxSku, color: finish, identity }).slice(0, 6);
   for (const row of queries) {
     tried.push(row.id);
     try {
       let candidates = [];
-      if (row.id.startsWith("web_")) {
+      const useWeb = row.id.startsWith("web_") || row.id === "finish_web" || row.id === "finish_sku";
+      if (useWeb) {
         const hits = await search(row.query);
         candidates = uniqUrls((hits || []).map((hit) => ({
           url: hit.image || hit.url,
           source: "web",
           title: hit.title || "",
-        }))).slice(0, 6);
+        }))).slice(0, 8);
+        // Also pull official Amazon/Wayfair PDP heroes when the finish query hits a listing page.
+        try {
+          const catalogUrls = await catalog(storeId, {
+            brand,
+            title: row.query.slice(0, 150),
+            color: finishSearchPhrase(finish, title) || finish,
+          }, { search: deps.searchProductImages, catalog: deps.catalogItem });
+          candidates = uniqUrls([
+            ...(catalogUrls || []).map((url) => ({ url, source: "amazon", title: row.query })),
+            ...candidates,
+          ]).slice(0, 8);
+        } catch {
+          /* listing page pull is best-effort */
+        }
       } else {
         const urls = await catalog(storeId, {
           brand,
           title: row.query.slice(0, 150),
-          color: color || "",
+          color: finishSearchPhrase(finish, title) || finish,
         }, { search: deps.searchProductImages, catalog: deps.catalogItem });
         candidates = uniqUrls((urls || []).map((url) => ({ url, source: "amazon" }))).slice(0, 6);
       }

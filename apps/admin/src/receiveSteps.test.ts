@@ -89,13 +89,13 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.match(scanner, />Defective</);
   const identifyPanel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(identifyPanel, /note: String\(clerkNote/);
-  // clerkNote must stay outside the identify try — identify_manifest reads it after.
+  // clerkNote must stay outside the identify try — manifesto match reads it after identity.
   const identifyFn = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
   const hoist = identifyFn.indexOf('const clerkNote = String(body.note');
   const identifyTry = identifyFn.indexOf('identified = await identifyFrames');
   const manifestNote = identifyFn.indexOf('note: clerkNote, lines:');
   assert.ok(hoist > 0 && hoist < identifyTry, 'clerkNote is declared before identifyFrames');
-  assert.ok(manifestNote > identifyTry, 'identify_manifest still passes clerkNote into pickManifestItem');
+  assert.ok(manifestNote > identifyTry, 'manifest match still passes clerkNote after identify');
   const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
   assert.match(css, /button\.receive-scanner-shutter/);
   assert.match(css, /is-recording/);
@@ -160,6 +160,13 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /resolveIdentifyStockPhotos/);
   assert.match(identifyFn, /receive_photo\.stock_avenues/);
   assert.match(identifyFn, /receive_photo\.stock_cleaned_fallback/);
+  assert.match(identifyFn, /finishSearchPhrase/);
+  assert.match(identifyFn, /finish_sku/);
+  const avenuesLib = await readFile(new URL('../../../netlify/lib/receive-stock-avenues.mjs', import.meta.url), 'utf8');
+  assert.match(avenuesLib, /finish_sku/);
+  assert.match(avenuesLib, /Oil Rubbed Bronze/);
+  assert.doesNotMatch(avenuesLib, /preferFinishCandidates/);
+  assert.doesNotMatch(avenuesLib, /Sibling finishes are demoted/);
   assert.match(identifyFn, /receiveIdentifyModel/);
   assert.match(identifyFn, /identityReadyForStockSearch/);
   assert.match(identifyFn, /extractPrintedBoxSku/);
@@ -182,11 +189,10 @@ test('UPC lookup searches for stock photos when the barcode catalog has none', a
 test('No barcode identify waits for the server and only advances on a real fill', async () => {
   const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(panel, /xhr\.timeout = 55000/);
-  assert.match(panel, /Checking Floor manifests/);
-  assert.match(panel, /continue to identify_only/);
-  assert.match(panel, /retailOk/);
-  assert.match(panel, /manifest_retail_cents\) > 0/);
-  assert.match(panel, /attaches manifesto ask/);
+  assert.match(panel, /Identifying product/);
+  assert.match(panel, /never check manifests before identify/i);
+  assert.doesNotMatch(panel, /Checking Floor manifests/);
+  assert.doesNotMatch(panel, /action: 'identify_manifest'/);
   assert.match(panel, /photoSessionKey\.current = active\.id/);
   assert.match(panel, /priorPhotoSessionKey/);
   assert.match(panel, /identifyMissPhoto\(raw: File \| File\[\] \| null, alreadyStaged = !!0, clerkNote = ''\): Promise<boolean>/);
