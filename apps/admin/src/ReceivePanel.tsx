@@ -1290,9 +1290,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
       cost: '',
       ...(current.seed || {}),
-      // Floor Unit Retail only — Floor already has the manifests. Never seed ask from Amazon/eBay/catalog.
+      // Floor Unit Retail first; online catalog retail only when no manifesto line matched.
       ask: current.seed?.ask
         || manifestAskDollars(r?.receive?.manifest_retail_cents)
+        || (Number(r?.receive?.manifest_retail_cents) > 0 ? '' : manifestAskDollars(retailNow?.cents))
         || '',
       costEstimate: false,
     };
@@ -1997,7 +1998,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             const price = data.price as PhotoPriceInfo;
             setPhotoPrice(price);
             const median = price.median_cents ?? price.low_cents ?? null;
-            // Online comps are reference only — never write ask. Ask comes from Floor Unit Retail.
+            // Online comps here are reference only — never write ask from this price search.
+            // Identify already seeds ask from Floor Unit Retail or catalog fallback.
             if (median != null && median > 0) {
               setQueue(q => q.map(row => {
                 if (row.id !== (activeScan.current || current?.id)) return row;
@@ -2140,11 +2142,12 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       for (const upload of uploads) images_base64.push(await fileToBase64(upload));
       const image_base64 = images_base64[0];
       const upload = uploads[0];
-      // Identify the product first. Floor manifesto Unit Retail attaches inside
-      // identify_only after identity is known — never check manifests before identify.
+      // Identify first. Never check manifests before identity is known.
+      // Then finish_identify attaches Floor Unit Retail and a MAIN stock hero before confirm.
       setPhotoIdStatus('Identifying product…');
       const photoResponse = await postIdentifyPhoto(accessToken, {
           action: 'identify_only',
+          defer_finish: !!1, // pragma: allowlist secret
           persist: appChrome ? !!0 : undefined,
           upc: active.upc,
           miss_id: active.result?.miss_id || null,
@@ -2154,13 +2157,40 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           mime_type: upload.type || 'image/jpeg',
       });
       if (identifyRequest !== photoIdentifyRequest.current) return !!0;
-      const json = photoResponse.data;
+      let json = photoResponse.data;
       if (photoResponse.status < 200 || photoResponse.status >= 300) {
         const message = json.message || json.error || 'Photo identify failed. Retry or fill fields by hand.';
         setPhotoIdError(message);
         setWarning(catalogMissMessage(active.result) || '');
         if (appChrome) throw new Error(message);
         return !!0;
+      }
+      const identifiedTitle = String(json.fill?.title || json.identity?.title || json.card?.merged?.title || '').trim();
+      if (json.defer_finish && identifiedTitle && json.identity?.title_complete !== !!0) {
+        setPhotoIdStatus('Checking Floor manifests…');
+        const finishResponse = await postIdentifyPhoto(accessToken, {
+          action: 'finish_identify',
+          upc: active.upc,
+          note: String(clerkNote || '').trim().slice(0, 400) || undefined,
+          brand: json.fill?.brand || json.identity?.brand || json.card?.merged?.brand || '',
+          title: identifiedTitle,
+          model: json.fill?.model || json.identity?.model || json.card?.merged?.model || '',
+          box_sku: json.identity?.box_sku || '',
+          color: json.identity?.color || '',
+          title_complete: !!1, // pragma: allowlist secret
+          card: json.card || null,
+          image_base64,
+          images_base64,
+          mime_type: upload.type || 'image/jpeg',
+        });
+        if (identifyRequest !== photoIdentifyRequest.current) return !!0;
+        if (finishResponse.status >= 200 && finishResponse.status < 300 && finishResponse.data?.card) {
+          json = {
+            ...json,
+            card: finishResponse.data.card,
+            stock_photos: finishResponse.data.stock_photos || finishResponse.data.card?.stock_photos || json.stock_photos,
+          };
+        }
       }
       const manufacturerCard = json.card as Lookup | undefined;
       const identifyStock = (Array.isArray(json.stock_photos) ? json.stock_photos : manufacturerCard?.stock_photos || []) as { url: string; source: string }[];
@@ -2425,8 +2455,16 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
           });
         }}
-        retailCents={result?.receive?.manifest_retail_cents ?? null}
-        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : null}
+        retailCents={
+          result?.receive?.manifest_retail_cents != null
+            ? result.receive.manifest_retail_cents
+            : (retail?.cents ?? result?.merged?.retail_cents ?? null)
+        }
+        retailKind={
+          result?.receive?.manifest_retail_cents != null
+            ? 'manifest'
+            : ((retail?.cents ?? result?.merged?.retail_cents) != null ? 'catalog' : null)
+        }
         manifestReference={manifestReference}
         form={form}
         update={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}

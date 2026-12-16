@@ -1,7 +1,7 @@
 /**
  * After AI / carton identify, attach Floor Unit Retail so Receive can auto-fill ask.
  * identify_manifest already returns a full Costco card; identify_only needs this lighter attach.
- * When no Floor line matches, leave ask blank — never seed Your price from eBay/catalog.
+ * When no Floor line matches, callers may fall back to online catalog retail for ask.
  */
 import { textConflictsWithNote } from "./clerk-note-identity.mjs";
 import { findManifestLine } from "./costco-receive.mjs";

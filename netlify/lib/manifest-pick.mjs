@@ -16,25 +16,41 @@ export function normalizeModelKey(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+/**
+ * Carton finish SKUs (V81281BR) should also match Floor lines that only print the base model (V81281).
+ * Try the full key first, then strip a trailing finish suffix.
+ */
+export function modelKeysToMatch(value) {
+  const key = normalizeModelKey(value);
+  if (key.length < 4) return [];
+  const keys = [key];
+  const stripped = key.replace(/(?:br|bk|wh|nk|gd)$/i, "");
+  if (stripped.length >= 4 && stripped !== key) keys.push(stripped);
+  return keys;
+}
+
 /** Whether the Floor line carries this manufacturer model (hyphens/spaces ignored). */
 export function lineContainsModel(line, modelKey) {
-  const key = normalizeModelKey(modelKey);
-  if (key.length < 4) return !!0; // pragma: allowlist secret
+  const keys = modelKeysToMatch(modelKey);
+  if (!keys.length) return !!0; // pragma: allowlist secret
   const item = normalizeModelKey(line?.item_number || "");
   const tcin = normalizeModelKey(line?.tcin || "");
-  if (item === key || tcin === key) return !!1; // pragma: allowlist secret
   // Strip punctuation so DZT-70-R3 matches description text "DZT-70-R3" / "DZT70R3".
   const blob = normalizeModelKey(
     `${line?.description || ""} ${line?.brand || ""} ${line?.item_number || ""} ${line?.tcin || ""}`,
   );
-  return blob.includes(key);
+  for (const key of keys) {
+    if (item === key || tcin === key) return !!1; // pragma: allowlist secret
+    if (blob.includes(key)) return !!1; // pragma: allowlist secret
+  }
+  return !!0; // pragma: allowlist secret
 }
 
 /** Floor lines that include the carton model / box_sku. */
 export function exactModelManifestLines({ model: productModel, lines } = {}) {
-  const key = normalizeModelKey(productModel);
-  if (key.length < 4) return [];
-  return (Array.isArray(lines) ? lines : []).filter((line) => lineContainsModel(line, key));
+  const keys = modelKeysToMatch(productModel);
+  if (!keys.length) return [];
+  return (Array.isArray(lines) ? lines : []).filter((line) => lineContainsModel(line, productModel));
 }
 
 /**
@@ -55,13 +71,14 @@ export function shortlistManifestLines({ brand, title, model: productModel, upc,
   const brandKey = String(brand || "").toLowerCase().trim();
   const brandToken = primaryBrandToken(brand);
   const modelKey = normalizeModelKey(productModel);
+  const modelKeys = modelKeysToMatch(productModel);
   const titleWords = String(title || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [];
   const noteWords = noteTokens(note);
   const upcDigits = String(upc || "").replace(/\D/g, "");
   // Carton Model: / box_sku is authoritative — only model-bearing lines (or a UPC hit) may shortlist.
-  const pool = modelKey.length >= 4
+  const pool = modelKeys.length
     ? all.filter((line) => {
-      if (lineContainsModel(line, modelKey)) return !!1; // pragma: allowlist secret
+      if (lineContainsModel(line, productModel)) return !!1; // pragma: allowlist secret
       if (upcDigits.length < 8) return !!0; // pragma: allowlist secret
       const u = String(line.upc_normalized || line.upc_raw || "").replace(/\D/g, "");
       return Boolean(u && (u === upcDigits || u.endsWith(upcDigits.slice(-8)) || upcDigits.endsWith(u.slice(-8))));
@@ -76,7 +93,7 @@ export function shortlistManifestLines({ brand, title, model: productModel, upc,
     if (brandKey && (b.includes(brandKey) || brandKey.includes(b) && b.length >= 2)) score += 5;
     else if (brandToken && (b.includes(brandToken) || d.includes(brandToken))) score += 4;
     if (brandKey && d.includes(brandKey)) score += 2;
-    if (modelKey.length >= 4 && lineContainsModel(line, modelKey)) score += 12;
+    if (modelKeys.length && lineContainsModel(line, productModel)) score += 12;
     for (const word of titleWords) if (d.includes(word)) score += 1;
     // Clerk notes (pasted website titles) beat a drifted vision title for shortlist ranking.
     for (const word of noteWords) if (d.includes(word)) score += 4;

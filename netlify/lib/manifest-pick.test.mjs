@@ -97,6 +97,9 @@ test("exactModelManifestItem returns the unique Floor line for a carton box_sku"
   ];
   assert.equal(exactModelManifestItem({ model: "V81281", lines }), "81281");
   assert.equal(lineContainsModel(lines[1], "V81281"), !!1);
+  // Finish SKU on the carton (V81281BR) still matches a Floor line that only prints V81281.
+  assert.equal(exactModelManifestItem({ model: "V81281BR", lines }), "81281");
+  assert.equal(lineContainsModel(lines[1], "V81281BR"), !!1);
   assert.equal(exactModelManifestItem({ model: "V81281", lines: lines.slice(0, 1) }), "");
 });
 
