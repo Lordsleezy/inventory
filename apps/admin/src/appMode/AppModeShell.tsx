@@ -37,7 +37,7 @@ import { LiveBuildBanner } from '../LiveBuildBanner';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 import { GuidedClerkPage } from '../GuidedClerkPage';
-import { INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
+import { INVENTORY_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
 
 export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
 
@@ -500,20 +500,18 @@ export function AppModeShell({
           onPullRefresh={locPull.pull}
         >
           {tab === 'locations' && (
-            <GuidedClerkPage guide={LOCATIONS_GUIDE}>
-              <LocationsPage
-                client={client}
-                storeId={storeId}
-                canManage={fullAccess}
-                canAddBay
-                variant="app"
-                accessToken={session.access_token}
-                money={money}
-                refreshKey={locKey}
-                onPullReady={locPull.ready}
-                onSellInStore={() => switchTab('register')}
-              />
-            </GuidedClerkPage>
+            <LocationsPage
+              client={client}
+              storeId={storeId}
+              canManage={fullAccess}
+              canAddBay
+              variant="app"
+              accessToken={session.access_token}
+              money={money}
+              refreshKey={locKey}
+              onPullReady={locPull.ready}
+              onSellInStore={() => switchTab('register')}
+            />
           )}
         </AppTabPanel>
 

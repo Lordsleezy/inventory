@@ -65,7 +65,7 @@ test('Orders and tickets are wired into the phone shell', async () => {
   const orders = await readFile(path.join(root, 'appMode', 'AppOrders.tsx'), 'utf8');
   const tickets = await readFile(path.join(root, 'TicketsPage.tsx'), 'utf8');
   assert.match(shell, /INVENTORY_GUIDE/);
-  assert.match(shell, /LOCATIONS_GUIDE/);
+  assert.doesNotMatch(shell, /LOCATIONS_GUIDE/);
   assert.match(shell, /REGISTER_GUIDE/);
   assert.match(shell, /requireGuide/);
   assert.match(orders, /ORDERS_GUIDE/);
@@ -91,5 +91,11 @@ test('clerk guide gates support skip-for-today like Receive', async () => {
   assert.match(gate, /setClerkGuideSkippedToday/);
   assert.match(pack, /Don’t ask again for today/);
   assert.match(guided, /isClerkGuideSkippedToday/);
+});
+
+test('Locations tab has no clerk guide popup', async () => {
+  const shell = await readFile(path.join(root, 'appMode', 'AppModeShell.tsx'), 'utf8');
+  assert.doesNotMatch(shell, /LOCATIONS_GUIDE/);
+  assert.match(shell, /tab === 'locations'/);
 });
 
