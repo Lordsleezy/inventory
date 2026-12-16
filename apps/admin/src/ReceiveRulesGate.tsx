@@ -54,7 +54,7 @@ export const RECEIVE_CHECKLIST: { title: string; body: string }[] = [
   },
   {
     title: '13. Still unsure? Do not guess',
-    body: 'If you still can’t tell what the product is, or you’re not sure: do not guess. Put it aside in an organized pile you know where to find. Submit a ticket to admin.',
+    body: 'If you still can’t tell what the product is, or you’re not sure: do not guess. Put it aside in an organized pile you know where to find. File a Receive issue ticket (or Can’t scan / Other if that fits better).',
   },
 ];
 

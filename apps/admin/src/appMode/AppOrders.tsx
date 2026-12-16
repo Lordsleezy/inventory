@@ -39,6 +39,9 @@ import { durableOrderPhotoFiles, durableOrderVideoFiles, saveOrderPhotos, saveOr
 import { packagedInitialsError } from '../packagedInitials';
 import { PackagedInitialsModal } from '../packagedInitialsModal';
 import { orderSegShowsSearch, shipmentMatchesQuery } from '../orderSearch';
+import { ClerkGuideGate } from '../ClerkGuideGate';
+import { ORDERS_GUIDE } from '../clerkGuides';
+import { OrderPackPrepGate, orderPackPrepDone } from '../OrderPackPrepGate';
 
 type Seg = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
@@ -63,6 +66,8 @@ type TrackEvent = { status?: string; status_detail?: string | null; location?: s
 
 export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
+  const [showGuide, setShowGuide] = useState(true);
+  const [packPrepReady, setPackPrepReady] = useState(false);
   const [shipTarget, setShipTarget] = useState<WebOrder | null>(null);
   const [scanOut, setScanOut] = useState(false);
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
@@ -240,6 +245,20 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   useEffect(() => {
     if (openShipmentId && !openShipment) setOpenShipmentId(null);
   }, [openShipmentId, openShipment]);
+
+  useEffect(() => {
+    if (!open) {
+      setPackPrepReady(false);
+      return;
+    }
+    setPackPrepReady(orderPackPrepDone(open.id));
+  }, [open?.id]);
+
+  useEffect(() => {
+    if (!openShipment) return;
+    setPackPrepReady(orderPackPrepDone(openShipment.lead.id));
+  }, [openShipment?.lead.id]);
+
   const selectMode = isAdmin && bundlePickMode && (seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip');
   const selectedOrders = useMemo(() => {
     const ids = new Set(selectedIds);
@@ -835,7 +854,21 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     />
   ) : null;
 
+  if (showGuide) {
+    return <ClerkGuideGate guide={ORDERS_GUIDE} onContinue={() => setShowGuide(false)} />;
+  }
+
   if (openShipment) {
+    const shipStage = shipmentListStage(openShipment.items);
+    if (shipStage === 'toShip' && !packPrepReady) {
+      return (
+        <OrderPackPrepGate
+          orderKey={openShipment.lead.id}
+          onReady={() => setPackPrepReady(true)}
+          onCancel={() => setOpenShipmentId(null)}
+        />
+      );
+    }
     const lead = openShipment.lead;
     const unbundleOk = canUnbundle(openShipment.items).ok;
     return (
@@ -888,6 +921,15 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }
 
   if (open) {
+    if (orderStage(open) === 'toShip' && !packPrepReady) {
+      return (
+        <OrderPackPrepGate
+          orderKey={open.id}
+          onReady={() => setPackPrepReady(true)}
+          onCancel={() => setOpen(null)}
+        />
+      );
+    }
     return (
       <>
       <AppOrderDetail

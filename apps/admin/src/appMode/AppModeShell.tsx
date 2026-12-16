@@ -36,6 +36,8 @@ import { deskRoleLabel, phoneTabIds } from '../deskNav';
 import { LiveBuildBanner } from '../LiveBuildBanner';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
+import { GuidedClerkPage } from '../GuidedClerkPage';
+import { AUDIT_GUIDE, INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
 
 export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
 
@@ -367,21 +369,23 @@ export function AppModeShell({
           onPullRefresh={invPull.pull}
         >
           {/* Keep mounted across tab switches so returning to Inventory is instant. */}
-          <AppInventory
-            refreshKey={invKey}
-            onPullReady={invPull.ready}
-            client={client}
-            storeId={storeId}
-            fullAccess={fullAccess}
-            staffMode={!fullAccess}
-            money={money}
-            stamp={stamp}
-            onOpen={(sku, missingFields) => {
-              setItemMissing(missingFields || []);
-              history.pushState({ floorApp: 1, sku }, '');
-              setItemSku(sku);
-            }}
-          />
+          <GuidedClerkPage guide={INVENTORY_GUIDE}>
+            <AppInventory
+              refreshKey={invKey}
+              onPullReady={invPull.ready}
+              client={client}
+              storeId={storeId}
+              fullAccess={fullAccess}
+              staffMode={!fullAccess}
+              money={money}
+              stamp={stamp}
+              onOpen={(sku, missingFields) => {
+                setItemMissing(missingFields || []);
+                history.pushState({ floorApp: 1, sku }, '');
+                setItemSku(sku);
+              }}
+            />
+          </GuidedClerkPage>
         </AppTabPanel>
 
         {itemSku && (
@@ -423,7 +427,11 @@ export function AppModeShell({
         <div className="app-tab-panel app-register" data-tab="register" hidden={tab !== 'register'}>
           {tab === 'register' && (
             staffSession
-              ? <RegisterPage staffSession={staffSession} variant="app" />
+              ? (
+                <GuidedClerkPage guide={REGISTER_GUIDE}>
+                  <RegisterPage staffSession={staffSession} variant="app" />
+                </GuidedClerkPage>
+              )
               : <p className="app-footer-count">This login can’t ring sales. Ask an owner to add a staff row.</p>
           )}
         </div>
@@ -492,18 +500,20 @@ export function AppModeShell({
           onPullRefresh={locPull.pull}
         >
           {tab === 'locations' && (
-            <LocationsPage
-              client={client}
-              storeId={storeId}
-              canManage={fullAccess}
-              canAddBay
-              variant="app"
-              accessToken={session.access_token}
-              money={money}
-              refreshKey={locKey}
-              onPullReady={locPull.ready}
-              onSellInStore={() => switchTab('register')}
-            />
+            <GuidedClerkPage guide={LOCATIONS_GUIDE}>
+              <LocationsPage
+                client={client}
+                storeId={storeId}
+                canManage={fullAccess}
+                canAddBay
+                variant="app"
+                accessToken={session.access_token}
+                money={money}
+                refreshKey={locKey}
+                onPullReady={locPull.ready}
+                onSellInStore={() => switchTab('register')}
+              />
+            </GuidedClerkPage>
           )}
         </AppTabPanel>
 
@@ -662,12 +672,14 @@ export function AppModeShell({
           </AppReportsNative>
         )}
         {morePage === 'audit' && (
-          <AuditPage
-            client={client}
-            variant="app"
-            onBack={leaveMorePage}
-            backLabel="More"
-          />
+          <GuidedClerkPage guide={AUDIT_GUIDE}>
+            <AuditPage
+              client={client}
+              variant="app"
+              onBack={leaveMorePage}
+              backLabel="More"
+            />
+          </GuidedClerkPage>
         )}
         {morePage === 'tickets' && (
           <TicketsPage
@@ -675,6 +687,7 @@ export function AppModeShell({
             variant="app"
             onBack={leaveMorePage}
             backLabel="More"
+            requireGuide
           />
         )}
         {(fullAccess || ownerAccess || !!staffSession) && morePage === 'settings' && (

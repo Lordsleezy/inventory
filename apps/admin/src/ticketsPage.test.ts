@@ -16,7 +16,10 @@ test('Tickets page covers the three desk kinds and queue actions', async () => {
   assert.match(src, /portal_desk_ticket_set_status/);
   assert.match(src, /Can't scan/);
   assert.match(src, /Technical/);
+  assert.match(src, /Order issue/);
+  assert.match(src, /Receive issue/);
   assert.match(src, /Other/);
+  assert.match(src, /order_issue/);
 });
 
 test('desk tickets migration exposes list/create/status RPCs', async () => {

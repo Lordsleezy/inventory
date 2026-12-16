@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errText } from './errText';
+import { ClerkGuideGate } from './ClerkGuideGate';
+import { TICKETS_GUIDE } from './clerkGuides';
 import './tickets.css';
 
-export type DeskTicketKind = 'cant_scan' | 'technical' | 'other';
+export type DeskTicketKind =
+  | 'cant_scan'
+  | 'technical'
+  | 'order_issue'
+  | 'receive_issue'
+  | 'inventory_issue'
+  | 'location_issue'
+  | 'audit_issue'
+  | 'register_issue'
+  | 'other';
 export type DeskTicketStatus = 'open' | 'in_progress' | 'done';
 export type DeskTicketFilter = 'active' | 'open' | 'in_progress' | 'done' | 'all';
 
@@ -31,12 +42,20 @@ type Props = {
   backLabel?: string;
   refreshKey?: number;
   onPullReady?: () => void;
+  /** When set (phone), show job guide once before the queue. */
+  requireGuide?: boolean;
 };
 
 const KINDS: { id: DeskTicketKind; label: string; hint: string }[] = [
   { id: 'cant_scan', label: "Can't scan", hint: 'Barcode or label will not scan' },
   { id: 'technical', label: 'Technical', hint: 'App, printer, register, or network' },
-  { id: 'other', label: 'Other', hint: 'Anything else on the floor' },
+  { id: 'order_issue', label: 'Order issue', hint: 'Fulfillment, pack, label, or shipping' },
+  { id: 'receive_issue', label: 'Receive issue', hint: 'Receiving or identify problems' },
+  { id: 'inventory_issue', label: 'Inventory issue', hint: 'Wrong stock, missing unit, bad data' },
+  { id: 'location_issue', label: 'Location issue', hint: 'Bay, bin, or put-away problem' },
+  { id: 'audit_issue', label: 'Audit issue', hint: 'Count walk stuck or wrong' },
+  { id: 'register_issue', label: 'Register issue', hint: 'Sale, payment, or drawer problem' },
+  { id: 'other', label: 'Other', hint: 'Use when nothing else fits' },
 ];
 
 const FILTERS: { id: DeskTicketFilter; label: string }[] = [
@@ -84,14 +103,16 @@ export function TicketsPage({
   backLabel = 'More',
   refreshKey = 0,
   onPullReady,
+  requireGuide = false,
 }: Props) {
   const phone = variant === 'app';
+  const [showGuide, setShowGuide] = useState(requireGuide);
   const [filter, setFilter] = useState<DeskTicketFilter>('active');
   const [rows, setRows] = useState<DeskTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [kind, setKind] = useState<DeskTicketKind>('cant_scan');
+  const [kind, setKind] = useState<DeskTicketKind>('order_issue');
   const [body, setBody] = useState('');
   const [sku, setSku] = useState('');
   const [upc, setUpc] = useState('');
@@ -118,6 +139,17 @@ export function TicketsPage({
   useEffect(() => {
     void load();
   }, [load, refreshKey]);
+
+  if (showGuide) {
+    return (
+      <ClerkGuideGate
+        guide={TICKETS_GUIDE}
+        onContinue={() => setShowGuide(false)}
+        onBack={onBack}
+        backLabel={backLabel}
+      />
+    );
+  }
 
   async function createTicket() {
     if (busy) return;
@@ -169,12 +201,12 @@ export function TicketsPage({
         ) : null}
         {!phone && <div className="eyebrow">FLOOR</div>}
         <h1>Tickets</h1>
-        <p>Report can&apos;t-scan items, technical problems, and other floor issues. Everyone on the store sees the open queue.</p>
+        <p>File the right issue type so the floor can clear it fast. Everyone on the store sees the open queue.</p>
       </header>
 
       <section className="tickets-compose" aria-label="New ticket">
         <h2>New ticket</h2>
-        <div className="tickets-kinds" role="group" aria-label="Ticket type">
+        <div className="tickets-kinds tickets-kinds-wrap" role="group" aria-label="Ticket type">
           {KINDS.map((k) => (
             <button
               key={k.id}
@@ -194,7 +226,7 @@ export function TicketsPage({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             maxLength={2000}
-            placeholder="Short note for the next person who picks this up"
+            placeholder={kind === 'order_issue' ? 'Include order # and SKU when you can' : 'Short, specific note for whoever picks this up'}
           />
         </label>
         <div className="tickets-row-2">
