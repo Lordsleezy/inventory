@@ -140,6 +140,13 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /isAccessoryListing/);
   assert.match(identifyFn, /buildIdentifyCard/);
   assert.doesNotMatch(identifyFn, /lookupIdentifyCatalogRetail/);
+  assert.match(identifyFn, /unit_retail_cents/);
+  const manifestPick = await readFile(new URL('../../../netlify/lib/manifest-pick.mjs', import.meta.url), 'utf8');
+  assert.match(manifestPick, /exactModelManifestItem/);
+  assert.match(manifestPick, /Never dump the whole manifesto/);
+  const retailLib = await readFile(new URL('../../../netlify/lib/identify-manifest-retail.mjs', import.meta.url), 'utf8');
+  assert.match(retailLib, /never seed Your price from eBay\/catalog/i);
+  assert.match(retailLib, /unit_retail_cents/);
   assert.match(panel, /Floor Unit Retail only/);
   assert.match(panel, /Never seed ask from Amazon/);
   assert.match(panel, /never write ask/i);

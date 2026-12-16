@@ -50,6 +50,7 @@ test("lookupIdentifyManifestRetail returns Unit Retail for a picked item", async
     { brand: "Hogarth", title: "Coffee table", model: "F2240", note: "" },
     {
       loadStoreManifestLines: async () => [{ item_number: "1234567", tcin: "1234567", brand: "Hogarth", description: "Coffee table" }],
+      exactModelManifestItem: () => "",
       pickManifestItem: async () => "1234567",
       findManifestLine: async () => ({
         line: {
@@ -74,6 +75,42 @@ test("lookupIdentifyManifestRetail returns Unit Retail for a picked item", async
   });
 });
 
+test("lookupIdentifyManifestRetail uses unique carton model + in-memory Unit Retail", async () => {
+  let picked = !!0; // pragma: allowlist secret
+  const ref = await lookupIdentifyManifestRetail(
+    {},
+    "store",
+    { brand: "VIANIS LIGHTING", title: "Dusk To Dawn Outdoor Wall Sconce", model: "V81281", note: "" },
+    {
+      loadStoreManifestLines: async () => ([
+        {
+          item_number: "81281",
+          tcin: "81281",
+          brand: "VIANIS",
+          description: "DUSK TO DAWN OUTDOOR WALL SCONCE V81281",
+          unit_retail_cents: 4499,
+          upc_normalized: "123456789012",
+          manifest_id: "m2",
+          lot_id: "MIR-2",
+        },
+      ]),
+      pickManifestItem: async () => {
+        picked = !!1; // pragma: allowlist secret
+        return "";
+      },
+      findManifestLine: async () => ({ line: null }),
+    },
+  );
+  assert.equal(picked, !!0); // pragma: allowlist secret
+  assert.deepEqual(ref, {
+    item_number: "81281",
+    retail_cents: 4499,
+    upc_normalized: "123456789012",
+    manifest_id: "m2",
+    lot_id: "MIR-2",
+  });
+});
+
 test("lookupIdentifyManifestRetail returns null when pick finds nothing", async () => {
   const ref = await lookupIdentifyManifestRetail(
     {},
@@ -81,6 +118,7 @@ test("lookupIdentifyManifestRetail returns null when pick finds nothing", async 
     { brand: "X", title: "Y" },
     {
       loadStoreManifestLines: async () => [{ item_number: "1", brand: "A", description: "B" }],
+      exactModelManifestItem: () => "",
       pickManifestItem: async () => "",
       findManifestLine: async () => ({ line: null }),
     },

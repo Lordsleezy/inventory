@@ -840,7 +840,7 @@ export async function invoke(event) {
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const page = await ctx.sb.from("manifest_lines")
-          .select("item_number,tcin,brand,description,upc_normalized,lot_id,manifest_id")
+          .select("item_number,tcin,brand,description,upc_normalized,upc_raw,unit_retail_cents,lot_id,manifest_id")
           .in("manifest_id", ids)
           .range(from, from + 999);
         if (page.error) throw page.error;

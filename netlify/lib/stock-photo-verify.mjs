@@ -75,8 +75,12 @@ export async function judgeStockPhoto(url, identity) {
 export async function sameProductPhotos(stockUrl, userBase64, mime, identity) {
   const stock = await imagePart(stockUrl);
   if (!stock || !userBase64) return { same: !!0 }; // pragma: allowlist secret
+  const modelCode = String(identity?.item_number || "").trim();
+  const modelRule = modelCode
+    ? `\nManufacturer model on the carton is ${modelCode}. Answer same as no for a sibling SKU of the same brand with a different model, body shape, or faceplate — even if both are outdoor wall sconces / lanterns.`
+    : "";
   const row = await gemini([
-    { text: `Two photos. The first is a catalog/stock photo. The second is the clerk's photo of the sealed carton or item in hand.\nConfirmed product:\n${productBrief(identity)}\nDecide if they are the SAME physical product design.\nMatch silhouette, proportions, and distinctive features — including printed line art on a carton (traditional lantern with finial vs modern square box lantern, cone vs spiral topiary, etc.).\nSame brand or model name with a different body shape, pack count, color, or year is NOT the same.\nAnswer same as no when they are different products.` },
+    { text: `Two photos. The first is a catalog/stock photo. The second is the clerk's photo of the sealed carton or item in hand.\nConfirmed product:\n${productBrief(identity)}\nDecide if they are the SAME physical product design.\nMatch silhouette, proportions, and distinctive features — including printed line art on a carton (traditional lantern with finial vs modern square box lantern, cone vs spiral topiary, etc.).\nSame brand or model name with a different body shape, pack count, color, or year is NOT the same.${modelRule}\nAnswer same as no when they are different products. Prefer no when unsure.` },
     stock,
     { inlineData: { mimeType: mime || "image/jpeg", data: userBase64 } },
   ], {
