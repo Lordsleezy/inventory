@@ -332,7 +332,7 @@ export const PAUL_NOV_COMMISSION_TO_STEVE_NOTE =
 
 /**
  * LA calendar day Brooke's online cut shipped (migration 20261229690000).
- * History / all-time Steve views still use this floor.
+ * Steve's weekly owed counter starts here; Payouts → All time uses every sale.
  */
 export const BROOKE_COMMISSION_START_DAY = '2026-12-04';
 
@@ -406,21 +406,26 @@ export type SteveEarnedWindow = {
   entries: SteveBrookeEraSale[];
 };
 
-/** Owner remainder (Steve) for sales in an optional day window — display only. */
+/** Owner remainder (Steve) for sales in an optional day window — display only. No expenses. */
 export function steveBrookeEraEarned(
   sales: { at: string; channel: string; key: string; lines?: { sku?: string }[]; frozenOnline?: { brookePct?: number } | null }[],
   amountFor: (sale: { at: string; channel: string; key: string; frozenOnline?: { brookePct?: number } | null }) => number | null,
-  opts?: { fromDay?: string; toDayInclusive?: string },
+  opts?: { fromDay?: string | null; toDayInclusive?: string | null; allTime?: boolean },
 ): SteveEarnedWindow {
-  const fromDay = opts?.fromDay || BROOKE_COMMISSION_START_DAY;
+  const allTime = opts?.allTime === true;
+  // Weekly owed stays Brooke-era; All time / explicit fromDay:null includes every sale.
+  const fromDay = allTime
+    ? (opts?.fromDay ?? null)
+    : (opts?.fromDay || BROOKE_COMMISSION_START_DAY);
   const toDay = opts?.toDayInclusive || null;
   const entries: SteveBrookeEraSale[] = [];
   let earnedCents = 0;
   let pending = 0;
   for (const sale of sales) {
-    if (!saleInBrookeCommissionEra(sale)) continue;
+    if (!allTime && !saleInBrookeCommissionEra(sale)) continue;
     const day = payoutDay(sale.at);
-    if (!day || day < fromDay) continue;
+    if (!day) continue;
+    if (fromDay && day < fromDay) continue;
     if (toDay && day > toDay) continue;
     const amount = amountFor(sale);
     const detail = (sale.lines || []).map((l) => l.sku).filter(Boolean).join(', ') || sale.key;

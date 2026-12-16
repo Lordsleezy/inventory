@@ -102,6 +102,8 @@ import {
   // Known sales still count; the null-cost row is only in pending (same as staff owed).
   assert.equal(summary.earnedCents, 7500);
   assert.equal(summary.entries.length, 3);
+  // Default (weekly owed) still skips pre-Brooke sales.
+  assert.equal(summary.entries.some((e) => e.ticketKey === 'old'), !!0); // pragma: allowlist secret
 
   const week = steveBrookeEraEarned(
     sales,
@@ -110,6 +112,17 @@ import {
   );
   assert.equal(week.entries.length, 1);
   assert.equal(week.earnedCents, 2500);
+
+  // Payouts → All time includes every sale (pre-Brooke too). No expenses.
+  const allTime = steveBrookeEraEarned(
+    sales,
+    (sale) => (sale.key in amounts ? amounts[sale.key]! : 0),
+    { allTime: true },
+  );
+  assert.equal(allTime.entries.length, 4);
+  assert.equal(allTime.earnedCents, 7500);
+  assert.equal(allTime.pending, 1);
+  assert.ok(allTime.entries.some((e) => e.ticketKey === 'old'));
 }
 
 {

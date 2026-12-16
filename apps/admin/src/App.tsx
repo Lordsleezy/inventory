@@ -1433,7 +1433,9 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
       brookeCommissionOwed: brookeSplit.commissionOwed,
       payments,
     });
-  const steveAll = steveBrookeEraEarned(allSales, steveAmountFor);
+  // All-time / history breakdown: every sale's remainder (not Brooke-era only, not expenses).
+  const steveAll = steveBrookeEraEarned(allSales, steveAmountFor, { allTime: true });
+  // Owed card counter: this week (or since Jacob & Brooke were paid).
   const steveMain = steveBrookeEraEarned(allSales, steveAmountFor, {
     fromDay: steveMainFrom,
     toDayInclusive: steveWeekTo,
