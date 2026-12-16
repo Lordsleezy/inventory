@@ -15,6 +15,25 @@ test("short carton models like V81281 count as manufacturer codes", () => {
   assert.equal(extractPrintedBoxSku("Aluminum Frame", "Model: V81281 1 YEAR"), "V81281");
 });
 
+test("voltage and wattage on light cartons are not manufacturer codes", () => {
+  assert.equal(isManufacturerCode("110-120V"), !!0);
+  assert.equal(isManufacturerCode("110V"), !!0);
+  assert.equal(isManufacturerCode("100W"), !!0);
+  assert.equal(isManufacturerCode("E26"), !!0);
+  assert.equal(
+    extractPrintedBoxSku(
+      "Voltage: 110-120V",
+      "Maximum Wattage: 100W",
+      "Model: V81281",
+    ),
+    "V81281",
+  );
+  assert.equal(
+    extractManufacturerCodes("110-120V Dusk To Dawn Outdoor Wall Sconce").length,
+    0,
+  );
+});
+
 test("carton SKU KF020315US-01XD-A002 is a manufacturer code", () => {
   assert.equal(isManufacturerCode("KF020315US-01XD-A002"), !!1);
   assert.equal(normalizeManufacturerCode(" kf020315us-01xd-a002 "), "KF020315US-01XD-A002");

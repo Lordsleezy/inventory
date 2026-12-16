@@ -2488,8 +2488,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
                 const variants = Array.isArray(json.photos) ? json.photos : [];
                 const seen = new Set([url].filter(Boolean));
                 const fresh = variants.filter((row: { url?: string }) => row?.url && !seen.has(row.url));
-                // Prefer finish siblings only — leftover enrich seeds are often wrong shapes.
-                next = fresh.length ? fresh : next;
+                // Prefer finish siblings only. Empty → clear stock so the clerk takes a real photo.
+                next = fresh;
               } catch { /* keep remaining enrich photos */ }
             }
             setStockPhotoUrls(next);

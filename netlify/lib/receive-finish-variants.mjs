@@ -138,11 +138,12 @@ export async function lookupFinishVariantPhotos({
   brand, title, model, description, item_type, manufacturerCode,
 } = {}, deps = {}) {
   const stem = resolveFinishModelStem({ model, title, manufacturerCode });
-  if (!stem && !String(title || "").trim() && !String(brand || "").trim()) return [];
+  // No real carton model → do not invent finish siblings of random sconces.
+  if (!stem) return [];
   const search = deps.searchProductImages || searchProductImages;
-  const identity = { title, description, item_type, model: stem || model };
+  const identity = { title, description, item_type, model: stem };
   const queries = finishVariantSearchQueries({
-    brand, title, model: stem || model, description, item_type, manufacturerCode,
+    brand, title, model: stem, description, item_type, manufacturerCode,
   });
   const rows = await Promise.all(queries.map(async (row) => {
     try {

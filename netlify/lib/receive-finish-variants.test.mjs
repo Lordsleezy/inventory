@@ -123,3 +123,22 @@ test("orderFinishVariantsForCycle puts a different finish first", () => {
 test("baseTitleWithoutFinish drops color words", () => {
   assert.match(baseTitleWithoutFinish("VIANIS White Powder Coat Sconce"), /VIANIS.*Sconce/i);
 });
+
+test("lookupFinishVariantPhotos returns nothing without a carton model stem", async () => {
+  let searched = 0;
+  const photos = await lookupFinishVariantPhotos(
+    {
+      brand: "",
+      title: "Dusk To Dawn Outdoor Wall Sconce, 19.5 in x 6.5 in x 8.1 in",
+      model: "Dusk To Dawn Outdoor Wall Sconce, 19.5 in x 6.5 in x 8.1 in",
+    },
+    {
+      searchProductImages: async () => {
+        searched += 1;
+        return [{ image: "https://images.example.com/wrong.jpg", title: "Random sconce", text_score: 0.9 }];
+      },
+    },
+  );
+  assert.equal(searched, 0);
+  assert.equal(photos.length, 0);
+});

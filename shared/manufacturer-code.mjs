@@ -4,6 +4,22 @@
  * Compliance labels may list color variants: H26004BR / H26004WH / H26004BU01A.
  */
 
+/**
+ * Electrical ratings printed on lighting cartons (110-120V / 100W) are not model codes.
+ * Gemini often reads the voltage line as box_sku and then stock search goes nowhere.
+ */
+export function isElectricalRatingCode(raw) {
+  const text = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!text) return !!0;
+  // 110-120V, 110V, 120VAC, 12VDC
+  if (/^\d{1,3}(?:-\d{1,3})?V(?:AC|DC)?$/.test(text)) return !!1;
+  // 100W, Max.100W-ish tokens after normalize
+  if (/^\d{1,4}W$/.test(text)) return !!1;
+  // E26 / E12 bulb bases
+  if (/^E\d{2}$/.test(text)) return !!1;
+  return !!0;
+}
+
 /** Raw scanner / typed value looks like a manufacturer carton code, not UPC digits. */
 export function isManufacturerCode(raw) {
   const text = String(raw || "").trim();
@@ -11,6 +27,8 @@ export function isManufacturerCode(raw) {
   if (!text || text.length < 5 || text.length > 48) return !!0;
   // Pure digit barcodes (UPC/EAN/Costco item #) stay on the GTIN path.
   if (/^\d{4,14}$/.test(text.replace(/[\s,-]/g, ""))) return !!0;
+  // Voltage / wattage / bulb base on light cartons are not Model: codes.
+  if (isElectricalRatingCode(text)) return !!0;
   // Must include a letter somewhere and mostly stay alphanumeric.
   if (!/[A-Za-z]/.test(text)) return !!0;
   if (!/^[A-Za-z0-9][A-Za-z0-9._\/+-]*$/.test(text)) return !!0;
