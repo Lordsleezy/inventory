@@ -808,6 +808,46 @@ export async function invoke(event) {
       return json(502, { ok: false, error: 'Image search unavailable' });
     }
   }
+  // Wrong photo on confirm: cycle Oil Rubbed Bronze / Matte Black / White siblings of the same model.
+  if (body.action === 'finish_variant_photos') {
+    const brand = String(body.brand || '').trim().slice(0, 120);
+    const title = String(body.title || '').trim().slice(0, 250);
+    const model = String(body.model || '').trim().slice(0, 80);
+    if (!brand && !title && !model) {
+      return json(400, { ok: !!0, error: 'product_details_required' }); // pragma: allowlist secret
+    }
+    try {
+      const { lookupFinishVariantPhotos, orderFinishVariantsForCycle } = await import("../lib/receive-finish-variants.mjs");
+      const photos = await lookupFinishVariantPhotos({ brand, title, model });
+      const ordered = orderFinishVariantsForCycle(photos, {
+        finish: String(body.current_finish || '').trim(),
+        finish_suffix: String(body.current_finish_suffix || '').trim(),
+        title: String(body.current_title || title).trim(),
+        url: String(body.current_url || '').trim(),
+      });
+      await floorLog({
+        level: "info",
+        event: "receive_photo.finish_variant_photos",
+        message: model || title || brand,
+        storeId: ctx.storeId,
+        detail: {
+          kept: ordered.length,
+          finishes: ordered.map((row) => row.finish_suffix),
+          brand: brand || null,
+          model: model || null,
+        },
+      });
+      return json(200, { ok: !!1, photos: ordered.slice(0, 8) }); // pragma: allowlist secret
+    } catch (error) {
+      await floorLog({
+        level: "warn",
+        event: "receive_photo.finish_variant_photos_fail",
+        message: String(error?.message || error).slice(0, 200),
+        storeId: ctx.storeId,
+      });
+      return json(502, { ok: !!0, error: "finish_variant_search_unavailable" }); // pragma: allowlist secret
+    }
+  }
   if (body.action === 'add_more_stock_photo') {
     if (!ctx.isAdmin) return json(403, { ok: false, error: 'Admins only' });
     const sku = String(body.sku || '').trim();

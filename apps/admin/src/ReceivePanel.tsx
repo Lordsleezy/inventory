@@ -659,7 +659,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   const [stagedPhotoPaths, setStagedPhotoPaths] = useState<string[]>([]);
   const [stockPhotoPath, setStockPhotoPath] = useState('');
   const [stockPhotoSourceUrl, setStockPhotoSourceUrl] = useState('');
-  const [stockPhotoUrls, setStockPhotoUrls] = useState<{ url: string; source: string }[]>([]);
+  const [stockPhotoUrls, setStockPhotoUrls] = useState<{ url: string; source: string; title?: string; finish?: string; finish_suffix?: string }[]>([]);
+  const finishVariantsFetched = useRef(!!0); // pragma: allowlist secret
   const [stockPhotoBusy, setStockPhotoBusy] = useState(false);
   const [stockPhotoError, setStockPhotoError] = useState('');
   const [stockPhotoBroken, setStockPhotoBroken] = useState(false);
@@ -1340,6 +1341,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setStockPhotoSourceUrl('');
     setStockPhotoBroken(false);
     setStockPhotoUrls((r?.stock_photos || m?.images?.map(url => ({ url: String(url), source: 'catalog' })) || []).slice(0, 6));
+    finishVariantsFetched.current = !!0; // pragma: allowlist secret
     setStockPhotoError('');
     // Instant miss popup (photo fallback). Do not re-prompt the same scan id.
     const identityNeeds = missingIdentityFields(r);
@@ -2208,6 +2210,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         setLoadedId(null);
         setPhotoCandidate(null);
         setStockPhotoUrls(identifyStock.slice(0, 6));
+        finishVariantsFetched.current = !!0; // pragma: allowlist secret
         const identifyUpc = catalogReceiveCode(withPhotos, String(withPhotos.manufacturer_code || active.upc || ''));
         setQueue(q => {
           const next = {
@@ -2251,7 +2254,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoIdStatus(title || 'Product found');
       setPhotoFill({ aspects: json.fill?.aspects || {} });
       setPhotoIdentity(identity);
-      if (identifyStock.length) setStockPhotoUrls(identifyStock.slice(0, 6));
+      if (identifyStock.length) {
+        setStockPhotoUrls(identifyStock.slice(0, 6));
+        finishVariantsFetched.current = !!0; // pragma: allowlist secret
+      }
       // Ask is Floor Unit Retail only — do not run eBay/catalog price search after identify.
       setPhotoPrice(null);
       setPhotoPriceBusy(!!0);
@@ -2364,6 +2370,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         const productPhotos = Array.isArray(product.stock_photos) ? product.stock_photos as { url: string; source: string }[]
           : product.images.map((url: string) => ({ url, source: 'amazon' }));
         setStockPhotoUrls(productPhotos.slice(0, 6));
+        finishVariantsFetched.current = !!0; // pragma: allowlist secret
         const staged = await stageStockPhoto(String(product.images[0]), current.upc, current.id);
         if (!staged) setWarning('Product confirmed and saved to the UPC catalog, but its matching stock photo could not be saved. Your actual photo will be used.');
         else setWarning('Product confirmed. Its matching stock photo will be photo #1, followed by your unit photo.');
@@ -2445,15 +2452,56 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         holdForLookup={Boolean(initialUpc) && initialEntry !== 'identify' && initialEntry !== 'defective'}
         stockUrl={stockPhotoUrls[0]?.url || ''}
         onWrongPhoto={() => {
-          const url = stockPhotoUrls[0]?.url;
-          const item = result?.receive?.item_number;
-          setStockPhotoUrls(list => list.slice(1));
-          if (!url || !item) return;
-          void fetch(floorFunctionUrl('upc-lookup'), {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
-          });
+          void (async () => {
+            const current = stockPhotoUrls[0];
+            const url = current?.url;
+            const item = result?.receive?.item_number;
+            let next = stockPhotoUrls.slice(1);
+            if (!finishVariantsFetched.current) {
+              finishVariantsFetched.current = !!1; // pragma: allowlist secret
+              try {
+                const response = await fetch(floorFunctionUrl('receive-photo-identify'), {
+                  method: 'POST',
+                  headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'finish_variant_photos',
+                    store_id: storeId,
+                    brand: form.brand || result?.merged?.brand || '',
+                    title: form.title || result?.merged?.title || '',
+                    model: form.model || result?.merged?.model || result?.manufacturer_code || '',
+                    current_url: url || '',
+                    current_title: current?.title || form.title || '',
+                    current_finish: current?.finish || '',
+                    current_finish_suffix: current?.finish_suffix || '',
+                  }),
+                });
+                const json = await response.json().catch(() => ({}));
+                const variants = Array.isArray(json.photos) ? json.photos : [];
+                const seen = new Set(next.map((row) => row.url).filter(Boolean));
+                if (url) seen.add(url);
+                const fresh = variants.filter((row: { url?: string }) => row?.url && !seen.has(row.url));
+                next = [...fresh, ...next];
+              } catch { /* keep remaining enrich photos */ }
+            }
+            setStockPhotoUrls(next);
+            const chosen = next[0];
+            if (chosen?.finish) {
+              setForm((prev) => {
+                const hasColor = /\b(bronze|black|white|nickel|gold|orb|brass)\b/i.test(prev.title);
+                const title = hasColor ? prev.title : `${prev.title} ${chosen.finish}`.replace(/\s+/g, ' ').trim();
+                return { ...prev, variant: chosen.finish, title };
+              });
+              setPhotoFill((prev) => ({
+                aspects: { ...(prev?.aspects || {}), Color: chosen.finish },
+              }));
+            }
+            if (!url || !item) return;
+            void fetch(floorFunctionUrl('upc-lookup'), {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
+            });
+          })();
         }}
         retailCents={
           result?.receive?.manifest_retail_cents != null

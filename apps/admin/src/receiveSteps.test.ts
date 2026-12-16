@@ -256,6 +256,19 @@ test('clerks keep the identified manifest, and stock photos are saved on the SKU
   assert.doesNotMatch(panel, /!r\?\.receive\?\.internal && stockUrl/);
 });
 
+test('Wrong photo cycles finish variants for the same model', async () => {
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /finish_variant_photos/);
+  assert.match(panel, /finishVariantsFetched/);
+  assert.match(panel, /Color: chosen\.finish/);
+  const identify = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
+  assert.match(identify, /finish_variant_photos/);
+  assert.match(identify, /lookupFinishVariantPhotos/);
+  const variants = await readFile(new URL('../../../netlify/lib/receive-finish-variants.mjs', import.meta.url), 'utf8');
+  assert.match(variants, /Oil Rubbed Bronze/);
+  assert.match(variants, /orderFinishVariantsForCycle/);
+});
+
 test('eBay category and specifics never get a Receive screen', () => {
   assert.deepEqual(receiveStepPlan({
     doNotList: false, brand: 'Infinity X1', title: 'Flashlight',
