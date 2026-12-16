@@ -210,7 +210,7 @@ function fmtMonth(day: string): string {
   });
 }
 
-/** Bounds for history scopes. All time is unfiltered staff commissions (Steve stays Brooke-era in his own entries). */
+/** Bounds for history scopes. All time is unfiltered for staff and Steve (remainder only — no expenses). */
 export function scopeBounds(
   scope: PayoutScope,
   anchorDay: string,
