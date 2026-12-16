@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { identityCanPick, shortlistManifestLines } from "./manifest-pick.mjs";
+import {
+  exactModelManifestItem,
+  identityCanPick,
+  lineContainsModel,
+  pickManifestItem,
+  shortlistManifestLines,
+} from "./manifest-pick.mjs";
 
 test("identity needs a brand or a real title before picking a manifest line", () => {
   assert.equal(identityCanPick({ brand: "JBL", title: "" }), !!1);
@@ -68,4 +74,55 @@ test("VIANIS LIGHTING carton model V81281 ranks the wall sconce over unrelated l
     lines,
   });
   assert.equal(picked[0].item_number, "81281");
+});
+
+test("carton model shortlist stays empty when Floor has no line with that model", () => {
+  const lines = [
+    { item_number: "100", brand: "Home", description: "OUTDOOR WALL LIGHT GENERIC", upc_normalized: "", lot_id: "TRA-1" },
+    { item_number: "200", brand: "Mikasa", description: "HOME ACCENTS KEEPSAKE FRAMES 2-PACK", upc_normalized: "", lot_id: "TRA-1" },
+  ];
+  const picked = shortlistManifestLines({
+    brand: "VIANIS LIGHTING",
+    title: "Vianis Dusk To Dawn Outdoor Wall Sconce Model V81281",
+    model: "V81281",
+    lines,
+  });
+  assert.deepEqual(picked, []);
+});
+
+test("exactModelManifestItem returns the unique Floor line for a carton box_sku", () => {
+  const lines = [
+    { item_number: "100", brand: "ACHIM", description: "BUFFALO CHECK CURTAIN", lot_id: "TRA-1" },
+    { item_number: "81281", brand: "VIANIS", description: "DUSK TO DAWN OUTDOOR WALL SCONCE V81281", unit_retail_cents: 4499, lot_id: "MIR-2" },
+  ];
+  assert.equal(exactModelManifestItem({ model: "V81281", lines }), "81281");
+  assert.equal(lineContainsModel(lines[1], "V81281"), !!1);
+  assert.equal(exactModelManifestItem({ model: "V81281", lines: lines.slice(0, 1) }), "");
+});
+
+test("pickManifestItem uses unique model match without calling Gemini", async () => {
+  const lines = [
+    { item_number: "9002", brand: "NINESTARS", description: "DUAL COMPARTMENT CAN DZT-70-R3", lot_id: "MIR-1" },
+  ];
+  const item = await pickManifestItem({
+    brand: "NINESTARS",
+    title: "NINESTARS Dual Compartment Motion Sensor Can",
+    model: "DZT-70-R3",
+    lines,
+  });
+  assert.equal(item, "9002");
+});
+
+test("pickManifestItem returns blank when carton model is absent from Floor manifests", async () => {
+  const lines = [
+    { item_number: "1934151", brand: "Mikasa", description: "HOME ACCENTS KEEPSAKE FRAMES 2-PACK", lot_id: "TRA-1" },
+    { item_number: "200", brand: "Home", description: "OUTDOOR WALL LIGHT GENERIC", lot_id: "TRA-1" },
+  ];
+  const item = await pickManifestItem({
+    brand: "Annecy",
+    title: "Annecy Picture Frame, 20 x 20 in, Black",
+    model: "AQKC4333",
+    lines,
+  });
+  assert.equal(item, "");
 });
