@@ -163,12 +163,25 @@ export function parseMoneyToCents(v) {
  * product/query often returns null inventories — never treat that as a real zero over list stock.
  */
 export function stockFromCjRaw(raw) {
-  if (!raw || typeof raw !== "object") return 0;
+  const state = cjListStockState(raw);
+  return state.known ? state.qty : 0;
+}
+
+/** Explicit list/query warehouse stock: known zero vs unknown/missing. */
+export function cjListStockState(raw) {
+  if (!raw || typeof raw !== "object") return { qty: null, known: false };
+  let sawExplicit = false;
+  let bestPositive = 0;
   for (const key of ["warehouseInventoryNum", "totalVerifiedInventory", "inventoryNum"]) {
+    if (raw[key] == null || raw[key] === "") continue;
     const n = Number(raw[key]);
-    if (Number.isFinite(n) && n > 0) return Math.trunc(n);
+    if (!Number.isFinite(n)) continue;
+    sawExplicit = true;
+    if (n > 0) bestPositive = Math.max(bestPositive, Math.trunc(n));
   }
-  return 0;
+  if (!sawExplicit) return { qty: null, known: false };
+  if (bestPositive > 0) return { qty: bestPositive, known: true };
+  return { qty: 0, known: true };
 }
 
 /** Prefer positive column stock; fall back to CJ list raw fields. */
@@ -176,4 +189,28 @@ export function effectiveCatalogStock(stockQty, raw) {
   const col = Number(stockQty);
   if (Number.isFinite(col) && col > 0) return Math.trunc(col);
   return stockFromCjRaw(raw);
+}
+
+/**
+ * Decide whether to push variant qtys to eBay.
+ * - All variants have known inventory → push (including zeros).
+ * - List row explicitly says 0 → push zeros (do not keep stale Active qty).
+ * - Otherwise inventories are unknown → keep prior eBay qty.
+ */
+export function decideEbayVariantStockPush({ variants, catalogRaw } = {}) {
+  const list = Array.isArray(variants) ? variants : [];
+  const allKnown = list.length > 0 && list.every((v) => v?.stockKnown === true);
+  if (allKnown) {
+    const aggregateStock = list.reduce((sum, v) => sum + (Number(v.stockQty) || 0), 0);
+    return { push: true, reason: "variants_known", aggregateStock };
+  }
+  const listState = cjListStockState(catalogRaw);
+  if (listState.known && listState.qty === 0) {
+    return { push: true, reason: "list_warehouse_zero", aggregateStock: 0, forceZero: true };
+  }
+  return {
+    push: false,
+    reason: "cj_variant_stock_empty_kept_prior",
+    aggregateStock: list.reduce((sum, v) => sum + (Number(v.stockQty) || 0), 0),
+  };
 }

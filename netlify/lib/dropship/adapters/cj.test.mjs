@@ -184,6 +184,7 @@ test("cj placeOrder sends payType 3 when unpaid", async () => {
       supplierVariantId: "vid-1",
       quantity: 1,
       payType: 3,
+      logisticName: "Jewel Shipping+",
       address: {
         name: "Paul",
         line1: "1 Main",
@@ -195,6 +196,7 @@ test("cj placeOrder sends payType 3 when unpaid", async () => {
       },
     });
     assert.equal(body.payType, 3);
+    assert.equal(body.logisticName, "Jewel Shipping+");
     assert.equal(out.supplierOrderId, "CJ-1");
   } finally {
     globalThis.fetch = origFetch;

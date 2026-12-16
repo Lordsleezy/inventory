@@ -109,25 +109,37 @@ function cleanColor(raw) {
 }
 
 /**
- * US warehouse stock for one CJ variant row (same rules as mapProductDetail).
+ * US warehouse stock for one CJ variant row.
+ * Returns { qty, known }. product/query often omits inventories — that is
+ * unknown (known=false), not a hard zero. Do not use product-level warehouse
+ * totals as every variant's qty (that faked in-stock on eBay).
+ * @param {object} variant
+ * @param {object} [product]
+ */
+export function readCjVariantStock(variant, product = null) {
+  const inventories = variant?.inventory || variant?.inventories || product?.inventories || [];
+  const invList = Array.isArray(inventories) ? inventories : [];
+  const usInv = invList.find((inv) => String(inv.countryCode || inv.country || "").toUpperCase() === "US");
+  const raw =
+    usInv?.totalInventoryNum ??
+    usInv?.cjInventoryNum ??
+    usInv?.inventoryNum ??
+    variant?.warehouseInventoryNum ??
+    variant?.inventoryNum;
+  if (raw == null || raw === "") return { qty: null, known: false };
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return { qty: 0, known: true };
+  return { qty: Math.trunc(n), known: true };
+}
+
+/**
+ * US warehouse stock for one CJ variant row (0 when unknown — prefer readCjVariantStock).
  * @param {object} variant
  * @param {object} [product]
  */
 export function stockFromCjVariant(variant, product = null) {
-  const inventories = variant?.inventory || variant?.inventories || product?.inventories || [];
-  const invList = Array.isArray(inventories) ? inventories : [];
-  const usInv = invList.find((inv) => String(inv.countryCode || inv.country || "").toUpperCase() === "US");
-  const n = Number(
-    usInv?.totalInventoryNum ??
-      usInv?.cjInventoryNum ??
-      usInv?.inventoryNum ??
-      variant?.warehouseInventoryNum ??
-      variant?.inventoryNum ??
-      product?.warehouseInventoryNum ??
-      product?.totalVerifiedInventory ??
-      0,
-  );
-  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+  const { qty, known } = readCjVariantStock(variant, product);
+  return known ? qty : 0;
 }
 
 /**
@@ -167,6 +179,7 @@ export function buildCjVariationPlan(data, opts = {}) {
     if (aspects.color) colors.add(aspects.color);
     if (aspects.size) sizes.add(aspects.size);
     const image = v.variantImage || gallery[0] || null;
+    const stock = readCjVariantStock(v, data);
     variants.push({
       ebaySku,
       cjVid: String(vid),
@@ -175,7 +188,8 @@ export function buildCjVariationPlan(data, opts = {}) {
       size: aspects.size,
       key: aspects.key,
       costCents,
-      stockQty: stockFromCjVariant(v, data),
+      stockQty: stock.known ? stock.qty : 0,
+      stockKnown: stock.known,
       image,
       titleSuffix: [aspects.color, aspects.size].filter(Boolean).join(" / "),
     });

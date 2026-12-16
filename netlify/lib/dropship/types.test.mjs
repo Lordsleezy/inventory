@@ -8,6 +8,8 @@ import {
   parseMoneyToCents,
   stockFromCjRaw,
   effectiveCatalogStock,
+  cjListStockState,
+  decideEbayVariantStockPush,
 } from "./types.mjs";
 import { assertChannelAllowsDropship } from "./autopilot.mjs";
 
@@ -57,6 +59,38 @@ test("effectiveCatalogStock prefers column then list raw", () => {
   assert.equal(effectiveCatalogStock(0, { warehouseInventoryNum: 220 }), 220);
   assert.equal(effectiveCatalogStock(18, { warehouseInventoryNum: 220 }), 18);
   assert.equal(effectiveCatalogStock(null, { warehouseInventoryNum: 3 }), 3);
+});
+
+test("cjListStockState distinguishes known zero from unknown", () => {
+  assert.deepEqual(cjListStockState({ warehouseInventoryNum: 0 }), { qty: 0, known: true });
+  assert.deepEqual(cjListStockState({}), { qty: null, known: false });
+  assert.deepEqual(cjListStockState({ warehouseInventoryNum: 9 }), { qty: 9, known: true });
+});
+
+test("decideEbayVariantStockPush zeros eBay when list warehouse is 0", () => {
+  const keep = decideEbayVariantStockPush({
+    variants: [{ stockQty: 0, stockKnown: false }],
+    catalogRaw: {},
+  });
+  assert.equal(keep.push, false);
+  assert.equal(keep.reason, "cj_variant_stock_empty_kept_prior");
+
+  const zero = decideEbayVariantStockPush({
+    variants: [{ stockQty: 0, stockKnown: false }],
+    catalogRaw: { warehouseInventoryNum: 0 },
+  });
+  assert.equal(zero.push, true);
+  assert.equal(zero.forceZero, true);
+
+  const known = decideEbayVariantStockPush({
+    variants: [
+      { stockQty: 0, stockKnown: true },
+      { stockQty: 3, stockKnown: true },
+    ],
+    catalogRaw: {},
+  });
+  assert.equal(known.push, true);
+  assert.equal(known.aggregateStock, 3);
 });
 
 test("Depop and Mercari hard-block DS- SKUs", () => {

@@ -67,6 +67,8 @@ test("sync-prices updates every variant stock onto eBay", () => {
   assert.match(src, /buildCjVariationPlan/);
   assert.match(src, /listing_meta/);
   assert.match(src, /ebayInventoryQuantityBody/);
+  assert.match(src, /decideEbayVariantStockPush/);
+  assert.match(src, /zeroDropshipEbayStock/);
 });
 
 test("autopilot maps variation SKU to CJ vid", () => {

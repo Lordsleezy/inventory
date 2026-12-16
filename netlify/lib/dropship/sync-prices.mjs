@@ -4,7 +4,7 @@ import { ebayFetch } from "../ebay.mjs";
 import { ebayInventoryQuantityBody } from "../channel-qty-sync.mjs";
 import { suggestPriceCents, DEFAULT_HUNTER } from "./hunter.mjs";
 import { enqueueDropshipAlert } from "./alerts.mjs";
-import { effectiveCatalogStock } from "./types.mjs";
+import { decideEbayVariantStockPush, effectiveCatalogStock } from "./types.mjs";
 import { buildCjVariationPlan } from "./cj-variants.mjs";
 
 /**
@@ -110,6 +110,7 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         variesBy: plan.isVariation ? plan.variesBy : prevMeta.variesBy || [],
         variants: (plan.variants.length ? plan.variants : prevMeta.variants || []).map((v) => {
           const prior = (prevMeta.variants || []).find((p) => p.cjVid === v.cjVid || p.ebaySku === v.ebaySku);
+          const known = v.stockKnown === true;
           return {
             ebaySku: v.ebaySku || prior?.ebaySku,
             cjVid: v.cjVid || prior?.cjVid,
@@ -118,7 +119,8 @@ export async function syncDropshipPrices(storeId, opts = {}) {
             size: v.size ?? prior?.size ?? null,
             key: v.key || prior?.key || null,
             costCents: Number(v.costCents) || Number(prior?.costCents) || 0,
-            stockQty: Number(v.stockQty) || 0,
+            stockQty: known ? Number(v.stockQty) || 0 : Number(prior?.stockQty) || 0,
+            stockKnown: known,
             image: v.image || prior?.image || null,
             synced_at: now,
           };
@@ -169,10 +171,27 @@ export async function syncDropshipPrices(storeId, opts = {}) {
       }
 
       const catalogStock = effectiveCatalogStock(cat.stock_qty, cat.raw);
-      // product/query often returns empty per-variant inventories. Never push zeros
-      // over a healthy listV2 warehouse count — keep prior eBay qty instead.
-      const trustVariantStock = aggregateStock > 0;
-      const websiteQty = trustVariantStock ? aggregateStock : catalogStock;
+      // Push known variant stock (including zeros). If list warehouse is an
+      // explicit 0, zero eBay — never keep stale Active qty. Only keep prior
+      // when inventories are unknown (query omitted them) and list isn't zero.
+      const decision = decideEbayVariantStockPush({
+        variants: nextMeta.variants,
+        catalogRaw: cat.raw,
+      });
+      let pushMeta = nextMeta;
+      if (decision.forceZero) {
+        pushMeta = {
+          ...nextMeta,
+          variants: (nextMeta.variants || []).map((v) => ({
+            ...v,
+            stockQty: 0,
+            stockKnown: true,
+          })),
+        };
+      }
+      const websiteQty = decision.push
+        ? Number(decision.aggregateStock) || 0
+        : catalogStock;
       if (websiteQty >= 0) {
         await sb
           .from("units")
@@ -182,9 +201,15 @@ export async function syncDropshipPrices(storeId, opts = {}) {
           .eq("fulfillment_override", "dropship");
       }
 
-      const stockPush = trustVariantStock
-        ? await reviseVariantStockOnEbay(storeId, product, nextMeta)
-        : { updated: 0, skipped: "cj_variant_stock_empty_kept_prior" };
+      const stockPush = decision.push
+        ? await reviseVariantStockOnEbay(storeId, product, pushMeta)
+        : { updated: 0, skipped: decision.reason };
+      if (decision.forceZero && pushMeta !== nextMeta) {
+        await sb
+          .from("dropship_products")
+          .update({ listing_meta: pushMeta, updated_at: now })
+          .eq("id", product.id);
+      }
 
       out.push({
         sku: product.sku,
@@ -194,8 +219,9 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         price_cents: nextPrice,
         priceAction,
         variantCount: nextMeta.variants?.length || 0,
-        aggregateStock,
+        aggregateStock: decision.aggregateStock ?? aggregateStock,
         stockPush,
+        stockDecision: decision.reason,
       });
     } catch (err) {
       out.push({ sku: product.sku, error: String(err?.message || err).slice(0, 180) });
@@ -243,8 +269,9 @@ async function reviseChannelPrice(storeId, product, priceCents) {
 
 /**
  * Push per-variant CJ stock onto eBay inventory items (group or single SKU).
+ * Exported so place/autopilot can zero a SKU when CJ warehouse is OOS.
  */
-async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
+export async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
   const variants = Array.isArray(listingMeta?.variants) ? listingMeta.variants : [];
   if (!variants.length) return { updated: 0 };
   let updated = 0;
@@ -275,4 +302,26 @@ async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
     );
   }
   return { updated, errors: errors.length };
+}
+
+/** Force one (or all) variant qty to 0 on eBay after CJ warehouse OOS. */
+export async function zeroDropshipEbayStock(storeId, product, { ebaySku = null } = {}) {
+  const prev = product?.listing_meta && typeof product.listing_meta === "object" ? product.listing_meta : {};
+  const variants = Array.isArray(prev.variants) ? prev.variants : [];
+  const nextVariants = variants.length
+    ? variants.map((v) => {
+        if (ebaySku && v.ebaySku !== ebaySku) return v;
+        return { ...v, stockQty: 0, stockKnown: true };
+      })
+    : ebaySku
+      ? [{ ebaySku, stockQty: 0, stockKnown: true }]
+      : [{ ebaySku: product.sku, stockQty: 0, stockKnown: true }];
+  const listingMeta = { ...prev, variants: nextVariants, stock_synced_at: new Date().toISOString() };
+  const pushed = await reviseVariantStockOnEbay(storeId, product, listingMeta);
+  const sb = serviceClient();
+  await sb
+    .from("dropship_products")
+    .update({ listing_meta: listingMeta, updated_at: new Date().toISOString() })
+    .eq("id", product.id);
+  return pushed;
 }

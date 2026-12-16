@@ -76,9 +76,11 @@ export const cjAdapter = {
     if (!detail) {
       return { inStock: false, stockQty: 0, costCents: 0, shippingCents: 0, shipsFromUs: false, warehouse: null };
     }
+    const unknown = detail.stockUnknown || detail.stockQty == null;
     return {
-      inStock: detail.stockQty > 0 && detail.shipsFromUs,
+      inStock: unknown ? null : detail.stockQty > 0 && detail.shipsFromUs,
       stockQty: detail.stockQty,
+      stockUnknown: unknown,
       costCents: detail.costCents,
       shippingCents: detail.shippingCents || 0,
       shipsFromUs: detail.shipsFromUs,
@@ -239,6 +241,8 @@ export const cjAdapter = {
       payType: Number(input.payType) === 3 ? 3 : 2,
       shopLogisticsType: 2,
       storageId: input.warehouseId || undefined,
+      // CJ createOrderV2 now requires logisticName (freight method from shippingEstimate).
+      logisticName: input.logisticName || input.shippingMethod || undefined,
       // storeName must match a configured CJ API store; remark is the only free-text hint.
       storeName: input.storeName || undefined,
       remark: input.remark || "Blind ship. Packing slip / invoice: Open Box Industries only. No supplier branding.",
@@ -250,6 +254,11 @@ export const cjAdapter = {
         },
       ],
     };
+    if (!body.logisticName) {
+      const err = new Error("logisticName_required");
+      err.code = "logisticName_required";
+      throw err;
+    }
     const res = await ctx.queue.withBackoff(() =>
       cjFetch(ctx, "POST", "/shopping/order/createOrderV2", body, token),
     );
@@ -482,16 +491,17 @@ function mapProductDetail(data, variantId) {
   const usInv = invList.find((inv) => String(inv.countryCode || inv.country || "").toUpperCase() === "US");
   // product/query often leaves inventories/inventoryNum null even when listV2 has stock.
   // Callers must not overwrite list warehouseInventoryNum when this resolves to 0.
-  const stockQty = Number(
+  const rawStock =
     usInv?.totalInventoryNum ??
-      usInv?.cjInventoryNum ??
-      usInv?.inventoryNum ??
-      variant.warehouseInventoryNum ??
-      variant.inventoryNum ??
-      data.warehouseInventoryNum ??
-      data.totalVerifiedInventory ??
-      0,
-  );
+    usInv?.cjInventoryNum ??
+    usInv?.inventoryNum ??
+    variant.warehouseInventoryNum ??
+    variant.inventoryNum ??
+    data.warehouseInventoryNum ??
+    data.totalVerifiedInventory;
+  // product/query often returns null inventories — treat as unknown (not hard 0).
+  const stockUnknown = rawStock == null || rawStock === "";
+  const stockQty = stockUnknown ? null : Number(rawStock);
   const warehouse = usInv || {};
   const cost = parseMoneyToCents(variant.nowPrice ?? variant.sellPrice ?? data.nowPrice ?? data.sellPrice ?? 0);
   return {
@@ -516,13 +526,17 @@ function mapProductDetail(data, variantId) {
     warehouseCity: warehouse.city || warehouse.areaEn || null,
     warehouseRegion: warehouse.state || warehouse.province || warehouse.region || null,
     warehousePostal: warehouse.zip || warehouse.postalCode || null,
-    shipsFromUs: Boolean(usInv) || String(data.countryCode || "").toUpperCase() === "US",
+    shipsFromUs:
+      Boolean(usInv) ||
+      String(data.countryCode || "").toUpperCase() === "US" ||
+      String(data.productType || "").toUpperCase().includes("WAREHOUSE"),
     processingDays:
       parseDeliveryDays(data.deliveryCycle || variant.deliveryCycle || data.deliveryTime) ??
       (String(data.countryCode || "").toUpperCase() === "US" || Boolean(usInv)
         ? US_LIST_DEFAULT_PROCESSING_DAYS
         : null),
     stockQty,
+    stockUnknown,
     weightOz: variant.weight ? Number(variant.weight) * 35.274 : null, // kg→oz if kg
     raw: { product: data, variant },
   };
