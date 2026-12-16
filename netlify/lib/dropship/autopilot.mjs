@@ -320,20 +320,42 @@ export async function markCjOrderPaid(storeId, orderId, opts = {}) {
 
 async function pauseOrder(order, reason) {
   const sb = serviceClient();
+  const why = String(reason || "");
   await sb
     .from("dropship_orders")
     .update({
       status: "paused",
-      pause_reason: String(reason).slice(0, 500),
+      pause_reason: why.slice(0, 500),
       updated_at: new Date().toISOString(),
     })
     .eq("id", order.id);
-  await enqueueDropshipAlert(order.store_id, order.sku, `Dropship order paused: ${reason}`, {
+  await enqueueDropshipAlert(order.store_id, order.sku, `Dropship order paused: ${why}`, {
     kind_detail: "order_paused",
     order_id: order.id,
-    reason,
+    reason: why,
   });
-  return { ok: false, paused: true, reason };
+  // CJ warehouse OOS / confirm blocked → zero that variant on eBay so we stop selling air.
+  if (/out_of_stock|insufficient inventory|warehouse/i.test(why)) {
+    try {
+      const { data: product } = await sb
+        .from("dropship_products")
+        .select("id, sku, listing_meta")
+        .eq("id", order.dropship_product_id)
+        .maybeSingle();
+      if (product) {
+        const { zeroDropshipEbayStock } = await import("./sync-prices.mjs");
+        await zeroDropshipEbayStock(order.store_id, product, { ebaySku: order.sku });
+      }
+    } catch (err) {
+      await enqueueDropshipAlert(
+        order.store_id,
+        order.sku,
+        `Failed to zero eBay qty after CJ OOS: ${String(err?.message || err).slice(0, 120)}`,
+        { kind_detail: "ebay_qty_zero_failed", order_id: order.id },
+      );
+    }
+  }
+  return { ok: false, paused: true, reason: why };
 }
 
 export async function pullTrackingAndUpload(storeId, orderId) {
