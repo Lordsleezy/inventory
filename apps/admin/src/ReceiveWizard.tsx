@@ -31,9 +31,9 @@ export function ReceiveWizard({
   noteStorageKey = 'floor-receive-identify-note',
   locations, location, setLocation,
   stockMatches, onAddToStock, addingToStock,
-  busy, error, onSave, onSaveDefective, onCancel, onClear, onScan, onReject, onAccept,
+  busy, error, onSave, onSaveDefective, onCancel, onClear, onScan, onReject, onAccept, onCaptureUpc,
   nextSku = '', upc = '', savedNotice = '',
-  entry = 'scan', holdForLookup = false,
+  entry = 'scan', holdForLookup = false, paulUi = false,
 }: {
   staffMode: boolean;
   lookupId: string | null;
@@ -78,19 +78,25 @@ export function ReceiveWizard({
   onScan: (code: string) => void;
   onReject: () => void;
   onAccept: () => void | Promise<void>;
+  /** After a no-barcode match, store the scanned UPC on the manifest line. */
+  onCaptureUpc?: (code: string) => void;
   entry?: 'scan' | 'identify' | 'defective' | 'manual';
   holdForLookup?: boolean;
   nextSku?: string;
   upc?: string;
   savedNotice?: string;
+  /** Paper redesign. Jacob and Brooke stay on the current receive screens. */
+  paulUi?: boolean;
 }) {
-  const [step, setStep] = useState<ReceiveStepId | 'scan' | 'lookup' | 'identify' | 'defective' | 'unknown'>(
+  const [step, setStep] = useState<ReceiveStepId | 'scan' | 'lookup' | 'identify' | 'defective' | 'unknown' | 'tie-upc'>(
     entry === 'identify' ? 'identify'
       : entry === 'defective' ? 'defective'
       : entry === 'manual' ? 'photo'
       : (holdForLookup ? 'lookup' : 'scan'),
   );
   const [defectiveTitle, setDefectiveTitle] = useState('');
+  const [itemNo, setItemNo] = useState('');
+  const savedPlace = useRef(location);
   const [defectiveSku, setDefectiveSku] = useState('');
   const [bay, setBay] = useState<number | null>(null);
   const [row, setRow] = useState<number | null>(null);
@@ -128,7 +134,7 @@ export function ReceiveWizard({
   }, []);
 
   useEffect(() => {
-    if (step === 'defective') return;
+    if (step === 'defective' || step === 'tie-upc') return;
     if (!lookupId) {
       seen.current = null;
       // Manual entry has no UPC lookup — stay on the form steps (do not reopen the scanner).
@@ -184,6 +190,33 @@ export function ReceiveWizard({
     }
     wasStock.current = entered;
   }, [step]);
+  const appliedSaved = useRef(false);
+  useEffect(() => {
+    if (step !== 'location') { appliedSaved.current = false; return; }
+    if (!paulUi || appliedSaved.current) return;
+    const spot = locations.find(item => item.code === savedPlace.current);
+    if (!spot) return;
+    appliedSaved.current = true;
+    setNoLocation(false);
+    setBay(spot.bay_no ?? null);
+    setRow(spot.row_no ?? null);
+    setLocation(spot.code);
+  }, [paulUi, step, locations, setLocation]);
+  function applySavedPlace() {
+    const spot = locations.find(item => item.code === savedPlace.current);
+    if (!spot) return;
+    setNoLocation(false);
+    setBay(spot.bay_no ?? null);
+    setRow(spot.row_no ?? null);
+    setLocation(spot.code);
+  }
+  function acceptFound() {
+    void Promise.resolve(onAccept()).then(() => {
+      const digits = String(upc || '').replace(/\D/g, '');
+      if (paulUi && entry === 'identify' && digits.length < 8) setStep('tie-upc');
+      else setStep('photo');
+    });
+  }
   function pickBay(item: LocationChoice) {
     setStockBayChosen(true);
     setNoLocation(false);
@@ -247,6 +280,15 @@ export function ReceiveWizard({
       }}
     />;
   }
+  if (step === 'tie-upc') {
+    return <ReceiveBarcodeScanner
+      onClose={() => setStep('confirm')}
+      onDetect={(code) => { onCaptureUpc?.(code); setStep('photo'); }}
+      onSkip={() => setStep('photo')}
+      skipLabel="No code on the box"
+      banner={<p className="receive-tie-note">Scan the UPC on the box. It ties this item to the manifest and is saved for the next one.</p>}
+    />;
+  }
   if (step === 'defective') {
     return (
       <div className="receive-steps">
@@ -286,16 +328,24 @@ export function ReceiveWizard({
         <span />
       </div>
       {error && <p className="receive-step-error" role="alert">{error}</p>}
-      {step === 'lookup' && <p>Looking up the barcode…</p>}
+      {step === 'lookup' && <p className={paulUi ? 'receive-lookup' : undefined} role="status">Looking up the barcode…</p>}
       {step === 'unknown' && (
         <div className="receive-step">
           <div className="receive-step-main">
             <h2>Unknown item</h2>
             <p>No catalog match for barcode {upc || 'scanned'}. Photograph the box label to fill brand and title, or enter details by hand.</p>
+            {paulUi && (
+              <form onSubmit={(event) => { event.preventDefault(); const code = itemNo.trim(); if (code) onScan(code); }}>
+                <label>Item number
+                  <input value={itemNo} inputMode="numeric" autoComplete="off" onChange={event => setItemNo(event.target.value)} />
+                </label>
+                <button type="submit" disabled={!itemNo.trim()}>Look up item number</button>
+              </form>
+            )}
             {reference}
           </div>
           <div className="receive-step-nav">
-            <button type="button" onClick={() => setStep('identify')}>Take label photo</button>
+            <button type="button" onClick={() => setStep('identify')}>{paulUi ? 'Take photo' : 'Take label photo'}</button>
             <button type="button" onClick={() => { void Promise.resolve(onAccept()).then(() => setStep('title')); }}>Enter by hand</button>
             <button type="button" onClick={() => { onReject(); onClear(); }}>Scan again</button>
           </div>
@@ -317,10 +367,10 @@ export function ReceiveWizard({
               {retailAsk && <small style={{ display: 'block' }}>Ask auto-set at 10% off: ${retailAsk}</small>}
               {(manifestReference?.reference ? manifestDefectWarnings(manifestReference.reference) : []).map(warning => <span key={warning} role="alert">{warning}</span>)}
             </p>
-            <p className="receive-step-q"><strong>Is this it?</strong></p>
+            <p className="receive-step-q"><strong>{paulUi && entry === 'identify' ? 'Is this the item?' : 'Is this it?'}</strong></p>
           </div>
           <div className="receive-step-nav">
-            <button type="button" onClick={() => { void Promise.resolve(onAccept()).then(() => setStep('photo')); }}>Yes, that's it</button>
+            <button type="button" onClick={acceptFound}>Yes, that's it</button>
             <button type="button" onClick={() => { onReject(); onClear(); }}>No — scan again</button>
           </div>
         </div>
@@ -379,6 +429,12 @@ export function ReceiveWizard({
           </div>
           <label className="receive-step-choice"><input type="checkbox" checked={doNotList} onChange={event => setDoNotList(event.target.checked)} /> Do not list</label>
           <label className="receive-step-choice"><input type="checkbox" checked={doNotShip} disabled={dnsRequired} onChange={event => setDoNotShip(event.target.checked)} /> Do not ship</label>
+          {paulUi && form.condition && form.condition !== 'New' && (
+            <label className="receive-review-notes">
+              <span>What's missing or damaged</span>
+              <textarea rows={3} value={form.notes || ''} placeholder="Missing parts, scuffs, what's in the box" onChange={event => update('notes', event.target.value)} />
+            </label>
+          )}
           <div className="receive-step-nav">
             <button type="button" onClick={() => go(-1)}>Back</button>
             <button type="button" disabled={!form.condition} onClick={() => go(1)}>Next</button>
@@ -462,6 +518,9 @@ export function ReceiveWizard({
           <div className="receive-step-main">
             <p className="receive-step-label">Bay</p>
             <div className="receive-step-picks">
+              {paulUi && savedPlace.current && (
+                <button type="button" className={!noLocation && location === savedPlace.current ? 'is-on' : ''} onClick={applySavedPlace}>Same as last</button>
+              )}
               <button type="button" className={noLocation ? 'is-on' : ''} onClick={pickNoLocation}>No location</button>
               {bays.map(item => (
                 <button type="button" key={item.bay_no} className={!noLocation && bay === item.bay_no ? 'is-on' : ''} onClick={() => pickBay(item)}>{item.bay_name || `Bay ${item.bay_no}`}</button>

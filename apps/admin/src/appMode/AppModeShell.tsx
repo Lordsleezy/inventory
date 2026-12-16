@@ -52,6 +52,8 @@ type Props = {
   safeCash?: boolean;
   /** Brooke phone only: Commission tab with owed amount. */
   commissionTab?: boolean;
+  /** Paul's paper UI. Other people keep the current screens. */
+  paulUi?: boolean;
   staffSession: StaffSession | null;
   money: (n: number) => string;
   stamp: (s: string) => string;
@@ -171,6 +173,7 @@ export function AppModeShell({
   ownerAccess = false,
   safeCash = false,
   commissionTab = !!0,
+  paulUi = !!0,
   staffSession,
   money,
   stamp,
@@ -419,6 +422,7 @@ export function AppModeShell({
               storeId={storeId}
               accessToken={session.access_token}
               staffMode={!fullAccess}
+              paulUi={paulUi}
               onSaved={() => setInvKey((n) => n + 1)}
             />
           )}

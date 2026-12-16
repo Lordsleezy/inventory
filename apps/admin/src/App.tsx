@@ -40,7 +40,7 @@ import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
 import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, type DeskAccess } from './deskNav';
-import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
+import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob, viewerIsPaul } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
 const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'tickets', 'logs'];
@@ -364,6 +364,12 @@ export function App() {
     viewerIsBrooke(staffSession?.displayName, session?.user.email)
     || viewerIsJacob(staffSession?.displayName, session?.user.email)
   );
+  /** Paper redesign: Paul's login only. Clerks (and other staff) keep the current black UI. */
+  const paulUi = viewerIsPaul(staffSession?.displayName, session?.user.email);
+  useEffect(() => {
+    document.documentElement.classList.toggle('paul-ui', paulUi);
+    return () => document.documentElement.classList.remove('paul-ui');
+  }, [paulUi]);
   const deskOpts = { safeCash: safeCashOnly };
   const [accessReady, setAccessReady] = useState(false);
   const [nav, setNav] = useState<NavState>(() => desktopLanding(parseNavFromLocation()));
@@ -810,6 +816,7 @@ export function App() {
         ownerAccess={deskAccess === 'owner'}
         safeCash={safeCashOnly}
         commissionTab={staffPayoutTab}
+        paulUi={paulUi}
         staffSession={staffSession}
         money={money}
         stamp={stamp}
@@ -1014,7 +1021,7 @@ export function App() {
   {fullAccess && page === 'tiktok' && <ChannelListingPage client={sb} storeId={store} channel="tiktok" accessToken={session.access_token} money={money} />}
   {fullAccess && page === 'depop' && <ChannelListingPage channel="depop" accessToken={session.access_token} money={money} client={sb} />}
   {fullAccess && page === 'logs' && <LogsPage accessToken={session.access_token} stamp={stamp} />}
-  {(fullAccess || registerOnly) && page === 'inventory' && <InventoryPage client={sb} storeId={store} accessToken={session.access_token} money={money} stamp={stamp} tab={nav.inventoryTab} onTab={t => go({ inventoryTab: t })} attentionSection={nav.attentionSection} onAttentionSection={s => go({ attentionSection: s, inventoryTab: 'unfinished' })} canDelete={fullAccess} associateBrowseOnly={registerOnly} onCostChanged={() => { void loadPayoutSales(); void loadSales(); }} />}
+  {(fullAccess || registerOnly) && page === 'inventory' && <InventoryPage client={sb} storeId={store} accessToken={session.access_token} money={money} stamp={stamp} tab={nav.inventoryTab} onTab={t => go({ inventoryTab: t })} attentionSection={nav.attentionSection} onAttentionSection={s => go({ attentionSection: s, inventoryTab: 'unfinished' })} canDelete={fullAccess} associateBrowseOnly={registerOnly} paulUi={paulUi} onCostChanged={() => { void loadPayoutSales(); void loadSales(); }} />}
   {moneyAccess && page === 'reports' && <ReportsPage client={sb} money={money} tab={nav.reportTab} onTab={t => go({ reportTab: t })} closeouts={closeouts} renderSplit={({ start, end, profitCents }) => <ProfitSplit start={start} end={end} profitCents={profitCents} sales={allSales} rules={activeRules} cfg={onlineCfg} frozen={frozen} expenses={expenses} personName={personName} money={money} />} expenses={<ExpensesPage client={sb} money={money} expenses={expenses} staff={staff} ownerId={onlineCfg.employeeId || defaultReimbursementId} onChanged={loadCommon} embedded />} payouts={<PayoutsPage allSales={allSales} ebayFees={ebayFees} staff={staff} rules={activeRules} payments={payments} adjustments={payoutAdjustments} expenses={expenses} frozen={frozen} cfg={onlineCfg} personName={personName} busy={busy} recordPayment={recordPayment} onCommissionChanged={setTicketOverride} onReload={() => { void loadPayoutSales(); }} />} />}
   {(moneyAccess || safeCashOnly) && page === 'withdrawals' && <MoneyPage client={sb} storeId={store} accessToken={session.access_token} money={money} stamp={stamp} cashOnly={safeCashOnly} />}
   {moneyAccess && page === 'books' && <BooksPage client={sb} money={money} />}

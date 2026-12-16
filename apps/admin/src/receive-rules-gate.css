@@ -199,6 +199,14 @@
   cursor: not-allowed;
 }
 
+/* Entry chooser is not a read-the-rules trap — keep the tab bar usable so
+   clerks can leave Receive without picking Barcode / Video / Manual. */
+.receive-rules-gate:has(.receive-entry-card) {
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  z-index: 35;
+  padding-bottom: 12px;
+}
+
 .receive-entry-card {
   grid-template-rows: auto auto auto auto;
   height: auto;

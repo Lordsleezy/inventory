@@ -15,12 +15,13 @@ type Props = {
   accessToken: string;
   staffMode?: boolean;
   onSaved: () => void;
+  paulUi?: boolean;
 };
 
 type Gate = 'rules' | 'choose' | null;
 
 /** Native Receive home; opens the shared ReceivePanel form after scan / camera / manual. */
-export function AppReceive({ client, storeId, accessToken, staffMode = false, onSaved }: Props) {
+export function AppReceive({ client, storeId, accessToken, staffMode = false, onSaved, paulUi = false }: Props) {
   // Scope this layout to the store phone: an installed Android PWA signed in as
   // an active clerk. iPhone and desktop/admin Receive keep their current UI.
   const storePhoneMode = staffMode && isAndroid() && isStandaloneApp();
@@ -119,6 +120,7 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
           initialManual={manual}
           initialEntry={entry}
           initialUpc={pendingUpc}
+          paulUi={paulUi}
           onAppCancel={() => {
             setPendingUpc(null);
             setManual(false);
@@ -142,6 +144,16 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
       </div>
       <BundleReceive client={client} lastReceived={today[0]?.sku} onSaved={onSaved} />
     </div>;
+  }
+
+  if (gate) {
+    return (
+      <ReceiveRulesGate
+        key={gate}
+        startAt={gate}
+        onPick={pickMethod}
+      />
+    );
   }
 
   return (
@@ -181,13 +193,6 @@ export function AppReceive({ client, storeId, accessToken, staffMode = false, on
         ))}
       </div>
 
-      {gate ? (
-        <ReceiveRulesGate
-          key={gate}
-          startAt={gate}
-          onPick={pickMethod}
-        />
-      ) : null}
     </div>
   );
 }
