@@ -175,9 +175,10 @@ export function listingConditionPayload(mapped) {
 /** eBay descriptor 40001 (Card Condition) on Ungraded trading cards. */
 const CARD_CONDITION_DESCRIPTOR = {
   nearMint: "400010",
-  lightlyPlayed: "400015",
-  moderatelyPlayed: "400016",
-  heavilyPlayed: "400017",
+  // Sports-card leaf categories reject TCG lightly/moderately/heavily IDs (400015+).
+  lightlyPlayed: "400011",
+  moderatelyPlayed: "400012",
+  heavilyPlayed: "400013",
 };
 
 /**
