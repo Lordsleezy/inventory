@@ -15,6 +15,10 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   assert.match(gate, /Submit a ticket to admin/);
   assert.doesNotMatch(gate, /\bcarton\b/i);
   assert.match(gate, /Continue/);
+  assert.match(gate, /Scroll to the bottom first/);
+  assert.match(gate, /Scroll for more rules/);
+  assert.match(gate, /scroll all the way down/);
+  assert.match(gate, /disabled=\{!readAll\}/);
   assert.match(gate, /Barcode scan/);
   assert.match(gate, /Video scan/);
   assert.match(gate, /Manual entry/);

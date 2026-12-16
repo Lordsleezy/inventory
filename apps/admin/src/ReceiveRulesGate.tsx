@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './receive-rules-gate.css';
 
 export type ReceiveEntryMethod = 'barcode' | 'video' | 'manual';
@@ -64,9 +64,30 @@ type Props = {
   startAt?: 'rules' | 'choose';
 };
 
+function nearBottom(el: HTMLElement) {
+  return el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+}
+
 /** Blocking Receive training sheet, then Barcode / Video / Manual chooser. */
 export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
   const [step, setStep] = useState<'rules' | 'choose'>(startAt);
+  const [readAll, setReadAll] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (step !== 'rules') return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const check = () => setReadAll(nearBottom(el));
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', check);
+      ro?.disconnect();
+    };
+  }, [step]);
 
   if (step === 'choose') {
     return (
@@ -109,21 +130,37 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
     <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby="receive-rules-title">
       <div className="receive-rules-card">
         <h2 id="receive-rules-title">READ BEFORE DOING INVENTORY</h2>
-        <p className="receive-rules-sub">Receive checklist</p>
-        <div className="receive-rules-scroll" tabIndex={0}>
-          <ol className="receive-rules-list">
-            {RECEIVE_CHECKLIST.map((rule) => (
-              <li key={rule.title}>
-                <strong>{rule.title}</strong>
-                <p>{rule.body}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="receive-rules-scroll-end" aria-hidden="true" />
+        <p className="receive-rules-sub">Receive checklist · 13 rules — scroll all the way down</p>
+        <div className="receive-rules-scroll-wrap">
+          <div
+            className={`receive-rules-scroll${readAll ? ' receive-rules-scroll-done' : ''}`}
+            tabIndex={0}
+            ref={scrollRef}
+          >
+            <ol className="receive-rules-list">
+              {RECEIVE_CHECKLIST.map((rule) => (
+                <li key={rule.title}>
+                  <strong>{rule.title}</strong>
+                  <p>{rule.body}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="receive-rules-end-mark">— End of checklist —</p>
+          </div>
+          {!readAll ? (
+            <div className="receive-rules-more" aria-hidden="true">
+              ↓ Scroll for more rules
+            </div>
+          ) : null}
         </div>
         <div className="receive-rules-footer">
-          <button type="button" className="receive-rules-continue" onClick={() => setStep('choose')}>
-            Continue
+          <button
+            type="button"
+            className="receive-rules-continue"
+            disabled={!readAll}
+            onClick={() => setStep('choose')}
+          >
+            {readAll ? 'Continue' : 'Scroll to the bottom first'}
           </button>
         </div>
       </div>

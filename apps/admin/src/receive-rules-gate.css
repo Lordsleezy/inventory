@@ -14,7 +14,9 @@
 
 .receive-rules-card {
   width: min(420px, 100%);
-  max-height: min(72dvh, 640px);
+  /* Force a short card so the list always overflows and clips mid-rule. */
+  height: min(68dvh, 560px);
+  max-height: min(68dvh, 560px);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: 8px;
@@ -39,29 +41,56 @@
   margin: 0;
   color: #5d6b7a;
   font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.receive-rules-scroll-wrap {
+  position: relative;
+  min-height: 0;
+  display: grid;
 }
 
 .receive-rules-scroll {
   min-height: 0;
-  overflow-y: auto;
+  height: 100%;
+  max-height: min(38dvh, 280px);
+  overflow-y: scroll;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding-right: 6px;
-  mask-image: linear-gradient(#000 0%, #000 calc(100% - 28px), transparent 100%);
-  -webkit-mask-image: linear-gradient(#000 0%, #000 calc(100% - 28px), transparent 100%);
+  padding: 0 10px 48px 0;
+  border: 1px solid #c9d2dc;
+  border-radius: 10px;
+  background: #f4f7fa;
+  scrollbar-width: auto;
+  scrollbar-color: #18202a #d5dde6;
+}
+
+.receive-rules-scroll::-webkit-scrollbar {
+  width: 12px;
+}
+
+.receive-rules-scroll::-webkit-scrollbar-thumb {
+  background: #18202a;
+  border-radius: 8px;
+  border: 2px solid #d5dde6;
+}
+
+.receive-rules-scroll:not(.receive-rules-scroll-done) {
+  mask-image: linear-gradient(#000 0%, #000 calc(100% - 56px), transparent 100%);
+  -webkit-mask-image: linear-gradient(#000 0%, #000 calc(100% - 56px), transparent 100%);
 }
 
 .receive-rules-list {
   margin: 0;
-  padding: 0 0 36px;
+  padding: 8px 8px 0;
   list-style: none;
   display: grid;
   gap: 0;
 }
 
 .receive-rules-list li {
-  padding: 12px 0;
-  border-bottom: 1px solid #e5eaf0;
+  padding: 12px 4px;
+  border-bottom: 1px solid #cfd7e1;
   display: grid;
   gap: 4px;
 }
@@ -83,8 +112,36 @@
   font-weight: 400;
 }
 
-.receive-rules-scroll-end {
-  height: 8px;
+.receive-rules-end-mark {
+  margin: 8px 0 20px;
+  text-align: center;
+  color: #5d6b7a;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.receive-rules-more {
+  position: absolute;
+  left: 8px;
+  right: 20px;
+  bottom: 8px;
+  z-index: 2;
+  pointer-events: none;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: #0b5fff;
+  border-radius: 999px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 20px #0b5fff55;
+  animation: receive-rules-bounce 1.1s ease-in-out infinite;
+}
+
+@keyframes receive-rules-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
 }
 
 .receive-rules-footer {
@@ -103,8 +160,15 @@
   cursor: pointer;
 }
 
+.receive-rules-continue:disabled {
+  background: #9aa7b5;
+  color: #eef2f6;
+  cursor: not-allowed;
+}
+
 .receive-entry-card {
   grid-template-rows: auto auto auto auto;
+  height: auto;
   max-height: none;
 }
 
@@ -171,8 +235,20 @@ html.dark .receive-rules-card {
 
 html.dark .receive-rules-sub,
 html.dark .receive-entry-row small,
-html.dark .receive-rules-back {
+html.dark .receive-rules-back,
+html.dark .receive-rules-end-mark {
   color: #9aa7b5;
+}
+
+html.dark .receive-rules-scroll {
+  background: #151b24;
+  border-color: #3a4553;
+  scrollbar-color: #e8eef4 #2a3442;
+}
+
+html.dark .receive-rules-scroll::-webkit-scrollbar-thumb {
+  background: #e8eef4;
+  border-color: #2a3442;
 }
 
 html.dark .receive-rules-list p {
@@ -183,7 +259,7 @@ html.dark .receive-rules-list li {
   border-bottom-color: #2f3a48;
 }
 
-html.dark .receive-rules-continue {
+html.dark .receive-rules-continue:not(:disabled) {
   background: #e8eef4;
   color: #121820;
 }
