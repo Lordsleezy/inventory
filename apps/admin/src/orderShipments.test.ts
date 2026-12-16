@@ -77,7 +77,7 @@ test('repair path after a single-line import only inserts the missing lines once
   assert.equal(second.inserts.length, 0);
 });
 
-test('same buyer/address is a suggestion, not an automatic merge', () => {
+test('without links, same buyer/address stays separate rows (suggestion only)', () => {
   const rows = [
     { id: 'a', sku: '99763', order_no: '04-15422-45863', shipping_cents: 133, item_cents: 1699, ...base, weight_lb: 1, length_in: 6, width_in: 4, height_in: 3 },
     { id: 'b', sku: '99874', order_no: '04-15422-45863', shipping_cents: 265, item_cents: 1980, ...base, weight_lb: 2, length_in: 10, width_in: 8, height_in: 6 },
