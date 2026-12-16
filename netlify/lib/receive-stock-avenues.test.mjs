@@ -5,7 +5,6 @@ import {
   finishModelSku,
   finishSearchPhrase,
   finishSkuSuffix,
-  preferFinishCandidates,
   seekMatchingStockPhotos,
   stockSearchQueries,
 } from "./receive-stock-avenues.mjs";
@@ -56,15 +55,6 @@ test("candidatesForCartonModel keeps listings that mention the box_sku", () => {
   const kept = candidatesForCartonModel(rows, "V81281");
   assert.equal(kept.length, 1);
   assert.match(kept[0].title, /V81281/);
-});
-
-test("preferFinishCandidates ranks bronze over white siblings", () => {
-  const ranked = preferFinishCandidates([
-    { url: "https://images-amazon.com/white.jpg", title: "VIANIS V81281 White Outdoor Wall Sconce" },
-    { url: "https://images-amazon.com/bronze.jpg", title: "VIANIS V81281BR Oil Rubbed Bronze Outdoor Wall Sconce" },
-    { url: "https://images-amazon.com/black.jpg", title: "VIANIS V81281 Matte Black Outdoor Wall Sconce" },
-  ], "Oil Rubbed Bronze");
-  assert.match(ranked[0].title, /Bronze|V81281BR/i);
 });
 
 test("avenues stop at the first carton-matched stock photo", async () => {

@@ -73,32 +73,6 @@ export function finishModelSku(boxSku, color, title = "") {
   return `${code}${suffix}`;
 }
 
-/** Prefer listing titles that name the carton finish over sibling colors. */
-export function preferFinishCandidates(rows, color, title = "") {
-  const list = Array.isArray(rows) ? rows : [];
-  if (!list.length) return [];
-  const phrase = finishSearchPhrase(color, title).toLowerCase();
-  const suffix = finishSkuSuffix(color, title).toLowerCase();
-  if (!phrase && !suffix) return list;
-  const tokens = phrase
-    ? phrase.split(/[^a-z0-9]+/).filter((part) => part.length >= 3)
-    : [];
-  const scored = list.map((row, index) => {
-    const blob = `${row?.title || ""} ${row?.url || ""}`.toLowerCase();
-    let score = 0;
-    if (suffix && blob.includes(suffix)) score += 3;
-    for (const token of tokens) if (blob.includes(token)) score += 1;
-    // Sibling finishes are demoted hard.
-    if (suffix === "br" && /\b(white|matte black|black)\b/.test(blob) && !/\bbronze\b/.test(blob)) score -= 4;
-    if (suffix === "wh" && /\b(bronze|black|orb)\b/.test(blob) && !/\bwhite\b/.test(blob)) score -= 4;
-    if (suffix === "bk" && /\b(white|bronze|orb)\b/.test(blob) && !/\bblack\b/.test(blob)) score -= 4;
-    return { row, score, index };
-  });
-  scored.sort((a, b) => b.score - a.score || a.index - b.index);
-  const preferred = scored.filter((row) => row.score > 0).map((row) => row.row);
-  return preferred.length ? preferred : list;
-}
-
 /** Drop sibling listings that never mention the carton Model: / box_sku. */
 export function candidatesForCartonModel(rows, boxSku, { allowUntitled = !!1 } = {}) { // pragma: allowlist secret
   const key = stockModelKey(boxSku);
@@ -194,13 +168,13 @@ export async function seekMatchingStockPhotos({
   if (seed.length) {
     tried.push("seed_card");
     // Manufacturer seed cards often attach a sibling SKU of the same brand — require the carton model in titled rows.
-    let seeded = stockModelKey(code).length >= 4 ? candidatesForCartonModel(seed, code) : seed;
-    seeded = preferFinishCandidates(seeded.length ? seeded : seed, finish, title);
+    const seeded = stockModelKey(code).length >= 4 ? candidatesForCartonModel(seed, code) : seed;
     const matched = await matchAgainstCarton(seeded.length ? seeded : seed, clerkB64, brief, deps);
     if (matched.length) return { photos: matched, avenue: "seed_card", tried };
   }
 
-  // Finish avenues first — same order a human uses when the carton says Oil Rubbed Bronze.
+  // When the carton printed a finish (Oil Rubbed Bronze → V81281BR), search that exact
+  // identity string first. No color ranking / preferences — query text only.
   const queries = stockSearchQueries({ brand, title, model, boxSku, color: finish, identity }).slice(0, 6);
   for (const row of queries) {
     tried.push(row.id);
@@ -245,7 +219,6 @@ export async function seekMatchingStockPhotos({
         const modelHits = candidatesForCartonModel(candidates, code);
         if (modelHits.length) candidates = modelHits;
       }
-      candidates = preferFinishCandidates(candidates, finish, title);
       const matched = await matchAgainstCarton(candidates, clerkB64, brief, deps);
       if (matched.length) return { photos: matched, avenue: row.id, tried };
     } catch {
