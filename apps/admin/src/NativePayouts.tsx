@@ -23,6 +23,7 @@ import {
   type TicketLike,
 } from './payouts';
 import { ebayNeedsShippingLabel } from './shipCostSource';
+import { PayoutRequestQueue } from './PayoutRequestQueue';
 
 const moneyEntry = /^\d*(?:\.\d{0,2})?$/;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
@@ -657,6 +658,14 @@ export function NativePayouts({
         <strong>{loading ? <span className="native-skeleton" /> : owedLabel}</strong>
         <span>{loading ? 'Loading payouts…' : paidLine}</span>
       </div>
+      {client && (
+        <PayoutRequestQueue
+          client={client}
+          money={money}
+          personName={personName}
+          onChanged={onReload}
+        />
+      )}
       <p className="rpt-note">{PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p>
       {loading && <p className="rpt-note">Loading balances…</p>}
       {!loading && cards.map(card => {
