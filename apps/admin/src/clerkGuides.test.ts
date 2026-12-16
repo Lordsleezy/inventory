@@ -66,3 +66,22 @@ test('Orders and tickets are wired into the phone shell', async () => {
   assert.match(tickets, /cant_scan/);
   assert.doesNotMatch(tickets, /receive_issue.*hint/);
 });
+
+test('Orders guide no longer says clerks do not buy labels', () => {
+  const text = ORDERS_GUIDE.steps.map((s) => s.body).join(' ');
+  assert.doesNotMatch(text, /Clerks do not buy labels/i);
+});
+
+test('clerk guide gates support skip-for-today like Receive', async () => {
+  const guides = await readFile(path.join(root, 'clerkGuides.ts'), 'utf8');
+  const gate = await readFile(path.join(root, 'ClerkGuideGate.tsx'), 'utf8');
+  const pack = await readFile(path.join(root, 'OrderPackPrepGate.tsx'), 'utf8');
+  const guided = await readFile(path.join(root, 'GuidedClerkPage.tsx'), 'utf8');
+  assert.match(guides, /setClerkGuideSkippedToday/);
+  assert.match(guides, /isClerkGuideSkippedToday/);
+  assert.match(gate, /Don’t ask again for today/);
+  assert.match(gate, /setClerkGuideSkippedToday/);
+  assert.match(pack, /Don’t ask again for today/);
+  assert.match(guided, /isClerkGuideSkippedToday/);
+});
+

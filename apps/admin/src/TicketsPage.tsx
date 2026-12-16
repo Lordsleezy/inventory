@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errText } from './errText';
 import { ClerkGuideGate } from './ClerkGuideGate';
-import { TICKETS_GUIDE } from './clerkGuides';
+import { isClerkGuideSkippedToday, TICKETS_GUIDE } from './clerkGuides';
 import './tickets.css';
 
 export type DeskTicketKind =
@@ -114,7 +114,7 @@ export function TicketsPage({
   requireGuide = false,
 }: Props) {
   const phone = variant === 'app';
-  const [showGuide, setShowGuide] = useState(requireGuide);
+  const [showGuide, setShowGuide] = useState(() => requireGuide && !isClerkGuideSkippedToday('tickets'));
   const [filter, setFilter] = useState<DeskTicketFilter>('active');
   const [rows, setRows] = useState<DeskTicket[]>([]);
   const [loading, setLoading] = useState(true);
