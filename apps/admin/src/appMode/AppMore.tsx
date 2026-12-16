@@ -38,6 +38,8 @@ export type MoreId =
   | 'books'
   | 'manifests'
   | 'locations'
+  | 'audit'
+  | 'tickets'
   | 'insights'
   | 'dropship'
   | 'cameras'
@@ -106,6 +108,8 @@ function OwnerMoreHome({
   const links: { id: MoreId; label: string }[] = [
     { id: 'manifests', label: 'Manifests' },
     { id: 'locations', label: 'Locations' },
+    { id: 'audit', label: 'Audit' },
+    { id: 'tickets', label: 'Tickets' },
     { id: 'reports', label: 'Numbers' },
     { id: 'payouts', label: 'Payouts' },
     { id: 'books', label: 'Reports' },
@@ -134,8 +138,8 @@ function OwnerMoreHome({
 }
 
 export function AppMoreHome({
-  client, fullAccess, ownerAccess = false, staffSession, session, storeId, money, setPage, onOpenChannel,
-}: Pick<Props, 'client' | 'fullAccess' | 'ownerAccess' | 'staffSession' | 'session' | 'storeId' | 'money' | 'setPage' | 'onOpenChannel'>) {
+  client, fullAccess, ownerAccess = false, staffSession, session, storeId, money, setPage, onOpenChannel, safeCash = false,
+}: Pick<Props, 'client' | 'fullAccess' | 'ownerAccess' | 'staffSession' | 'session' | 'storeId' | 'money' | 'setPage' | 'onOpenChannel'> & { safeCash?: boolean }) {
   void onOpenChannel;
   void money;
   const [salesToday, setSalesToday] = useState<number | null>(null);
@@ -203,6 +207,14 @@ export function AppMoreHome({
               <span className="app-more-left"><Icon tone="#30d158" />Locations</span>
               <span className="app-chevron">›</span>
             </button>
+            <button type="button" className="app-more-link" onClick={() => setPage('audit')}>
+              <span className="app-more-left"><Icon tone="#ffd60a" />Audit</span>
+              <span className="app-chevron">›</span>
+            </button>
+            <button type="button" className="app-more-link" onClick={() => setPage('tickets')}>
+              <span className="app-more-left"><Icon tone="#64d2ff" />Tickets</span>
+              <span className="app-chevron">›</span>
+            </button>
             <button type="button" className="app-more-link" onClick={() => setPage('returns')}>
               <span className="app-more-left"><Icon tone="#8e8e93" />Returns</span>
               <span className="app-chevron">›</span>
@@ -224,8 +236,28 @@ export function AppMoreHome({
         />
       ) : staffSession ? (
         <div className="app-group">
-          <button type="button" className="app-more-link" onClick={() => setPage('register')}>
-            <span className="app-more-left"><Icon tone="#0a84ff" />Register</span>
+          <button type="button" className="app-more-link" onClick={() => setPage('audit')}>
+            <span className="app-more-left"><Icon tone="#ffd60a" />Audit</span>
+            <span className="app-chevron">›</span>
+          </button>
+          <button type="button" className="app-more-link" onClick={() => setPage('tickets')}>
+            <span className="app-more-left"><Icon tone="#64d2ff" />Tickets</span>
+            <span className="app-chevron">›</span>
+          </button>
+          {safeCash ? (
+            <>
+              <button type="button" className="app-more-link" onClick={() => setPage('withdrawals')}>
+                <span className="app-more-left"><Icon tone="#8e8e93" />Safe</span>
+                <span className="app-chevron">›</span>
+              </button>
+              <button type="button" className="app-more-link" onClick={() => setPage('receipts')}>
+                <span className="app-more-left"><Icon tone="#ffd60a" />Receipts</span>
+                <span className="app-chevron">›</span>
+              </button>
+            </>
+          ) : null}
+          <button type="button" className="app-more-link" onClick={() => setPage('settings')}>
+            <span className="app-more-left"><Icon tone="#8e8e93" />Settings</span>
             <span className="app-chevron">›</span>
           </button>
         </div>

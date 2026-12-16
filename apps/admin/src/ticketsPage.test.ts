@@ -33,16 +33,22 @@ test('desk tickets migration exposes list/create/status RPCs', async () => {
   assert.match(mig, /'other'/);
 });
 
-test('Tickets is wired as its own desk and phone tab', async () => {
+test('Tickets is a desk page and lives under phone More, not the tab bar', async () => {
   const nav = await readFile(path.join(root, 'navigation.ts'), 'utf8');
   const desk = await readFile(path.join(root, 'deskNav.ts'), 'utf8');
   const app = await readFile(path.join(root, 'App.tsx'), 'utf8');
   const shell = await readFile(path.join(root, 'appMode', 'AppModeShell.tsx'), 'utf8');
+  const more = await readFile(path.join(root, 'appMode', 'AppMore.tsx'), 'utf8');
   assert.match(nav, /'tickets'/);
   assert.match(desk, /page: 'tickets', label: 'Tickets'/);
-  assert.match(desk, /'tickets'/);
+  assert.doesNotMatch(desk, /admin: \[[^\]]*tickets/);
+  assert.doesNotMatch(desk, /staff: \[[^\]]*tickets/);
   assert.match(app, /TicketsPage/);
   assert.match(app, /page === 'tickets'/);
-  assert.match(shell, /id: 'tickets'/);
-  assert.match(shell, /TicketsPage/);
+  assert.match(shell, /morePage === 'tickets'/);
+  assert.match(shell, /morePage === 'audit'/);
+  assert.doesNotMatch(shell, /id: 'tickets'/);
+  assert.doesNotMatch(shell, /id: 'audit'/);
+  assert.match(more, /setPage\('tickets'\)/);
+  assert.match(more, /setPage\('audit'\)/);
 });

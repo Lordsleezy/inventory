@@ -27,6 +27,8 @@ export type DeskTicket = {
 type Props = {
   client: SupabaseClient;
   variant?: 'app' | 'desktop';
+  onBack?: () => void;
+  backLabel?: string;
   refreshKey?: number;
   onPullReady?: () => void;
 };
@@ -75,7 +77,14 @@ function friendly(err: unknown) {
   return raw;
 }
 
-export function TicketsPage({ client, variant = 'desktop', refreshKey = 0, onPullReady }: Props) {
+export function TicketsPage({
+  client,
+  variant = 'desktop',
+  onBack,
+  backLabel = 'More',
+  refreshKey = 0,
+  onPullReady,
+}: Props) {
   const phone = variant === 'app';
   const [filter, setFilter] = useState<DeskTicketFilter>('active');
   const [rows, setRows] = useState<DeskTicket[]>([]);
@@ -155,6 +164,9 @@ export function TicketsPage({ client, variant = 'desktop', refreshKey = 0, onPul
   return (
     <div className={`tickets-page${phone ? ' tickets-phone' : ''}`}>
       <header className="tickets-header">
+        {phone && onBack ? (
+          <button type="button" className="tickets-back" onClick={onBack}>{backLabel}</button>
+        ) : null}
         {!phone && <div className="eyebrow">FLOOR</div>}
         <h1>Tickets</h1>
         <p>Report can&apos;t-scan items, technical problems, and other floor issues. Everyone on the store sees the open queue.</p>

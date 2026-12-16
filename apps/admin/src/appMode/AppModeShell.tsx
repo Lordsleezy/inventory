@@ -37,7 +37,7 @@ import { LiveBuildBanner } from '../LiveBuildBanner';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 
-export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'audit' | 'tickets' | 'commission';
+export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
 
 type Props = {
   client: SupabaseClient;
@@ -150,25 +150,6 @@ const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: bool
     ),
   },
   {
-    id: 'audit',
-    label: 'Audit',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M4 5h16M4 10h10M4 15h16M4 20h10" />
-      </svg>
-    ),
-  },
-  {
-    id: 'tickets',
-    label: 'Tickets',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M4 7h16v10H4z" />
-        <path d="M8 7v10M16 7v10M4 12h4M16 12h4" />
-      </svg>
-    ),
-  },
-  {
     id: 'commission',
     label: 'Payout',
     associateOnly: !!1,
@@ -240,18 +221,12 @@ export function AppModeShell({
   const [invKey, setInvKey] = useState(0);
   const [ordersKey, setOrdersKey] = useState(0);
   const [locKey, setLocKey] = useState(0);
-  const [auditKey, setAuditKey] = useState(0);
-  const [ticketsKey, setTicketsKey] = useState(0);
   const bumpInv = useCallback(() => setInvKey((n) => n + 1), []);
   const bumpOrders = useCallback(() => setOrdersKey((n) => n + 1), []);
   const bumpLoc = useCallback(() => setLocKey((n) => n + 1), []);
-  const bumpAudit = useCallback(() => setAuditKey((n) => n + 1), []);
-  const bumpTickets = useCallback(() => setTicketsKey((n) => n + 1), []);
   const invPull = useAwaitableRefresh(bumpInv);
   const ordersPull = useAwaitableRefresh(bumpOrders);
   const locPull = useAwaitableRefresh(bumpLoc);
-  const auditPull = useAwaitableRefresh(bumpAudit);
-  const ticketsPull = useAwaitableRefresh(bumpTickets);
   const scrollPos = useRef<Record<string, number>>({});
   const reportsOpenRef = useRef(onReportsOpen);
   reportsOpenRef.current = onReportsOpen;
@@ -477,55 +452,30 @@ export function AppModeShell({
           </div>
         )}
 
-        {(fullAccess || ownerAccess) && (
-          <div className="app-tab-panel" data-tab="more" hidden={tab !== 'more' || stackOpen}>
-            {tab === 'more' && !morePage && !channel && (
-              <AppMoreHome
-                client={client}
-                session={session}
-                storeId={storeId}
-                fullAccess={fullAccess}
-                ownerAccess={ownerAccess}
-                staffSession={staffSession}
-                money={money}
-                setPage={(p) => {
-                  history.pushState({ floorApp: 1, more: p }, '');
-                  setMoreReturnTo(null);
-                  setMorePage(p);
-                }}
-                onOpenChannel={(ch) => {
-                  history.pushState({ floorApp: 1, channel: ch }, '');
-                  setMoreReturnTo(null);
-                  setChannel(ch);
-                }}
-              />
-            )}
-          </div>
-        )}
-
-        {cashTab && (
-          <div className="app-tab-panel" data-tab="more" hidden={tab !== 'more' || !!morePage}>
-            {tab === 'more' && !morePage && (
-              <>
-                <div className="app-nav app-more-nav">
-                  <span style={{ width: 48 }} aria-hidden />
-                  <div className="app-nav-title">More</div>
-                  <span style={{ width: 48 }} aria-hidden />
-                </div>
-                <div className="app-group">
-                  <button type="button" className="app-more-link" onClick={() => { history.pushState({ floorApp: 1, more: 'withdrawals' }, ''); setMorePage('withdrawals'); }}>
-                    <span className="app-more-left">Safe</span>
-                    <span className="app-chevron">›</span>
-                  </button>
-                  <button type="button" className="app-more-link" onClick={() => { history.pushState({ floorApp: 1, more: 'receipts' }, ''); setMorePage('receipts'); }}>
-                    <span className="app-more-left">Receipts</span>
-                    <span className="app-chevron">›</span>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
+        <div className="app-tab-panel" data-tab="more" hidden={tab !== 'more' || stackOpen}>
+          {tab === 'more' && !morePage && !channel && (
+            <AppMoreHome
+              client={client}
+              session={session}
+              storeId={storeId}
+              fullAccess={fullAccess}
+              ownerAccess={ownerAccess}
+              staffSession={staffSession}
+              money={money}
+              safeCash={cashTab}
+              setPage={(p) => {
+                history.pushState({ floorApp: 1, more: p }, '');
+                setMoreReturnTo(null);
+                setMorePage(p);
+              }}
+              onOpenChannel={(ch) => {
+                history.pushState({ floorApp: 1, channel: ch }, '');
+                setMoreReturnTo(null);
+                setChannel(ch);
+              }}
+            />
+          )}
+        </div>
         {cashTab && morePage === 'withdrawals' && (
           <AppReportsNative onBack={() => setMorePage(null)} title="Safe">
             <MoneyPage client={client} storeId={storeId} accessToken={session.access_token} money={money} stamp={stamp} cashOnly />
@@ -535,21 +485,6 @@ export function AppModeShell({
           <AppReportsNative onBack={() => setMorePage(null)} title="Receipts">
             <ReceiptsPage client={client} money={money} stamp={stamp} variant="app" canEdit={false} />
           </AppReportsNative>
-        )}
-
-        {!fullAccess && !ownerAccess && (
-          <div className="app-tab-panel" data-tab="settings" hidden={tab !== 'settings'}>
-            {tab === 'settings' && (
-              <AppSettingsNative
-                client={client}
-                fullAccess={false}
-                staffSession={staffSession}
-                session={session}
-                deskLabel={deskRoleLabel(deskKind)}
-                settingsSlot={settingsSlot || <p className="app-footer-count">Settings unavailable.</p>}
-              />
-            )}
-          </div>
         )}
         <AppTabPanel
           tab="locations"
@@ -568,36 +503,6 @@ export function AppModeShell({
               refreshKey={locKey}
               onPullReady={locPull.ready}
               onSellInStore={() => switchTab('register')}
-            />
-          )}
-        </AppTabPanel>
-
-        <AppTabPanel
-          tab="audit"
-          hidden={tab !== 'audit'}
-          onPullRefresh={auditPull.pull}
-        >
-          {tab === 'audit' && (
-            <AuditPage
-              client={client}
-              variant="app"
-              refreshKey={auditKey}
-              onPullReady={auditPull.ready}
-            />
-          )}
-        </AppTabPanel>
-
-        <AppTabPanel
-          tab="tickets"
-          hidden={tab !== 'tickets'}
-          onPullRefresh={ticketsPull.pull}
-        >
-          {tab === 'tickets' && (
-            <TicketsPage
-              client={client}
-              variant="app"
-              refreshKey={ticketsKey}
-              onPullReady={ticketsPull.ready}
             />
           )}
         </AppTabPanel>
@@ -756,12 +661,29 @@ export function AppModeShell({
               : <p className="app-footer-count">This login can’t ring sales. Ask an owner to add a staff row.</p>}
           </AppReportsNative>
         )}
-        {(fullAccess || ownerAccess) && morePage === 'settings' && (
+        {morePage === 'audit' && (
+          <AuditPage
+            client={client}
+            variant="app"
+            onBack={leaveMorePage}
+            backLabel="More"
+          />
+        )}
+        {morePage === 'tickets' && (
+          <TicketsPage
+            client={client}
+            variant="app"
+            onBack={leaveMorePage}
+            backLabel="More"
+          />
+        )}
+        {(fullAccess || ownerAccess || !!staffSession) && morePage === 'settings' && (
           <AppSettingsNative
             client={client}
             fullAccess={fullAccess}
             staffSession={staffSession}
             session={session}
+            deskLabel={deskRoleLabel(deskKind)}
             settingsSlot={settingsSlot || <p className="app-footer-count">Settings unavailable.</p>}
             onBack={leaveMorePage}
             backLabel={moreReturnTo === 'other' ? 'Other' : 'More'}

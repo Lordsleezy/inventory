@@ -156,22 +156,20 @@ export type DeskAccess = 'admin' | 'owner' | 'staff';
 
 /** Visual order of the phone tab bar. Membership is filtered per desk. */
 /** Catch-all tab (More or Settings) is always last. */
-export const PHONE_TAB_ORDER = ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'commission', 'returns', 'more', 'settings'] as const;
+export const PHONE_TAB_ORDER = ['inventory', 'receive', 'register', 'orders', 'locations', 'commission', 'returns', 'more', 'settings'] as const;
 
 const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
-  admin: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'more'],
-  owner: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'more'],
-  staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'settings'],
+  admin: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
+  owner: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
+  // Staff catch-all is More (Audit, Tickets, Settings live there — not bottom tabs).
+  staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
 };
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean }): string[] {
-  const allowed = new Set<string>(
-    access === 'staff' && opts?.safeCash
-      ? ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'tickets', 'more', 'settings']
-      : PHONE_TAB_MEMBERSHIP[access],
-  );
+  const allowed = new Set<string>(PHONE_TAB_MEMBERSHIP[access]);
   // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
   if (access === 'staff' && opts?.commission) allowed.add('commission');
+  void opts?.safeCash; // Safe/Receipts stay under More for cash staff
   return PHONE_TAB_ORDER.filter((id) => allowed.has(id));
 }
 
