@@ -153,7 +153,8 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(enrichLib, /DuckDuckGo/);
   const catalogRetail = await readFile(new URL('../../../netlify/lib/identify-manifest-retail.mjs', import.meta.url), 'utf8');
   assert.match(catalogRetail, /System 2 catalog enrich/);
-  assert.match(identifyFn, /Always carton-match enrich seeds/);
+  assert.match(identifyFn, /Prefer System 2 enrich seeds/);
+  assert.match(identifyFn, /enrich_catalog_timeout/);
   assert.match(identifyFn, /System 2: fill ask \+ photos when Floor left either blank/);
   assert.match(identifyFn, /manufacturer_identity_reject/);
   assert.match(identifyFn, /When the carton title wins, keep the carton brand too/);
@@ -190,6 +191,8 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(avenuesLib, /finish_sku/);
   assert.match(avenuesLib, /amazon_main/);
   assert.match(avenuesLib, /Oil Rubbed Bronze/);
+  assert.match(avenuesLib, /enrich_catalog/);
+  assert.match(avenuesLib, /enrichIdentityAgrees/);
   assert.doesNotMatch(avenuesLib, /preferFinishCandidates/);
   assert.doesNotMatch(avenuesLib, /Sibling finishes are demoted/);
   assert.match(identifyFn, /receiveIdentifyModel/);

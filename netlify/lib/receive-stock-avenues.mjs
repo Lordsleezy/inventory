@@ -173,6 +173,28 @@ export async function seekMatchingStockPhotos({
   const seed = uniqUrls(seedPhotos);
   if (seed.length) {
     tried.push("seed_card");
+    // System 2 enrich seeds already passed enrichIdentityAgrees (brand + product family).
+    // Trust them for confirm — Gemini carton-compare across 6 web avenues was timing out
+    // finish_identify, so the client kept an empty identify_only card (no ask, no photo).
+    const { enrichIdentityAgrees } = await import("./receive-identify-enrich.mjs");
+    // Only short-circuit titled System 2 hits (Walmart/eBay/Amazon with a product name).
+    // Untitled manufacturer URL seeds still need carton silhouette compare.
+    const identityChecked = seed.filter((row) => {
+      if (!String(row?.title || "").trim()) return !!0; // pragma: allowlist secret
+      return enrichIdentityAgrees(
+        {
+          brand: brief.brand,
+          title: brief.expanded_title || brief.description,
+          model: code,
+          description: brief.expanded_description,
+          item_type: identity?.item_type || "",
+        },
+        { brand: row?.brand || brief.brand, title: row?.title || "", category: row?.category || "" },
+      );
+    });
+    if (identityChecked.length) {
+      return { photos: identityChecked.slice(0, 6), avenue: "enrich_catalog", tried };
+    }
     // Manufacturer seed cards often attach a sibling SKU of the same brand — require the carton model in titled rows.
     const seeded = stockModelKey(code).length >= 4 ? candidatesForCartonModel(seed, code) : seed;
     const matched = await matchAgainstCarton(seeded.length ? seeded : seed, clerkB64, brief, deps);

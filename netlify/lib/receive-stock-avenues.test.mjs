@@ -57,6 +57,36 @@ test("candidatesForCartonModel keeps listings that mention the box_sku", () => {
   assert.match(kept[0].title, /V81281/);
 });
 
+test("titled System 2 enrich seeds skip Gemini carton-compare", async () => {
+  const found = await seekMatchingStockPhotos({
+    storeId: "store",
+    brand: "VIANIS LIGHTING",
+    title: "VIANIS LIGHTING Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze V81281BR",
+    boxSku: "V81281BR",
+    color: "Oil Rubbed Bronze",
+    clerkBytes: Buffer.from("clerk"),
+    seedPhotos: [{
+      url: "https://i5.walmartimages.com/seo/vianis.jpeg",
+      source: "web",
+      title: "VIANIS Outdoor Wall Lights Dusk to Dawn Oil Rubbed Bronze",
+      brand: "VIANIS LIGHTING",
+    }],
+    deps: {
+      filterStockPhotosAgainstCarton: async () => {
+        throw new Error("carton compare must not run for titled enrich seeds");
+      },
+      searchProductImages: async () => {
+        throw new Error("web search must not run");
+      },
+      catalogStockPhotos: async () => [],
+      lookupAmazonRetailAndMainPhotos: async () => ({ photos: [] }),
+    },
+  });
+  assert.equal(found.avenue, "enrich_catalog");
+  assert.equal(found.photos.length, 1);
+  assert.match(found.photos[0].url, /walmartimages/);
+});
+
 test("web finish_sku wins before Amazon MAIN backup", async () => {
   const found = await seekMatchingStockPhotos({
     storeId: "store",

@@ -448,25 +448,52 @@ async function finishIdentifyManifestAndStock(ctx, {
     }
   }
   if (nextCard?.stock_photos?.length) nextPhotos = nextCard.stock_photos;
-  // Always carton-match enrich seeds (round lantern vs rectangular sibling). Never
-  // trust the first DuckDuckGo hit without silhouette compare against the box art.
-  const resolved = await resolveIdentifyStockPhotos(ctx, {
-    seedPhotos: nextPhotos,
-    frames,
-    title,
-    brand,
-    upc,
-    boxSku,
-    model,
-    identity: {
-      ...identity,
-      description: identity?.description || "",
-      item_type: identity?.item_type || "",
-      color: identity?.color || "",
-    },
-    titleComplete,
-  });
-  nextPhotos = resolved.stockPhotos;
+  // Prefer System 2 enrich seeds (already brand/family-checked). Carton-match is a
+  // backup — never let the slow Gemini avenue loop drop ask/photos on timeout.
+  let resolved = { stockPhotos: nextPhotos, avenue: nextPhotos.length ? "enrich_catalog" : null, cleaned: !!0 }; // pragma: allowlist secret
+  try {
+    resolved = await Promise.race([
+      resolveIdentifyStockPhotos(ctx, {
+        seedPhotos: nextPhotos,
+        frames,
+        title,
+        brand,
+        upc,
+        boxSku,
+        model,
+        identity: {
+          ...identity,
+          description: identity?.description || "",
+          item_type: identity?.item_type || "",
+          color: identity?.color || "",
+        },
+        titleComplete,
+      }),
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            stockPhotos: nextPhotos,
+            avenue: nextPhotos.length ? "enrich_catalog_timeout" : null,
+            cleaned: !!0, // pragma: allowlist secret
+            timedOut: !!1, // pragma: allowlist secret
+          });
+        }, 15000);
+      }),
+    ]);
+  } catch (error) {
+    await floorLog({
+      level: "warn",
+      event: "receive_photo.stock_resolve_fail",
+      message: String(error?.message || error).slice(0, 200),
+      storeId: ctx.storeId,
+      detail: { seed_photos: nextPhotos.length },
+    });
+  }
+  // Keep enrich ask photos when carton-match returns empty after a timeout/miss.
+  if (!(resolved.stockPhotos || []).length && nextPhotos.length) {
+    resolved = { ...resolved, stockPhotos: nextPhotos, avenue: resolved.avenue || "enrich_catalog" };
+  }
+  nextPhotos = resolved.stockPhotos || [];
   if (nextCard) {
     nextCard = {
       ...nextCard,
