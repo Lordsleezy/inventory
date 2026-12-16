@@ -28,18 +28,43 @@ function shapeHint(identity = {}) {
   return bits.join(" ");
 }
 
+/** Alphanumeric model key (V81281 / DZT-70-R3). */
+export function stockModelKey(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Drop sibling listings that never mention the carton Model: / box_sku. */
+export function candidatesForCartonModel(rows, boxSku, { allowUntitled = !!1 } = {}) { // pragma: allowlist secret
+  const key = stockModelKey(boxSku);
+  if (key.length < 4) return Array.isArray(rows) ? rows : [];
+  const list = Array.isArray(rows) ? rows : [];
+  const withModel = list.filter((row) => {
+    const blob = stockModelKey(`${row?.title || ""} ${row?.url || ""} ${typeof row === "string" ? row : ""}`);
+    return blob.includes(key);
+  });
+  if (withModel.length) return withModel;
+  // Catalog URLs often omit the model in the path — keep untitled URL-only rows for vision,
+  // except on brand_title where untitled siblings are the failure mode.
+  if (!allowUntitled) return [];
+  return list.filter((row) => {
+    const title = String(row?.title || "").trim();
+    return !title && /^https:\/\//i.test(row?.url || (typeof row === "string" ? row : ""));
+  });
+}
+
 export function stockSearchQueries({ brand, title, model, boxSku, identity } = {}) {
   const code = String(boxSku || model || "").trim();
   const name = String(title || "").trim();
   const maker = String(brand || "").trim();
   const hint = shapeHint(identity);
   const itemType = String(identity?.item_type || "").trim();
+  // Model-bearing avenues first. brand_title last — it finds sibling SKUs of the same brand.
   return [
     { id: "model_code", query: [maker, code].filter(Boolean).join(" ").trim() },
-    { id: "brand_title", query: [maker, name].filter(Boolean).join(" ").trim() },
-    { id: "brand_model_type", query: [maker, code, itemType || hint, name].filter(Boolean).join(" ").trim() },
     { id: "web_model", query: [code, maker, hint || itemType || name].filter(Boolean).join(" ").trim() },
-    { id: "web_title", query: [maker, name, hint].filter(Boolean).join(" ").trim() },
+    { id: "brand_model_type", query: [maker, code, itemType || hint, name].filter(Boolean).join(" ").trim() },
+    { id: "web_title", query: [maker, name, hint, code].filter(Boolean).join(" ").trim() },
+    { id: "brand_title", query: [maker, name].filter(Boolean).join(" ").trim() },
   ].filter((row) => row.query.length >= 4);
 }
 
@@ -67,12 +92,13 @@ export async function seekMatchingStockPhotos({
   const clerkB64 = clerkBytes && Buffer.isBuffer(clerkBytes)
     ? clerkBytes.toString("base64")
     : String(clerkBytes || "");
+  const code = String(boxSku || model || "").trim();
   const brief = {
     brand: brand || "",
     description: title || identity?.description || "",
     expanded_title: title || "",
     expanded_description: identity?.description || "",
-    item_number: boxSku || model || "",
+    item_number: code,
     upc: identity?.upc || "",
   };
   const tried = [];
@@ -82,7 +108,9 @@ export async function seekMatchingStockPhotos({
   const seed = uniqUrls(seedPhotos);
   if (seed.length) {
     tried.push("seed_card");
-    const matched = await matchAgainstCarton(seed, clerkB64, brief, deps);
+    // Manufacturer seed cards often attach a sibling SKU of the same brand — require the carton model in titled rows.
+    const seeded = stockModelKey(code).length >= 4 ? candidatesForCartonModel(seed, code) : seed;
+    const matched = await matchAgainstCarton(seeded.length ? seeded : seed, clerkB64, brief, deps);
     if (matched.length) return { photos: matched, avenue: "seed_card", tried };
   }
 
@@ -105,6 +133,15 @@ export async function seekMatchingStockPhotos({
           color: color || "",
         }, { search: deps.searchProductImages, catalog: deps.catalogItem });
         candidates = uniqUrls((urls || []).map((url) => ({ url, source: "amazon" }))).slice(0, 6);
+      }
+      // brand_title without the model in results → sibling SKUs. Prefer cleaned clerk photo.
+      if (row.id === "brand_title" && stockModelKey(code).length >= 4) {
+        const modelHits = candidatesForCartonModel(candidates, code, { allowUntitled: !!0 }); // pragma: allowlist secret
+        if (!modelHits.length) continue;
+        candidates = modelHits;
+      } else if (stockModelKey(code).length >= 4) {
+        const modelHits = candidatesForCartonModel(candidates, code);
+        if (modelHits.length) candidates = modelHits;
       }
       const matched = await matchAgainstCarton(candidates, clerkB64, brief, deps);
       if (matched.length) return { photos: matched, avenue: row.id, tried };
