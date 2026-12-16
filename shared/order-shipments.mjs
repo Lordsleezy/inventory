@@ -1,7 +1,8 @@
 /**
- * Floor Orders: one row per line until staff taps Bundle.
- * Only explicit bundle_links collapse lines into one shipment card.
- * Same buyer + address is a suggestion, never an automatic merge.
+ * Floor Orders: one row per line until bundle_links exist.
+ * Ingest auto-writes links when a new open order matches another unpacked,
+ * unlabeled order for the same buyer + address (same channel). Staff can
+ * still Bundle / Unbundle / Split. Without links, same buyer is only a tip.
  */
 import {
   addressKey,
@@ -211,9 +212,9 @@ function toShipments(groups, open) {
 }
 
 /**
- * Manual links only by default. Unlinked lines stay separate rows even when
- * the buyer and address match. Pass { auto: true } only when a caller wants
- * the old automatic same-buyer grouping.
+ * Uses DB bundle_links (including ingest auto-links). Unlinked lines stay
+ * separate rows even when the buyer and address match. Pass { auto: true }
+ * only when a caller wants the old automatic same-buyer grouping without links.
  */
 export function listShipments(orders, opts = {}) {
   const open = dedupeOrders(orders || []).filter(Boolean).map(withPackageDims);
