@@ -75,9 +75,10 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.match(home, /setEntry\('defective'\); openForm\(false\); \}\}>Defective<\/button>/);
   const scanner = await readFile(new URL('./ReceiveBarcodeScanner.tsx', import.meta.url), 'utf8');
   assert.match(scanner, /receive-scanner-shutter/);
-  assert.match(scanner, /aria-label=\{recording \? 'Stop box scan' : 'Start box scan'\}/);
+  assert.match(scanner, /aria-label=\{recording \? 'Scanning box' : 'Start 10 second box scan'\}/);
   assert.match(scanner, /startIdentifyWalkaround/);
   assert.match(scanner, /Walk every side of the box/);
+  assert.match(scanner, /disabled=\{identifying \|\| recording\}/);
   assert.doesNotMatch(scanner, />OK</);
   assert.doesNotMatch(scanner, /Take picture of item for identification/);
   assert.match(scanner, /Description · added' : 'Description'/);
@@ -147,8 +148,9 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /Prefer the full Floor card/);
   assert.match(identifyFn, /withCartonFeatures/);
   assert.match(identifyFn, /Prefer carton Model: \/ box_sku/);
-  assert.match(identifyFn, /stockPhotosMatchingCarton/);
-  assert.match(identifyFn, /receive_photo\.stock_carton_filter/);
+  assert.match(identifyFn, /resolveIdentifyStockPhotos/);
+  assert.match(identifyFn, /receive_photo\.stock_avenues/);
+  assert.match(identifyFn, /receive_photo\.stock_cleaned_fallback/);
   assert.doesNotMatch(
     identifyFn.slice(identifyFn.indexOf('function completePhotoTitle'), identifyFn.indexOf('function completePhotoTitle') + 1200),
     /code \? `Model \$\{code\}` : '', identity\.size, identity\.color/,

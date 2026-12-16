@@ -1,10 +1,12 @@
 /** Walk-around still capture for Receive AI identify (live preview, no second camera stream). */
 
-export const MIN_IDENTIFY_SECONDS = 4;
-export const MAX_IDENTIFY_SECONDS = 18;
+/** Fixed-length walk-around — tap once; capture auto-finishes (no stop). */
+export const IDENTIFY_SCAN_SECONDS = 10;
+export const MIN_IDENTIFY_SECONDS = IDENTIFY_SCAN_SECONDS;
+export const MAX_IDENTIFY_SECONDS = IDENTIFY_SCAN_SECONDS;
 const MIN_SHARPNESS = 12;
-const SAMPLE_MS = 420;
-const MAX_STILLS = 4;
+const SAMPLE_MS = 380;
+const MAX_STILLS = 6;
 
 type Still = { blob: Blob; score: number; signature: Uint8Array };
 
@@ -108,20 +110,21 @@ export function startIdentifyWalkaround(
     cleanup();
     if (aborted) return;
     const seconds = (Date.now() - started) / 1000;
-    if (seconds < MIN_IDENTIFY_SECONDS) {
-      onError(new Error(`Walk around the box for at least ${MIN_IDENTIFY_SECONDS} seconds, then stop.`));
+    if (seconds + 0.35 < MIN_IDENTIFY_SECONDS) {
+      onError(new Error(`Keep walking the box for the full ${IDENTIFY_SCAN_SECONDS} seconds.`));
       return;
     }
     const stills = pickBestStills(frames);
     if (stills.length < 2) {
-      onError(new Error('Need clearer views of more than one side. Hold steady on the front, then another side.'));
+      onError(new Error('Need clearer views of more than one side. Hold steady on labels as you walk around.'));
       return;
     }
     onFinish(stills, seconds);
   }
 
   return {
-    stop: () => finish(),
+    // Manual stop is disabled — scan is a fixed 10s walk-around.
+    stop: () => undefined,
     abort: () => {
       aborted = !!1; // pragma: allowlist secret
       cleanup();
