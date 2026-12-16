@@ -137,6 +137,8 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /lookupIdentifyManifestRetail/);
   assert.match(identifyFn, /mergeIdentifyManifestRetail/);
   assert.match(identifyFn, /receive_photo\.identify_manifest_retail/);
+  assert.match(identifyFn, /matchScanToManifest/);
+  assert.match(identifyFn, /match_method/);
   assert.match(identifyFn, /isAccessoryListing/);
   assert.match(identifyFn, /buildIdentifyCard/);
   assert.doesNotMatch(identifyFn, /lookupIdentifyCatalogRetail/);

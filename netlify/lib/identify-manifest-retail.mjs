@@ -5,7 +5,7 @@
  */
 import { textConflictsWithNote } from "./clerk-note-identity.mjs";
 import { findManifestLine } from "./costco-receive.mjs";
-import { exactModelManifestItem, pickManifestItem } from "./manifest-pick.mjs";
+import { matchScanToManifest } from "./receive-manifest-match.mjs";
 import { medianReference, upcOfferPrices } from "./receive-price.mjs";
 
 /** Merge Unit Retail (+ item # / UPC) onto an identify card without replacing catalog fields. */
@@ -63,38 +63,32 @@ function retailFromLine(line, item) {
 
 /**
  * Best-effort Floor Unit Retail for an identified product.
- * Prefers a unique carton model / box_sku hit before Gemini pick.
- * @returns {Promise<{ item_number: string, retail_cents: number|null, upc_normalized: string|null, manifest_id: string|null, lot_id: string|null }|null>}
+ * Deterministic UPC / carton model first; Gemini only on a scored shortlist.
+ * @returns {Promise<{ item_number: string, retail_cents: number|null, upc_normalized: string|null, manifest_id: string|null, lot_id: string|null, match_method?: string }|null>}
  */
 export async function lookupIdentifyManifestRetail(sb, storeId, { brand, title, model, upc, note } = {}, deps = {}) {
-  const pick = deps.pickManifestItem || pickManifestItem;
   const findLine = deps.findManifestLine || findManifestLine;
   const loadLines = deps.loadStoreManifestLines || loadStoreManifestLines;
-  const exactItem = deps.exactModelManifestItem || exactModelManifestItem;
+  const match = deps.matchScanToManifest || matchScanToManifest;
   const lines = await loadLines(sb, storeId);
   if (!lines.length) return null;
 
-  let item = "";
+  let paired = null;
   try {
-    item = exactItem({ model, lines, note }) || "";
+    paired = await match({ brand, title, model, upc, note, lines, pick: deps.pickManifestItem });
   } catch {
-    item = "";
+    return null;
   }
-  if (!item) {
-    try {
-      item = await pick({ brand, title, model, upc, note, lines });
-    } catch {
-      return null;
-    }
-  }
-  if (!item) return null;
+  if (!paired?.item_number) return null;
+  const item = paired.item_number;
 
   // Prefer the in-memory Floor line (includes unit_retail_cents) before a second DB round-trip.
-  const fromList = lines.find((row) => String(row.item_number || row.tcin || "") === String(item));
+  const fromList = paired.line
+    || lines.find((row) => String(row.item_number || row.tcin || "") === String(item));
   if (fromList && Number.isInteger(fromList.unit_retail_cents)) {
     const cardText = `${fromList.description || ""} ${fromList.brand || ""}`;
     if (textConflictsWithNote(note, cardText)) return null;
-    return retailFromLine(fromList, item);
+    return { ...retailFromLine(fromList, item), match_method: paired.method };
   }
 
   const found = await findLine(sb, storeId, item);
@@ -102,7 +96,7 @@ export async function lookupIdentifyManifestRetail(sb, storeId, { brand, title, 
   if (!line) return null;
   const cardText = `${line.description || ""} ${line.brand || ""}`;
   if (textConflictsWithNote(note, cardText)) return null;
-  return retailFromLine(line, item);
+  return { ...retailFromLine(line, item), match_method: paired.method };
 }
 
 /** Attach Amazon/catalog asking price onto an identify card (not Floor Unit Retail). */
