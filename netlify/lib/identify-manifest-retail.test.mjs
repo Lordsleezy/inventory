@@ -50,8 +50,11 @@ test("lookupIdentifyManifestRetail returns Unit Retail for a picked item", async
     { brand: "Hogarth", title: "Coffee table", model: "F2240", note: "" },
     {
       loadStoreManifestLines: async () => [{ item_number: "1234567", tcin: "1234567", brand: "Hogarth", description: "Coffee table" }],
-      exactModelManifestItem: () => "",
-      pickManifestItem: async () => "1234567",
+      matchScanToManifest: async () => ({
+        item_number: "1234567",
+        method: "gemini",
+        line: null,
+      }),
       findManifestLine: async () => ({
         line: {
           tcin: "1234567",
@@ -72,6 +75,7 @@ test("lookupIdentifyManifestRetail returns Unit Retail for a picked item", async
     upc_normalized: "763704758256",
     manifest_id: "m1",
     lot_id: "TRA-1",
+    match_method: "gemini",
   });
 });
 
@@ -108,6 +112,7 @@ test("lookupIdentifyManifestRetail uses unique carton model + in-memory Unit Ret
     upc_normalized: "123456789012",
     manifest_id: "m2",
     lot_id: "MIR-2",
+    match_method: "model",
   });
 });
 
@@ -118,8 +123,7 @@ test("lookupIdentifyManifestRetail returns null when pick finds nothing", async 
     { brand: "X", title: "Y" },
     {
       loadStoreManifestLines: async () => [{ item_number: "1", brand: "A", description: "B" }],
-      exactModelManifestItem: () => "",
-      pickManifestItem: async () => "",
+      matchScanToManifest: async () => null,
       findManifestLine: async () => ({ line: null }),
     },
   );

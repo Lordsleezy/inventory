@@ -856,7 +856,7 @@ export async function invoke(event) {
     const costUsd = tokenCost(identified.input || 0, identified.output || 0, receiveModel());
     await logUsage(ctx, { ...identity, title, brand, model },
       { identify_input_tokens: identified.input || 0, identify_output_tokens: identified.output || 0, search_queries: 0 }, costUsd);
-    const { pickManifestItem } = await import("../lib/manifest-pick.mjs");
+    const { matchScanToManifest } = await import("../lib/receive-manifest-match.mjs");
     const { attachManifestAlternate, costcoReceiveLookup } = await import("../lib/costco-receive.mjs");
     const { data: manifests } = await ctx.sb.from("store_manifests").select("id").eq("store_id", ctx.storeId);
     const ids = (manifests || []).map((row) => row.id);
@@ -875,15 +875,16 @@ export async function invoke(event) {
       }
       listed = { data: rows };
     }
-    let item = "";
+    let paired = null;
     try {
-      // Manifest match needs the carton Model: / box_sku (V81281), not the human item-type string in `model`.
-      item = await pickManifestItem({
+      // UPC → carton Model:/box_sku → Gemini shortlist. Never invent a sibling line.
+      paired = await matchScanToManifest({
         brand, title, model: boxSku || model, upc, note: clerkNote, lines: listed.data || [],
       });
     } catch (error) {
       await floorLog({ level: "warn", event: "receive_photo.manifest_pick_failed", message: String(error?.message || error).slice(0, 200), storeId: ctx.storeId });
     }
+    const item = paired?.item_number || "";
     if (!item) return json(200, { ok: true, card: null, identity: { brand, title, model } });
     let card = await costcoReceiveLookup(ctx.sb, ctx.storeId, item, { stripMoney: false }); // pragma: allowlist secret
     if (!card?.merged?.title) return json(200, { ok: true, card: null, identity: { brand, title, model } });
@@ -908,7 +909,7 @@ export async function invoke(event) {
     }
 
     await floorLog({ level: "info", event: "receive_photo.manifest_pick", message: item, storeId: ctx.storeId,
-      detail: { upc, title, note_len: clerkNote.length } });
+      detail: { upc, title, note_len: clerkNote.length, match_method: paired?.method || null } });
     const resolved = await resolveIdentifyStockPhotos(ctx, {
       seedPhotos: card.stock_photos || card.merged?.images || [],
       frames,
@@ -1015,8 +1016,13 @@ export async function invoke(event) {
             event: "receive_photo.identify_manifest_retail",
             message: ref.item_number || "retail",
             storeId: ctx.storeId,
-            detail: { retail_cents: ref.retail_cents, upc: gtinUpc || upc || null,
-              floor_title: card?.merged?.title || null, stock_photos: (card?.stock_photos || []).length },
+            detail: {
+              retail_cents: ref.retail_cents,
+              upc: gtinUpc || upc || null,
+              floor_title: card?.merged?.title || null,
+              stock_photos: (card?.stock_photos || []).length,
+              match_method: ref.match_method || null,
+            },
           });
         }
       } catch (error) {
