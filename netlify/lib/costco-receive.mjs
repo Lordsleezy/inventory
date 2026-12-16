@@ -4,6 +4,7 @@
  */
 import { isCostcoInternalCode } from "./gtin.mjs";
 import { barcodeLookupKeys, normalizeGtin } from "./gtin-normalize.mjs";
+import { coerceRetailCents } from "./manifest-retail-cents.mjs";
 import { keepStockPhoto } from "./stock-photo.mjs";
 
 const LOT_KEY = "manifest_line_enrichment_TRA-7096264";
@@ -343,7 +344,7 @@ export function buildCostcoReceive({ line, enrich = {}, product = null, amazon =
     if (value) aspects[key] = String(value);
   }
   const pack = packCountOf(line?.description, enrich?.variant_note, product?.aspects);
-  const retail = stripMoney ? null : (Number.isInteger(line?.unit_retail_cents) ? line.unit_retail_cents : null);
+  const retail = stripMoney ? null : coerceRetailCents(line?.unit_retail_cents);
   const gtin = decision.internal ? null : (normalizeGtin(line?.upc_normalized || line?.upc_raw).gtin14 || null);
   const candidates = decision.candidates.map((row) => ({ title: row, color: colorOf(row), size: sizeOf(row), photo: null }));
   return {
@@ -539,7 +540,7 @@ function searchCard(rows, stripMoney) {
         title: clean(row.description),
         brand: clean(row.brand),
         code: isCostcoInternalCode(row.upc_normalized) ? String(row.tcin || "") : String(row.upc_normalized || row.tcin || ""),
-        retail_cents: stripMoney ? null : row.unit_retail_cents,
+        retail_cents: stripMoney ? null : coerceRetailCents(row.unit_retail_cents),
       })),
     },
   };

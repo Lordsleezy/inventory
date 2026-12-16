@@ -2,11 +2,44 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildIdentifyCard,
+  coerceRetailCents,
   lookupIdentifyCatalogRetail,
   lookupIdentifyManifestRetail,
   mergeIdentifyCatalogRetail,
   mergeIdentifyManifestRetail,
 } from "./identify-manifest-retail.mjs";
+
+test("coerceRetailCents accepts integer cents and numeric strings", () => {
+  assert.equal(coerceRetailCents(4499), 4499);
+  assert.equal(coerceRetailCents("4499"), 4499);
+  assert.equal(coerceRetailCents(4499.2), 4499);
+  assert.equal(coerceRetailCents(null), null);
+  assert.equal(coerceRetailCents(""), null);
+});
+
+test("lookupIdentifyManifestRetail accepts string Unit Retail from manifesto rows", async () => {
+  const ref = await lookupIdentifyManifestRetail(
+    {},
+    "store",
+    { brand: "VIANIS", title: "Dusk To Dawn Outdoor Wall Sconce", model: "V81281", note: "" },
+    {
+      loadStoreManifestLines: async () => ([
+        {
+          item_number: "81281",
+          brand: "VIANIS",
+          description: "DUSK TO DAWN OUTDOOR WALL SCONCE V81281",
+          unit_retail_cents: "4499",
+          upc_normalized: "123456789012",
+          manifest_id: "m2",
+          lot_id: "MIR-2",
+        },
+      ]),
+      findManifestLine: async () => ({ line: null }),
+    },
+  );
+  assert.equal(ref?.retail_cents, 4499);
+  assert.equal(ref?.match_method, "model");
+});
 
 test("mergeIdentifyManifestRetail attaches Unit Retail and a catalog UPC", () => {
   const card = {

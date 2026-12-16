@@ -102,6 +102,7 @@ export async function seekMatchingStockPhotos({
     expanded_description: identity?.description || "",
     item_number: code,
     upc: identity?.upc || "",
+    color: String(color || identity?.color || "").trim(),
   };
   const tried = [];
   const catalog = deps.catalogStockPhotos || catalogStockPhotos;

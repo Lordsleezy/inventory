@@ -2154,9 +2154,13 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             mime_type: upload.type || 'image/jpeg',
           });
           const card = lot.data?.card as Lookup | undefined;
-          if (lot.status >= 200 && lot.status < 300 && card?.merged?.title) {
+          // Only keep the early Floor hit when Unit Retail came with it. Otherwise fall
+          // through to identify_only, which re-pairs the scan and attaches manifesto ask.
+          const retailOk = Number(card?.receive?.manifest_retail_cents) > 0;
+          if (lot.status >= 200 && lot.status < 300 && card?.merged?.title && retailOk) {
             setLoadedId(null);
             setPhotoCandidate(null);
+            setStockPhotoUrls((card.stock_photos || card.merged?.images?.map((url: string) => ({ url: String(url), source: 'catalog' })) || []).slice(0, 6) as { url: string; source: string }[]);
             setQueue(q => {
               const next = {
                 id: active.id,
