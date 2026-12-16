@@ -9,10 +9,11 @@ type Props = {
   accessToken: string;
   staffMode?: boolean;
   onSaved: () => void;
+  paulUi?: boolean;
 };
 
 /** Desk Receive: rules → method chooser → ReceivePanel. */
-export function GatedReceivePanel({ client, storeId, accessToken, staffMode = false, onSaved }: Props) {
+export function GatedReceivePanel({ client, storeId, accessToken, staffMode = false, onSaved, paulUi = false }: Props) {
   const [gate, setGate] = useState<'rules' | 'choose' | null>(() => (isReceiveRulesSkippedToday() ? 'choose' : 'rules'));
   const [method, setMethod] = useState<ReceiveEntryMethod | null>(null);
   const [runId, setRunId] = useState(0);
@@ -43,6 +44,7 @@ export function GatedReceivePanel({ client, storeId, accessToken, staffMode = fa
       storeId={storeId}
       accessToken={accessToken}
       staffMode={staffMode}
+      paulUi={paulUi}
       initialEntry={initialEntry}
       initialManual={initialManual}
       onSaved={() => {

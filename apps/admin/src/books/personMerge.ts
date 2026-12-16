@@ -22,6 +22,11 @@ export function viewerIsBrooke(displayName: string | null | undefined, email: st
   return /\bbrooke\b/i.test(`${displayName || ''} ${email || ''}`);
 }
 
+/** Name helper for Paul. Paper UI is gated on admin desk (fullAccess), not this. */
+export function viewerIsPaul(displayName: string | null | undefined, email: string | null | undefined): boolean {
+  return /\bpaul\b/i.test(`${displayName || ''} ${email || ''}`);
+}
+
 /** Jacob and Brooke can open Safe and see the cash amount only. */
 export function viewerCanSeeSafeCash(displayName: string | null | undefined, email: string | null | undefined): boolean {
   return viewerIsJacob(displayName, email) || viewerIsBrooke(displayName, email);
