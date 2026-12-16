@@ -159,7 +159,7 @@ const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: bool
   },
   {
     id: 'commission',
-    label: 'Commission',
+    label: 'Payout',
     associateOnly: !!1,
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">

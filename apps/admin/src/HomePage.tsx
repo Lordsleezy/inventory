@@ -5,6 +5,9 @@ import { dayPart, firstName } from './homeGreeting';
 import type { NavState } from './navigation';
 import { ASSOCIATE_LINKS, OWNER_JUMP_LINKS, type DeskAccess } from './deskNav';
 import { loadMyPayoutDue, viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './homeDesk';
+import { StaffPayoutActions } from './StaffPayoutActions';
+import { PayoutRequestQueue } from './PayoutRequestQueue';
+import { loadOpenPayoutRequests } from './payoutRequests';
 import { formatPayoutDue } from './homePayoutDue';
 import { loadOwnerHome, type OwnerHomePayload } from './ownerHome';
 
@@ -101,6 +104,15 @@ export function HomePage({ displayName, email, deskAccess, pulse, client, access
           <div className={`desk-payout-due${payoutDue != null && payoutDue < 0 ? ' is-negative' : ''}`}>
             <span>Current payout due</span>
             <strong>{payoutDue == null ? '…' : formatPayoutDue(payoutDue, money)}</strong>
+            <StaffPayoutActions
+              client={client}
+              money={money}
+              dueCents={payoutDue}
+              compact
+              onChanged={() => {
+                void loadMyPayoutDue(client).then(setPayoutDue).catch(() => undefined);
+              }}
+            />
           </div>
         )}
       </div>
@@ -227,6 +239,7 @@ function AdminHome({
   pulse, client, accessToken, storeId, money, onOpen,
 }: Pick<Props, 'pulse' | 'client' | 'accessToken' | 'storeId' | 'money' | 'onOpen'>) {
   const [desk, setDesk] = useState<import('./homeDesk').HomeDesk | null>(null);
+  const [payoutRequests, setPayoutRequests] = useState<import('./payoutRequests').PayoutRequest[]>([]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -234,6 +247,7 @@ function AdminHome({
     void import('./homeDesk').then(({ loadHomeDesk }) =>
       loadHomeDesk(client, accessToken, storeId, pulse).then((next) => { if (alive) setDesk(next); }),
     ).catch(() => undefined);
+    void loadOpenPayoutRequests(client).then((rows) => { if (alive) setPayoutRequests(rows); }).catch(() => undefined);
     return () => { alive = false; };
   }, [storeId, client, accessToken, pulse]);
 
@@ -246,6 +260,10 @@ function AdminHome({
   const missing = desk?.missingCost || 0;
   const untracked = desk?.returnsUntracked || 0;
   const bookCount = desk?.booksIssues?.count || 0;
+  const payoutN = payoutRequests.length;
+  const payoutConfirm = payoutRequests.filter((r) => r.status === 'staff_confirmed').length;
+  if (payoutConfirm > 0) needs.push({ title: `${payoutConfirm} payout${payoutConfirm === 1 ? '' : 's'} confirmed by staff`, note: 'Mark paid when you verify — you are the final step', action: 'Open Payouts', patch: { page: 'reports', reportTab: 'payouts' } });
+  else if (payoutN > 0) needs.push({ title: `${payoutN} payout request${payoutN === 1 ? '' : 's'} waiting`, note: 'Review, then tell Steve yourself', action: 'Open Payouts', patch: { page: 'reports', reportTab: 'payouts' } });
   if (verify > 0) needs.push({ title: `${verify} order${verify === 1 ? '' : 's'} need${verify === 1 ? 's' : ''} a weight check`, note: 'Confirm unpacked item weight before labels', action: 'Open orders', patch: { page: 'orders' } });
   if (labels > 0) needs.push({ title: `${labels} order${labels === 1 ? '' : 's'} need${labels === 1 ? 's' : ''} a label`, note: 'Buy or upload labels before they ship late', action: 'Open orders', patch: { page: 'orders' } });
   if (issues > 0) needs.push({ title: `${issues} listing issue${issues === 1 ? '' : 's'}`, note: 'Items that failed to list or sync', action: 'Review', patch: { page: 'inventory', inventoryTab: 'in-stock' } });
@@ -283,6 +301,15 @@ function AdminHome({
           <small>{owedLine(owed, money)}</small>
         </div>
       </div>
+      <PayoutRequestQueue
+        client={client}
+        money={money}
+        personName={() => ''}
+        onChanged={() => {
+          void loadOpenPayoutRequests(client).then(setPayoutRequests).catch(() => undefined);
+        }}
+      />
+
       <div className="desk-home-columns">
         <section>
           <h2>Needs you</h2>

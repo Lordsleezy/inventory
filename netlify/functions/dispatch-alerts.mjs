@@ -142,7 +142,7 @@ async function handle(event) {
 
   // Prioritize real sales over nag spam; one digest for remaining nags.
   const rows = [...(alerts || [])];
-  const priority = { double_sell: 0, pack_condition: 0, return_decision: 0, dropship: 1, sale_delist: 1, web_order: 2, web_shipped: 3, sale_relist: 4, delist_nag: 9 };
+  const priority = { double_sell: 0, pack_condition: 0, return_decision: 0, payout_request: 0, dropship: 1, sale_delist: 1, web_order: 2, web_shipped: 3, sale_relist: 4, delist_nag: 9 };
   rows.sort((a, b) => (priority[a.kind] ?? 5) - (priority[b.kind] ?? 5) || String(a.created_at).localeCompare(String(b.created_at)));
 
   const saleLike = rows.filter((a) => a.kind !== "delist_nag");
@@ -212,10 +212,20 @@ async function handle(event) {
       .select("user_id, display_name, notify_email, notify_push, delist_duty, role")
       .eq("store_id", alert.store_id);
     const users = staff.data ?? [];
+    let adminIds = new Set();
+    if (alert.kind === "payout_request") {
+      const { data: admins } = await sb.from("portal_admins").select("user_id");
+      adminIds = new Set((admins || []).map((a) => a.user_id).filter(Boolean));
+    }
     return users.filter((u) => {
       if (alert.kind === "double_sell") return u.notify_email || u.notify_push;
       if (alert.kind === "sale_delist" || alert.kind === "delist_nag") return u.delist_duty || u.role === "owner";
       if (alert.kind === "web_order") return u.role !== "staff" && u.notify_email;
+      // Paul (admin) only — never Steve / generic owners.
+      if (alert.kind === "payout_request") {
+        if (/\bsteve\b/i.test(String(u.display_name || ""))) return false;
+        return adminIds.has(u.user_id) || /\bpaul\b/i.test(String(u.display_name || "")) || u.role === "manager";
+      }
       if (alert.kind === "sale_relist" || alert.kind === "pack_condition" || alert.kind === "return_decision" || alert.kind === "dropship") {
         return u.role === "owner" || u.notify_email;
       }
@@ -291,6 +301,14 @@ async function handle(event) {
       } else if (alert.kind === "dropship") {
         subject = `DROPSHIP – ${payload.kind_detail || "alert"} – (${alert.sku})`;
         text = String(payload.message || `Dropship alert for ${alert.sku}`);
+      } else if (alert.kind === "payout_request") {
+        const who = payload.who || alert.sku || "Staff";
+        const event = payload.event === "staff_confirmed" ? "confirmed paid" : "requested payout";
+        subject = `PAYOUT – ${who} ${event}`;
+        text = String(
+          payload.message ||
+            `${who} ${event}. Open Floor → Home (Needs you) or Reports → Payouts. You mark paid as the final step.`,
+        );
       } else {
         text = `SKU ${alert.sku}: ${alert.kind}`;
       }

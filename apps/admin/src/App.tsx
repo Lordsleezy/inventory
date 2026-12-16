@@ -29,6 +29,7 @@ import { OnlinePage } from './OnlinePage';
 import { ReportsPage } from './ReportsPage';
 import { ProfitSplit } from './ProfitSplit';
 import { NativePayouts } from './NativePayouts';
+import { PayoutRequestQueue } from './PayoutRequestQueue';
 import { SettingsPage } from './SettingsPage';
 import { refreshLabelPaper } from './labelPrint';
 import { AssociateSettings } from './AssociateSettings';
@@ -38,7 +39,7 @@ import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
 import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, type DeskAccess } from './deskNav';
-import { viewerCanSeeSafeCash, viewerIsBrooke } from './books/personMerge';
+import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
 const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'logs'];
@@ -358,7 +359,10 @@ export function App() {
   const moneyAccess = deskAccess === 'admin' || deskAccess === 'owner';
   const [staffSession, setStaffSession] = useState<StaffSession | null>(null);
   const safeCashOnly = deskAccess === 'staff' && viewerCanSeeSafeCash(staffSession?.displayName, session?.user.email);
-  const brookeCommissionOnly = deskAccess === 'staff' && viewerIsBrooke(staffSession?.displayName, session?.user.email);
+  const staffPayoutTab = deskAccess === 'staff' && (
+    viewerIsBrooke(staffSession?.displayName, session?.user.email)
+    || viewerIsJacob(staffSession?.displayName, session?.user.email)
+  );
   const deskOpts = { safeCash: safeCashOnly };
   const [accessReady, setAccessReady] = useState(false);
   const [nav, setNav] = useState<NavState>(() => desktopLanding(parseNavFromLocation()));
@@ -804,7 +808,7 @@ export function App() {
         fullAccess={fullAccess}
         ownerAccess={deskAccess === 'owner'}
         safeCash={safeCashOnly}
-        commissionTab={brookeCommissionOnly}
+        commissionTab={staffPayoutTab}
         staffSession={staffSession}
         money={money}
         stamp={stamp}
@@ -1462,6 +1466,8 @@ function PayoutsPage({allSales,ebayFees,staff,rules,payments,adjustments,expense
   if (native) return <NativePayouts money={money} loading={loading} owedLabel={money(commissionBalanceOwed + reimburseBalanceOwed)} paidLine={paidLine} cards={owedSplits} steve={steveCard} rules={rules} cfg={cfg} personName={personName} frozen={frozen} busy={busy} recordPayment={recordPayment} onCommissionChanged={onCommissionChanged} client={sb} onReload={onReload || (() => {})} />;
   return <>
     <header><div><div className="eyebrow">TEAM EARNINGS</div><h1>Payouts</h1><p>Store profit is sale price + buyer-paid shipping − every fee − shipping label − cost. Commissions are paid on commission profit: {cfg.absorbFees ? 'the store absorbs channel and card fees, so only the shipping label and cost come off' : 'channel fees, card fees, label and cost all come off on new sales (past frozen sales keep the absorb rule they were frozen with)'}. Mercari out-of-pocket labels count on the sale like other shipping costs; reimbursement is separate on Expenses. Commissions are frozen per sale. Each payment covers reimbursements outstanding that day, then commission — check “Apply to commission” to skip reimbursements. Later reimbursements stay unpaid. Refunded commission is already taken out of the balance owed. Payment history is never rewritten. {PAUL_NOV_COMMISSION_TO_STEVE_NOTE}</p></div></header>
+    <PayoutRequestQueue client={sb} money={money} personName={personName} onChanged={onReload} />
+
     <div className="stats payout-stats">
       <Stat name="Owner share" value={ownerShare === null ? 'Pending cost' : money(ownerShare)} />
       <Stat name="Profit after costs" hint={hasEbaySale && ebayFees > 0 ? `includes ${money(ebayFees)} eBay insertion/subscription` : undefined} value={profitAfterCosts === null ? 'Pending cost' : money(profitAfterCosts)} />

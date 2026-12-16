@@ -3923,11 +3923,14 @@ html.app-mode .app-item-zoom-close {
   min-height: 44px;
 }
 
-/* Brooke Commission tab — one centered amount, nothing else. */
+/* Jacob / Brooke Payout tab — owed amount + request / confirm. */
 html.app-mode .app-commission {
   min-height: 100%;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
   padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px));
 }
 html.app-mode .app-commission-amount {
@@ -3947,4 +3950,20 @@ html.app-mode .app-commission-error {
   color: #f0a0a0;
   text-align: center;
   padding: 0 16px;
+}
+html.app-mode .staff-payout-actions {
+  width: min(100%, 320px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+html.app-mode .staff-payout-actions button {
+  min-height: 44px;
+}
+html.app-mode .staff-payout-nudge,
+html.app-mode .staff-payout-status {
+  margin: 0;
+  color: #a0a0a0;
+  font-size: 0.92rem;
 }

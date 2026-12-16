@@ -167,7 +167,7 @@ export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; com
       ? ['inventory', 'receive', 'register', 'orders', 'locations', 'audit', 'more', 'settings']
       : PHONE_TAB_MEMBERSHIP[access],
   );
-  // Brooke phone only: Commission owed counter. Not on desktop, not for Jacob/admin.
+  // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
   if (access === 'staff' && opts?.commission) allowed.add('commission');
   return PHONE_TAB_ORDER.filter((id) => allowed.has(id));
 }
