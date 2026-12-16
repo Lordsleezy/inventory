@@ -184,6 +184,9 @@ test('No barcode identify waits for the server and only advances on a real fill'
   assert.match(panel, /xhr\.timeout = 55000/);
   assert.match(panel, /Checking Floor manifests/);
   assert.match(panel, /continue to identify_only/);
+  assert.match(panel, /retailOk/);
+  assert.match(panel, /manifest_retail_cents\) > 0/);
+  assert.match(panel, /attaches manifesto ask/);
   assert.match(panel, /photoSessionKey\.current = active\.id/);
   assert.match(panel, /priorPhotoSessionKey/);
   assert.match(panel, /identifyMissPhoto\(raw: File \| File\[\] \| null, alreadyStaged = !!0, clerkNote = ''\): Promise<boolean>/);

@@ -5,18 +5,22 @@
  */
 import { textConflictsWithNote } from "./clerk-note-identity.mjs";
 import { findManifestLine } from "./costco-receive.mjs";
+import { coerceRetailCents } from "./manifest-retail-cents.mjs";
 import { matchScanToManifest } from "./receive-manifest-match.mjs";
 import { medianReference, upcOfferPrices } from "./receive-price.mjs";
+
+export { coerceRetailCents } from "./manifest-retail-cents.mjs";
 
 /** Merge Unit Retail (+ item # / UPC) onto an identify card without replacing catalog fields. */
 export function mergeIdentifyManifestRetail(card, ref) {
   if (!ref || (!ref.retail_cents && !ref.item_number)) return card;
   const base = card && typeof card === "object" ? card : {};
+  const retail = coerceRetailCents(ref.retail_cents);
   const receive = {
     ...(base.receive || {}),
     suggested: !!1, // pragma: allowlist secret
     item_number: ref.item_number || base.receive?.item_number || null,
-    manifest_retail_cents: Number.isInteger(ref.retail_cents) ? ref.retail_cents : (base.receive?.manifest_retail_cents ?? null),
+    manifest_retail_cents: retail != null ? retail : (coerceRetailCents(base.receive?.manifest_retail_cents) ?? null),
     manifest_id: ref.manifest_id || base.receive?.manifest_id || null,
     lot_id: ref.lot_id || base.receive?.lot_id || null,
   };
@@ -51,10 +55,9 @@ async function loadStoreManifestLines(sb, storeId) {
 
 function retailFromLine(line, item) {
   if (!line) return null;
-  const retail = line.unit_retail_cents;
   return {
     item_number: String(line.tcin || line.item_number || item),
-    retail_cents: Number.isInteger(retail) ? retail : null,
+    retail_cents: coerceRetailCents(line.unit_retail_cents),
     upc_normalized: line.upc_normalized ? String(line.upc_normalized) : null,
     manifest_id: line.manifest_id || null,
     lot_id: line.lot_id || null,
@@ -85,7 +88,7 @@ export async function lookupIdentifyManifestRetail(sb, storeId, { brand, title, 
   // Prefer the in-memory Floor line (includes unit_retail_cents) before a second DB round-trip.
   const fromList = paired.line
     || lines.find((row) => String(row.item_number || row.tcin || "") === String(item));
-  if (fromList && Number.isInteger(fromList.unit_retail_cents)) {
+  if (fromList && coerceRetailCents(fromList.unit_retail_cents) != null) {
     const cardText = `${fromList.description || ""} ${fromList.brand || ""}`;
     if (textConflictsWithNote(note, cardText)) return null;
     return { ...retailFromLine(fromList, item), match_method: paired.method };

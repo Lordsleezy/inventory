@@ -23,6 +23,15 @@ test("stock photo compare helpers recognize a match", () => {
   assert.equal(isSameProductCompare({ same: !!0 }), !!0); // pragma: allowlist secret
 });
 
+test("carton compare prompt rejects finish/color mismatches", async () => {
+  const source = await import("node:fs/promises").then((fs) =>
+    fs.readFile(new URL("./stock-photo-verify.mjs", import.meta.url), "utf8"),
+  );
+  assert.match(source, /Finish\/color is a hard reject/);
+  assert.match(source, /oil-rubbed bronze/);
+  assert.match(source, /Expected finish\/color/);
+});
+
 test("carton filter keeps only stock photos vision says match the box", async () => {
   const calls = [];
   const kept = await filterStockPhotosAgainstCarton(

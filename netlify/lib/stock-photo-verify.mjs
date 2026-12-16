@@ -61,6 +61,7 @@ export function productBrief(identity) {
     identity.brand && `Brand: ${identity.brand}`,
     identity.item_number && `Costco item number: ${identity.item_number}`,
     identity.upc && `UPC: ${identity.upc}`,
+    identity.color && `Expected finish/color: ${identity.color}`,
     identity.expanded_description,
   ].filter(Boolean).join("\n");
 }
@@ -70,7 +71,7 @@ export async function judgeStockPhoto(url, identity) {
   const image = await imagePart(url);
   if (!image) return { skipped: true, same_product: false, shot: "other", low_quality: true, reason: "unreadable" };
   const row = await gemini([
-    { text: `Confirmed product:\n${productBrief(identity)}\n\nCostco sells a new version of many items every year under almost the same name. Decide if this picture is THAT exact item, not a similar one.\nReject a different year, color, piece count, or set of figures.\nReject the back of a box, a warning label, a spec panel, a barcode close-up, and a tiny or blurry image.\nA clean product photo or the front of the box is acceptable.` },
+    { text: `Confirmed product:\n${productBrief(identity)}\n\nCostco sells a new version of many items every year under almost the same name. Decide if this picture is THAT exact item, not a similar one.\nReject a different year, finish/color (white vs bronze/black metal), piece count, or set of figures.\nReject the back of a box, a warning label, a spec panel, a barcode close-up, and a tiny or blurry image.\nA clean product photo or the front of the box is acceptable.` },
     image,
   ], judgmentSchema);
   return row;
@@ -85,7 +86,7 @@ export async function sameProductPhotos(stockUrl, userBase64, mime, identity) {
     ? `\nManufacturer model on the carton is ${modelCode}. Answer same as no for a sibling SKU of the same brand with a different model, body shape, or faceplate — even if both are outdoor wall sconces / lanterns.`
     : "";
   const row = await gemini([
-    { text: `Two photos. The first is a catalog/stock photo. The second is the clerk's photo of the sealed carton or item in hand.\nConfirmed product:\n${productBrief(identity)}\nDecide if they are the SAME physical product design.\nMatch silhouette, proportions, and distinctive features — including printed line art on a carton (traditional lantern with finial vs modern square box lantern, cone vs spiral topiary, etc.).\nSame brand or model name with a different body shape, pack count, color, or year is NOT the same.${modelRule}\nAnswer same as no when they are different products. Prefer no when unsure.` },
+    { text: `Two photos. The first is a catalog/stock photo. The second is the clerk's photo of the sealed carton or item in hand.\nConfirmed product:\n${productBrief(identity)}\nDecide if they are the SAME physical product — same design AND same finish/color.\nMatch silhouette, proportions, and distinctive features — including printed line art on a carton (traditional lantern with finial vs modern square box lantern, cone vs spiral topiary, etc.).\nFinish/color is a hard reject: white / powder-coat vs oil-rubbed bronze / dark brown / black metal is NOT the same, even when the lantern shape matches.\nSame brand or model name with a different body shape, pack count, finish, color, or year is NOT the same.${modelRule}\nAnswer same as no when they are different products. Prefer no when unsure.` },
     stock,
     { inlineData: { mimeType: mime || "image/jpeg", data: userBase64 } },
   ], {

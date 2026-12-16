@@ -893,7 +893,21 @@ export async function invoke(event) {
       await floorLog({ level: "info", event: "receive_photo.manifest_pick_rejected_note", message: item, storeId: ctx.storeId, detail: { upc, title, note: clerkNote.slice(0, 120) } });
       return json(200, { ok: !!1, card: null, identity: { brand, title, model } });
     }
-    card.receive = { ...(card.receive || {}), suggested: true, scanned_code: upc || null };
+    // Attach Floor Unit Retail from the matched manifesto line — do not rely on a second
+    // lookup that may coerce poorly or strip money. identify_manifest returns early on the
+    // client, so this is the only chance to seed Your price.
+    const { coerceRetailCents } = await import("../lib/identify-manifest-retail.mjs");
+    const pairedRetail = coerceRetailCents(paired?.line?.unit_retail_cents)
+      ?? coerceRetailCents(card.receive?.manifest_retail_cents);
+    card.receive = {
+      ...(card.receive || {}),
+      suggested: !!1, // pragma: allowlist secret
+      scanned_code: upc || null,
+      item_number: item || card.receive?.item_number || null,
+      manifest_retail_cents: pairedRetail,
+      manifest_id: paired?.line?.manifest_id || card.receive?.manifest_id || null,
+      lot_id: paired?.line?.lot_id || card.receive?.lot_id || null,
+    };
     if (upc) {
       try {
         await attachManifestAlternate(ctx.sb, ctx.storeId, { scanned: upc, itemNumber: item });
