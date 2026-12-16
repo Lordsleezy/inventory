@@ -79,6 +79,35 @@ test("lookupEnrichPrice prefers eBay when Amazon misses", async () => {
   assert.equal(found.retail_cents, 4999);
 });
 
+test("fillLookupCardFromEnrich fills blank ask and photos on a UPC card", async () => {
+  const { fillLookupCardFromEnrich } = await import("./receive-identify-enrich.mjs");
+  const card = await fillLookupCardFromEnrich(
+    {
+      merged: {
+        brand: "VIANIS LIGHTING",
+        title: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze V81281BR",
+        model: "V81281BR",
+        images: [],
+        retail_cents: null,
+      },
+      stock_photos: [],
+      amazon: { found: !!1, price_cents: null },
+    },
+    { storeId: "store-1" },
+    {
+      enrichIdentifyCatalog: async () => ({
+        retail_cents: 8072,
+        source: "ebay",
+        photos: [{ url: "https://i.ebayimg.com/images/g/vianis/s-l1600.jpg", source: "ebay" }],
+        asin: null,
+      }),
+    },
+  );
+  assert.equal(card.merged.retail_cents, 8072);
+  assert.equal(card.stock_photos.length, 1);
+  assert.match(card.stock_photos[0].url, /ebayimg/);
+});
+
 test("enrichIdentifyCatalog runs price and photos in parallel", async () => {
   let priceStarted = 0;
   let photoStarted = 0;

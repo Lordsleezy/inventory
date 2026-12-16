@@ -6,6 +6,8 @@ function noPhotoDeps(extra = {}) {
   return {
     catalogByIdentifier: async () => null,
     catalogStockPhotos: async () => [],
+    // Tests control Amazon/photos; do not hit live System 2 enrich.
+    fillLookupCardFromEnrich: async (card) => card,
     ...extra,
   };
 }
@@ -158,6 +160,36 @@ test("rejects Amazon sibling SKU when MPN does not match carton code", async () 
   // Known seed wins before Amazon; if seed missing Amazon sibling is rejected.
   assert.equal(card?.merged?.model, "CTG-PB-0013");
   assert.match(card?.merged?.title || "", /dark|black/i);
+});
+
+test("System 2 enrich fills blank ask and photos on manufacturer hits", async () => {
+  const card = await lookupManufacturerCode("store-1", "V81281BR", {
+    force: !!1,
+    deps: noPhotoDeps({
+      sb: mockSb(),
+      amazonKeywords: async () => ({
+        title: "VIANIS LIGHTING Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze V81281BR",
+        brand: "VIANIS LIGHTING",
+        model: "V81281BR",
+        asin: "B0TESTVIANIS",
+        images: [],
+      }),
+      priceByAsin: async () => null,
+      fillLookupCardFromEnrich: async (incoming) => ({
+        ...incoming,
+        merged: {
+          ...incoming.merged,
+          retail_cents: 8072,
+          retail_source: "ebay",
+          images: ["https://i.ebayimg.com/images/g/vianis/s-l1600.jpg"],
+        },
+        stock_photos: [{ url: "https://i.ebayimg.com/images/g/vianis/s-l1600.jpg", source: "ebay" }],
+        amazon: { ...(incoming.amazon || {}), price_cents: 8072, price_source: "ebay" },
+      }),
+    }),
+  });
+  assert.equal(card?.merged?.retail_cents, 8072);
+  assert.equal(card?.stock_photos?.length, 1);
 });
 
 test("enriches known seed with ASIN catalog images", async () => {

@@ -623,7 +623,7 @@ export async function lookupUpc(storeId, rawCode, opts = {}) {
   }
 
     if (!opts.force && !preserveContradictedSave && cachedHit) {
-    const payload = { ...cachedHit.payload, gtin: gtinOut, cached: !!1, /* pragma: allowlist secret */ looked_up_at: cachedHit.looked_up_at || cachedHit.payload?.looked_up_at || null };
+    let payload = { ...cachedHit.payload, gtin: gtinOut, cached: !!1, /* pragma: allowlist secret */ looked_up_at: cachedHit.looked_up_at || cachedHit.payload?.looked_up_at || null };
     const havePhotos = (payload.stock_photos || payload.merged?.images || []).length > 0;
     if (!havePhotos && (payload.merged?.title || payload.merged?.brand) && !payload.stock_photo_checked) {
       try {
@@ -648,6 +648,7 @@ export async function lookupUpc(storeId, rawCode, opts = {}) {
         }
       } catch { /* cached catalog without a photo still receives */ }
     }
+    payload = await fillUpcLookupCardEnrich(storeId, sb, payload, rawCode, opts);
     return payload;
   }
 
@@ -830,5 +831,27 @@ export async function lookupUpc(storeId, rawCode, opts = {}) {
     result.cache_skipped = "transient_error";
   }
 
-  return result;
+  // System 2: same ask + photo enrich as AI identify when barcode catalog left gaps.
+  return fillUpcLookupCardEnrich(storeId, sb, result, rawCode, opts);
+}
+
+/** System 2 fill for thin UPC catalog hits (title without ask and/or photos). */
+async function fillUpcLookupCardEnrich(storeId, sb, result, rawCode, opts = {}) {
+  if (!result?.merged?.title && !result?.merged?.brand) return result;
+  const haveRetail = Number(result.merged?.retail_cents || result.amazon?.price_cents || 0) > 0
+    || Number(result.receive?.manifest_retail_cents || 0) > 0;
+  const havePhotos = (result.stock_photos || []).length > 0 || (result.merged?.images || []).length > 0;
+  if (haveRetail && havePhotos) return result;
+  try {
+    const { fillLookupCardFromEnrich } = await import("./receive-identify-enrich.mjs");
+    const deps = opts.deps && typeof opts.deps === "object" ? opts.deps : {};
+    const fill = opts.fillLookupCardFromEnrich || deps.fillLookupCardFromEnrich || fillLookupCardFromEnrich;
+    return await fill(result, {
+      storeId,
+      sb,
+      upc: String(rawCode || result.gtin?.upcA || "").replace(/\D/g, ""),
+    }, { ...opts, ...deps });
+  } catch {
+    return result;
+  }
 }

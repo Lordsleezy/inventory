@@ -75,7 +75,7 @@ test('no barcode opens the Gemini camera, and Defective is the title-only save',
   assert.match(home, /setEntry\('defective'\); openForm\(false\); \}\}>Defective<\/button>/);
   const scanner = await readFile(new URL('./ReceiveBarcodeScanner.tsx', import.meta.url), 'utf8');
   assert.match(scanner, /receive-scanner-shutter/);
-  assert.match(scanner, /aria-label=\{recording \? 'Scanning box' : 'Start 10 second box scan'\}/);
+  assert.match(scanner, /aria-label=\{recording \? 'Scanning box' : 'Start 20 second box scan'\}/);
   assert.match(scanner, /startIdentifyWalkaround/);
   assert.match(scanner, /Walk every side of the box/);
   assert.match(scanner, /disabled=\{identifying \|\| recording\}/);
@@ -151,7 +151,7 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   const catalogRetail = await readFile(new URL('../../../netlify/lib/identify-manifest-retail.mjs', import.meta.url), 'utf8');
   assert.match(catalogRetail, /System 2 catalog enrich/);
   assert.match(identifyFn, /Always carton-match enrich seeds/);
-  assert.match(identifyFn, /System 2: catalog enrich/);
+  assert.match(identifyFn, /System 2: fill ask \+ photos when Floor left either blank/);
   assert.match(enrichLib, /rankEnrichPhotos/);
   assert.match(enrichLib, /receive-enrich-v2/);
   assert.match(identifyFn, /matchScanToManifest/);
@@ -204,6 +204,13 @@ test('UPC lookup searches for stock photos when the barcode catalog has none', a
   const lookup = await readFile(new URL('../../../netlify/lib/upc-lookup.mjs', import.meta.url), 'utf8');
   assert.match(lookup, /Barcode catalog hit with no GTIN images/);
   assert.match(lookup, /catalogStockPhotos\(storeId, \{ brand: merged\.brand, title: merged\.title \}\)/);
+  assert.match(lookup, /fillUpcLookupCardEnrich/);
+  assert.match(lookup, /fillLookupCardFromEnrich/);
+  const enrichLib = await readFile(new URL('../../../netlify/lib/receive-identify-enrich.mjs', import.meta.url), 'utf8');
+  assert.match(enrichLib, /fillLookupCardFromEnrich/);
+  const manufacturer = await readFile(new URL('../../../netlify/lib/manufacturer-code-lookup.mjs', import.meta.url), 'utf8');
+  assert.match(manufacturer, /fillManufacturerCardEnrich/);
+  assert.match(manufacturer, /fillLookupCardFromEnrich/);
 });
 
 test('No barcode identify waits for the server and only advances on a real fill', async () => {

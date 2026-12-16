@@ -388,7 +388,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
               onChange={event => setClerkNote(event.target.value)}
             />
           </label>
-          <p className="receive-scanner-note-hint">This is not a search. After you save the note, tap scan — a 10 second walk-around captures every side.</p>
+          <p className="receive-scanner-note-hint">This is not a search. After you save the note, tap scan — a 20 second walk-around captures every side.</p>
           <div className="receive-scanner-note-actions">
             <button type="button" className="secondary" onClick={() => { setClerkNote(''); setNoteOpen(!!0); }}>Clear</button>
             <button type="button" onClick={() => setNoteOpen(!!0)}>Done — then scan the box</button>
@@ -419,7 +419,7 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
           <button
             type="button"
             className={`receive-scanner-shutter${recording ? ' is-recording' : ''}`}
-            aria-label={recording ? 'Scanning box' : 'Start 10 second box scan'}
+            aria-label={recording ? 'Scanning box' : 'Start 20 second box scan'}
             onClick={startWalkaround}
             disabled={identifying || recording}
           />

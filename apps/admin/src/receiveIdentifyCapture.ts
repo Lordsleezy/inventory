@@ -1,7 +1,7 @@
 /** Walk-around still capture for Receive AI identify (live preview, no second camera stream). */
 
 /** Fixed-length walk-around — tap once; capture auto-finishes (no stop). */
-export const IDENTIFY_SCAN_SECONDS = 10;
+export const IDENTIFY_SCAN_SECONDS = 20;
 export const MIN_IDENTIFY_SECONDS = IDENTIFY_SCAN_SECONDS;
 export const MAX_IDENTIFY_SECONDS = IDENTIFY_SCAN_SECONDS;
 const MIN_SHARPNESS = 12;
@@ -123,7 +123,7 @@ export function startIdentifyWalkaround(
   }
 
   return {
-    // Manual stop is disabled — scan is a fixed 10s walk-around.
+    // Manual stop is disabled — scan is a fixed 20s walk-around.
     stop: () => undefined,
     abort: () => {
       aborted = !!1; // pragma: allowlist secret

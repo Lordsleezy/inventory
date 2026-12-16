@@ -152,6 +152,7 @@ test("lookupUpc caches and skips external calls on hit; force refetches", async 
   let upcCalls = 0;
   const sb = fakeSb();
   const deps = {
+    fillLookupCardFromEnrich: async (card) => card,
     sb,
     catalogByIdentifier: async () => {
       amazonCalls++;
@@ -184,6 +185,7 @@ test("lookupUpc caches and skips external calls on hit; force refetches", async 
 test("transient errors are not cached; bad codes throw 400", async () => {
   const sb = fakeSb();
   const deps = {
+    fillLookupCardFromEnrich: async (card) => card,
     sb,
     catalogByIdentifier: async () => {
       throw new Error("amazon_spapi 429: slow down");
@@ -202,6 +204,7 @@ test("clean UPC misses are retried instead of becoming permanent cache hits", as
   const sb = fakeSb();
   let calls = 0;
   const deps = {
+    fillLookupCardFromEnrich: async (card) => card,
     sb,
     catalogByIdentifier: async () => { calls++; return { found: false, alternatives: [] }; },
     priceByAsin: async () => ({}),
@@ -218,6 +221,7 @@ test('retailer store-label UPC bypasses public product lookups until Floor has a
   let amazonCalls = 0;
   let upcCalls = 0;
   const result = await lookupUpc('store', '490680352443', { deps: {
+    fillLookupCardFromEnrich: async (card) => card,
     sb: fakeSb(),
     catalogByIdentifier: async () => { amazonCalls++; return { found: true, item: parseCatalogItem(catalogItem) }; },
     priceByAsin: async () => ({}),
@@ -293,6 +297,7 @@ test("exact identifier match still wins when the other source describes the same
 test("lookup keeps the UPC product when Amazon returns a different brand and title", async () => {
   const sb = fakeSb();
   const deps = {
+    fillLookupCardFromEnrich: async (card) => card,
     sb,
     catalogByIdentifier: async () => ({
       found: true,
@@ -357,6 +362,7 @@ test("a saved contradicted catalog row is not shown and is not rewritten", async
   };
   const result = await lookupUpc("s", "617014003691", {
     deps: {
+      fillLookupCardFromEnrich: async (card) => card,
       sb,
       catalogByIdentifier: async () => ({
         found: true,

@@ -396,7 +396,9 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
       const hit = await readCache(sb, key);
       if (hit?.payload?.merged?.title) {
         const cachedCard = { ...hit.payload, cached: !!1, manufacturer_code: code, looked_up_at: hit.looked_up_at };
-        return enrichManufacturerStockPhotos(storeId, cachedCard, deps);
+        let card = await enrichManufacturerStockPhotos(storeId, cachedCard, deps);
+        card = await fillManufacturerCardEnrich(storeId, card, deps);
+        return card;
       }
     }
   }
@@ -405,6 +407,7 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
     if (KNOWN[key]) {
       let card = cardFromKnown(code, KNOWN[key]);
       card = await enrichManufacturerStockPhotos(storeId, card, deps);
+      card = await fillManufacturerCardEnrich(storeId, card, deps);
       await writeCache(sb, candidates[0], candidates, card);
       return card;
     }
@@ -458,8 +461,23 @@ export async function lookupManufacturerCode(storeId, raw, { force = !!0, deps =
 
   let card = cardFromAmazon(code, item, priceCents);
   card = await enrichManufacturerStockPhotos(storeId, card, deps);
+  card = await fillManufacturerCardEnrich(storeId, card, deps);
   await writeCache(sb, candidates[0], candidates, card);
   return card;
+}
+
+/** System 2: same ask + photo enrich as AI identify when Amazon left gaps. */
+async function fillManufacturerCardEnrich(storeId, card, deps = {}) {
+  try {
+    const { fillLookupCardFromEnrich } = await import("./receive-identify-enrich.mjs");
+    return await (deps.fillLookupCardFromEnrich || fillLookupCardFromEnrich)(card, {
+      storeId,
+      sb: deps.sb || null,
+      upc: String(card?.merged?.upc || card?.gtin?.upcA || "").replace(/\D/g, ""),
+    }, deps);
+  } catch {
+    return card;
+  }
 }
 
 export { KNOWN as KNOWN_MANUFACTURER_CODES };

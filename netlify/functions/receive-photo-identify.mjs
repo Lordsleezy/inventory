@@ -345,7 +345,12 @@ async function finishIdentifyManifestAndStock(ctx, {
             upc: gtinUpc || upc || null,
           },
         });
-        // System 2: catalog enrich (eBay/Amazon/UPC + web photos) — not Gemini Google.
+      }
+      // System 2: fill ask + photos when Floor left either blank (UPC/manufacturer hits too).
+      const haveManifestAsk = Number(nextCard?.receive?.manifest_retail_cents || 0) > 0;
+      const haveCatalogAsk = Number(nextCard?.merged?.retail_cents || nextCard?.amazon?.price_cents || 0) > 0;
+      const havePhotos = (nextPhotos.length || (nextCard?.stock_photos || []).length) > 0;
+      if (!haveManifestAsk && (!haveCatalogAsk || !havePhotos)) {
         try {
           const catalog = await lookupIdentifyCatalogRetail({
             brand: brand || nextCard?.merged?.brand || "",
@@ -358,7 +363,7 @@ async function finishIdentifyManifestAndStock(ctx, {
             storeId: ctx.storeId,
             sb: ctx.sb,
           });
-          if (catalog?.retail_cents) {
+          if (!haveCatalogAsk && catalog?.retail_cents) {
             nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
             await floorLog({
               level: "info",
@@ -373,7 +378,7 @@ async function finishIdentifyManifestAndStock(ctx, {
                 from_cache: !!catalog.from_cache,
               },
             });
-          } else {
+          } else if (!catalog?.retail_cents) {
             await floorLog({
               level: "info",
               event: "receive_photo.identify_catalog_retail_miss",
@@ -387,7 +392,7 @@ async function finishIdentifyManifestAndStock(ctx, {
               },
             });
           }
-          if (catalog?.photos?.length) {
+          if (!havePhotos && catalog?.photos?.length) {
             nextPhotos = catalog.photos;
             if (nextCard) {
               nextCard = {

@@ -267,3 +267,87 @@ export async function enrichIdentifyCatalog({
 
   return result;
 }
+
+/**
+ * System 2 fill for a UPC / manufacturer lookup card when Amazon/UPCitemdb
+ * returned a title but left ask and/or stock photos blank.
+ * Same enrich path as finish_identify — not Gemini Google Search.
+ */
+export async function fillLookupCardFromEnrich(card, {
+  storeId = null,
+  sb = null,
+  upc = "",
+} = {}, deps = {}) {
+  if (!card || typeof card !== "object") return card;
+  const merged = card.merged && typeof card.merged === "object" ? card.merged : {};
+  const brand = String(merged.brand || "").trim();
+  const title = String(merged.title || "").trim();
+  const model = String(merged.model || card.manufacturer_code || "").trim();
+  if (!title && !brand && !model) return card;
+
+  const haveRetail = Number(merged.retail_cents || card.amazon?.price_cents || 0) > 0
+    || Number(card.receive?.manifest_retail_cents || 0) > 0;
+  const existingPhotos = [
+    ...(Array.isArray(card.stock_photos) ? card.stock_photos : []),
+    ...((Array.isArray(merged.images) ? merged.images : []).map((url) => ({ url, source: "catalog" }))),
+  ].filter((row) => row?.url && /^https:\/\//i.test(row.url));
+  if (haveRetail && existingPhotos.length) return card;
+
+  const enrichIdentify = deps.enrichIdentifyCatalog || enrichIdentifyCatalog;
+  let found;
+  try {
+    found = await enrichIdentify({
+      sb: sb || deps.sb || null,
+      storeId,
+      brand,
+      title,
+      model,
+      upc: String(upc || card.gtin?.upcA || card.gtin?.ean13 || "").replace(/\D/g, ""),
+      color: String(merged.aspects?.Color || merged.aspects?.color || "").trim(),
+      description: String(merged.description || "").trim(),
+      item_type: String(merged.category || "").trim(),
+    }, deps);
+  } catch {
+    return card;
+  }
+  if (!found?.retail_cents && !(found?.photos || []).length) return card;
+
+  let next = { ...card, merged: { ...merged } };
+  if (!haveRetail && found.retail_cents > 0) {
+    const source = String(found.source || "catalog").slice(0, 40);
+    const asOf = new Date().toISOString();
+    next.merged = {
+      ...next.merged,
+      retail_cents: found.retail_cents,
+      retail_source: source,
+      retail_as_of: asOf,
+      not_found: !!0, // pragma: allowlist secret
+    };
+    next.amazon = {
+      ...(next.amazon && typeof next.amazon === "object" ? next.amazon : {}),
+      found: (next.amazon?.found || source === "amazon") ? !!1 : !!0, // pragma: allowlist secret
+      price_cents: next.amazon?.price_cents || found.retail_cents,
+      price_source: next.amazon?.price_source || source,
+      price_as_of: next.amazon?.price_as_of || asOf,
+      ...(found.asin ? { asin: next.amazon?.asin || found.asin } : {}),
+    };
+    next.fieldCoverage = {
+      ...(next.fieldCoverage || {}),
+      price: next.fieldCoverage?.price || source,
+    };
+  }
+  if (!existingPhotos.length && (found.photos || []).length) {
+    const photos = found.photos.slice(0, 6);
+    next.stock_photos = photos;
+    next.merged = {
+      ...next.merged,
+      images: photos.map((row) => row.url),
+      ...(found.asin ? { asin: next.merged.asin || found.asin } : {}),
+    };
+    next.fieldCoverage = {
+      ...(next.fieldCoverage || {}),
+      images: photos[0]?.source || "catalog",
+    };
+  }
+  return next;
+}
