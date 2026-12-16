@@ -1290,9 +1290,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
       cost: '',
       ...(current.seed || {}),
-      // Floor Unit Retail only — Floor already has the manifests. Never seed ask from Amazon/eBay/catalog.
+      // Floor Unit Retail first (10% off); else Amazon/catalog retail for the same ask path.
       ask: current.seed?.ask
         || manifestAskDollars(r?.receive?.manifest_retail_cents)
+        || manifestAskDollars(retailNow?.cents)
         || '',
       costEstimate: false,
     };
@@ -1345,9 +1346,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setPhotoPrice(null);
     const prewarmed = Boolean(r?.prewarmed);
     const picking = r?.receive?.bucket === 'search';
-    // Do not browse eBay/catalog for ask. Floor Unit Retail on the identify/UPC card is the price source.
-    if (!appChrome && !staffMode && !prewarmed && !identityNeeds.length && m?.title && m?.brand
-      && !(Number(r?.receive?.manifest_retail_cents) > 0)) {
+    // Browse eBay/catalog for ask when Floor Unit Retail is missing (phone + desk).
+    if (!staffMode && !prewarmed && !identityNeeds.length && m?.title && m?.brand
+      && !(Number(r?.receive?.manifest_retail_cents) > 0)
+      && !(Number(retailNow?.cents) > 0)) {
       const priceIdentity = { title: m.title, brand: m.brand, model: m.model || '',
         variant: initial.variant, size: initial.size, unit_count: 1 };
       setPhotoIdentity(priceIdentity);
@@ -1997,25 +1999,29 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             const price = data.price as PhotoPriceInfo;
             setPhotoPrice(price);
             const median = price.median_cents ?? price.low_cents ?? null;
-            // Online comps are reference only — never write ask. Ask comes from Floor Unit Retail.
-            if (median != null && median > 0) {
-              setQueue(q => q.map(row => {
-                if (row.id !== (activeScan.current || current?.id)) return row;
-                const prev = row.result || {};
-                if (Number(prev.receive?.manifest_retail_cents) > 0) return row;
-                return {
-                  ...row,
-                  result: {
-                    ...prev,
-                    amazon: { ...(prev.amazon || {}), found: !!1, price_cents: median, price_source: source },
-                    merged: {
-                      ...(prev.merged || {}),
-                      retail_cents: prev.merged?.retail_cents || median,
-                      retail_source: prev.merged?.retail_source || source,
+            // Seed ask from online comps when Floor Unit Retail is still missing.
+            if (median != null && median > 0 && !askTouched.current) {
+              const ask = manifestAskDollars(median);
+              if (ask) {
+                setForm(prev => (askIsBlank(prev.ask) ? { ...prev, ask } : prev));
+                setQueue(q => q.map(row => {
+                  if (row.id !== (activeScan.current || current?.id)) return row;
+                  const prev = row.result || {};
+                  if (Number(prev.receive?.manifest_retail_cents) > 0) return row;
+                  return {
+                    ...row,
+                    result: {
+                      ...prev,
+                      amazon: { ...(prev.amazon || {}), found: !!1, price_cents: median, price_source: source },
+                      merged: {
+                        ...(prev.merged || {}),
+                        retail_cents: prev.merged?.retail_cents || median,
+                        retail_source: prev.merged?.retail_source || source,
+                      },
                     },
-                  },
-                };
-              }));
+                  };
+                }));
+              }
             }
             console.info('receive_price_timing', { source, price_ms: Math.round(performance.now() - started), listings: data.price.count });
             return;
@@ -2219,7 +2225,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           };
           return q.some(row => row.id === active.id) ? q.map(row => row.id === active.id ? next : row) : [next];
         });
-        // Ask fills from Floor Unit Retail on the identify card — do not browse eBay/catalog for ask.
+        // Form hydrate seeds ask from Floor Unit Retail, else catalog retail on the card.
         try { sessionStorage.removeItem(`floor-receive-identify-note:${storeId}`); } catch { /* optional */ }
         return !!1;
       }
@@ -2253,10 +2259,13 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoFill({ aspects: json.fill?.aspects || {} });
       setPhotoIdentity(identity);
       if (identifyStock.length) setStockPhotoUrls(identifyStock.slice(0, 6));
-      // Ask is Floor Unit Retail only — do not run eBay/catalog price search after identify.
-      setPhotoPrice(null);
-      setPhotoPriceBusy(!!0);
-      setPhotoPriceError('');
+      // Floor Unit Retail preferred; when missing, browse catalog so Your price can auto-fill.
+      if (brand) void findPhotoPrices(identity);
+      else {
+        setPhotoPrice(null);
+        setPhotoPriceBusy(!!0);
+        setPhotoPriceError('No brand was visible; set the selling price from the item itself.');
+      }
       photoCheckedFor.current = active.id;
       if (appChrome) {
         setLoadedId(null);
@@ -2456,8 +2465,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
           });
         }}
-        retailCents={result?.receive?.manifest_retail_cents ?? null}
-        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : null}
+        retailCents={result?.receive?.manifest_retail_cents ?? retailOf(result)?.cents ?? null}
+        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : (retailOf(result)?.cents != null ? 'catalog' : null)}
         manifestReference={manifestReference}
         form={form}
         update={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}

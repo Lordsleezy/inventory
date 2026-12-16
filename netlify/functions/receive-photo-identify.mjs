@@ -34,7 +34,13 @@ import {
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
 import { collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
-import { buildIdentifyCard, lookupIdentifyManifestRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
+import {
+  buildIdentifyCard,
+  lookupIdentifyCatalogRetail,
+  lookupIdentifyManifestRetail,
+  mergeIdentifyCatalogRetail,
+  mergeIdentifyManifestRetail,
+} from "../lib/identify-manifest-retail.mjs";
 import { isAccessoryListing } from "../lib/stock-photo-match.mjs";
 import { seekMatchingStockPhotos } from "../lib/receive-stock-avenues.mjs";
 import { cleanClerkPhotoJpeg, jpegDataUrl } from "../lib/receive-clerk-photo-clean.mjs";
@@ -930,7 +936,7 @@ export async function invoke(event) {
         fieldCoverage: { ...(card.fieldCoverage || {}), images: card.fieldCoverage?.images || "amazon" },
       };
     }
-    // Ask comes from Floor Unit Retail on the manifest — not eBay/catalog browse.
+    // Floor Unit Retail first; otherwise catalog/eBay asking price for the same ask auto-fill.
     if (titleComplete && (brand || title)) {
       try {
         const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || (card?.gtin?.gtin14 ? String(card.gtin.gtin14).replace(/^0+/, "") : "");
@@ -999,6 +1005,37 @@ export async function invoke(event) {
           message: String(error?.message || error).slice(0, 200),
           storeId: ctx.storeId,
         });
+      }
+      const haveRetail = Number(card?.receive?.manifest_retail_cents) > 0
+        || Number(card?.merged?.retail_cents) > 0
+        || Number(card?.amazon?.price_cents) > 0;
+      if (!haveRetail) {
+        try {
+          const gtinUpc = card?.gtin?.upcA || card?.gtin?.ean13 || "";
+          const catalog = await lookupIdentifyCatalogRetail({
+            brand: brand || card?.merged?.brand || "",
+            title: title || card?.merged?.title || "",
+            model: boxSku || model || card?.merged?.model || "",
+            upc: gtinUpc || upc || "",
+          });
+          if (catalog?.retail_cents) {
+            card = mergeIdentifyCatalogRetail(card, catalog);
+            await floorLog({
+              level: "info",
+              event: "receive_photo.identify_catalog_retail",
+              message: catalog.source || "catalog",
+              storeId: ctx.storeId,
+              detail: { retail_cents: catalog.retail_cents },
+            });
+          }
+        } catch (error) {
+          await floorLog({
+            level: "warn",
+            event: "receive_photo.identify_catalog_retail_fail",
+            message: String(error?.message || error).slice(0, 200),
+            storeId: ctx.storeId,
+          });
+        }
       }
     }
     if (card?.stock_photos?.length) stockPhotos = card.stock_photos;
