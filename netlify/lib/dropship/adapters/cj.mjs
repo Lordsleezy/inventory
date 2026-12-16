@@ -1,5 +1,6 @@
 import { ThrottledQueue, CJ_POINTS } from "../throttle.mjs";
 import { dollarsToCents, parseMoneyToCents, normalizeTitle } from "../types.mjs";
+import { summarizeCjVidStock } from "../cj-stock.mjs";
 
 /** US warehouse list rows rarely include deliveryCycle — assume local fulfill ≤1 week. */
 const US_LIST_DEFAULT_PROCESSING_DAYS = 5;
@@ -71,16 +72,63 @@ export const cjAdapter = {
     return mapProductDetail(data, variantId);
   },
 
+  /** Per-vid warehouse stock (US sellable vs China factory). */
+  async queryVidStock(ctx, variantId) {
+    if (!variantId) return [];
+    if (!ctx.queue.canSpend(CJ_POINTS.QUERY)) return [];
+    const token = await ensureAccessToken(ctx);
+    const res = await ctx.queue.withBackoff(() =>
+      cjFetch(ctx, "GET", "/product/stock/queryByVid", { vid: String(variantId) }, token),
+    );
+    ctx.queue.recordSpend(CJ_POINTS.QUERY);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
   async liveStock(ctx, productId, variantId = null) {
+    // Prefer queryByVid — product/query inventories are often null and lied to eBay.
+    if (variantId) {
+      const rows = await this.queryVidStock(ctx, variantId);
+      const summary = summarizeCjVidStock(rows);
+      if (summary.known) {
+        return {
+          inStock: summary.sellableUs,
+          stockQty: summary.usQty,
+          stockUnknown: false,
+          usQty: summary.usQty,
+          cnQty: summary.cnQty,
+          cnFactoryQty: summary.cnFactoryQty,
+          costCents: 0,
+          shippingCents: 0,
+          shipsFromUs: summary.sellableUs,
+          warehouses: summary.usWarehouses,
+          warehouse: summary.sellableUs
+            ? { id: null, country: "US", city: summary.usWarehouses[0]?.areaEn || null }
+            : null,
+          raw: rows,
+        };
+      }
+    }
     const detail = await this.getProduct(ctx, productId, variantId);
     if (!detail) {
-      return { inStock: false, stockQty: 0, costCents: 0, shippingCents: 0, shipsFromUs: false, warehouse: null };
+      return {
+        inStock: false,
+        stockQty: 0,
+        stockUnknown: true,
+        usQty: 0,
+        cnQty: 0,
+        costCents: 0,
+        shippingCents: 0,
+        shipsFromUs: false,
+        warehouse: null,
+      };
     }
     const unknown = detail.stockUnknown || detail.stockQty == null;
     return {
       inStock: unknown ? null : detail.stockQty > 0 && detail.shipsFromUs,
       stockQty: detail.stockQty,
       stockUnknown: unknown,
+      usQty: unknown ? null : detail.shipsFromUs ? detail.stockQty : 0,
+      cnQty: null,
       costCents: detail.costCents,
       shippingCents: detail.shippingCents || 0,
       shipsFromUs: detail.shipsFromUs,
@@ -235,7 +283,7 @@ export const cjAdapter = {
       shippingCustomerName: addr.name,
       shippingAddress: addr.line1,
       shippingAddress2: addr.line2 || "",
-      fromCountryCode: "US",
+      fromCountryCode: input.fromCountryCode || "US",
       // 2 = wallet balance (auto). 3 = create unpaid — Paul pays debit/PayPal in My CJ.
       // 1 = deprecated cjPayUrl page; do not use. API cannot charge a card directly.
       payType: Number(input.payType) === 3 ? 3 : 2,

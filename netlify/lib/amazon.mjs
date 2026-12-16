@@ -11,6 +11,7 @@ import { sendInternalAlert, gmailConfigured } from "./mail.mjs";
 import { isMattressAccessory } from "../../shared/receive-category.mjs";
 import { orderLineQty } from "./channel-qty-sync.mjs";
 import { marketplaceGtin } from "./gtin.mjs";
+import { isDropshipSku } from "./dropship/types.mjs";
 
 const LWA_TOKEN = "https://api.amazon.com/auth/o2/token";
 /** US marketplace — not a secret; keep out of Netlify env to save Lambda budget / clutter. */
@@ -42,7 +43,7 @@ function sellerId() {
 /** Category/title never-list (scooter, fridge, dishwasher, mattress, rug, oversized). */
 export function amazonNeverListReason(unit = {}) {
   const sku = String(unit.sku || "").trim();
-  if (/^DS-\d+$/i.test(sku)) return "Dropship DS- SKU — Amazon channel off; never list";
+  if (isDropshipSku(sku)) return "Dropship DS- SKU — Amazon channel off; never list";
   if (sku && NEVER_LIST_SKUS.has(sku)) return "SKU 11284 scooter — never list online";
   const product = `${unit.title || ""} ${unit.brand || ""} ${unit.model || ""} ${unit.listing_body || ""}`.toLowerCase();
   const blob = `${unit.category || ""} ${product}`.toLowerCase();
@@ -1212,7 +1213,7 @@ export async function ingestAmazonOrder(storeId, order) {
   const sku = item?.SellerSKU || item?.sellerSku;
   if (!orderId || !sku) return { skipped: true };
   // Amazon sync ignores DS- until dropship Amazon channel is unlocked + enabled.
-  if (/^DS-\d+$/i.test(String(sku))) {
+  if (isDropshipSku(sku)) {
     try {
       const { getAmazonReadiness, amazonShouldIngestDropship } = await import("./dropship/amazon-readiness.mjs");
       const { data: ds } = await serviceClient()

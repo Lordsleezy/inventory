@@ -4,6 +4,7 @@ import { enqueueDropshipAlert } from "./alerts.mjs";
 import { isDropshipSku } from "./types.mjs";
 import { openAdapter } from "./adapters/index.mjs";
 import { buildCjVariationPlan, collectCjGallery } from "./cj-variants.mjs";
+import { summarizeCjVidStock } from "./cj-stock.mjs";
 
 /**
  * CJ list/import rarely includes city/state/zip. eBay inventory locations need them.
@@ -299,10 +300,15 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
 
   // Prefer live CJ product/query for gallery + variants; fall back to stored raw.
   let cjProduct = null;
+  let cjOpened = null;
   if (String(cat.supplier || "").toLowerCase() === "cj" && cat.supplier_product_id) {
     try {
-      const { adapter, ctx } = await openAdapter(storeId, "cj");
-      const detail = await adapter.getProduct(ctx, cat.supplier_product_id, cat.supplier_variant_id);
+      cjOpened = await openAdapter(storeId, "cj");
+      const detail = await cjOpened.adapter.getProduct(
+        cjOpened.ctx,
+        cat.supplier_product_id,
+        cat.supplier_variant_id,
+      );
       cjProduct = detail?.raw?.product || null;
     } catch {
       cjProduct = null;
@@ -317,6 +323,37 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     baseSku: product.sku,
     sizeAspectName,
   });
+
+  // Refresh US sellable qty via queryByVid (product/query often lies / omits inventories).
+  if (cjOpened?.adapter?.queryVidStock) {
+    const vids = plan.variants.length
+      ? plan.variants.map((v) => v.cjVid).filter(Boolean)
+      : [cat.supplier_variant_id].filter(Boolean);
+    for (const vid of vids) {
+      try {
+        const rows = await cjOpened.adapter.queryVidStock(cjOpened.ctx, vid);
+        const summary = summarizeCjVidStock(rows);
+        if (!summary.known) continue;
+        const hit = plan.variants.find((v) => String(v.cjVid) === String(vid));
+        if (hit) {
+          hit.stockQty = summary.usQty;
+          hit.stockKnown = true;
+        }
+      } catch {
+        /* keep plan stock */
+      }
+    }
+  }
+
+  const usSellableQty = plan.variants.length
+    ? plan.variants.reduce((sum, v) => sum + (Number(v.stockQty) || 0), 0)
+    : Number(cat.stock_qty) || 0;
+  if (mode === "active" && usSellableQty < 1) {
+    throw fail(
+      "no_us_shippable_stock: Active eBay publish requires US warehouse qty via queryByVid. Draft is allowed for staging.",
+    );
+  }
+
   // eBay group keys: keep alphanumeric (SKU hyphens are fine on variant offers).
   if (plan.isVariation) {
     plan.inventoryItemGroupKey = String(product.sku).replace(/[^a-zA-Z0-9]/g, "").slice(0, 50) || "DSGRP";
@@ -366,7 +403,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
         : 1,
     );
     for (const v of plan.variants) {
-      const qty = Math.max(1, Number(v.stockQty) || fallbackQty);
+      const qty =
+        mode === "active"
+          ? Math.max(0, Number(v.stockQty) || 0)
+          : Math.max(1, Number(v.stockQty) || fallbackQty);
       const itemAspects = { ...aspects.values };
       if (v.color && varyNames.has("Color")) itemAspects.Color = [v.color];
       if (v.size && varyNames.has(sizeAspectName)) itemAspects[sizeAspectName] = [String(v.size)];
@@ -423,7 +463,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     const variantOffers = [];
     const dollars = (product.price_cents / 100).toFixed(2);
     for (const v of plan.variants) {
-      const qty = Math.max(1, Number(v.stockQty) || fallbackQty);
+      const qty =
+        mode === "active"
+          ? Math.max(0, Number(v.stockQty) || 0)
+          : Math.max(1, Number(v.stockQty) || fallbackQty);
       const variantOfferBody = {
         sku: v.ebaySku,
         marketplaceId: "EBAY_US",
@@ -493,7 +536,10 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     }
   } else {
     // Single-SKU path (no multi-option CJ variants).
-    const qty = Math.max(1, Number(cat.stock_qty) || 1);
+    const qty =
+      mode === "active"
+        ? Math.max(0, usSellableQty || Number(cat.stock_qty) || 0)
+        : Math.max(1, usSellableQty || Number(cat.stock_qty) || 1);
     await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(product.sku)}`, {
       availability: {
         shipToLocationAvailability: {

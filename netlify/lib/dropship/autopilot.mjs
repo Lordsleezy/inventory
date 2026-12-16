@@ -3,6 +3,7 @@ import { openAdapter } from "./adapters/index.mjs";
 import { enqueueDropshipAlert, checkKeepAlive } from "./alerts.mjs";
 import { isDropshipSku, parseDropshipSku } from "./types.mjs";
 import { resolveCjVariantFromEbaySku } from "./cj-variants.mjs";
+import { pickCredibleLogistic } from "./cj-stock.mjs";
 
 /**
  * Order autopilot for DS- sales.
@@ -116,7 +117,12 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
     .eq("id", order.dropship_product_id)
     .maybeSingle();
   const cat = product?.catalog;
-  if (!cat?.ships_from_us) return pauseOrder(order, "not_us_warehouse");
+  const allowChinaEarly =
+    rules.allow_china_fulfillment === true ||
+    rules.allow_china_fulfillment === 1 ||
+    opts.allowChinaFulfillment === true ||
+    opts.forceSampleBuy === true;
+  if (!cat?.ships_from_us && !allowChinaEarly) return pauseOrder(order, "not_us_warehouse");
 
   const listingMeta =
     product?.listing_meta ||
@@ -131,16 +137,30 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   const supplier = order.supplier || cat.supplier || "cj";
   const { adapter, ctx } = await openAdapter(storeId, supplier);
 
-  // Live stock + balance checks (correct CJ vid for the ordered size/color).
-  // product/query often returns null inventories — treat that as unknown, not OOS,
-  // when the catalog row is already US-warehouse.
+  // Live stock via queryByVid when available — US sellable only unless China is gated on.
   const stock = await adapter.liveStock(ctx, cat.supplier_product_id, supplierVariantId);
   const stockUnknown = stock.stockUnknown || stock.inStock == null;
-  if (!stockUnknown && (!stock.inStock || stock.stockQty < 1)) {
+  const usQty = stock.usQty != null ? Number(stock.usQty) : stock.shipsFromUs ? Number(stock.stockQty) || 0 : 0;
+  const cnQty = Number(stock.cnQty) || 0;
+  const allowChina =
+    rules.allow_china_fulfillment === true ||
+    rules.allow_china_fulfillment === 1 ||
+    opts.allowChinaFulfillment === true ||
+    opts.forceSampleBuy === true;
+  let fulfillFrom = "US";
+  let placeWarehouseId = cat.warehouse_id || stock.warehouse?.id || null;
+  if (!stockUnknown && usQty < 1) {
+    if (allowChina && cnQty > 0) {
+      fulfillFrom = "CN";
+      placeWarehouseId = null;
+    } else {
+      return pauseOrder(order, "out_of_stock");
+    }
+  } else if (stockUnknown && !cat.ships_from_us && !stock.shipsFromUs) {
     return pauseOrder(order, "out_of_stock");
-  }
-  if (stockUnknown && !cat.ships_from_us && !stock.shipsFromUs) {
-    return pauseOrder(order, "out_of_stock");
+  } else if (!stockUnknown && usQty > 0) {
+    const usHub = Array.isArray(stock.warehouses) ? stock.warehouses.find((w) => Number(w.qty) > 0) : null;
+    if (usHub?.areaId) placeWarehouseId = String(usHub.areaId);
   }
 
   // Live freight for the real ship-to zip — fail closed if over the quoted max band.
@@ -158,21 +178,21 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   try {
     const stockDetail = await adapter.getProduct?.(ctx, cat.supplier_product_id, supplierVariantId);
     if (stockDetail?.costCents > 0) liveItem = stockDetail.costCents;
+    if (fulfillFrom === "US" && !placeWarehouseId) {
+      placeWarehouseId = cat.warehouse_id || stockDetail?.warehouseId || null;
+    }
     const est = await adapter.shippingEstimate(ctx, {
       supplierVariantId,
       sku: supplierVariantSku,
-      warehouseId: cat.warehouse_id || stockDetail?.warehouseId,
+      warehouseId: fulfillFrom === "US" ? placeWarehouseId : null,
       quantity: 1,
       address: { country: addr.country || "US", postal: addr.postal },
       fallbackShippingCents: null,
+      startCountryCode: fulfillFrom,
     });
     const options = Array.isArray(est?.options) ? est.options : [];
     // Prefer a real US method (Jewel / non-VIP). CJ's USPS+VIP can quote pennies.
-    const credible =
-      options.find((row) => /jewel/i.test(String(row.method || ""))) ||
-      options.find((row) => Number(row.cents) >= 100 && !/vip/i.test(String(row.method || ""))) ||
-      options.find((row) => Number(row.cents) > 0) ||
-      null;
+    const credible = pickCredibleLogistic(options);
     if (credible?.method) {
       logisticName = String(credible.method);
       liveShip = Number(credible.cents) || liveShip;
@@ -216,7 +236,8 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
       supplierVariantId,
       sku: supplierVariantSku,
       quantity: 1,
-      warehouseId: cat.warehouse_id,
+      warehouseId: fulfillFrom === "US" ? placeWarehouseId : null,
+      fromCountryCode: fulfillFrom,
       payType,
       logisticName,
       address: {
