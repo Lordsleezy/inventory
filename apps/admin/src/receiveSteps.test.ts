@@ -261,12 +261,17 @@ test('Wrong photo cycles finish variants for the same model', async () => {
   assert.match(panel, /finish_variant_photos/);
   assert.match(panel, /finishVariantsFetched/);
   assert.match(panel, /Color: finish/);
+  assert.match(panel, /manufacturer_code/);
+  assert.match(panel, /Prefer finish siblings only/);
   const identify = await readFile(new URL('../../../netlify/functions/receive-photo-identify.mjs', import.meta.url), 'utf8');
   assert.match(identify, /finish_variant_photos/);
   assert.match(identify, /lookupFinishVariantPhotos/);
+  assert.match(identify, /resolveFinishModelStem/);
   const variants = await readFile(new URL('../../../netlify/lib/receive-finish-variants.mjs', import.meta.url), 'utf8');
   assert.match(variants, /Oil Rubbed Bronze/);
   assert.match(variants, /orderFinishVariantsForCycle/);
+  assert.match(variants, /resolveFinishModelStem/);
+  assert.match(variants, /Hard reject: no carton model/);
 });
 
 test('eBay category and specifics never get a Receive screen', () => {

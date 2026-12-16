@@ -2468,7 +2468,16 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
                     store_id: storeId,
                     brand: form.brand || result?.merged?.brand || '',
                     title: form.title || result?.merged?.title || '',
-                    model: form.model || result?.merged?.model || result?.manufacturer_code || '',
+                    // Prefer carton MPN / manufacturer code — form.model is often a long human label.
+                    model: result?.manufacturer_code
+                      || result?.merged?.model
+                      || result?.merged?.aspects?.MPN
+                      || form.model
+                      || '',
+                    manufacturer_code: result?.manufacturer_code || result?.merged?.aspects?.MPN || '',
+                    box_sku: result?.manufacturer_code || '',
+                    description: result?.merged?.description || form.description || '',
+                    item_type: result?.merged?.category || form.category || '',
                     current_url: url || '',
                     current_title: current?.title || form.title || '',
                     current_finish: current?.finish || '',
@@ -2477,10 +2486,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
                 });
                 const json = await response.json().catch(() => ({}));
                 const variants = Array.isArray(json.photos) ? json.photos : [];
-                const seen = new Set(next.map((row) => row.url).filter(Boolean));
-                if (url) seen.add(url);
+                const seen = new Set([url].filter(Boolean));
                 const fresh = variants.filter((row: { url?: string }) => row?.url && !seen.has(row.url));
-                next = [...fresh, ...next];
+                // Prefer finish siblings only — leftover enrich seeds are often wrong shapes.
+                next = fresh.length ? fresh : next;
               } catch { /* keep remaining enrich photos */ }
             }
             setStockPhotoUrls(next);

@@ -5,6 +5,8 @@ import {
   finishVariantSearchQueries,
   lookupFinishVariantPhotos,
   orderFinishVariantsForCycle,
+  pickHitForFinish,
+  resolveFinishModelStem,
   stemModelCode,
 } from "./receive-finish-variants.mjs";
 
@@ -14,16 +16,49 @@ test("stemModelCode strips finish suffixes", () => {
   assert.equal(stemModelCode("H26004WH"), "H26004");
 });
 
-test("finishVariantSearchQueries cover bronze black white for V81281", () => {
+test("resolveFinishModelStem pulls V81281 out of a long form.model title", () => {
+  assert.equal(resolveFinishModelStem({
+    model: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze V81281BR",
+    title: "VIANIS LIGHTING Dusk To Dawn Outdoor Wall Sconce",
+  }), "V81281");
+  assert.equal(resolveFinishModelStem({
+    manufacturerCode: "V81281BR",
+    model: "Dusk To Dawn Outdoor Wall Sconce",
+  }), "V81281");
+});
+
+test("finishVariantSearchQueries stay on model+finish not the long title", () => {
   const rows = finishVariantSearchQueries({
     brand: "VIANIS LIGHTING",
-    title: "Dusk To Dawn Outdoor Wall Sconce V81281 19.5 in",
-    model: "V81281",
+    title: "Dusk To Dawn Outdoor Wall Sconce V81281 19.5 in Oil Rubbed Bronze",
+    model: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze V81281BR",
+    description: "Traditional round lantern with finial and beveled glass",
   });
-  assert.ok(rows.some((row) => row.suffix === "BR" && /V81281BR/i.test(row.query) && /Oil Rubbed Bronze/i.test(row.query)));
-  assert.ok(rows.some((row) => row.suffix === "BK" && /V81281BK/i.test(row.query)));
-  assert.ok(rows.some((row) => row.suffix === "WH" && /V81281WH/i.test(row.query)));
-  assert.match(baseTitleWithoutFinish("VIANIS White Powder Coat Sconce"), /VIANIS.*Sconce/i);
+  const bronze = rows.find((row) => row.suffix === "BR");
+  assert.ok(bronze);
+  assert.match(bronze.query, /V81281BR/i);
+  assert.match(bronze.query, /Oil Rubbed Bronze/i);
+  assert.match(bronze.query, /round globe finial/i);
+  assert.doesNotMatch(bronze.query, /Dusk To Dawn Outdoor Wall Sconce Oil Rubbed/);
+});
+
+test("pickHitForFinish rejects rectangular siblings without the carton model", () => {
+  const hit = pickHitForFinish([
+    {
+      image: "https://images.example.com/rect.jpg",
+      title: "VIANIS Farmhouse Rectangular Dusk to Dawn Outdoor Wall Sconce Black",
+      text_score: 0.95,
+    },
+    {
+      image: "https://images.example.com/round.jpg",
+      title: "VIANIS V81281BK Matte Black Round Finial Beveled Glass Lantern",
+      text_score: 0.7,
+    },
+  ], "BK", "V81281", {
+    title: "Dusk To Dawn Outdoor Wall Sconce 19.5 in",
+    description: "finial beveled glass",
+  });
+  assert.match(hit?.image || "", /round\.jpg/);
 });
 
 test("lookupFinishVariantPhotos returns one photo per finish", async () => {
@@ -31,15 +66,18 @@ test("lookupFinishVariantPhotos returns one photo per finish", async () => {
     {
       brand: "VIANIS LIGHTING",
       title: "Dusk To Dawn Outdoor Wall Sconce V81281",
-      model: "V81281",
+      model: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze V81281BR",
+      description: "19.5 Inch round finial beveled glass",
     },
     {
       searchProductImages: async (query) => {
+        assert.match(query, /V81281/i);
+        assert.doesNotMatch(query, /Dusk To Dawn Outdoor Wall Sconce Oil Rubbed/);
         if (/Bronze|V81281BR/i.test(query)) {
           return [{
             image: "https://images.example.com/bronze.jpg",
             url: "https://www.amazon.com/dp/bronze",
-            title: "VIANIS V81281BR Oil Rubbed Bronze Wall Sconce",
+            title: "VIANIS V81281BR Oil Rubbed Bronze Round Finial Lantern",
             text_score: 0.9,
           }];
         }
@@ -47,7 +85,7 @@ test("lookupFinishVariantPhotos returns one photo per finish", async () => {
           return [{
             image: "https://images.example.com/black.jpg",
             url: "https://www.amazon.com/dp/black",
-            title: "VIANIS V81281BK Matte Black Wall Sconce",
+            title: "VIANIS V81281BK Matte Black Round Finial Lantern",
             text_score: 0.9,
           }];
         }
@@ -55,11 +93,15 @@ test("lookupFinishVariantPhotos returns one photo per finish", async () => {
           return [{
             image: "https://images.example.com/white.jpg",
             url: "https://www.amazon.com/dp/white",
-            title: "VIANIS V81281WH White Powder Coat Wall Sconce",
+            title: "VIANIS V81281WH White Powder Coat Round Finial Lantern",
             text_score: 0.9,
           }];
         }
-        return [];
+        return [{
+          image: "https://images.example.com/wrong-shape.jpg",
+          title: "VIANIS Farmhouse Rectangular Wall Sconce",
+          text_score: 0.99,
+        }];
       },
     },
   );
@@ -76,4 +118,8 @@ test("orderFinishVariantsForCycle puts a different finish first", () => {
   ], { finish_suffix: "BK", title: "Matte Black" });
   assert.equal(ordered[0].finish_suffix, "BR");
   assert.ok(ordered.some((row) => row.finish_suffix === "BK"));
+});
+
+test("baseTitleWithoutFinish drops color words", () => {
+  assert.match(baseTitleWithoutFinish("VIANIS White Powder Coat Sconce"), /VIANIS.*Sconce/i);
 });

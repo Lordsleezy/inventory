@@ -812,13 +812,19 @@ export async function invoke(event) {
   if (body.action === 'finish_variant_photos') {
     const brand = String(body.brand || '').trim().slice(0, 120);
     const title = String(body.title || '').trim().slice(0, 250);
-    const model = String(body.model || '').trim().slice(0, 80);
-    if (!brand && !title && !model) {
+    const model = String(body.model || '').trim().slice(0, 120);
+    const manufacturerCode = String(body.manufacturer_code || body.box_sku || '').trim().slice(0, 80);
+    const description = String(body.description || '').trim().slice(0, 400);
+    const itemType = String(body.item_type || '').trim().slice(0, 120);
+    if (!brand && !title && !model && !manufacturerCode) {
       return json(400, { ok: !!0, error: 'product_details_required' }); // pragma: allowlist secret
     }
     try {
-      const { lookupFinishVariantPhotos, orderFinishVariantsForCycle } = await import("../lib/receive-finish-variants.mjs");
-      const photos = await lookupFinishVariantPhotos({ brand, title, model });
+      const { lookupFinishVariantPhotos, orderFinishVariantsForCycle, resolveFinishModelStem } = await import("../lib/receive-finish-variants.mjs");
+      const stem = resolveFinishModelStem({ model, title, manufacturerCode });
+      const photos = await lookupFinishVariantPhotos({
+        brand, title, model, description, item_type: itemType, manufacturerCode,
+      });
       const ordered = orderFinishVariantsForCycle(photos, {
         finish: String(body.current_finish || '').trim(),
         finish_suffix: String(body.current_finish_suffix || '').trim(),
@@ -828,13 +834,15 @@ export async function invoke(event) {
       await floorLog({
         level: "info",
         event: "receive_photo.finish_variant_photos",
-        message: model || title || brand,
+        message: stem || model || title || brand,
         storeId: ctx.storeId,
         detail: {
           kept: ordered.length,
           finishes: ordered.map((row) => row.finish_suffix),
           brand: brand || null,
           model: model || null,
+          stem: stem || null,
+          manufacturer_code: manufacturerCode || null,
         },
       });
       return json(200, { ok: !!1, photos: ordered.slice(0, 8) }); // pragma: allowlist secret
