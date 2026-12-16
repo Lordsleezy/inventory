@@ -3,9 +3,37 @@ import assert from "node:assert/strict";
 import {
   enrichCacheKey,
   enrichIdentifyCatalog,
+  enrichShapeHint,
   lookupEnrichPhotos,
   lookupEnrichPrice,
+  rankEnrichPhotos,
 } from "./receive-identify-enrich.mjs";
+
+test("rankEnrichPhotos prefers round/finial model hits over rectangular siblings", () => {
+  const ranked = rankEnrichPhotos([
+    {
+      url: "https://example.com/rect.jpg",
+      title: "VIANIS Farmhouse Rectangular Dusk to Dawn Outdoor Wall Sconce",
+    },
+    {
+      url: "https://example.com/round.jpg",
+      title: "VIANIS V81281BR Oil Rubbed Bronze Round Finial Beveled Glass Lantern",
+    },
+    {
+      url: "https://example.com/pack.jpg",
+      title: "VIANIS 2 Pack Dusk to Dawn Outdoor Wall Sconce",
+    },
+  ], {
+    model: "V81281BR",
+    title: "Dusk To Dawn Outdoor Wall Sconce 19.5 Inch",
+    description: "Traditional round lantern with finial and beveled glass",
+  });
+  assert.equal(ranked[0].url, "https://example.com/round.jpg");
+  assert.match(enrichShapeHint({
+    title: "19.5 Inch Oil Rubbed Bronze",
+    description: "finial beveled glass",
+  }), /round globe finial/i);
+});
 
 test("enrichCacheKey is stable for the same SKU identity", () => {
   const a = enrichCacheKey({
@@ -96,9 +124,10 @@ test("lookupEnrichPhotos builds a finish-SKU web query", async () => {
   await lookupEnrichPhotos(
     {
       brand: "VIANIS LIGHTING",
-      title: "Dusk To Dawn Outdoor Wall Sconce",
+      title: "Dusk To Dawn Outdoor Wall Sconce 19.5 Inch",
       model: "V81281",
       color: "Oil Rubbed Bronze",
+      description: "Traditional round lantern with finial and beveled glass",
     },
     {
       searchProductImages: async (q) => {
@@ -109,6 +138,7 @@ test("lookupEnrichPhotos builds a finish-SKU web query", async () => {
   );
   assert.match(query, /V81281BR/);
   assert.match(query, /Oil Rubbed Bronze/i);
+  assert.match(query, /round globe finial/i);
 });
 
 test("enrichIdentifyCatalog reads store cache when fresh", async () => {

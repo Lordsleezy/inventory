@@ -12,8 +12,46 @@ import { createHash } from "node:crypto";
 import { medianReference, upcOfferPrices } from "./receive-price.mjs";
 import { finishModelSku, finishSearchPhrase } from "./receive-stock-avenues.mjs";
 
-const CACHE_PREFIX = "receive-enrich-v1";
+const CACHE_PREFIX = "receive-enrich-v2";
 const CACHE_TTL_MS = 30 * 86400_000;
+
+/** Carton line-art cues → prefer round/finial lanterns over rectangular siblings. */
+export function enrichShapeHint({ title, description, item_type, model } = {}) {
+  const blob = `${title || ""} ${description || ""} ${item_type || ""} ${model || ""}`;
+  const bits = [];
+  if (/\bfinial\b|\bbeveled\b|\bround\b|\bglobe\b|\bbulbous\b|\b19\.5\b/i.test(blob)) {
+    bits.push("round globe finial beveled glass lantern");
+  } else if (/\blantern\b|\bdusk\s+to\s+dawn\b/i.test(blob)) {
+    bits.push("lantern wall sconce");
+  }
+  return bits.join(" ");
+}
+
+/**
+ * Rank web hits so VIANIS rectangular siblings lose to the round V81281 carton shape.
+ * Prefer model code + round/finial/beveled; demote square/rectangular/farmhouse cage.
+ */
+export function rankEnrichPhotos(photos, identity = {}) {
+  const modelKey = String(identity.model || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const wantRound = /\bfinial\b|\bbeveled\b|\bround\b|\bglobe\b|\bbulbous\b|\b19\.5\b/i
+    .test(`${identity.title || ""} ${identity.description || ""} ${identity.item_type || ""}`);
+  const scored = (Array.isArray(photos) ? photos : []).map((row) => {
+    const title = String(row?.title || "");
+    const blob = `${title} ${row?.url || ""}`.toLowerCase();
+    let score = 0;
+    if (modelKey.length >= 4 && blob.includes(modelKey)) score += 8;
+    if (/\bround\b|\bglobe\b|\bbulbous\b|\bfinial\b|\bbeveled\b/.test(blob)) score += 5;
+    if (/\b19\.5\b|\b19 5\b/.test(blob)) score += 3;
+    if (/\b(2|3|4)\s*-?\s*pack\b/.test(blob)) score -= 4;
+    if (/\brectangular\b|\bsquare\b|\bfarmhouse\b|\bcage\b|\b22\s*"|\b22 in/.test(blob)) score -= 6;
+    if (wantRound && /\bsquare\b|\brectangular\b/.test(blob)) score -= 4;
+    // Marketing collages / lamp-post bundles are not the carton MAIN hero.
+    if (/\bpost\b|\bpillar\b|\bcollage\b|\bbundle\b|\bset of\b/.test(blob)) score -= 5;
+    return { row, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.map((entry) => entry.row);
+}
 
 export function enrichCacheKey({ brand, title, model, color, upc } = {}) {
   const parts = [brand, model, color, upc, title]
@@ -113,11 +151,12 @@ export async function lookupEnrichPrice({
 
 /** Web image search for the finish SKU — same query a human would type. */
 export async function lookupEnrichPhotos({
-  brand, title, model, color,
+  brand, title, model, color, description, item_type,
 } = {}, deps = {}) {
   const finish = finishSearchPhrase(color, title) || String(color || "").trim();
   const sku = finishModelSku(model, finish, title) || String(model || "").trim();
-  const query = [brand, sku || model, finish, title]
+  const shape = enrichShapeHint({ title, description, item_type, model });
+  const query = [brand, sku || model, finish, shape, title]
     .filter(Boolean)
     .join(" ")
     .replace(/\s+/g, " ")
@@ -139,7 +178,10 @@ export async function lookupEnrichPhotos({
       .filter((row) => row.url && /^https:\/\//i.test(row.url));
     // Prefer single-unit product shots over multipack collage listings.
     const singles = mapped.filter((row) => !/\b(2|3|4)\s*-?\s*pack\b/i.test(row.title || ""));
-    return (singles.length ? singles : mapped).slice(0, 6);
+    const ranked = rankEnrichPhotos(singles.length ? singles : mapped, {
+      title, model, description, item_type,
+    });
+    return ranked.slice(0, 6);
   } catch {
     return [];
   }
@@ -152,10 +194,10 @@ export async function lookupEnrichPhotos({
 export async function enrichIdentifyCatalog({
   sb = null,
   storeId = null,
-  brand, title, model, upc, color,
+  brand, title, model, upc, color, description, item_type,
 } = {}, deps = {}) {
-  const identity = { brand, title, model, upc, color };
-  const key = enrichCacheKey(identity);
+  const identity = { brand, title, model, upc, color, description, item_type };
+  const key = enrichCacheKey({ brand, title, model, color, upc });
 
   if (sb && storeId && key && !deps.skipCache) {
     try {
@@ -185,7 +227,11 @@ export async function enrichIdentifyCatalog({
 
   const photos = [];
   const seen = new Set();
-  for (const row of [...(webPhotos || []), ...(priced?.photos || [])]) {
+  const ranked = rankEnrichPhotos(
+    [...(webPhotos || []), ...(priced?.photos || [])],
+    identity,
+  );
+  for (const row of ranked) {
     const url = row?.url;
     if (!url || seen.has(url)) continue;
     seen.add(url);

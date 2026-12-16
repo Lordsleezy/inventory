@@ -23,9 +23,14 @@ function uniqUrls(list) {
 function shapeHint(identity = {}) {
   const blob = `${identity.item_type || ""} ${identity.description || ""} ${identity.title || ""}`;
   const bits = [];
-  if (/\blantern\b|\ffinial\b|\bdusk\s+to\s+dawn\b/i.test(blob)) bits.push("lantern wall sconce");
+  // Round VIANIS V81281 carton art vs rectangular sibling sconces.
+  if (/\bfinial\b|\bbeveled\b|\bround\b|\bglobe\b|\bbulbous\b|\b19\.5\b/i.test(blob)) {
+    bits.push("round globe finial beveled glass lantern");
+  } else if (/\blantern\b|\bdusk\s+to\s+dawn\b/i.test(blob)) {
+    bits.push("lantern wall sconce");
+  }
   if (/\bdual\s+compartment\b|\bmotion\s+sensor\b/i.test(blob)) bits.push("dual compartment motion sensor can");
-  if (/\bfinial\b/i.test(blob)) bits.push("traditional finial");
+  if (/\bfinial\b/i.test(blob) && !bits.some((bit) => /finial/.test(bit))) bits.push("traditional finial");
   return bits.join(" ");
 }
 

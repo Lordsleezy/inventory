@@ -353,6 +353,8 @@ async function finishIdentifyManifestAndStock(ctx, {
             model: boxSku || nextCard?.merged?.model || model || "",
             upc: gtinUpc || upc || "",
             color: String(identity?.color || "").trim(),
+            description: String(identity?.description || "").trim(),
+            item_type: String(identity?.item_type || "").trim(),
             storeId: ctx.storeId,
             sb: ctx.sb,
           });
@@ -421,6 +423,8 @@ async function finishIdentifyManifestAndStock(ctx, {
           model: boxSku || nextCard?.merged?.model || model || "",
           upc: upc || "",
           color: String(identity?.color || "").trim(),
+          description: String(identity?.description || "").trim(),
+          item_type: String(identity?.item_type || "").trim(),
           storeId: ctx.storeId,
           sb: ctx.sb,
         });
@@ -439,35 +443,24 @@ async function finishIdentifyManifestAndStock(ctx, {
     }
   }
   if (nextCard?.stock_photos?.length) nextPhotos = nextCard.stock_photos;
-  // When System 2 already seeded web/Amazon photos, prefer them as the confirm hero
-  // and only run stock avenues if seed is empty — avoids burning the function timeout.
-  let resolved = { stockPhotos: nextPhotos, avenue: nextPhotos.length ? "enrich_seed" : null, cleaned: !!0 }; // pragma: allowlist secret
-  if (!nextPhotos.length) {
-    resolved = await resolveIdentifyStockPhotos(ctx, {
-      seedPhotos: nextPhotos,
-      frames,
-      title,
-      brand,
-      upc,
-      boxSku,
-      model,
-      identity,
-      titleComplete,
-    });
-  } else {
-    await floorLog({
-      level: "info",
-      event: "receive_photo.stock_avenues",
-      message: "enrich_seed",
-      storeId: ctx.storeId,
-      detail: {
-        tried: ["enrich_seed"],
-        kept: nextPhotos.length,
-        title: String(title || "").slice(0, 80),
-        box_sku: boxSku || null,
-      },
-    });
-  }
+  // Always carton-match enrich seeds (round lantern vs rectangular sibling). Never
+  // trust the first DuckDuckGo hit without silhouette compare against the box art.
+  const resolved = await resolveIdentifyStockPhotos(ctx, {
+    seedPhotos: nextPhotos,
+    frames,
+    title,
+    brand,
+    upc,
+    boxSku,
+    model,
+    identity: {
+      ...identity,
+      description: identity?.description || "",
+      item_type: identity?.item_type || "",
+      color: identity?.color || "",
+    },
+    titleComplete,
+  });
   nextPhotos = resolved.stockPhotos;
   if (nextCard) {
     nextCard = {

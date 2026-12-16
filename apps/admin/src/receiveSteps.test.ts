@@ -150,8 +150,10 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(enrichLib, /DuckDuckGo/);
   const catalogRetail = await readFile(new URL('../../../netlify/lib/identify-manifest-retail.mjs', import.meta.url), 'utf8');
   assert.match(catalogRetail, /System 2 catalog enrich/);
-  assert.match(identifyFn, /enrich_seed/);
+  assert.match(identifyFn, /Always carton-match enrich seeds/);
   assert.match(identifyFn, /System 2: catalog enrich/);
+  assert.match(enrichLib, /rankEnrichPhotos/);
+  assert.match(enrichLib, /receive-enrich-v2/);
   assert.match(identifyFn, /matchScanToManifest/);
   assert.match(identifyFn, /match_method/);
   assert.match(identifyFn, /isAccessoryListing/);

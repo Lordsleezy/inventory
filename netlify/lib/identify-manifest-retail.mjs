@@ -133,7 +133,7 @@ export function mergeIdentifyCatalogRetail(card, ref) {
  * Parallel UPC / Amazon / eBay price + DuckDuckGo photos — not Gemini Google Search.
  */
 export async function lookupIdentifyCatalogRetail({
-  brand, title, model, upc, color, storeId, sb,
+  brand, title, model, upc, color, description, item_type, storeId, sb,
 } = {}, deps = {}) {
   const identity = {
     brand: String(brand || "").trim(),
@@ -141,6 +141,8 @@ export async function lookupIdentifyCatalogRetail({
     model: String(model || "").trim(),
     upc: String(upc || "").replace(/\D/g, ""),
     color: String(color || "").trim(),
+    description: String(description || "").trim(),
+    item_type: String(item_type || "").trim(),
   };
   if (!identity.title && !identity.brand && !identity.model) return null;
 
