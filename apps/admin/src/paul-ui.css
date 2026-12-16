@@ -731,6 +731,12 @@ html.paul-ui.app-mode .app-mode-root .receive-rules-gate {
   background-color: rgba(28, 26, 23, 0.72) !important;
   backdrop-filter: blur(2px);
 }
+/* Keep Receive method chooser above the tab bar (escape without picking). */
+html.paul-ui.app-mode .app-mode-root .receive-rules-gate:has(.receive-entry-card) {
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 35 !important;
+  padding-bottom: 12px !important;
+}
 html.paul-ui.app-mode .app-mode-root .receive-rules-card,
 html.paul-ui.app-mode .app-mode-root .receive-entry-card,
 html.paul-ui.app-mode .app-mode-root .receive-rules-scroll,
