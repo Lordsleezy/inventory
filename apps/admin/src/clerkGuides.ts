@@ -6,7 +6,6 @@ export type ClerkGuideId =
   | 'orders'
   | 'inventory'
   | 'locations'
-  | 'audit'
   | 'register'
   | 'tickets'
   | 'order_pack';
@@ -17,6 +16,11 @@ export type ClerkGuide = {
   sub: string;
   continueLabel: string;
   steps: ClerkGuideStep[];
+};
+
+const TICKETS_TIP: ClerkGuideStep = {
+  title: 'If you have any issues',
+  body: 'Navigate to the Tickets tab and submit a ticket.',
 };
 
 export const ORDERS_GUIDE: ClerkGuide = {
@@ -62,9 +66,10 @@ export const ORDERS_GUIDE: ClerkGuide = {
       body: 'When a courier run or mail drop is ready, open Packaged. Sign each shipment out to Shipped as it leaves. Do not mark Shipped early.',
     },
     {
-      title: '10. Problems',
-      body: 'Wrong item, missing unit, damaged goods, label trouble, or anything unsafe: stop. File an Order issue ticket with the order number and SKU. Do not guess.',
+      title: '10. Order problems',
+      body: 'Wrong item, missing unit, damaged goods, label trouble, or anything unsafe: stop. Do not guess.',
     },
+    TICKETS_TIP,
   ],
 };
 
@@ -85,7 +90,7 @@ export const ORDER_PACK_GUIDE: ClerkGuide = {
     },
     {
       title: '3. Test that it works',
-      body: 'Operate the product. If it fails or looks wrong, stop and file an Order issue ticket. Do not ship a bad unit.',
+      body: 'Operate the product. If it fails or looks wrong, stop. Do not ship a bad unit.',
     },
     {
       title: '4. Photos and working video',
@@ -99,6 +104,7 @@ export const ORDER_PACK_GUIDE: ClerkGuide = {
       title: '6. Mark packaged',
       body: 'When the box is closed and labeled, enter your initials and mark Packaged.',
     },
+    TICKETS_TIP,
   ],
 };
 
@@ -118,7 +124,7 @@ export const INVENTORY_GUIDE: ClerkGuide = {
     },
     {
       title: '3. Trust the location field',
-      body: 'If Floor shows a bay or bin, go there. If the item is not there, do not mark it found elsewhere without updating location or filing a ticket.',
+      body: 'If Floor shows a bay or bin, go there. If the item is not there, do not mark it found elsewhere without updating location.',
     },
     {
       title: '4. Photos and details',
@@ -128,10 +134,7 @@ export const INVENTORY_GUIDE: ClerkGuide = {
       title: '5. Receiving new stock',
       body: 'New units go through Receive — not by editing an old SKU into something else.',
     },
-    {
-      title: '6. Problems',
-      body: 'Missing unit, wrong photo, or bad data: file an Inventory issue ticket (or Can’t scan if the barcode fails). Include the SKU.',
-    },
+    TICKETS_TIP,
   ],
 };
 
@@ -157,43 +160,7 @@ export const LOCATIONS_GUIDE: ClerkGuide = {
       title: '4. Do not invent bins',
       body: 'Only use bays and bins that exist in Floor. Ask an administrator before creating structure changes.',
     },
-    {
-      title: '5. Problems',
-      body: 'Bin full, code missing, or item cannot be placed: file a Location issue ticket. Describe the bay and SKU.',
-    },
-  ],
-};
-
-export const AUDIT_GUIDE: ClerkGuide = {
-  id: 'audit',
-  headline: 'Read before starting an audit',
-  sub: 'Count what is really on the floor — nothing more, nothing less',
-  continueLabel: 'I understand — open Audit',
-  steps: [
-    {
-      title: '1. Purpose',
-      body: 'Audit walks a bay or the store and marks each expected unit Found, Missing, or Extra.',
-    },
-    {
-      title: '2. Only mark Found when you see it',
-      body: 'Scan or confirm the physical unit in that location. Do not mark Found from memory or from a photo alone.',
-    },
-    {
-      title: '3. Missing',
-      body: 'If it should be here and is not, mark Missing. Do not “borrow” a match from another bay.',
-    },
-    {
-      title: '4. Extra',
-      body: 'If you find a unit that was not expected here, mark Extra and follow the on-screen options.',
-    },
-    {
-      title: '5. Finish the walk',
-      body: 'Complete the locations you started. Unfinished audits leave the floor unreliable for everyone.',
-    },
-    {
-      title: '6. Problems',
-      body: 'Stuck, wrong bay setup, or unsafe discrepancy: file an Audit issue ticket. Do not silently skip bins.',
-    },
+    TICKETS_TIP,
   ],
 };
 
@@ -209,7 +176,7 @@ export const REGISTER_GUIDE: ClerkGuide = {
     },
     {
       title: '2. Right item every time',
-      body: 'Match the physical product to the SKU on screen before you charge. If it will not scan, file a Can’t scan ticket — do not invent a line.',
+      body: 'Match the physical product to the SKU on screen before you charge. If it will not scan, do not invent a line — use a Can’t scan ticket.',
     },
     {
       title: '3. Voids and refunds',
@@ -219,39 +186,33 @@ export const REGISTER_GUIDE: ClerkGuide = {
       title: '4. Cash and drawers',
       body: 'Follow house rules for cash. Shortages and overages get reported — never “fix” the drawer quietly.',
     },
-    {
-      title: '5. Problems',
-      body: 'Register freeze, card failure, or wrong total: file a Register issue or Technical ticket with what you tried.',
-    },
+    TICKETS_TIP,
   ],
 };
 
 export const TICKETS_GUIDE: ClerkGuide = {
   id: 'tickets',
-  headline: 'How to file a ticket',
-  sub: 'Pick the right type so the right person can help quickly',
+  headline: 'Welcome to Tickets',
+  sub: 'If you have an issue with anything, please submit a ticket',
   continueLabel: 'I understand — open Tickets',
   steps: [
     {
-      title: '1. Choose the closest type',
-      body: 'Can’t scan · Technical · Order issue · Receive issue · Inventory issue · Location issue · Audit issue · Register issue. If none fit, use Other.',
+      title: '1. Can’t scan',
+      body: 'If you are having trouble inventorying an item, create a Can’t scan ticket.',
     },
     {
-      title: '2. Order problems',
-      body: 'Anything about fulfilling, packing, labels, or shipping an order → Order issue. Put the order number and SKU in the note.',
+      title: '2. Technical',
+      body: 'If you are having a software glitch or error, create a Technical ticket.',
     },
     {
-      title: '3. Write a clear note',
-      body: 'What happened, where you were, and what you already tried. Short and specific beats a long story.',
+      title: '3. Order issue',
+      body: 'If you are having an issue with an order, create an Order issue ticket.',
     },
     {
-      title: '4. Add SKU or UPC when you have it',
-      body: 'Identifiers save a trip back to the floor. Leave them blank only when you truly do not have them.',
+      title: '4. Other',
+      body: 'For any other issues, select Other.',
     },
-    {
-      title: '5. After you submit',
-      body: 'Leave the ticket Open unless you are actively fixing it. Mark Done when the issue is truly resolved.',
-    },
+    TICKETS_TIP,
   ],
 };
 
@@ -260,7 +221,6 @@ export function clerkGuideById(id: ClerkGuideId): ClerkGuide {
     case 'orders': return ORDERS_GUIDE;
     case 'inventory': return INVENTORY_GUIDE;
     case 'locations': return LOCATIONS_GUIDE;
-    case 'audit': return AUDIT_GUIDE;
     case 'register': return REGISTER_GUIDE;
     case 'tickets': return TICKETS_GUIDE;
     case 'order_pack': return ORDER_PACK_GUIDE;
