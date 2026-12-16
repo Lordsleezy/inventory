@@ -80,8 +80,6 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
     }
   }
 
-  if (!rows.length && !error) return null;
-
   return (
     <section className="payout-request-queue">
       <div className="desk-section-head">
@@ -90,6 +88,9 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
       </div>
       <p className="desk-quiet">You review, tell Steve yourself, then mark paid when they confirm — you are always the final step.</p>
       {error && <p className="error" role="alert">{error}</p>}
+      {!rows.length && !error && (
+        <p className="desk-quiet">No open requests yet. Jacob or Brooke tap <strong>Request payout</strong> on their Payout tab — then it shows up here.</p>
+      )}
       {rows.map((row) => {
         const draft = draftFor(row);
         const busy = busyId === row.id;

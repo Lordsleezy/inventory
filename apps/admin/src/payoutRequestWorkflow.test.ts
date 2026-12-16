@@ -22,3 +22,10 @@ test('dispatch alerts notify Paul only for payout_request', () => {
   assert.match(src, /portal_admins/);
   assert.match(src, /\\bsteve\\b/i);
 });
+
+test('Paul payout request queue stays visible when empty', () => {
+  const src = readFileSync(new URL('./PayoutRequestQueue.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /if \(!rows\.length && !error\) return null/);
+  assert.match(src, /No open requests yet/);
+  assert.match(src, /Request payout/);
+});
