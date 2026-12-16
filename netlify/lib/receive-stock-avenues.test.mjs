@@ -2,24 +2,37 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   candidatesForCartonModel,
+  finishModelSku,
+  finishSearchPhrase,
+  finishSkuSuffix,
+  preferFinishCandidates,
   seekMatchingStockPhotos,
   stockSearchQueries,
 } from "./receive-stock-avenues.mjs";
 
-test("stock search builds five model-first avenues", () => {
+test("finish helpers map Oil Rubbed Bronze to V81281BR", () => {
+  assert.equal(finishSkuSuffix("Oil Rubbed Bronze"), "BR");
+  assert.equal(finishSearchPhrase("Oil Rubbed Bronze"), "Oil Rubbed Bronze");
+  assert.equal(finishModelSku("V81281", "Oil Rubbed Bronze"), "V81281BR");
+  assert.equal(finishModelSku("V81281BR", "Oil Rubbed Bronze"), "V81281BR");
+  assert.equal(finishSkuSuffix("", "VIANIS Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze"), "BR");
+});
+
+test("stock search puts finish SKU ahead of bare model", () => {
   const rows = stockSearchQueries({
     brand: "VIANIS LIGHTING",
-    title: "Vianis Dusk To Dawn Outdoor Wall Sconce Model V81281",
+    title: "VIANIS LIGHTING Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze Model V81281",
     model: "Outdoor Wall Sconce",
     boxSku: "V81281",
+    color: "Oil Rubbed Bronze",
     identity: { item_type: "Outdoor Wall Sconce", description: "Traditional lantern with finial dusk to dawn" },
   });
-  assert.ok(rows.length >= 4);
-  assert.equal(rows[0].id, "model_code");
-  assert.match(rows[0].query, /V81281/);
-  assert.equal(rows[1].id, "web_model");
+  assert.equal(rows[0].id, "finish_sku");
+  assert.match(rows[0].query, /V81281BR/);
+  assert.match(rows[0].query, /Oil Rubbed Bronze/i);
+  assert.equal(rows[1].id, "finish_web");
+  assert.ok(rows.some((row) => row.id === "model_code"));
   assert.equal(rows[rows.length - 1].id, "brand_title");
-  assert.ok(rows.some((row) => row.id === "web_model"));
 });
 
 test("stock search skips model avenues when box_sku is missing", () => {
@@ -45,32 +58,50 @@ test("candidatesForCartonModel keeps listings that mention the box_sku", () => {
   assert.match(kept[0].title, /V81281/);
 });
 
+test("preferFinishCandidates ranks bronze over white siblings", () => {
+  const ranked = preferFinishCandidates([
+    { url: "https://images-amazon.com/white.jpg", title: "VIANIS V81281 White Outdoor Wall Sconce" },
+    { url: "https://images-amazon.com/bronze.jpg", title: "VIANIS V81281BR Oil Rubbed Bronze Outdoor Wall Sconce" },
+    { url: "https://images-amazon.com/black.jpg", title: "VIANIS V81281 Matte Black Outdoor Wall Sconce" },
+  ], "Oil Rubbed Bronze");
+  assert.match(ranked[0].title, /Bronze|V81281BR/i);
+});
+
 test("avenues stop at the first carton-matched stock photo", async () => {
   const found = await seekMatchingStockPhotos({
     storeId: "store",
     brand: "VIANIS",
-    title: "Dusk To Dawn Outdoor Wall Sconce",
+    title: "Dusk To Dawn Outdoor Wall Sconce Oil Rubbed Bronze",
     boxSku: "V81281",
+    color: "Oil Rubbed Bronze",
     clerkBytes: Buffer.from("clerk"),
     seedPhotos: [{ url: "https://images-amazon.com/square.jpg", source: "amazon" }],
     deps: {
       filterStockPhotosAgainstCarton: async (rows) => {
-        const hit = rows.find((row) => /lantern/.test(row.url));
+        const hit = rows.find((row) => /lantern|bronze/.test(`${row.url} ${row.title || ""}`));
         return hit ? [hit] : [];
       },
       catalogStockPhotos: async (_store, { title }) => {
+        if (/V81281BR|Oil Rubbed Bronze/i.test(title)) return ["https://images-amazon.com/bronze-lantern.jpg"];
         if (/V81281/.test(title)) return ["https://images-amazon.com/lantern.jpg"];
         return ["https://images-amazon.com/other.jpg"];
       },
-      searchProductImages: async () => {
-        throw new Error("should not reach web when model avenue matches");
+      searchProductImages: async (query) => {
+        if (/V81281BR|Oil Rubbed Bronze/i.test(query)) {
+          return [{
+            image: "https://images-amazon.com/bronze-lantern.jpg",
+            title: "VIANIS V81281BR Oil Rubbed Bronze Outdoor Wall Sconce",
+            url: "https://amazon.com/dp/B0CJYGN2Y5",
+          }];
+        }
+        throw new Error(`unexpected search ${query}`);
       },
     },
   });
-  assert.equal(found.avenue, "model_code");
-  assert.equal(found.photos[0].url, "https://images-amazon.com/lantern.jpg");
+  assert.equal(found.avenue, "finish_sku");
+  assert.equal(found.photos[0].url, "https://images-amazon.com/bronze-lantern.jpg");
   assert.ok(found.tried.includes("seed_card"));
-  assert.ok(found.tried.includes("model_code"));
+  assert.ok(found.tried.includes("finish_sku"));
   assert.equal(found.tried.includes("web_model"), !!0); // pragma: allowlist secret
 });
 

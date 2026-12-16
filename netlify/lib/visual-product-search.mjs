@@ -2,7 +2,7 @@ import sharp from "sharp";
 
 const hosts = ["costco.com","homedepot.com","lowes.com","bestbuy.com","walmart.com","target.com","amazon.com","abt.com","tcgplayer.com","pokemoncenter.com","pokemon.com","hasbro.com","mattel.com","paniniamerica.net","lg.com","samsung.com","bosch-home.com","frigidaire.com","midea.com","ninja.com","cuisinart.com","gourmia.com","kohler.com","sears.com","ashleyfurniture.com","store.ashley.sa","wayfair.com","macys.com","thebrick.com","qvc.com"];
 const stop = new Set("the a an and with for from in on of by new product shop buy sale store item online official".split(" "));
-const colors = new Set("black white stainless silver gold blue pink green red gray grey beige heather bronze brown matte brushed".split(" "));
+const colors = new Set("black white stainless silver gold blue pink green red gray grey beige heather bronze brown matte brushed oil rubbed orb".split(" "));
 const fetchOptions = { headers: { "user-agent": "Mozilla/5.0 (compatible; FloorProductMatcher/1.0)" } };
 const clean = (s) => String(s || "").replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g," ").trim();
 const words = (s) => clean(s).toLowerCase().replace(/[^a-z0-9]+/g," ").split(" ").filter((x) => x.length > 1 && !stop.has(x));

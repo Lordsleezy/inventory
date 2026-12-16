@@ -40,7 +40,7 @@ import { collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
 import { buildIdentifyCard, lookupIdentifyManifestRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
 import { isAccessoryListing } from "../lib/stock-photo-match.mjs";
-import { seekMatchingStockPhotos } from "../lib/receive-stock-avenues.mjs";
+import { finishModelSku, finishSearchPhrase, seekMatchingStockPhotos } from "../lib/receive-stock-avenues.mjs";
 import { cleanClerkPhotoJpeg, jpegDataUrl } from "../lib/receive-clerk-photo-clean.mjs";
 import { identityReadyForStockSearch, receiveIdentifyModel } from "../lib/receive-identify-guards.mjs";
 const receiveModel = () => receiveIdentifyModel();
@@ -271,14 +271,18 @@ async function resolveIdentifyStockPhotos(ctx, {
     });
   } else {
     try {
+      // Prefer carton finish (Oil Rubbed Bronze / BR) even when identity.color is thin.
+      const color = String(identity?.color || "").trim()
+        || finishSearchPhrase("", title)
+        || "";
       const found = await seekMatchingStockPhotos({
         storeId: ctx.storeId,
         brand,
         title,
         model,
         boxSku,
-        color: String(identity?.color || "").trim(),
-        identity: { ...identity, upc },
+        color,
+        identity: { ...identity, upc, color: color || identity?.color || "" },
         clerkBytes,
         seedPhotos,
       });
@@ -290,7 +294,14 @@ async function resolveIdentifyStockPhotos(ctx, {
         event: "receive_photo.stock_avenues",
         message: avenue || "none",
         storeId: ctx.storeId,
-        detail: { tried, kept: stockPhotos.length, title: String(title || "").slice(0, 80), box_sku: boxSku || null },
+        detail: {
+          tried,
+          kept: stockPhotos.length,
+          title: String(title || "").slice(0, 80),
+          box_sku: boxSku || null,
+          color: color || null,
+          finish_sku: finishModelSku(boxSku, color, title) || null,
+        },
       });
     } catch (error) {
       await floorLog({

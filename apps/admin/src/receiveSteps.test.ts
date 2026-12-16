@@ -160,6 +160,12 @@ test('an AI photo identify fills the same product fields a UPC scan fills', asyn
   assert.match(identifyFn, /resolveIdentifyStockPhotos/);
   assert.match(identifyFn, /receive_photo\.stock_avenues/);
   assert.match(identifyFn, /receive_photo\.stock_cleaned_fallback/);
+  assert.match(identifyFn, /finishSearchPhrase/);
+  assert.match(identifyFn, /finish_sku/);
+  const avenuesLib = await readFile(new URL('../../../netlify/lib/receive-stock-avenues.mjs', import.meta.url), 'utf8');
+  assert.match(avenuesLib, /finish_sku/);
+  assert.match(avenuesLib, /Oil Rubbed Bronze/);
+  assert.match(avenuesLib, /preferFinishCandidates/);
   assert.match(identifyFn, /receiveIdentifyModel/);
   assert.match(identifyFn, /identityReadyForStockSearch/);
   assert.match(identifyFn, /extractPrintedBoxSku/);
