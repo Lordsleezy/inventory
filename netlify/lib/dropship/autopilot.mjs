@@ -132,8 +132,16 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   const { adapter, ctx } = await openAdapter(storeId, supplier);
 
   // Live stock + balance checks (correct CJ vid for the ordered size/color).
+  // product/query often returns null inventories — treat that as unknown, not OOS,
+  // when the catalog row is already US-warehouse.
   const stock = await adapter.liveStock(ctx, cat.supplier_product_id, supplierVariantId);
-  if (!stock.inStock || stock.stockQty < 1) return pauseOrder(order, "out_of_stock");
+  const stockUnknown = stock.stockUnknown || stock.inStock == null;
+  if (!stockUnknown && (!stock.inStock || stock.stockQty < 1)) {
+    return pauseOrder(order, "out_of_stock");
+  }
+  if (stockUnknown && !cat.ships_from_us && !stock.shipsFromUs) {
+    return pauseOrder(order, "out_of_stock");
+  }
 
   // Live freight for the real ship-to zip — fail closed if over the quoted max band.
   const quotedMax =
@@ -146,6 +154,7 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   const bufferCents = Math.max(0, Number(rules.place_overage_buffer_cents) || 300);
   let liveShip = quotedMax;
   let liveItem = quotedItem;
+  let logisticName = null;
   try {
     const stockDetail = await adapter.getProduct?.(ctx, cat.supplier_product_id, supplierVariantId);
     if (stockDetail?.costCents > 0) liveItem = stockDetail.costCents;
@@ -157,14 +166,30 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
       address: { country: addr.country || "US", postal: addr.postal },
       fallbackShippingCents: null,
     });
-    if (Number(est?.shippingCents) > 0) liveShip = Number(est.shippingCents);
-    else if (Number(est?.shipMaxCents) > 0) liveShip = Number(est.shipMaxCents);
+    const options = Array.isArray(est?.options) ? est.options : [];
+    // Prefer a real US method (Jewel / non-VIP). CJ's USPS+VIP can quote pennies.
+    const credible =
+      options.find((row) => /jewel/i.test(String(row.method || ""))) ||
+      options.find((row) => Number(row.cents) >= 100 && !/vip/i.test(String(row.method || ""))) ||
+      options.find((row) => Number(row.cents) > 0) ||
+      null;
+    if (credible?.method) {
+      logisticName = String(credible.method);
+      liveShip = Number(credible.cents) || liveShip;
+    } else if (Number(est?.shippingCents) > 0) {
+      liveShip = Number(est.shippingCents);
+      logisticName = est.method || null;
+    } else if (Number(est?.shipMaxCents) > 0) {
+      liveShip = Number(est.shipMaxCents);
+      logisticName = est.methodMax || est.method || null;
+    }
   } catch (err) {
     return pauseOrder(order, `freight_requote_failed:${String(err?.message || err).slice(0, 120)}`);
   }
   const liveAllIn = liveItem + liveShip;
   const allowedAllIn = quotedItem + quotedMax + bufferCents;
   if (!(liveShip > 0)) return pauseOrder(order, "freight_requote_empty");
+  if (!logisticName) return pauseOrder(order, "logistic_name_required");
   if (liveAllIn > allowedAllIn) {
     return pauseOrder(
       order,
@@ -193,6 +218,7 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
       quantity: 1,
       warehouseId: cat.warehouse_id,
       payType,
+      logisticName,
       address: {
         name: addr.name,
         phone: addr.phone || null,
