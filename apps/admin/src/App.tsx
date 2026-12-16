@@ -40,7 +40,7 @@ import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
 import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, type DeskAccess } from './deskNav';
-import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
+import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob, viewerIsPaul } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
 const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'tickets', 'logs'];
@@ -364,8 +364,8 @@ export function App() {
     viewerIsBrooke(staffSession?.displayName, session?.user.email)
     || viewerIsJacob(staffSession?.displayName, session?.user.email)
   );
-  /** Paper redesign: admin desk only. Clerks / owner keep the current black UI. */
-  const paulUi = fullAccess;
+  /** Paper redesign: Paul's login only. Clerks (and other staff) keep the current black UI. */
+  const paulUi = viewerIsPaul(staffSession?.displayName, session?.user.email);
   useEffect(() => {
     document.documentElement.classList.toggle('paul-ui', paulUi);
     return () => document.documentElement.classList.remove('paul-ui');

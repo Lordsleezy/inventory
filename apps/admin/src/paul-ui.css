@@ -1,4 +1,4 @@
-/* Admin paper UI. Loaded last. Clerks / owner never get html.paul-ui. */
+/* Paul paper UI. Loaded last. Clerks / other staff never get html.paul-ui. */
 
 html.paul-ui {
   color-scheme: light;
