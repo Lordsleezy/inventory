@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { cjAdapter, createCjContext, __test } from "./cj.mjs";
 import { ThrottledQueue, CJ_POINTS } from "../throttle.mjs";
 
@@ -158,6 +159,15 @@ test("mapProductDetail prefers storageId for warehouseId", () => {
   );
   assert.equal(item.warehouseId, "STOR-77");
   assert.equal(item.supplierVariantId, "v9");
+});
+
+test("cj adapter exposes queryVidStock and liveStock US summary", () => {
+  assert.equal(typeof cjAdapter.queryVidStock, "function");
+  assert.equal(typeof cjAdapter.liveStock, "function");
+  const src = readFileSync(new URL("./cj.mjs", import.meta.url), "utf8");
+  assert.match(src, /queryByVid/);
+  assert.match(src, /summarizeCjVidStock/);
+  assert.match(src, /fromCountryCode: input\.fromCountryCode/);
 });
 
 test("cj placeOrder sends payType 3 when unpaid", async () => {

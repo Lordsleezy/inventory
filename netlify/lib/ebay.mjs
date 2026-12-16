@@ -33,6 +33,7 @@ import { ebayFeeCents, ebayOrderAmounts, ebayOrderIsLocalPickup, ebayShipTo } fr
 import { ebayLineRepair, orderRefundAmountCents, planEbayOrderLines, refundScope } from "../../shared/ebay-order-lines.mjs";
 import { fulfillmentPath, ordersWithShipment, trackingPatch } from "./ebay-shipment.mjs";
 import { compactTracking } from "./tracking-extract.mjs";
+import { isDropshipSku } from "./dropship/types.mjs";
 
 export { ebayOrderIsLocalPickup };
 import {
@@ -1361,10 +1362,47 @@ async function ingestMultiEbayOrder(storeId, order, seller = {}) {
   const created = [];
   for (const plan of repair.inserts) {
     const sku = plan.sku || "UNMATCHED";
+    if (isDropshipSku(sku)) {
+      const { syncDropshipSale } = await import("./dropship/autopilot.mjs");
+      const { error: channelError } = await sb.from("channel_orders").insert({
+        store_id: storeId,
+        provider: "ebay",
+        order_id: orderId,
+        line_item_id: plan.lineItemId,
+        sku,
+        sale_id: null,
+        item_cents: plan.itemCents,
+        fee_cents: plan.feeCents,
+        baked_ship_cents: 0,
+        buyer_user_id: order?.buyer?.userId || null,
+        buyer_username: order?.buyer?.username || null,
+        buyer_eias_token: order?.buyer?.eiasToken || null,
+      });
+      if (channelError && !/duplicate key|23505/i.test(channelError.message)) throw new Error(channelError.message);
+      const drop = await syncDropshipSale(storeId, {
+        sku,
+        channel: "ebay",
+        channel_order_id: orderId,
+        order_id: orderId,
+        buyer_name: ship.name || order?.buyer?.username || null,
+        ship_address: {
+          name: ship.name || order?.buyer?.username || "Buyer",
+          phone: ship.phone || null,
+          line1: ship.line1 || null,
+          line2: ship.line2 || null,
+          city: ship.city || null,
+          region: ship.region || null,
+          postal: ship.postal || null,
+          country: ship.country || "US",
+        },
+      });
+      created.push({ sku, matchStatus: "dropship", saleId: null, lineItemId: plan.lineItemId, dropship: drop });
+      continue;
+    }
     const unit = plan.sku ? unitBySku.get(plan.sku) : null;
     let sale = null;
     let matchStatus = plan.sku ? "unmatched" : "unmatched";
-    if (unit && (unit.state === "available" || unit.state === "reserved") && !/^DS-\d+$/i.test(sku)) {
+    if (unit && (unit.state === "available" || unit.state === "reserved") && !isDropshipSku(sku)) {
       const { data, error } = await sb.rpc("finalize_sale_qty", {
         p_sku: sku,
         p_channel: "ebay",
@@ -1490,7 +1528,7 @@ export async function ingestEbayOrder(storeId, order, seller = {}) {
   if (seen.data) return { skipped: true, sku, orderId };
 
   // Dropship DS- SKUs never touch units / payouts / sold-but-listed.
-  if (/^DS-\d+$/i.test(String(rawSku || ""))) {
+  if (isDropshipSku(rawSku)) {
     const { syncDropshipSale } = await import("./dropship/autopilot.mjs");
     const ship = ebayShipTo(order);
     const amounts = ebayOrderAmounts(order);

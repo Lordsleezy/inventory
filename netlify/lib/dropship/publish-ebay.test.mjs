@@ -22,6 +22,9 @@ test("publish-ebay supports draft vs active modes in source", () => {
   assert.match(src, /withdraw_by_inventory_item_group/);
   assert.match(src, /buildCjVariationPlan/);
   assert.match(src, /listing_meta/);
+  assert.match(src, /no_us_shippable_stock/);
+  assert.match(src, /queryVidStock/);
+  assert.match(src, /summarizeCjVidStock/);
 });
 
 test("resolveUsItemLocation falls back to CJ Ontario hub", () => {
@@ -69,10 +72,22 @@ test("sync-prices updates every variant stock onto eBay", () => {
   assert.match(src, /ebayInventoryQuantityBody/);
   assert.match(src, /decideEbayVariantStockPush/);
   assert.match(src, /zeroDropshipEbayStock/);
+  assert.match(src, /queryVidStock/);
+  assert.match(src, /summarizeCjVidStock/);
 });
 
 test("autopilot maps variation SKU to CJ vid", () => {
   const src = readFileSync(new URL("./autopilot.mjs", import.meta.url), "utf8");
   assert.match(src, /resolveCjVariantFromEbaySku/);
   assert.match(src, /parseDropshipSku/);
+  assert.match(src, /allow_china_fulfillment/);
+  assert.match(src, /pickCredibleLogistic/);
+  assert.match(src, /fulfillFrom/);
+});
+
+test("ebay ingest routes variation DS SKUs through syncDropshipSale", () => {
+  const src = readFileSync(new URL("../ebay.mjs", import.meta.url), "utf8");
+  assert.match(src, /isDropshipSku/);
+  assert.match(src, /syncDropshipSale/);
+  assert.doesNotMatch(src, /if \(\/\^DS-\\d\+\$\/i\.test\(String\(rawSku/);
 });

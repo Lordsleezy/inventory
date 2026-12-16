@@ -6,6 +6,7 @@ import { suggestPriceCents, DEFAULT_HUNTER } from "./hunter.mjs";
 import { enqueueDropshipAlert } from "./alerts.mjs";
 import { decideEbayVariantStockPush, effectiveCatalogStock } from "./types.mjs";
 import { buildCjVariationPlan } from "./cj-variants.mjs";
+import { summarizeCjVidStock } from "./cj-stock.mjs";
 
 /**
  * Pull live CJ item + freight band for listed/draft DS products.
@@ -56,6 +57,39 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         baseSku: product.sku,
         sizeAspectName,
       });
+
+      // Prefer /product/stock/queryByVid US sellable qty over product/query inventories.
+      if (typeof adapter.queryVidStock === "function" && plan.variants.length) {
+        for (const v of plan.variants) {
+          if (!v.cjVid) continue;
+          try {
+            const rows = await adapter.queryVidStock(ctx, v.cjVid);
+            const summary = summarizeCjVidStock(rows);
+            if (summary.known) {
+              v.stockQty = summary.usQty;
+              v.stockKnown = true;
+              v.usQty = summary.usQty;
+              v.cnQty = summary.cnQty;
+            }
+          } catch {
+            /* keep plan stock from product/query */
+          }
+        }
+      } else if (typeof adapter.liveStock === "function" && !plan.variants.length) {
+        try {
+          const live = await adapter.liveStock(
+            ctx,
+            cat.supplier_product_id,
+            cat.supplier_variant_id || detail.supplierVariantId,
+          );
+          if (live && live.stockUnknown !== true && live.usQty != null) {
+            detail.stockQty = Number(live.usQty) || 0;
+            detail.shipsFromUs = !!live.shipsFromUs;
+          }
+        } catch {
+          /* keep detail */
+        }
+      }
 
       const primaryVid =
         plan.variants.find((v) => String(v.cjVid) === String(cat.supplier_variant_id))?.cjVid ||
