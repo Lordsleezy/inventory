@@ -46,17 +46,25 @@ type Props = {
   requireGuide?: boolean;
 };
 
+/** Types clerks can file now. Older kinds still display in the queue. */
 const KINDS: { id: DeskTicketKind; label: string; hint: string }[] = [
-  { id: 'cant_scan', label: "Can't scan", hint: 'Barcode or label will not scan' },
-  { id: 'technical', label: 'Technical', hint: 'App, printer, register, or network' },
-  { id: 'order_issue', label: 'Order issue', hint: 'Fulfillment, pack, label, or shipping' },
-  { id: 'receive_issue', label: 'Receive issue', hint: 'Receiving or identify problems' },
-  { id: 'inventory_issue', label: 'Inventory issue', hint: 'Wrong stock, missing unit, bad data' },
-  { id: 'location_issue', label: 'Location issue', hint: 'Bay, bin, or put-away problem' },
-  { id: 'audit_issue', label: 'Audit issue', hint: 'Count walk stuck or wrong' },
-  { id: 'register_issue', label: 'Register issue', hint: 'Sale, payment, or drawer problem' },
-  { id: 'other', label: 'Other', hint: 'Use when nothing else fits' },
+  { id: 'cant_scan', label: "Can't scan", hint: 'Trouble inventorying an item / barcode will not scan' },
+  { id: 'technical', label: 'Technical', hint: 'Software glitch or error' },
+  { id: 'order_issue', label: 'Order issue', hint: 'Problem with an order' },
+  { id: 'other', label: 'Other', hint: 'Any other issue' },
 ];
+
+const KIND_LABELS: Record<string, string> = {
+  cant_scan: "Can't scan",
+  technical: 'Technical',
+  order_issue: 'Order issue',
+  receive_issue: 'Receive issue',
+  inventory_issue: 'Inventory issue',
+  location_issue: 'Location issue',
+  audit_issue: 'Audit issue',
+  register_issue: 'Register issue',
+  other: 'Other',
+};
 
 const FILTERS: { id: DeskTicketFilter; label: string }[] = [
   { id: 'active', label: 'Open' },
@@ -65,8 +73,8 @@ const FILTERS: { id: DeskTicketFilter; label: string }[] = [
   { id: 'all', label: 'All' },
 ];
 
-function kindLabel(kind: DeskTicketKind) {
-  return KINDS.find((k) => k.id === kind)?.label || kind;
+function kindLabel(kind: string) {
+  return KIND_LABELS[kind] || kind;
 }
 
 function statusLabel(status: DeskTicketStatus) {
@@ -112,7 +120,7 @@ export function TicketsPage({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [kind, setKind] = useState<DeskTicketKind>('order_issue');
+  const [kind, setKind] = useState<DeskTicketKind>('cant_scan');
   const [body, setBody] = useState('');
   const [sku, setSku] = useState('');
   const [upc, setUpc] = useState('');

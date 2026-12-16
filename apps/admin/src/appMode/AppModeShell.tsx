@@ -37,7 +37,7 @@ import { LiveBuildBanner } from '../LiveBuildBanner';
 import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 import { GuidedClerkPage } from '../GuidedClerkPage';
-import { AUDIT_GUIDE, INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
+import { INVENTORY_GUIDE, LOCATIONS_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
 
 export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
 
@@ -672,23 +672,25 @@ export function AppModeShell({
           </AppReportsNative>
         )}
         {morePage === 'audit' && (
-          <GuidedClerkPage guide={AUDIT_GUIDE}>
+          <div className="app-stack">
             <AuditPage
               client={client}
               variant="app"
               onBack={leaveMorePage}
               backLabel="More"
             />
-          </GuidedClerkPage>
+          </div>
         )}
         {morePage === 'tickets' && (
-          <TicketsPage
-            client={client}
-            variant="app"
-            onBack={leaveMorePage}
-            backLabel="More"
-            requireGuide
-          />
+          <div className="app-stack">
+            <TicketsPage
+              client={client}
+              variant="app"
+              onBack={leaveMorePage}
+              backLabel="More"
+              requireGuide
+            />
+          </div>
         )}
         {(fullAccess || ownerAccess || !!staffSession) && morePage === 'settings' && (
           <AppSettingsNative
