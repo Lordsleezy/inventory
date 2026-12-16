@@ -55,6 +55,16 @@
   gap: 0.5rem;
 }
 
+.tickets-kinds-wrap {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 720px) {
+  .tickets-kinds-wrap {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .tickets-kind {
   border: 1px solid #111;
   background: #fff;

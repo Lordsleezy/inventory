@@ -12,7 +12,7 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   assert.match(gate, /missing parts/i);
   assert.match(gate, /Mark the item Used/);
   assert.match(gate, /Do not list \/ Do not ship/);
-  assert.match(gate, /Submit a ticket to admin/);
+  assert.match(gate, /Receive issue ticket/);
   assert.doesNotMatch(gate, /\bcarton\b/i);
   assert.match(gate, /Continue/);
   assert.match(gate, /Scroll to the bottom first/);
