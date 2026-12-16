@@ -2448,7 +2448,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         miss={isTrueCatalogMiss(result)} title={foundTitle} brand={foundBrand}
         details={[result?.receive?.item_number, text(result?.merged?.category)].filter(Boolean).join(' · ')}
         source={result?.receive?.suggested ? `Possible match · manifest ${lot || result?.receive?.lot_id || 'Floor'}` : (result?.receive?.item_number ? `Found by UPC · manifest ${lot || result?.receive?.lot_id || 'Floor'}` : 'Found by UPC')}
-        entry={initialEntry === 'identify' ? 'identify' : initialEntry === 'defective' ? 'defective' : 'scan'}
+        entry={initialManual ? 'manual' : initialEntry === 'identify' ? 'identify' : initialEntry === 'defective' ? 'defective' : 'scan'}
         holdForLookup={Boolean(initialUpc) && initialEntry !== 'identify' && initialEntry !== 'defective'}
         stockUrl={stockPhotoUrls[0]?.url || ''}
         onWrongPhoto={() => {

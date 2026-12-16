@@ -32,4 +32,10 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   const desk = await readFile(new URL('./GatedReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(desk, /ReceiveRulesGate/);
   assert.match(desk, /initialManual/);
+
+  const wizard = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.match(wizard, /entry === 'manual' \? 'photo'/);
+  assert.match(wizard, /if \(entry === 'manual'\) return;/);
+  const panel = await readFile(new URL('./ReceivePanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /initialManual \? 'manual'/);
 });

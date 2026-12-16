@@ -78,14 +78,17 @@ export function ReceiveWizard({
   onScan: (code: string) => void;
   onReject: () => void;
   onAccept: () => void | Promise<void>;
-  entry?: 'scan' | 'identify' | 'defective';
+  entry?: 'scan' | 'identify' | 'defective' | 'manual';
   holdForLookup?: boolean;
   nextSku?: string;
   upc?: string;
   savedNotice?: string;
 }) {
   const [step, setStep] = useState<ReceiveStepId | 'scan' | 'lookup' | 'identify' | 'defective' | 'unknown'>(
-    entry === 'identify' ? 'identify' : entry === 'defective' ? 'defective' : (holdForLookup ? 'lookup' : 'scan'),
+    entry === 'identify' ? 'identify'
+      : entry === 'defective' ? 'defective'
+      : entry === 'manual' ? 'photo'
+      : (holdForLookup ? 'lookup' : 'scan'),
   );
   const [defectiveTitle, setDefectiveTitle] = useState('');
   const [defectiveSku, setDefectiveSku] = useState('');
@@ -128,6 +131,8 @@ export function ReceiveWizard({
     if (step === 'defective') return;
     if (!lookupId) {
       seen.current = null;
+      // Manual entry has no UPC lookup — stay on the form steps (do not reopen the scanner).
+      if (entry === 'manual') return;
       if (entry === 'identify') setStep('identify');
       else if (entry === 'defective') setStep('defective');
       else if (!holdForLookup) setStep('scan');
@@ -153,6 +158,10 @@ export function ReceiveWizard({
       return;
     }
     if (step === 'confirm' && delta < 0) { onClear(); return; }
+    if (entry === 'manual' && delta < 0) {
+      const prev = adjacentReceiveStep(plan, step as ReceiveStepId, -1);
+      if (!prev || prev === 'confirm') { onCancel(); return; }
+    }
     if (delta > 0 && step === 'brand' && !form.brand.trim()) return;
     if (delta > 0 && step === 'title' && !form.title.trim()) return;
     if (delta > 0 && step === 'dims' && ![form.length, form.width, form.height, form.weight].every(value => Number(value) > 0)) return;
