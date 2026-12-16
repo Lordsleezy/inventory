@@ -1290,9 +1290,10 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       productWeight: num(Number(m?.aspects?.product_weight_lb) || null),
       cost: '',
       ...(current.seed || {}),
-      // Floor Unit Retail only — Floor already has the manifests. Never seed ask from Amazon/eBay/catalog.
+      // Floor Unit Retail first; online catalog retail only when no manifesto line matched.
       ask: current.seed?.ask
         || manifestAskDollars(r?.receive?.manifest_retail_cents)
+        || (Number(r?.receive?.manifest_retail_cents) > 0 ? '' : manifestAskDollars(retailNow?.cents))
         || '',
       costEstimate: false,
     };
@@ -1997,7 +1998,8 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             const price = data.price as PhotoPriceInfo;
             setPhotoPrice(price);
             const median = price.median_cents ?? price.low_cents ?? null;
-            // Online comps are reference only — never write ask. Ask comes from Floor Unit Retail.
+            // Online comps here are reference only — never write ask from this price search.
+            // Identify already seeds ask from Floor Unit Retail or catalog fallback.
             if (median != null && median > 0) {
               setQueue(q => q.map(row => {
                 if (row.id !== (activeScan.current || current?.id)) return row;
@@ -2453,8 +2455,16 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             body: JSON.stringify({ action: 'reject_stock_photo', store_id: storeId, item_number: item, url }),
           });
         }}
-        retailCents={result?.receive?.manifest_retail_cents ?? null}
-        retailKind={result?.receive?.manifest_retail_cents != null ? 'manifest' : null}
+        retailCents={
+          result?.receive?.manifest_retail_cents != null
+            ? result.receive.manifest_retail_cents
+            : (retail?.cents ?? result?.merged?.retail_cents ?? null)
+        }
+        retailKind={
+          result?.receive?.manifest_retail_cents != null
+            ? 'manifest'
+            : ((retail?.cents ?? result?.merged?.retail_cents) != null ? 'catalog' : null)
+        }
         manifestReference={manifestReference}
         form={form}
         update={(key, value) => setForm(prev => ({ ...prev, [key]: value }))}

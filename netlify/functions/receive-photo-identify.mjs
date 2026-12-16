@@ -38,7 +38,13 @@ import {
 import { rejectManifestStockPhoto } from "../lib/costco-receive.mjs";
 import { collectReceiveStockUrls } from "../lib/receive-stock-photos.mjs";
 import { costcoByItemNumber, costcoByItemSearch } from "../lib/costco-lookup.mjs";
-import { buildIdentifyCard, lookupIdentifyManifestRetail, mergeIdentifyManifestRetail } from "../lib/identify-manifest-retail.mjs";
+import {
+  buildIdentifyCard,
+  lookupIdentifyCatalogRetail,
+  lookupIdentifyManifestRetail,
+  mergeIdentifyCatalogRetail,
+  mergeIdentifyManifestRetail,
+} from "../lib/identify-manifest-retail.mjs";
 import { isAccessoryListing } from "../lib/stock-photo-match.mjs";
 import { finishModelSku, finishSearchPhrase, seekMatchingStockPhotos } from "../lib/receive-stock-avenues.mjs";
 import { cleanClerkPhotoJpeg, jpegDataUrl } from "../lib/receive-clerk-photo-clean.mjs";
@@ -339,6 +345,32 @@ async function finishIdentifyManifestAndStock(ctx, {
             upc: gtinUpc || upc || null,
           },
         });
+        // No Floor line — look up online asking price so Receive can still seed ask.
+        try {
+          const catalog = await lookupIdentifyCatalogRetail({
+            brand: brand || nextCard?.merged?.brand || "",
+            title: title || nextCard?.merged?.title || "",
+            model: boxSku || nextCard?.merged?.model || model || "",
+            upc: gtinUpc || upc || "",
+          });
+          if (catalog?.retail_cents) {
+            nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
+            await floorLog({
+              level: "info",
+              event: "receive_photo.identify_catalog_retail",
+              message: catalog.source || "catalog",
+              storeId: ctx.storeId,
+              detail: { retail_cents: catalog.retail_cents },
+            });
+          }
+        } catch (catalogError) {
+          await floorLog({
+            level: "warn",
+            event: "receive_photo.identify_catalog_retail_fail",
+            message: String(catalogError?.message || catalogError).slice(0, 200),
+            storeId: ctx.storeId,
+          });
+        }
       }
     } catch (error) {
       await floorLog({
@@ -347,6 +379,24 @@ async function finishIdentifyManifestAndStock(ctx, {
         message: String(error?.message || error).slice(0, 200),
         storeId: ctx.storeId,
       });
+      try {
+        const catalog = await lookupIdentifyCatalogRetail({
+          brand: brand || nextCard?.merged?.brand || "",
+          title: title || nextCard?.merged?.title || "",
+          model: boxSku || nextCard?.merged?.model || model || "",
+          upc: upc || "",
+        });
+        if (catalog?.retail_cents) {
+          nextCard = mergeIdentifyCatalogRetail(nextCard, catalog);
+          await floorLog({
+            level: "info",
+            event: "receive_photo.identify_catalog_retail",
+            message: catalog.source || "catalog",
+            storeId: ctx.storeId,
+            detail: { retail_cents: catalog.retail_cents, after: "manifest_fail" },
+          });
+        }
+      } catch { /* ask stays blank */ }
     }
   }
   if (nextCard?.stock_photos?.length) nextPhotos = nextCard.stock_photos;
