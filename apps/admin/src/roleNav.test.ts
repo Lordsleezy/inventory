@@ -109,21 +109,20 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   assert.match(inventory, /paulUi \? \[/);
 
   const orders = await readFile(path.join(root, 'appMode', 'AppOrders.tsx'), 'utf8');
-  const paulOrders = orders.slice(orders.indexOf('paulUi ? ['), orders.indexOf('] : isAdmin ? ['));
+  // Paul uses the same stage tabs as admin (guide + Packaged/Shipped/Delivered restored).
+  assert.doesNotMatch(orders, /paulUi \? \[/);
   const adminOrders = orders.slice(orders.indexOf('isAdmin ? ['), orders.indexOf('] : [\n          [\'verifyWeight\''));
   const staffOrders = orders.slice(orders.indexOf("] : [\n          ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],\n          ['toShip'"), orders.indexOf(']) as [Seg'));
-  for (const label of ['Needs label', 'Shipped', 'Delivered', 'Canceled']) {
+  for (const label of ['Needs label', 'Shipped', 'Delivered', 'Canceled', 'Packaged', 'Verify weight', 'To ship']) {
     assert.match(adminOrders, new RegExp(label));
-    assert.doesNotMatch(staffOrders, new RegExp(label));
-    assert.doesNotMatch(paulOrders, new RegExp(label === 'Needs label' ? 'Shipped' : label));
   }
-  assert.match(paulOrders, /Verify weight/);
-  assert.match(paulOrders, /To ship/);
-  assert.match(paulOrders, /Needs label/);
+  for (const label of ['Needs label', 'Shipped', 'Delivered', 'Canceled']) {
+    assert.doesNotMatch(staffOrders, new RegExp(label));
+  }
   assert.match(staffOrders, /To ship/);
   assert.match(staffOrders, /Packaged/);
   assert.match(orders, /hideMoney=\{!isAdmin\}/);
-  assert.match(orders, /paulUi \? 'Pack queue'/);
+  assert.match(orders, /Orders · \{SEG_SHORT\[seg\]\}/);
 
   const item = await readFile(path.join(root, 'appMode', 'AppItemDetail.tsx'), 'utf8');
   assert.match(item, /staffMode \? 'staff_inventory_detail' : 'portal_inventory_detail'/);
