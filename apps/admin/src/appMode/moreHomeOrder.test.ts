@@ -11,7 +11,8 @@ test('More home lists primary links in the phone order ending with Other', async
   const home = src.slice(src.indexOf('export function AppMoreHome'), src.indexOf('export function AppMoreOther'));
   const admin = home.slice(home.indexOf('{fullAccess ? ('), home.indexOf(') : ownerAccess ? ('));
   const labels = [...admin.matchAll(/Icon tone="[^"]+" \/>([^<]+)</g)].map((m) => m[1].trim());
-  assert.deepEqual(labels, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Other']);
+  // Inventory is Paul-only (tab moved off the bar); still listed first in source for paulUi.
+  assert.deepEqual(labels, ['Inventory', 'Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Other']);
 });
 
 test('Owner More lists money and system extras', async () => {

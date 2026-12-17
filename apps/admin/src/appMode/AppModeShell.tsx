@@ -38,8 +38,10 @@ import { isAndroid, isStandaloneApp } from './isAppMode';
 import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 import { GuidedClerkPage } from '../GuidedClerkPage';
 import { INVENTORY_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
+import { AppHome } from './AppHome';
+import type { DeskPulse } from '../deskPulse';
 
-export type AppTab = 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
+export type AppTab = 'home' | 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
 
 type Props = {
   client: SupabaseClient;
@@ -52,8 +54,10 @@ type Props = {
   safeCash?: boolean;
   /** Brooke phone only: Commission tab with owed amount. */
   commissionTab?: boolean;
-  /** Paul's paper UI. Other people keep the current screens. */
+  /** Paul's ops dashboard UI. Other people keep the current screens. */
   paulUi?: boolean;
+  /** Desk pulse for Paul Home (to ship, verify weight, sales today). */
+  pulse?: DeskPulse;
   staffSession: StaffSession | null;
   money: (n: number) => string;
   stamp: (s: string) => string;
@@ -73,8 +77,17 @@ type Props = {
   onReportsAction?: () => void;
 };
 
-/** Clerk tab bar (max five). Admins use INVENTORY / RECEIVE / ORDERS / RETURNS / MORE. */
+/** Clerk tab bar. Paul phone swaps Inventory for Home. */
 const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: boolean; associateOnly?: boolean }[] = [
+  {
+    id: 'home',
+    label: 'Home',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z" />
+      </svg>
+    ),
+  },
   {
     id: 'inventory',
     label: 'Inventory',
@@ -174,6 +187,7 @@ export function AppModeShell({
   safeCash = false,
   commissionTab = !!0,
   paulUi = !!0,
+  pulse,
   staffSession,
   money,
   stamp,
@@ -200,12 +214,14 @@ export function AppModeShell({
   const cashTab = safeCash && !moneyAccess;
   const showCommission = commissionTab && !moneyAccess;
   const [tab, setTab] = useState<AppTab>(() => {
+    if (paulUi) return 'home';
     if (!fullAccess && !ownerAccess) return 'inventory';
     const page = parseNavFromLocation().page;
     if (fullAccess && page === 'returns') return 'returns';
     if (moneyAccess && ['reports', 'payouts', 'books', 'withdrawals', 'manifests'].includes(page)) return 'more';
     return 'inventory';
   });
+  const [invAttention, setInvAttention] = useState<string | null>(null);
   const [itemSku, setItemSku] = useState<string | null>(null);
   const [itemMissing, setItemMissing] = useState<string[]>([]);
   const [morePage, setMorePage] = useState<MoreId | null>(() => moneyAccess && ['reports', 'payouts', 'books', 'withdrawals', 'manifests'].includes(parseNavFromLocation().page) ? parseNavFromLocation().page as MoreId : null);
@@ -344,8 +360,11 @@ export function AppModeShell({
   const deskKind = fullAccess ? 'admin' : ownerAccess ? 'owner' : 'staff';
 
   function switchTab(next: AppTab) {
-    const allowed = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission });
-    if (!allowed.includes(next)) next = 'inventory';
+    const allowed = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi });
+    // Paul can still open Inventory from Home/More even though it is off the tab bar.
+    if (!allowed.includes(next) && !(paulUi && next === 'inventory')) {
+      next = paulUi ? 'home' : 'inventory';
+    }
     const panel = document.querySelector('.app-tab-panel:not([hidden])') as HTMLElement | null;
     if (panel && tab) scrollPos.current[tab] = panel.scrollTop;
     setTab(next);
@@ -353,19 +372,52 @@ export function AppModeShell({
     setMorePage(null);
     setMoreReturnTo(null);
     setChannel(null);
+    if (next !== 'inventory') setInvAttention(null);
     requestAnimationFrame(() => {
       const el = document.querySelector(`.app-tab-panel[data-tab="${next}"]`) as HTMLElement | null;
       if (el) el.scrollTop = scrollPos.current[next] || 0;
     });
   }
 
-  const tabs = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
+  const openMorePage = (p: MoreId) => {
+    history.pushState({ floorApp: 1, more: p }, '');
+    setTab('more');
+    setMoreReturnTo(null);
+    setMorePage(p);
+    setItemSku(null);
+    setChannel(null);
+  };
+
+  const tabs = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
   const stackOpen = !!(itemSku || morePage || channel);
 
   return (
     <div className="app-mode-root">
       <LiveBuildBanner />
       <div className="app-mode-main">
+        {paulUi && (
+          <div className="app-tab-panel" data-tab="home" hidden={tab !== 'home'}>
+            {tab === 'home' && pulse && (
+              <AppHome
+                client={client}
+                accessToken={session.access_token}
+                storeId={storeId}
+                displayName={staffSession?.displayName || null}
+                email={session.user.email || null}
+                money={money}
+                pulse={pulse}
+                onOpenOrders={() => switchTab('orders')}
+                onOpenTickets={() => openMorePage('tickets')}
+                onOpenMissingCost={() => {
+                  setInvAttention('missing-cost');
+                  switchTab('inventory');
+                }}
+                onOpenLiveSales={() => openMorePage('sales')}
+              />
+            )}
+          </div>
+        )}
+
         <AppTabPanel
           tab="inventory"
           hidden={tab !== 'inventory' || !!itemSku}
@@ -382,6 +434,7 @@ export function AppModeShell({
               staffMode={!fullAccess}
               money={money}
               stamp={stamp}
+              attentionSection={invAttention}
               onOpen={(sku, missingFields) => {
                 setItemMissing(missingFields || []);
                 history.pushState({ floorApp: 1, sku }, '');
@@ -475,6 +528,8 @@ export function AppModeShell({
               staffSession={staffSession}
               money={money}
               safeCash={cashTab}
+              paulUi={paulUi}
+              onOpenInventory={paulUi ? () => switchTab('inventory') : undefined}
               setPage={(p) => {
                 history.pushState({ floorApp: 1, more: p }, '');
                 setMoreReturnTo(null);

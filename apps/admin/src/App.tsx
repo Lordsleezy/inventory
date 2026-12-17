@@ -817,6 +817,7 @@ export function App() {
         safeCash={safeCashOnly}
         commissionTab={staffPayoutTab}
         paulUi={paulUi}
+        pulse={pulse}
         staffSession={staffSession}
         money={money}
         stamp={stamp}

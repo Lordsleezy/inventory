@@ -138,8 +138,8 @@ function OwnerMoreHome({
 }
 
 export function AppMoreHome({
-  client, fullAccess, ownerAccess = false, staffSession, session, storeId, money, setPage, onOpenChannel, safeCash = false,
-}: Pick<Props, 'client' | 'fullAccess' | 'ownerAccess' | 'staffSession' | 'session' | 'storeId' | 'money' | 'setPage' | 'onOpenChannel'> & { safeCash?: boolean }) {
+  client, fullAccess, ownerAccess = false, staffSession, session, storeId, money, setPage, onOpenChannel, safeCash = false, paulUi = false, onOpenInventory,
+}: Pick<Props, 'client' | 'fullAccess' | 'ownerAccess' | 'staffSession' | 'session' | 'storeId' | 'money' | 'setPage' | 'onOpenChannel'> & { safeCash?: boolean; paulUi?: boolean; onOpenInventory?: () => void }) {
   void onOpenChannel;
   void money;
   const [salesToday, setSalesToday] = useState<number | null>(null);
@@ -175,6 +175,12 @@ export function AppMoreHome({
       {fullAccess ? (
         <>
           <div className="app-group">
+            {paulUi && onOpenInventory ? (
+              <button type="button" className="app-more-link" onClick={onOpenInventory}>
+                <span className="app-more-left"><Icon tone="#3A5F7A" />Inventory</span>
+                <span className="app-chevron">›</span>
+              </button>
+            ) : null}
             <button type="button" className="app-more-link" onClick={() => setPage('sales')}>
               <span className="app-more-left"><Icon tone="#30d158" />Live sales</span>
               <span className="app-more-right">{salesToday ?? '…'}<span className="app-chevron">›</span></span>

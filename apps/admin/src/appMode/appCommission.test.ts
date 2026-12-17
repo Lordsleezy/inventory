@@ -22,7 +22,7 @@ test('Jacob/Brooke phone payout tab shows owed + request actions', async () => {
   assert.match(shell, /showCommission/);
   assert.match(shell, /AppCommission/);
   assert.match(shell, /label: 'Payout'/);
-  assert.match(shell, /phoneTabIds\(deskKind, \{ safeCash: cashTab, commission: showCommission \}\)/);
+  assert.match(shell, /phoneTabIds\(deskKind, \{ safeCash: cashTab, commission: showCommission, paulUi \}\)/);
 
   assert.match(deskNav, /opts\?\.commission/);
   assert.match(deskNav, /'commission'/);

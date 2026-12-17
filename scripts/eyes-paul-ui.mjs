@@ -237,11 +237,12 @@ async function adminSessionLogin(page, base) {
 async function walkPhoneShell(page, dir, shots, prefix) {
   await dismissGuideIfAny(page);
   shots.push(await shot(page, dir, `${prefix}-after-guide`));
-  for (const label of ['Inventory', 'Receive', 'Register', 'Orders', 'Locations', 'More']) {
+  for (const label of ['Home', 'Inventory', 'Receive', 'Register', 'Orders', 'Locations', 'More']) {
     const tab = page.locator('nav[aria-label="App"] button', { hasText: label });
     if (!(await tab.count())) continue;
     await openTab(page, label);
     await dismissGuideIfAny(page);
+    if (label === 'Home') shots.push(await shot(page, dir, `${prefix}-home`));
     if (label === 'Receive') {
       shots.push(await shot(page, dir, `${prefix}-receive-gate`));
       const barcode = page.getByRole('button', { name: /Barcode/i }).first();

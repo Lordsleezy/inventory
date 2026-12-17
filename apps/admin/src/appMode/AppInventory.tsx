@@ -54,6 +54,8 @@ type Props = {
   refreshKey?: number;
   onPullReady?: () => void;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
+  /** Deep-link from Paul Home (e.g. missing-cost). */
+  attentionSection?: string | null;
 };
 
 const CACHE_PREFIX = 'floor_inv_cache_v6_';
@@ -106,20 +108,29 @@ function needs(u: Row): string | null {
   return null;
 }
 
-export function AppInventory({ client, storeId, fullAccess, staffMode = false, money, stamp, onOpen, scrollRef, refreshKey = 0, onPullReady }: Props) {
+export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, money, stamp, onOpen, scrollRef, refreshKey = 0, onPullReady, attentionSection = null }: Props) {
   const cacheScope = `${storeId}:${staffMode ? 'staff' : 'admin'}`;
-  const [filter, setFilter] = useState<Filter>('in_stock');
+  const openMissing = attentionSection === 'missing-cost';
+  const [filter, setFilter] = useState<Filter>(() => (openMissing ? 'unfinished' : 'in_stock'));
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
-  const [list, setList] = useState<List | null>(() => readCache(cacheScope, 'in_stock', '', 0));
+  const [list, setList] = useState<List | null>(() => readCache(cacheScope, openMissing ? 'unfinished' : 'in_stock', '', 0));
   const [urls, setUrls] = useState<Record<string, string>>(() => {
     hydratePhotoUrlCache(cacheScope);
     return {};
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!0);
   const [error, setError] = useState('');
-  const [queue, setQueue] = useState<Exclude<AttentionSection, 'all'> | null>(null);
+  const [queue, setQueue] = useState<Exclude<AttentionSection, 'all'> | null>(() => (openMissing ? 'missing-cost' : null));
   const [queueRefresh, setQueueRefresh] = useState(0);
+  useEffect(() => {
+    if (attentionSection === 'missing-cost') {
+      setFilter('unfinished');
+      setQueue('missing-cost');
+      setOffset(0);
+    }
+  }, [attentionSection]);
+
   const [noLocationCount, setNoLocationCount] = useState(0);
   const [cardTotals, setCardTotals] = useState<InventoryTotalsData | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);

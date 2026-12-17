@@ -1,19 +1,32 @@
-/* Paul paper UI. Loaded last. Clerks / other staff never get html.paul-ui. */
+/* Paul ops dashboard. Loaded last. Clerks / other staff never get html.paul-ui. */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
 
 html.paul-ui {
   color-scheme: light;
-  --btn-bg: #1c1a17;
-  --btn-bg-hover: #2a2723;
-  --btn-bg-active: #1c1a17;
-  --btn-text: #f7f4ef;
-  --btn-border: #1c1a17;
-  --btn-border-strong: #1c1a17;
-  --focus: #1c1a17;
-  --bw-bg: #f7f4ef;
-  --bw-ink: #1c1a17;
-  --bw-muted: #6f6a63;
-  --bw-line: #e6e1d8;
-  --bw-field: #fff;
+  --paul-bg: #f3f5f7;
+  --paul-surface: #ffffff;
+  --paul-ink: #1a2330;
+  --paul-muted: #5b6775;
+  --paul-line: #e2e7ec;
+  --paul-line-strong: #d0d7df;
+  --paul-accent: #3a5f7a;
+  --paul-accent-ink: #ffffff;
+  --paul-danger: #9b2c2c;
+  --paul-radius: 14px;
+  --paul-radius-sm: 10px;
+  --paul-font: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --btn-bg: #3a5f7a;
+  --btn-bg-hover: #2f4f66;
+  --btn-bg-active: #274457;
+  --btn-text: #ffffff;
+  --btn-border: #3a5f7a;
+  --btn-border-strong: #3a5f7a;
+  --focus: #3a5f7a;
+  --bw-bg: #f3f5f7;
+  --bw-ink: #1a2330;
+  --bw-muted: #5b6775;
+  --bw-line: #e2e7ec;
+  --bw-field: #ffffff;
 }
 
 html.paul-ui,
@@ -35,8 +48,9 @@ html.paul-ui .app-group,
 html.paul-ui .modal .card,
 html.paul-ui .cart-panel,
 html.paul-ui .checkout-bar {
-  background: #f7f4ef !important;
-  color: #1c1a17;
+  background: var(--paul-bg) !important;
+  color: var(--paul-ink);
+  font-family: var(--paul-font);
 }
 
 html.paul-ui h1,
@@ -45,10 +59,10 @@ html.paul-ui h3,
 html.paul-ui .receive-step h2,
 html.paul-ui .app-nav-title,
 html.paul-ui .receive-review-sku strong {
-  font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
-  font-weight: 500;
+  font-family: var(--paul-font);
+  font-weight: 600;
   letter-spacing: -0.02em;
-  color: #1c1a17;
+  color: var(--paul-ink);
 }
 
 html.paul-ui p,
@@ -58,23 +72,23 @@ html.paul-ui .meta,
 html.paul-ui .eyebrow,
 html.paul-ui .receive-steps p,
 html.paul-ui .receive-steps label {
-  color: #6f6a63;
+  color: var(--paul-muted);
 }
 
 html.paul-ui .app-tabbar {
-  background: #f7f4ef !important;
-  border-top: 1px solid #e6e1d8 !important;
+  background: var(--paul-surface) !important;
+  border-top: 1px solid var(--paul-line) !important;
 }
 html.paul-ui .app-tabbar button {
   background: transparent !important;
-  color: #a39e95 !important;
+  color: #8a95a3 !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
 html.paul-ui .app-tabbar button.active {
-  color: #1c1a17 !important;
-  box-shadow: inset 0 2px 0 #1c1a17 !important;
+  color: var(--paul-accent) !important;
+  box-shadow: inset 0 2px 0 var(--paul-accent) !important;
 }
 
 html.paul-ui .app-nav,
@@ -83,92 +97,92 @@ html.paul-ui .app-more-link,
 html.paul-ui nav button,
 html.paul-ui .desk-nav-group button {
   background: transparent !important;
-  color: #1c1a17 !important;
-  border-color: #ece7df !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line) !important;
 }
 html.paul-ui .app-row,
 html.paul-ui .receive-steps .receive-review-row {
-  border-bottom: 1px solid #ece7df !important;
+  border-bottom: 1px solid var(--paul-line) !important;
 }
 html.paul-ui nav button.active {
-  background: #efeae3 !important;
-  color: #1c1a17 !important;
+  background: #e8eef3 !important;
+  color: var(--paul-accent) !important;
 }
 
 html.paul-ui .app-primary,
 html.paul-ui .receive-step-nav button:last-child,
 html.paul-ui .receive-scanner-type button[type="submit"] {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
   border: 0 !important;
-  border-radius: 14px !important;
+  border-radius: var(--paul-radius) !important;
 }
 
 html.paul-ui input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html.paul-ui select,
 html.paul-ui textarea {
-  background: transparent !important;
-  color: #1c1a17 !important;
-  border: 0 !important;
-  border-bottom: 1px solid #e0dbd2 !important;
-  border-radius: 0 !important;
+  background: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  border-radius: var(--paul-radius-sm) !important;
 }
 
 html.paul-ui .receive-steps button,
 html.paul-ui .receive-step-top button,
 html.paul-ui .receive-steps input:not([type="radio"]):not([type="checkbox"]):not([type="file"]) {
-  background: transparent !important;
-  color: #1c1a17 !important;
-  border-color: #e0dbd2 !important;
+  background: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line-strong) !important;
 }
 html.paul-ui .receive-steps .receive-step-picks button {
   border-radius: 999px !important;
-  border: 1px solid #e0dbd2 !important;
-  color: #1c1a17 !important;
-  background: transparent !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  color: var(--paul-ink) !important;
+  background: var(--paul-surface) !important;
 }
 html.paul-ui .receive-steps .receive-step-picks button.is-on {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
-  border-color: #1c1a17 !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
 }
 html.paul-ui .receive-stock-wrap {
   gap: 14px;
 }
 html.paul-ui .receive-stock {
   border-radius: 16px;
-  background: #fff;
+  background: var(--paul-surface);
+  border: 1px solid var(--paul-line);
 }
 html.paul-ui .receive-lookup {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 28px 22px;
-  color: #1c1a17;
+  color: var(--paul-ink);
 }
 html.paul-ui .receive-lookup::before {
   content: "";
   width: 18px;
   height: 18px;
   flex: none;
-  border: 2px solid #1c1a17;
+  border: 2px solid var(--paul-accent);
   border-right-color: transparent;
   border-radius: 50%;
   animation: paul-lookup-spin 0.7s linear infinite;
 }
 @keyframes paul-lookup-spin { to { transform: rotate(360deg); } }
 html.paul-ui .receive-scanner-shutter-bar {
-  background: #f7f4ef !important;
+  background: var(--paul-bg) !important;
 }
 html.paul-ui .receive-scanner-shutter-bar .receive-scanner-defective {
-  color: #1c1a17 !important;
-  border: 1px solid #e0dbd2 !important;
-  background: transparent !important;
+  color: var(--paul-ink) !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  background: var(--paul-surface) !important;
 }
 
 html.paul-ui .receive-scanner {
-  background: #f7f4ef !important;
-  color: #1c1a17;
+  background: var(--paul-bg) !important;
+  color: var(--paul-ink);
 }
 html.paul-ui .receive-scanner-shade { display: none; }
 html.paul-ui .receive-scanner video {
@@ -197,14 +211,14 @@ html.paul-ui .receive-scanner-photo .receive-scanner-frame { display: none; }
 html.paul-ui .receive-scanner-bar,
 html.paul-ui .receive-scanner-type,
 html.paul-ui .receive-scanner-note {
-  background: #f7f4ef !important;
-  color: #1c1a17;
+  background: var(--paul-bg) !important;
+  color: var(--paul-ink);
 }
 html.paul-ui .receive-scanner-bar button,
 html.paul-ui .receive-scanner-note,
 html.paul-ui .receive-scanner-note label,
 html.paul-ui .receive-tie-note {
-  color: #1c1a17 !important;
+  color: var(--paul-ink) !important;
   background: transparent !important;
   border-color: transparent !important;
 }
@@ -215,26 +229,26 @@ html.paul-ui .receive-tie-note {
 }
 html.paul-ui .receive-scanner-skip {
   background: transparent !important;
-  color: #6f6a63 !important;
+  color: var(--paul-muted) !important;
   border: 0 !important;
 }
-html.paul-ui aside { border-right-color: #e6e1d8 !important; }
+html.paul-ui aside { border-right-color: var(--paul-line) !important; }
 html.paul-ui .panel,
-html.paul-ui .stat { border-color: #ece7df !important; }
+html.paul-ui .stat { border-color: var(--paul-line) !important; }
 
 /* Beat html.app-mode / html.dark rules that paint black sheets and white type. */
 html.paul-ui.app-mode .app-mode-root,
 html.paul-ui.dark .app,
 html.paul-ui.dark .content,
 html.paul-ui.dark aside {
-  background: #f7f4ef !important;
-  color: #1c1a17 !important;
+  background: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui.app-mode .app-mode-root *:not(img):not(video):not(canvas),
 html.paul-ui.dark .app *:not(img):not(video):not(canvas) {
   background-color: transparent !important;
-  color: #1c1a17 !important;
-  border-color: #e6e1d8 !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line) !important;
   box-shadow: none;
 }
 html.paul-ui.app-mode .app-pull-sheet,
@@ -246,18 +260,18 @@ html.paul-ui.app-mode .app-tab-panel,
 html.paul-ui.dark .panel,
 html.paul-ui.dark .inventory-detail,
 html.paul-ui.dark .modal .card {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
 }
 html.paul-ui.app-mode h1,
 html.paul-ui.app-mode h2,
 html.paul-ui.app-mode .app-nav-title,
 html.paul-ui.dark h1,
 html.paul-ui.dark h2 {
-  font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif !important;
-  font-weight: 500 !important;
+  font-family: var(--paul-font) !important;
+  font-weight: 600 !important;
   letter-spacing: -0.02em;
-  color: #1c1a17 !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui.app-mode small,
 html.paul-ui.app-mode .hint,
@@ -273,26 +287,27 @@ html.paul-ui.app-mode .app-segment button:not(.active),
 html.paul-ui.dark .hint,
 html.paul-ui.dark small,
 html.paul-ui.dark .muted {
-  color: #6f6a63 !important;
+  color: var(--paul-muted) !important;
 }
 html.paul-ui.app-mode .app-segment button.active {
-  color: #1c1a17 !important;
-  box-shadow: inset 0 -2px 0 #1c1a17 !important;
+  color: var(--paul-accent) !important;
+  box-shadow: inset 0 -2px 0 var(--paul-accent) !important;
   background: transparent !important;
 }
 html.paul-ui.app-mode .app-search {
-  background: transparent !important;
-  border: 0 !important;
-  border-bottom: 1px solid #e0dbd2 !important;
-  border-radius: 0 !important;
+  background: var(--paul-surface) !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  border-radius: var(--paul-radius-sm) !important;
 }
 html.paul-ui.app-mode .app-stat-grid {
-  background: #e6e1d8 !important;
-  background-color: #e6e1d8 !important;
+  background: var(--paul-line) !important;
+  background-color: var(--paul-line) !important;
+  border-radius: var(--paul-radius);
+  overflow: hidden;
 }
 html.paul-ui.app-mode .app-stat-grid > div {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
 }
 html.paul-ui.app-mode button.primary,
 html.paul-ui.app-mode .app-primary,
@@ -302,11 +317,11 @@ html.paul-ui.app-mode .receive-scanner-type button[type="submit"],
 html.paul-ui.app-mode .app-cost-entry button,
 html.paul-ui.dark button.primary,
 html.paul-ui.dark .actions button.primary {
-  background: #1c1a17 !important;
-  background-color: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
   border: 0 !important;
-  border-radius: 14px !important;
+  border-radius: var(--paul-radius) !important;
   box-shadow: none !important;
 }
 html.paul-ui.app-mode .app-actions button:not(.primary),
@@ -316,7 +331,7 @@ html.paul-ui.dark button.secondary,
 html.paul-ui.dark .actions button.secondary {
   background: transparent !important;
   background-color: transparent !important;
-  color: #1c1a17 !important;
+  color: var(--paul-accent) !important;
   border: 0 !important;
   box-shadow: none !important;
   text-decoration: underline;
@@ -324,55 +339,53 @@ html.paul-ui.dark .actions button.secondary {
 }
 html.paul-ui.app-mode .receive-step-picks button.is-on,
 html.paul-ui.app-mode .app-row.is-selected {
-  background: #1c1a17 !important;
-  background-color: #1c1a17 !important;
-  color: #f7f4ef !important;
-  border-color: #1c1a17 !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
 }
 html.paul-ui.app-mode .danger,
 html.paul-ui.app-mode .app-inline-error,
 html.paul-ui.dark .danger,
 html.paul-ui.dark button.danger {
-  color: #9b2c2c !important;
+  color: var(--paul-danger) !important;
 }
 html.paul-ui.app-mode .app-tabbar,
 html.paul-ui.app-mode .app-tabbar button {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
 }
 html.paul-ui.app-mode .app-tabbar button {
-  color: #a39e95 !important;
+  color: #8a95a3 !important;
   text-decoration: none !important;
 }
 html.paul-ui.app-mode .app-tabbar button.active {
-  color: #1c1a17 !important;
-  box-shadow: inset 0 2px 0 #1c1a17 !important;
+  color: var(--paul-accent) !important;
+  box-shadow: inset 0 2px 0 var(--paul-accent) !important;
 }
 html.paul-ui.app-mode input::placeholder,
 html.paul-ui.app-mode textarea::placeholder,
 html.paul-ui.dark input::placeholder {
-  color: #8a847c !important;
+  color: #8a95a3 !important;
 }
 
-/* The blanket reset is more specific than the shell rules above. Put the
-   surfaces that must stay solid after it. */
 html.paul-ui.app-mode .app-mode-root .app-tabbar,
 html.paul-ui.app-mode .app-mode-root .app-tabbar button {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
   z-index: 80;
 }
 html.paul-ui.app-mode .app-mode-root .app-tabbar {
-  border-top: 1px solid #e6e1d8 !important;
+  border-top: 1px solid var(--paul-line) !important;
   min-height: 56px;
 }
 html.paul-ui.app-mode .app-mode-root .app-tabbar button {
-  color: #a39e95 !important;
+  color: #8a95a3 !important;
   text-decoration: none !important;
 }
 html.paul-ui.app-mode .app-mode-root .app-tabbar button.active {
-  color: #1c1a17 !important;
-  box-shadow: inset 0 2px 0 #1c1a17 !important;
+  color: var(--paul-accent) !important;
+  box-shadow: inset 0 2px 0 var(--paul-accent) !important;
 }
 html.paul-ui.app-mode .app-tab-panel,
 html.paul-ui.app-mode .app-stack,
@@ -385,166 +398,161 @@ html.paul-ui.app-mode .app-mode-root .loc-field select {
   width: 100%;
   min-height: 48px !important;
   padding: 12px 8px !important;
-  background: transparent !important;
-  color: #1c1a17 !important;
-  border: 0 !important;
-  border-bottom: 1px solid #e0dbd2 !important;
-  border-radius: 0 !important;
+  background: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  border-radius: var(--paul-radius-sm) !important;
 }
 html.paul-ui.app-mode .app-mode-root .receive-scanner,
 html.paul-ui.app-mode .app-mode-root .receive-scanner-bar,
 html.paul-ui.app-mode .app-mode-root .receive-scanner-type {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
 }
 html.paul-ui.app-mode .app-mode-root .receive-scanner-type button[type="submit"],
 html.paul-ui.app-mode .app-mode-root button.primary,
 html.paul-ui.app-mode .app-mode-root .app-primary,
 html.paul-ui.app-mode .app-mode-root .app-order-dock .primary,
 html.paul-ui.app-mode .app-mode-root .app-order-dock-v2-btn {
-  background: #1c1a17 !important;
-  background-color: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
   border: 0 !important;
-  border-radius: 14px !important;
+  border-radius: var(--paul-radius) !important;
 }
 html.paul-ui.app-mode .app-mode-root .app-order-dock,
 html.paul-ui.app-mode .app-mode-root .app-order-dock-v2 {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  border-top: 1px solid #e6e1d8 !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  border-top: 1px solid var(--paul-line) !important;
 }
-/* On confirm and unknown, the forward action is the first button. */
 html.paul-ui.app-mode .receive-step:has(.receive-step-q) .receive-step-nav button:last-child,
 html.paul-ui.app-mode .receive-step:has(form) .receive-step-nav button:last-child {
-  background: transparent !important;
-  background-color: transparent !important;
-  color: #1c1a17 !important;
-  border: 1px solid #e0dbd2 !important;
-  border-radius: 14px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  border-radius: var(--paul-radius) !important;
 }
 html.paul-ui.app-mode .receive-step:has(.receive-step-q) .receive-step-nav button:first-child,
 html.paul-ui.app-mode .receive-step:has(form) .receive-step-nav button:first-child {
-  background: #1c1a17 !important;
-  background-color: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
   border: 0 !important;
-  border-radius: 14px !important;
+  border-radius: var(--paul-radius) !important;
 }
 
+/* === Full admin surface coverage === */
 
-/* === Full admin surface coverage (gates, tickets, register, money, etc.) === */
-
-/* Guideline / receive rules gates — solid paper cards over scrim */
 html.paul-ui .receive-rules-gate {
-  background: #1c1a1788 !important;
+  background: rgba(26, 35, 48, 0.55) !important;
 }
 html.paul-ui .receive-rules-card,
 html.paul-ui .receive-entry-card {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
-  box-shadow: 0 18px 50px #1c1a1733 !important;
-  border: 1px solid #e6e1d8 !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  box-shadow: 0 18px 50px rgba(26, 35, 48, 0.18) !important;
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 18px !important;
 }
 html.paul-ui .receive-rules-card h2,
 html.paul-ui .receive-entry-card h2 {
-  font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif !important;
-  color: #1c1a17 !important;
+  font-family: var(--paul-font) !important;
+  color: var(--paul-ink) !important;
   text-transform: none;
   letter-spacing: -0.02em;
 }
 html.paul-ui .receive-rules-sub,
 html.paul-ui .receive-rules-end-mark,
 html.paul-ui .receive-rules-more {
-  color: #6f6a63 !important;
+  color: var(--paul-muted) !important;
 }
 html.paul-ui .receive-rules-scroll,
 html.paul-ui .receive-rules-scroll-wrap {
-  background: #fff !important;
-  background-color: #fff !important;
-  border-color: #e0dbd2 !important;
-  color: #1c1a17 !important;
+  background: #f8fafb !important;
+  background-color: #f8fafb !important;
+  border-color: var(--paul-line) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui .receive-rules-list strong,
 html.paul-ui .receive-rules-list p,
 html.paul-ui .clerk-pack-check,
 html.paul-ui .clerk-pack-checks {
-  color: #1c1a17 !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui .receive-rules-continue,
 html.paul-ui .receive-rules-footer button.receive-rules-continue {
-  background: #1c1a17 !important;
-  background-color: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
   border: 0 !important;
-  border-radius: 14px !important;
+  border-radius: var(--paul-radius) !important;
 }
 html.paul-ui .receive-rules-continue:disabled {
-  background: #cfc8bc !important;
-  background-color: #cfc8bc !important;
-  color: #6f6a63 !important;
+  background: #c5ced6 !important;
+  background-color: #c5ced6 !important;
+  color: var(--paul-muted) !important;
 }
 html.paul-ui .receive-rules-back,
 html.paul-ui .receive-rules-skip-today {
-  color: #1c1a17 !important;
+  color: var(--paul-ink) !important;
   background: transparent !important;
 }
 html.paul-ui .receive-entry-row {
-  background: #fff !important;
-  background-color: #fff !important;
-  border: 1px solid #e0dbd2 !important;
-  color: #1c1a17 !important;
-  border-radius: 14px !important;
+  background: #f8fafb !important;
+  background-color: #f8fafb !important;
+  border: 1px solid var(--paul-line) !important;
+  color: var(--paul-ink) !important;
+  border-radius: var(--paul-radius) !important;
 }
 html.paul-ui .receive-entry-row small {
-  color: #6f6a63 !important;
+  color: var(--paul-muted) !important;
 }
 
-/* Tickets */
 html.paul-ui .tickets-page,
 html.paul-ui .tickets-compose,
 html.paul-ui .tickets-list-card,
 html.paul-ui .tickets-phone {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
-  border-color: #e6e1d8 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line) !important;
 }
 html.paul-ui .tickets-kind,
 html.paul-ui .tickets-filters button,
 html.paul-ui .tickets-badge {
-  background: transparent !important;
-  color: #1c1a17 !important;
-  border-color: #e0dbd2 !important;
+  background: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line-strong) !important;
 }
 html.paul-ui .tickets-kind.active,
 html.paul-ui .tickets-filters button.active {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
-  border-color: #1c1a17 !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
 }
 html.paul-ui .tickets-body,
 html.paul-ui .tickets-meta,
 html.paul-ui .tickets-hint,
 html.paul-ui .tickets-empty {
-  color: #6f6a63 !important;
+  color: var(--paul-muted) !important;
 }
 html.paul-ui .tickets-actions button.primary,
 html.paul-ui .tickets-compose .tickets-actions button {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
-  border-radius: 14px !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-radius: var(--paul-radius) !important;
   border: 0 !important;
 }
 html.paul-ui .tickets-followups li {
-  border-left-color: #1c1a17 !important;
+  border-left-color: var(--paul-accent) !important;
 }
 html.paul-ui .tickets-item {
-  border-color: #ece7df !important;
+  border-color: var(--paul-line) !important;
 }
 
-/* Native register */
 html.paul-ui .admin-register,
 html.paul-ui .native-register,
 html.paul-ui .nr-scroll,
@@ -555,25 +563,24 @@ html.paul-ui .nr-sheet-card,
 html.paul-ui .nr-done,
 html.paul-ui .nr-cash,
 html.paul-ui .nr-card {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui .nr-search,
 html.paul-ui .nr-hits,
 html.paul-ui .nr-line {
-  background: transparent !important;
-  border-color: #e6e1d8 !important;
-  color: #1c1a17 !important;
+  background: var(--paul-surface) !important;
+  border-color: var(--paul-line) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui .nr-checkout button,
 html.paul-ui .nr-sheet-card button.primary {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
-  border-radius: 14px !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-radius: var(--paul-radius) !important;
 }
 
-/* Orders / verify / initials */
 html.paul-ui .app-order-dock,
 html.paul-ui .app-order-dock-v2,
 html.paul-ui .app-order-hero-v2,
@@ -581,56 +588,53 @@ html.paul-ui .app-order-status-card,
 html.paul-ui .app-order-verify,
 html.paul-ui .packaged-initials-scrim .packaged-initials-panel,
 html.paul-ui .packaged-initials-panel {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
-  border-color: #e6e1d8 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line) !important;
 }
 html.paul-ui .packaged-initials-scrim {
-  background: #1c1a1788 !important;
+  background: rgba(26, 35, 48, 0.55) !important;
 }
 
-/* Safe / money */
 html.paul-ui .money-page,
 html.paul-ui .money-page.safe-v2,
 html.paul-ui .money-sheet,
 html.paul-ui .money-acc-row,
 html.paul-ui form.safe-pay-steve {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui .money-chips button.on {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
 }
 
-/* Dropship */
 html.paul-ui .dropship-page,
 html.paul-ui .dropship-acc-row,
 html.paul-ui .dropship-list-row,
 html.paul-ui .dropship-stats {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui .dropship-btn:not(.outline):not(.danger) {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
-  border-radius: 14px !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-radius: var(--paul-radius) !important;
 }
 html.paul-ui .dropship-btn.outline {
   background: transparent !important;
-  color: #1c1a17 !important;
-  border-color: #e0dbd2 !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line-strong) !important;
 }
 html.paul-ui .dropship-input {
-  background: transparent !important;
-  border-bottom: 1px solid #e0dbd2 !important;
-  color: #1c1a17 !important;
+  background: var(--paul-surface) !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  color: var(--paul-ink) !important;
 }
 
-/* Books / reports / payouts */
 html.paul-ui .books-phone,
 html.paul-ui .books-desktop,
 html.paul-ui .books-period-card,
@@ -638,30 +642,28 @@ html.paul-ui .books-summary-card,
 html.paul-ui .rpt-page,
 html.paul-ui .native-report,
 html.paul-ui .payout-request {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
 }
 
-/* Audit */
 html.paul-ui .audit-panel,
 html.paul-ui .audit-type-card,
 html.paul-ui .audit-modal,
 html.paul-ui .audit-modal-card,
 html.paul-ui .audit-bin,
 html.paul-ui .audit-recent {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
-  border-color: #e6e1d8 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line) !important;
 }
 html.paul-ui .audit-primary {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
-  border-radius: 14px !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-radius: var(--paul-radius) !important;
 }
 
-/* Manifests / insights / locations / desk */
 html.paul-ui .manifests-page,
 html.paul-ui .manifests-desk,
 html.paul-ui .manifests-drawer,
@@ -674,16 +676,15 @@ html.paul-ui .locations-simple,
 html.paul-ui .desk-home,
 html.paul-ui .desk-attention,
 html.paul-ui .aside-brand {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui .insights-toggles button.active {
-  background: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
 }
 
-/* Depop / marketplace boards / connections / settings */
 html.paul-ui .depop-tabs,
 html.paul-ui .depop-form,
 html.paul-ui .depop-sku-row,
@@ -692,13 +693,12 @@ html.paul-ui .mboard-modal,
 html.paul-ui .connections-page,
 html.paul-ui .connection-card,
 html.paul-ui .associate-settings {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
-  border-color: #e6e1d8 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line) !important;
 }
 
-/* Inventory detail / item / modals */
 html.paul-ui .app-item-sheet,
 html.paul-ui .inventory-row,
 html.paul-ui .inventory-tabs,
@@ -707,31 +707,28 @@ html.paul-ui .receive-modal .card,
 html.paul-ui .modal,
 html.paul-ui .modal-backdrop + .modal .card,
 html.paul-ui .stock-quantity-badge {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
-  border-color: #e6e1d8 !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+  border-color: var(--paul-line) !important;
 }
 
-/* Restore primary actions after broad transparent wipe */
 html.paul-ui.app-mode .tickets-actions button.primary,
 html.paul-ui.app-mode .audit-primary,
 html.paul-ui.app-mode .dropship-btn:not(.outline):not(.danger),
 html.paul-ui.app-mode .nr-checkout button,
 html.paul-ui.app-mode .receive-rules-continue:not(:disabled) {
-  background: #1c1a17 !important;
-  background-color: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
 }
-
 
 /* === Beat the blanket transparent wipe (must stay last) === */
 html.paul-ui.app-mode .app-mode-root .receive-rules-gate {
-  background: rgba(28, 26, 23, 0.72) !important;
-  background-color: rgba(28, 26, 23, 0.72) !important;
+  background: rgba(26, 35, 48, 0.55) !important;
+  background-color: rgba(26, 35, 48, 0.55) !important;
   backdrop-filter: blur(2px);
 }
-/* Keep Receive method chooser above the tab bar (escape without picking). */
 html.paul-ui.app-mode .app-mode-root .receive-rules-gate:has(.receive-entry-card) {
   bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
   z-index: 35 !important;
@@ -742,19 +739,18 @@ html.paul-ui.app-mode .app-mode-root .receive-entry-card,
 html.paul-ui.app-mode .app-mode-root .receive-rules-scroll,
 html.paul-ui.app-mode .app-mode-root .receive-rules-footer,
 html.paul-ui.app-mode .app-mode-root .receive-rules-scroll-wrap {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
-  color: #1c1a17 !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
 }
 html.paul-ui.app-mode .app-mode-root .receive-rules-scroll {
-  background: #fff !important;
-  background-color: #fff !important;
+  background: #f8fafb !important;
+  background-color: #f8fafb !important;
 }
 html.paul-ui.app-mode .app-mode-root .receive-entry-row {
-  background: #fff !important;
-  background-color: #fff !important;
+  background: #f8fafb !important;
+  background-color: #f8fafb !important;
 }
-/* Hide home chrome under an open gate so text cannot bleed through */
 html.paul-ui.app-mode .receive-home:has(.receive-rules-gate) > :not(.receive-rules-gate) {
   visibility: hidden !important;
 }
@@ -768,11 +764,209 @@ html.paul-ui.app-mode .app-mode-root .money-sheet,
 html.paul-ui.app-mode .app-mode-root .dropship-page,
 html.paul-ui.app-mode .app-mode-root .audit-panel,
 html.paul-ui.app-mode .app-mode-root .audit-modal-card {
-  background: #f7f4ef !important;
-  background-color: #f7f4ef !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
 }
 html.paul-ui.app-mode .app-mode-root .receive-rules-continue:not(:disabled) {
-  background: #1c1a17 !important;
-  background-color: #1c1a17 !important;
-  color: #f7f4ef !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+}
+
+/* === Paul Home dashboard === */
+html.paul-ui .paul-home {
+  padding: 18px 18px 28px;
+  display: grid;
+  gap: 22px;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+}
+html.paul-ui .paul-home-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+html.paul-ui .paul-home-brand {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paul-accent) !important;
+}
+html.paul-ui .paul-home-hello {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 650;
+}
+html.paul-ui .paul-home-refresh {
+  border: 1px solid var(--paul-line-strong) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-muted) !important;
+  border-radius: 999px !important;
+  padding: 8px 12px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+html.paul-ui .paul-home-section {
+  display: grid;
+  gap: 12px;
+}
+html.paul-ui .paul-home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+html.paul-ui .paul-home-section-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+html.paul-ui .paul-home-section-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+html.paul-ui .paul-text-link {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--paul-accent) !important;
+  font-weight: 600 !important;
+  padding: 0 !important;
+}
+html.paul-ui .paul-needs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+html.paul-ui .paul-need-card {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+  padding: 16px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--paul-line) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  min-height: 96px;
+}
+html.paul-ui .paul-need-label {
+  font-size: 13px;
+  color: var(--paul-muted) !important;
+  font-weight: 500;
+}
+html.paul-ui .paul-need-card strong {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--paul-ink) !important;
+}
+html.paul-ui .paul-ship-list {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--paul-line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .paul-ship-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 14px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--paul-line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  text-align: left;
+}
+html.paul-ui .paul-ship-row:last-child {
+  border-bottom: 0 !important;
+}
+html.paul-ui .paul-ship-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e8eef3 !important;
+  background-color: #e8eef3 !important;
+  color: var(--paul-accent) !important;
+  font-size: 12px;
+  font-weight: 700;
+}
+html.paul-ui .paul-ship-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+html.paul-ui .paul-ship-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+html.paul-ui .paul-ship-copy small {
+  font-size: 12px;
+  color: var(--paul-muted) !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.paul-ui .paul-ship-chevron {
+  color: #9aa5b1 !important;
+  font-size: 18px;
+}
+html.paul-ui .paul-home-quiet {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--paul-line-strong);
+  border-radius: 14px;
+  color: var(--paul-muted) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .paul-today-bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--paul-line) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  text-align: left;
+}
+html.paul-ui .paul-today-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .paul-today-bar strong {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+html.paul-ui .paul-today-meta {
+  font-size: 13px;
+  color: var(--paul-muted) !important;
+}
+
+/* More links as clean surface rows for Paul */
+html.paul-ui.app-mode .app-mode-root .app-group {
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+}
+html.paul-ui.app-mode .app-mode-root .app-more-link {
+  background: transparent !important;
+  border-bottom: 1px solid var(--paul-line) !important;
+}
+html.paul-ui.app-mode .app-mode-root .app-more-link:last-child {
+  border-bottom: 0 !important;
 }
