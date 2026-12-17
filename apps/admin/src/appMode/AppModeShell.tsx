@@ -486,9 +486,13 @@ export function AppModeShell({
           {tab === 'register' && (
             staffSession
               ? (
-                <GuidedClerkPage guide={REGISTER_GUIDE}>
-                  <RegisterPage staffSession={staffSession} variant="app" />
-                </GuidedClerkPage>
+                paulUi
+                  ? <RegisterPage staffSession={staffSession} variant="app" />
+                  : (
+                    <GuidedClerkPage guide={REGISTER_GUIDE}>
+                      <RegisterPage staffSession={staffSession} variant="app" />
+                    </GuidedClerkPage>
+                  )
               )
               : <p className="app-footer-count">This login can’t ring sales. Ask an owner to add a staff row.</p>
           )}

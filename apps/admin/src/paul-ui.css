@@ -1750,3 +1750,20 @@ html.paul-ui.app-mode .app-mode-root .receive-rules-footer {
   padding-top: 0 !important;
   gap: 6px !important;
 }
+
+/* Gate clears the phone tab bar so footer + scroll get room */
+html.paul-ui.app-mode .app-mode-root .receive-rules-gate {
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 10px 14px 8px !important;
+}
+html.paul-ui.app-mode .app-mode-root .receive-rules-card {
+  height: 100% !important;
+  max-height: 100% !important;
+}
+html.paul-ui .paul-more-hero-row-3 .paul-more-hero-status {
+  font-size: 16px !important;
+  white-space: nowrap !important;
+}
+html.paul-ui .paul-more-hero-row-3 .paul-more-hero small {
+  line-height: 1.2 !important;
+}

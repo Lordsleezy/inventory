@@ -283,8 +283,10 @@ async function walkPhoneShell(page, dir, shots, prefix) {
       }
     }
     if (label === 'Orders') {
-      shots.push(await shot(page, dir, `${prefix}-orders`));
+      shots.push(await shot(page, dir, `${prefix}-orders-guide`));
       await dismissGuideIfAny(page);
+      await page.waitForTimeout(500);
+      shots.push(await shot(page, dir, `${prefix}-orders`));
     }
     if (label === 'Inventory') {
       shots.push(await shot(page, dir, `${prefix}-inventory`));

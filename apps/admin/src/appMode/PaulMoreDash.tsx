@@ -17,7 +17,9 @@ export function PaulMoreDash({
   onOpenInventory,
 }: Props) {
   const go = (id: MoreId) => () => setPage(id);
-  const payoutLabel =
+  const payoutStrong =
+    payoutsRequested == null ? '…' : payoutsRequested > 0 ? 'Requested' : 'None';
+  const payoutHint =
     payoutsRequested == null
       ? '…'
       : payoutsRequested > 0
@@ -42,8 +44,8 @@ export function PaulMoreDash({
           </button>
           <button type="button" className="paul-more-hero" onClick={go('payouts')}>
             <span>Payouts</span>
-            <strong className="paul-more-hero-status">{payoutLabel}</strong>
-            <small>owed & paid</small>
+            <strong className="paul-more-hero-status">{payoutStrong}</strong>
+            <small>{payoutHint}</small>
           </button>
           <button type="button" className="paul-more-hero" onClick={go('tickets')}>
             <span>Tickets</span>
