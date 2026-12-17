@@ -152,34 +152,27 @@ export function AppMoreHome({
     if (!fullAccess) return;
     let alive = true;
     void (async () => {
-      try {
-        const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-        const { data, error } = await client.rpc('portal_sales', { p_from: laMidnight(day), p_to: laMidnight(addDays(day, 1)) });
-        if (error) throw error;
-        if (alive) {
-          setSalesToday(
-            Array.isArray(data)
-              ? new Set((data as { ticket_key?: string }[]).map((r) => r.ticket_key).filter(Boolean)).size
-              : 0,
-          );
-        }
-      } catch { /* ignore */ }
-      try {
-        const rows = await loadOpenPayoutRequests(client);
-        if (alive) setPayoutsRequested(rows.length);
-      } catch {
-        if (alive) setPayoutsRequested(0);
-      }
-      try {
-        const { data, error } = await client.rpc('portal_desk_ticket_list', {
-          p_status: 'active',
-          p_limit: 100,
-        });
-        if (error) throw error;
-        if (alive) setTicketsOpen(Array.isArray(data) ? data.length : 0);
-      } catch {
-        if (alive) setTicketsOpen(0);
-      }
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+      const salesP = client.rpc('portal_sales', { p_from: laMidnight(day), p_to: laMidnight(addDays(day, 1)) })
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return Array.isArray(data)
+            ? new Set((data as { ticket_key?: string }[]).map((r) => r.ticket_key).filter(Boolean)).size
+            : 0;
+        })
+        .catch(() => 0);
+      const payoutsP = loadOpenPayoutRequests(client).then((rows) => rows.length).catch(() => 0);
+      const ticketsP = client.rpc('portal_desk_ticket_list', { p_status: 'active', p_limit: 100 })
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return Array.isArray(data) ? data.length : 0;
+        })
+        .catch(() => 0);
+      const [sales, payouts, tickets] = await Promise.all([salesP, payoutsP, ticketsP]);
+      if (!alive) return;
+      setSalesToday(sales);
+      setPayoutsRequested(payouts);
+      setTicketsOpen(tickets);
     })();
     return () => { alive = false; };
   }, [client, fullAccess]);

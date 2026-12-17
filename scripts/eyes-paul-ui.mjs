@@ -122,6 +122,12 @@ async function openTab(page, label, { keepGuide = false } = {}) {
 
 async function walkMore(page, dir, shots, prefix) {
   await openTab(page, 'More');
+  // Wait for Today tiles to leave the loading ellipsis.
+  for (let i = 0; i < 20; i++) {
+    const text = await page.locator('.paul-more-hero-row').innerText().catch(() => '');
+    if (text && !text.includes('…')) break;
+    await page.waitForTimeout(250);
+  }
   shots.push(await shot(page, dir, `${prefix}-more`));
   const links = page.locator('.paul-more-row, .paul-more-hero, .app-more-link, button.app-more-link');
   const n = await links.count();
