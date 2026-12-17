@@ -1,6 +1,6 @@
-/* Paul ops dashboard. Loaded last. Clerks / other staff never get html.paul-ui. */
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
-
+/* Paul ops dashboard. Loaded last. Clerks / other staff never get html.paul-ui.
+   No fonts.googleapis.com @import — that blocked the whole admin CSS bundle
+   on phones that cannot reach Google (store Wi‑Fi / PWA), looking like a hang. */
 html.paul-ui {
   color-scheme: light;
   --paul-bg: #f3f5f7;
@@ -14,7 +14,7 @@ html.paul-ui {
   --paul-danger: #9b2c2c;
   --paul-radius: 14px;
   --paul-radius-sm: 10px;
-  --paul-font: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --paul-font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --btn-bg: #3a5f7a;
   --btn-bg-hover: #2f4f66;
   --btn-bg-active: #274457;
