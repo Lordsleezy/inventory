@@ -168,7 +168,6 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
     <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby="receive-rules-title">
       <div className="receive-rules-card">
         <h2 id="receive-rules-title">READ BEFORE DOING INVENTORY</h2>
-        <p className="receive-rules-sub">Receive checklist · 13 rules — scroll all the way down</p>
         <div className="receive-rules-scroll-wrap">
           <div
             className={`receive-rules-scroll${readAll ? ' receive-rules-scroll-done' : ''}`}

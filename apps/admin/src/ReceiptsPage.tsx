@@ -290,31 +290,31 @@ export function ReceiptsPage({ client, money, stamp, variant = 'desktop', canEdi
         </div>
       </header>
     )}
-    {variant === 'app' && (() => {
+    {variant === 'app' && !viewing && (() => {
       const net = shown.reduce((sum, r) => {
         const marketplace = !isInStoreChannel(r.channel) && (r.channel || '').toLowerCase() !== 'website';
         return sum + (marketplace ? depositCents(r) : r.total_cents);
       }, 0);
       const count = scope === 'all' && !startDate && !endDate ? total : shown.length;
-      return <>
-        <div className="app-search">
+      return <div className="paul-receipts">
+        <div className="paul-receipts-search app-search">
           <input type="search" placeholder="Search receipt #, SKU, buyer" value={query} onChange={e => { setQuery(e.target.value); setOffset(0); }} />
         </div>
-        <div className="app-segment receipt-tabs">
+        <div className="app-segment receipt-tabs paul-receipts-tabs">
           {(['all', 'instore', 'online'] as const).map(id => (
             <button key={id} type="button" className={scope === id ? 'active' : ''} onClick={() => setScope(id)}>{id === 'all' ? 'All' : id === 'instore' ? 'In person' : 'Online'}</button>
           ))}
           <button type="button" className="receipt-filters-toggle" onClick={() => setFiltersOpen(v => !v)}>Filters {filtersOpen ? '▴' : '▾'}</button>
         </div>
-        {filtersOpen && <div className="receipt-date-row">
+        {filtersOpen && <div className="receipt-date-row paul-receipts-dates">
           <label>From<input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); setOffset(0); }} /></label>
           <label>Through<input type="date" value={endDate} onChange={e => { setEndDate(e.target.value); setOffset(0); }} /></label>
         </div>}
-        <div className="receipt-summary"><span>{count} receipt{count === 1 ? '' : 's'}</span><strong>Net {money(net)}</strong></div>
+        <div className="receipt-summary paul-receipts-summary"><span>{count} receipt{count === 1 ? '' : 's'}</span><strong>Net {money(net)}</strong></div>
         {error && <div className="alert" role="alert">{error}</div>}
         {busy && rows.length === 0 && <p className="hint">Loading receipts…</p>}
         {!busy && shown.length === 0 && <div className="empty">No receipts match.</div>}
-        <div className="receipt-compact">
+        <div className="receipt-compact paul-receipts-list">
           {shown.map(r => {
             const instore = isInStoreChannel(r.channel);
             const label = CHANNEL[(r.channel || '').toLowerCase()] || r.channel;
@@ -322,17 +322,17 @@ export function ReceiptsPage({ client, money, stamp, variant = 'desktop', canEdi
             const displayTotal = marketplace ? depositCents(r) : r.total_cents;
             const titles = r.lines.map(l => l.title).filter(Boolean);
             const when = new Date(r.sold_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' });
-            return <button type="button" className="receipt-compact-row" key={r.ticket_key} onClick={() => setViewing(r)}>
-              <span>
+            return <button type="button" className="receipt-compact-row paul-receipts-row" key={r.ticket_key} onClick={() => setViewing(r)}>
+              <span className="paul-receipts-row-copy">
                 <strong>{titles[0] || 'Sale'}</strong>
                 <small>{when} · {label} · {r.receipt_no}{titles.length > 1 ? ` · +${titles.length - 1} more` : ''}</small>
               </span>
-              <b>{money(displayTotal)}</b>
-              <i>›</i>
+              <b className="paul-receipts-amt">{money(displayTotal)}</b>
+              <i className="paul-receipts-chevron" aria-hidden>›</i>
             </button>;
           })}
         </div>
-      </>;
+      </div>;
     })()}
     {variant !== 'app' && <div className="inventory-controls">
       <label>Search
@@ -392,13 +392,15 @@ export function ReceiptsPage({ client, money, stamp, variant = 'desktop', canEdi
       <span>{offset + 1}–{Math.min(offset + limit, total)} of {total}</span>
       <button type="button" className="secondary" disabled={offset + limit >= total || busy} onClick={() => setOffset(offset + limit)}>Next</button>
     </div>}
-    {viewing && variant === 'app' && <div className="receipt-detail">
-      <button type="button" className="app-title-link" onClick={() => setViewing(null)}>‹ Back</button>
+    {viewing && variant === 'app' && <div className="receipt-detail paul-receipt-detail" role="dialog" aria-modal="true" aria-label={`Receipt ${viewing.receipt_no}`}>
+      <div className="paul-receipt-detail-bar">
+        <button type="button" className="app-title-link paul-receipt-detail-back" onClick={() => setViewing(null)}>‹ Back</button>
+        <button type="button" className="paul-receipt-detail-print" onClick={() => { if (!printReceipt(viewing, money, stamp)) setError('Could not open print dialog.'); }}>Print</button>
+      </div>
       <div className="receipt-detail-head">
         <h2>{viewing.receipt_no}</h2>
-        <button type="button" className="app-title-link" onClick={() => { if (!printReceipt(viewing, money, stamp)) setError('Could not open print dialog.'); }}>Print</button>
       </div>
-      <p>{stamp(viewing.sold_at)} · {CHANNEL[(viewing.channel || '').toLowerCase()] || viewing.channel}</p>
+      <p className="paul-receipt-detail-meta">{stamp(viewing.sold_at)} · {CHANNEL[(viewing.channel || '').toLowerCase()] || viewing.channel}</p>
       <h3>Item</h3>
       {viewing.lines.map(line => <div className="receipt-detail-row" key={line.id}><span>{line.title || 'Item'}{line.sku ? ` · SKU ${line.sku}` : ''}{line.qty ? ` · qty ${line.qty}` : ''}</span><strong>{money(line.price_cents || 0)}</strong></div>)}
       <h3>Order</h3>

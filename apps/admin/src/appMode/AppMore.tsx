@@ -20,6 +20,7 @@ import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstim
 import { dayPart, firstName } from '../homeGreeting';
 import { liveSalesWindow } from './liveSalesRange';
 import { PaulMoreDash } from './PaulMoreDash';
+import { loadOpenPayoutRequests } from '../payoutRequests';
 
 /** Needs attention moved to Inventory → Unfinished; it is not a More page. */
 export type MoreId =
@@ -144,6 +145,8 @@ export function AppMoreHome({
   void onOpenChannel;
   void money;
   const [salesToday, setSalesToday] = useState<number | null>(null);
+  const [payoutsRequested, setPayoutsRequested] = useState<number | null>(null);
+  const [ticketsOpen, setTicketsOpen] = useState<number | null>(null);
 
   useEffect(() => {
     if (!fullAccess) return;
@@ -161,6 +164,22 @@ export function AppMoreHome({
           );
         }
       } catch { /* ignore */ }
+      try {
+        const rows = await loadOpenPayoutRequests(client);
+        if (alive) setPayoutsRequested(rows.length);
+      } catch {
+        if (alive) setPayoutsRequested(0);
+      }
+      try {
+        const { data, error } = await client.rpc('portal_desk_ticket_list', {
+          p_status: 'active',
+          p_limit: 100,
+        });
+        if (error) throw error;
+        if (alive) setTicketsOpen(Array.isArray(data) ? data.length : 0);
+      } catch {
+        if (alive) setTicketsOpen(0);
+      }
     })();
     return () => { alive = false; };
   }, [client, fullAccess]);
@@ -177,7 +196,13 @@ export function AppMoreHome({
 
       {fullAccess ? (
         paulUi ? (
-          <PaulMoreDash salesToday={salesToday} setPage={setPage} onOpenInventory={onOpenInventory} />
+          <PaulMoreDash
+            salesToday={salesToday}
+            payoutsRequested={payoutsRequested}
+            ticketsOpen={ticketsOpen}
+            setPage={setPage}
+            onOpenInventory={onOpenInventory}
+          />
         ) : (
         <>
           <div className="app-group">

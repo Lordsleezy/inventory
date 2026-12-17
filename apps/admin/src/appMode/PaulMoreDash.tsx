@@ -2,13 +2,28 @@ import type { MoreId } from './AppMore';
 
 type Props = {
   salesToday: number | null;
+  payoutsRequested: number | null;
+  ticketsOpen: number | null;
   setPage: (p: MoreId) => void;
   onOpenInventory?: () => void;
 };
 
 /** Paul More: grouped ops dashboard, not a flat Settings list. */
-export function PaulMoreDash({ salesToday, setPage, onOpenInventory }: Props) {
+export function PaulMoreDash({
+  salesToday,
+  payoutsRequested,
+  ticketsOpen,
+  setPage,
+  onOpenInventory,
+}: Props) {
   const go = (id: MoreId) => () => setPage(id);
+  const payoutLabel =
+    payoutsRequested == null
+      ? '…'
+      : payoutsRequested > 0
+        ? 'payouts requested'
+        : 'no payouts requested';
+
   return (
     <div className="paul-more">
       <header className="paul-more-head">
@@ -19,16 +34,21 @@ export function PaulMoreDash({ salesToday, setPage, onOpenInventory }: Props) {
 
       <section className="paul-more-section">
         <h2 className="paul-more-section-title">Today</h2>
-        <div className="paul-more-hero-row">
+        <div className="paul-more-hero-row paul-more-hero-row-3">
           <button type="button" className="paul-more-hero" onClick={go('sales')}>
             <span>Live sales</span>
             <strong>{salesToday == null ? '…' : salesToday}</strong>
-            <small>tickets today</small>
+            <small>sales today</small>
           </button>
           <button type="button" className="paul-more-hero" onClick={go('payouts')}>
             <span>Payouts</span>
-            <strong>Open</strong>
+            <strong className="paul-more-hero-status">{payoutLabel}</strong>
             <small>owed & paid</small>
+          </button>
+          <button type="button" className="paul-more-hero" onClick={go('tickets')}>
+            <span>Tickets</span>
+            <strong>{ticketsOpen == null ? '…' : ticketsOpen}</strong>
+            <small>open</small>
           </button>
         </div>
       </section>

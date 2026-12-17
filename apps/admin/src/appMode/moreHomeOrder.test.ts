@@ -21,6 +21,11 @@ test('Paul More is a grouped dashboard, not a flat Settings list', async () => {
   assert.match(dash, /Support/);
   assert.match(dash, /Live sales/);
   assert.match(dash, /paul-more-hero/);
+  assert.match(dash, /paul-more-hero-row-3/);
+  assert.match(dash, /no payouts requested/);
+  assert.match(dash, /payouts requested/);
+  assert.match(dash, /Tickets/);
+  assert.doesNotMatch(dash, /tickets today/);
   assert.doesNotMatch(dash, /app-more-link/);
 });
 

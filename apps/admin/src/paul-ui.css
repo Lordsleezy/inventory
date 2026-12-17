@@ -1308,3 +1308,445 @@ html.paul-ui .paul-inv-pills button.active {
 html.paul-ui .paul-inv-pills button.active strong {
   color: var(--paul-accent-ink) !important;
 }
+
+/* === Polish pass: register, more today, receipts, ops pages === */
+
+/* Register: opaque search, room to breathe (beat transparent wipe) */
+html.paul-ui.app-mode .app-mode-root .native-register,
+html.paul-ui.app-mode .app-mode-root .nr-scroll,
+html.paul-ui.app-mode .app-mode-root .nr-top,
+html.paul-ui.app-mode .app-mode-root .nr-checkout,
+html.paul-ui.app-mode .app-mode-root .nr-sheet-card {
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-search {
+  position: relative !important;
+  z-index: 2 !important;
+  margin: 0 16px 14px !important;
+  min-height: 48px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  border-radius: 14px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  box-shadow: 0 1px 0 rgba(26, 35, 48, 0.04) !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-search input {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: var(--paul-ink) !important;
+  min-height: 48px !important;
+  font-size: 16px !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-search-icon,
+html.paul-ui.app-mode .app-mode-root .nr-ticket {
+  color: var(--paul-muted) !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-scan-btn {
+  background: #e8eef3 !important;
+  background-color: #e8eef3 !important;
+  color: var(--paul-ink) !important;
+  border-radius: 10px !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-title-row {
+  padding: 2px 16px 12px !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-title-row h1 {
+  font-size: 30px !important;
+  letter-spacing: -0.03em !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-cashier-chip {
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  border: 1px solid var(--paul-line) !important;
+  color: var(--paul-ink) !important;
+}
+html.paul-ui.app-mode .app-mode-root .nr-hits {
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 12px !important;
+  z-index: 5 !important;
+}
+html.paul-ui.app-mode .app-tab-panel.app-register {
+  overflow: auto !important;
+}
+html.paul-ui.app-mode .native-register {
+  height: auto !important;
+  min-height: 100% !important;
+}
+
+/* More Today: three tiles on one row */
+html.paul-ui .paul-more-hero-row-3 {
+  grid-template-columns: 1fr 1fr 1fr !important;
+  gap: 8px !important;
+}
+html.paul-ui .paul-more-hero-row-3 .paul-more-hero {
+  padding: 12px 10px !important;
+  gap: 4px !important;
+  min-width: 0;
+}
+html.paul-ui .paul-more-hero-row-3 .paul-more-hero span {
+  font-size: 11px !important;
+  letter-spacing: 0.02em;
+}
+html.paul-ui .paul-more-hero-row-3 .paul-more-hero strong {
+  font-size: 22px !important;
+  line-height: 1.1;
+}
+html.paul-ui .paul-more-hero-row-3 .paul-more-hero-status {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  text-transform: none !important;
+}
+html.paul-ui .paul-more-hero-row-3 .paul-more-hero small {
+  font-size: 11px !important;
+}
+
+/* Receipts redesign + clickable rows (opaque vs wipe) */
+html.paul-ui.app-mode .app-mode-root .paul-receipts,
+html.paul-ui.app-mode .app-mode-root .paul-receipts-list,
+html.paul-ui.app-mode .app-mode-root .paul-receipts-row,
+html.paul-ui.app-mode .app-mode-root .paul-receipt-detail {
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+  pointer-events: auto !important;
+}
+html.paul-ui .paul-receipts {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 24px;
+}
+html.paul-ui .paul-receipts-search input {
+  border-radius: 12px !important;
+  min-height: 44px !important;
+}
+html.paul-ui .paul-receipts-tabs {
+  gap: 6px !important;
+}
+html.paul-ui .paul-receipts-tabs button {
+  border-radius: 999px !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  padding: 8px 12px !important;
+}
+html.paul-ui .paul-receipts-tabs button.active {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
+}
+html.paul-ui .paul-receipts-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--paul-line);
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .paul-receipts-list {
+  border: 1px solid var(--paul-line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .paul-receipts-row {
+  display: grid !important;
+  grid-template-columns: 1fr auto auto !important;
+  gap: 10px !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-height: 64px !important;
+  padding: 12px 14px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--paul-line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: var(--paul-ink) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  position: relative !important;
+  z-index: 1 !important;
+}
+html.paul-ui .paul-receipts-row:last-child {
+  border-bottom: 0 !important;
+}
+html.paul-ui .paul-receipts-row-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+html.paul-ui .paul-receipts-row-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+html.paul-ui .paul-receipts-row-copy small {
+  color: var(--paul-muted) !important;
+  font-size: 12px;
+}
+html.paul-ui .paul-receipts-amt {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 15px;
+}
+html.paul-ui .paul-receipts-chevron {
+  color: #9aa5b1 !important;
+  font-style: normal !important;
+  font-size: 18px;
+}
+html.paul-ui .paul-receipt-detail {
+  position: fixed !important;
+  inset: 0 0 calc(56px + env(safe-area-inset-bottom, 0px)) 0 !important;
+  z-index: 40 !important;
+  overflow: auto !important;
+  padding: 12px 18px 32px !important;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+}
+html.paul-ui .paul-receipt-detail-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+html.paul-ui .paul-receipt-detail-print {
+  border: 1px solid var(--paul-line-strong) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  border-radius: 999px !important;
+  padding: 8px 14px !important;
+  font-weight: 600 !important;
+}
+html.paul-ui .paul-receipt-detail-meta {
+  color: var(--paul-muted) !important;
+  margin: 0 0 12px !important;
+}
+html.paul-ui .paul-receipt-detail .receipt-detail-row {
+  border-bottom-color: var(--paul-line) !important;
+}
+
+/* Shared ops page chrome */
+html.paul-ui.app-mode .app-mode-root .app-embed-soft.app-reports,
+html.paul-ui.app-mode .app-mode-root .money-page,
+html.paul-ui.app-mode .app-mode-root .money-page.safe-v2,
+html.paul-ui.app-mode .app-mode-root .books-page,
+html.paul-ui.app-mode .app-mode-root .reports-home,
+html.paul-ui.app-mode .app-mode-root .audit-page,
+html.paul-ui.app-mode .app-mode-root .returns-root,
+html.paul-ui.app-mode .app-mode-root .tickets-page,
+html.paul-ui.app-mode .app-mode-root .native-report-body,
+html.paul-ui.app-mode .app-mode-root .native-report-hero,
+html.paul-ui.app-mode .app-mode-root .native-report-group {
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+}
+
+/* Safe */
+html.paul-ui .money-page.safe-v2 {
+  padding: 8px 4px 28px !important;
+  display: grid;
+  gap: 14px;
+}
+html.paul-ui .money-page.safe-v2 .money-total,
+html.paul-ui .money-page.safe-v2 .money-acc-row,
+html.paul-ui .money-page.safe-v2 .money-activity {
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 14px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  padding: 14px !important;
+}
+html.paul-ui .money-page.safe-v2 .money-buttons button,
+html.paul-ui .money-page.safe-v2 .money-go {
+  border-radius: 12px !important;
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border: 0 !important;
+}
+
+/* Numbers */
+html.paul-ui .app-scroll-tabs.report-tabs {
+  gap: 6px !important;
+  padding: 4px 0 12px !important;
+}
+html.paul-ui .app-scroll-tabs.report-tabs button {
+  border-radius: 999px !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  padding: 8px 12px !important;
+}
+html.paul-ui .app-scroll-tabs.report-tabs button.active {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
+}
+html.paul-ui .native-report-hero,
+html.paul-ui .native-report-group,
+html.paul-ui .native-report-section {
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 16px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  padding: 14px !important;
+  margin-bottom: 12px !important;
+}
+html.paul-ui .native-report-row {
+  border-bottom: 1px solid var(--paul-line) !important;
+  padding: 12px 0 !important;
+}
+
+/* Reports home */
+html.paul-ui .reports-home {
+  display: grid;
+  gap: 14px;
+  padding: 8px 4px 28px;
+}
+html.paul-ui .reports-picks {
+  display: grid;
+  gap: 10px;
+}
+html.paul-ui .reports-pick {
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 16px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  padding: 16px !important;
+  text-align: left !important;
+}
+
+/* Audit */
+html.paul-ui .audit-page.audit-phone {
+  padding: 8px 12px 28px !important;
+  display: grid;
+  gap: 14px;
+}
+html.paul-ui .audit-type-card,
+html.paul-ui .audit-recent,
+html.paul-ui .audit-bin {
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 16px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .audit-primary {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-radius: 12px !important;
+}
+
+/* Returns */
+html.paul-ui .returns-root {
+  padding: 8px 12px 28px !important;
+  display: grid;
+  gap: 12px;
+}
+html.paul-ui .returns-search input,
+html.paul-ui .returns-row,
+html.paul-ui .returns-sheet {
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 14px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .returns-tabs button {
+  border-radius: 999px !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .returns-tabs button.active,
+html.paul-ui .returns-btn-primary {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
+}
+
+/* Tickets */
+html.paul-ui .tickets-page.tickets-phone {
+  padding: 8px 12px 28px !important;
+  display: grid;
+  gap: 12px;
+}
+html.paul-ui .tickets-compose,
+html.paul-ui .tickets-list-card,
+html.paul-ui .tickets-item {
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 16px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .tickets-kind.active,
+html.paul-ui .tickets-actions button.primary {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+}
+
+/* Other: sectioned ops list */
+html.paul-ui .app-stack > .app-section-label {
+  margin: 16px 16px 8px !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .app-stack > .app-group {
+  margin: 0 16px 8px !important;
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .app-stack > .app-group .app-more-link {
+  border-bottom: 1px solid var(--paul-line) !important;
+  padding: 14px 16px !important;
+  background: transparent !important;
+}
+html.paul-ui .app-stack > .app-group .app-more-link:last-child {
+  border-bottom: 0 !important;
+}
+
+/* Orders: keep segment chips readable */
+html.paul-ui .paul-orders .app-segment button,
+html.paul-ui .paul-orders .orders-seg button {
+  border-radius: 999px !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .paul-orders .app-segment button.active,
+html.paul-ui .paul-orders .orders-seg button.active {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
+}
+
+/* Guideline: taller scroll, tighter footer */
+html.paul-ui.app-mode .app-mode-root .receive-rules-card {
+  height: min(84dvh, 740px) !important;
+  max-height: min(84dvh, 740px) !important;
+}
+html.paul-ui.app-mode .app-mode-root .receive-rules-scroll {
+  max-height: none !important;
+}
+html.paul-ui.app-mode .app-mode-root .receive-rules-footer {
+  padding-top: 0 !important;
+  gap: 6px !important;
+}

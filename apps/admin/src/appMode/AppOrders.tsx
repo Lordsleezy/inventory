@@ -60,7 +60,7 @@ type Props = {
   seeTracking?: boolean;
   refreshKey?: number;
   onPullReady?: () => void;
-  /** Paul pack-queue chrome (work stages only). */
+  /** Paul pack-queue chrome. */
   paulUi?: boolean;
 };
 
@@ -68,7 +68,7 @@ type TrackEvent = { status?: string; status_detail?: string | null; location?: s
 
 export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0 }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
-  const [showGuide, setShowGuide] = useState(() => !paulUi && !isClerkGuideSkippedToday('orders'));
+  const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
   const [shipTarget, setShipTarget] = useState<WebOrder | null>(null);
   const [scanOut, setScanOut] = useState(false);
@@ -1013,7 +1013,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     <div className={paulUi ? 'paul-orders' : undefined}>
       <div className="orders-sticky-head">
       <div className="orders-screen-eyebrow-row">
-        <p className="orders-screen-eyebrow">{paulUi ? 'Pack queue' : `Orders · ${SEG_SHORT[seg]}`}</p>
+        <p className="orders-screen-eyebrow">Orders · {SEG_SHORT[seg]}</p>
         {isAdmin && (
           <div className="orders-head-actions">
             {(seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip') && (
@@ -1060,11 +1060,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         )}
       </div>
       <div className="app-segment app-segment-scroll orders-segment" role="tablist" ref={tabRowRef}>
-        {((paulUi ? [
-          ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
-          ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],
-          ['toShip', 'To ship', shipmentBuckets.toShip.length],
-        ] : isAdmin ? [
+        {((isAdmin ? [
           ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
           ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],
           ['toShip', 'To ship', shipmentBuckets.toShip.length],

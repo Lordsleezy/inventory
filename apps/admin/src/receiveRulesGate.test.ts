@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('receive rules gate covers the clerk checklist and entry chooser', async () => {
   const gate = await readFile(new URL('./ReceiveRulesGate.tsx', import.meta.url), 'utf8');
   assert.match(gate, /READ BEFORE DOING INVENTORY/);
-  assert.match(gate, /Receive checklist/);
+  assert.doesNotMatch(gate, /Receive checklist/);
   assert.match(gate, /885909950824/);
   assert.match(gate, /Wrong photo/);
   assert.match(gate, /last step \(Review\)/);
@@ -21,7 +21,7 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   assert.match(gate, /receive-rules-skip-today-reserve/);
   assert.match(gate, /updateReadAll/);
   assert.match(gate, /setReceiveRulesSkippedToday/);
-  assert.match(gate, /scroll all the way down/);
+  assert.doesNotMatch(gate, /scroll all the way down/);
   assert.match(gate, /disabled=\{!readAll\}/);
   assert.match(gate, /Barcode scan/);
   assert.match(gate, /Video scan/);

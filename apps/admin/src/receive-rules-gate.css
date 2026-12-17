@@ -14,16 +14,16 @@
 
 .receive-rules-card {
   width: min(420px, 100%);
-  /* Force a short card so the list always overflows and clips mid-rule. */
-  height: min(68dvh, 560px);
-  max-height: min(68dvh, 560px);
+  /* Tall card: rules get the room; footer stays pinned at the bottom. */
+  height: min(82dvh, 720px);
+  max-height: min(82dvh, 720px);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: 6px;
   background: #fff;
   color: #18202a;
   border-radius: 16px;
-  padding: 18px 16px 14px;
+  padding: 16px 16px 10px;
   box-shadow: 0 18px 50px #0b111866;
   overflow: hidden;
 }
@@ -53,11 +53,11 @@
 .receive-rules-scroll {
   min-height: 0;
   height: 100%;
-  max-height: min(38dvh, 280px);
+  max-height: none;
   overflow-y: scroll;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 0 10px 48px 0;
+  padding: 0 10px 56px 0;
   border: 1px solid #c9d2dc;
   border-radius: 10px;
   background: #f4f7fa;
@@ -151,9 +151,15 @@
 }
 
 .receive-rules-footer {
-  padding-top: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
   display: grid;
-  gap: 10px;
+  gap: 8px;
+  flex: none;
+}
+.receive-rules-sub-short {
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 
 .receive-rules-skip-today {

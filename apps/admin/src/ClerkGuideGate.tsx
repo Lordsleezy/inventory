@@ -50,7 +50,7 @@ export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }
     <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby={`clerk-guide-${guide.id}`}>
       <div className="receive-rules-card">
         <h2 id={`clerk-guide-${guide.id}`}>{guide.headline}</h2>
-        <p className="receive-rules-sub">{guide.sub} · scroll all the way down</p>
+        {guide.sub ? <p className="receive-rules-sub receive-rules-sub-short">{guide.sub}</p> : null}
         <div className="receive-rules-scroll-wrap">
           <div
             className={`receive-rules-scroll${readAll ? ' receive-rules-scroll-done' : ''}`}
