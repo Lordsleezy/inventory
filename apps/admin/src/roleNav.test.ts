@@ -84,7 +84,8 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   const ownerBlock = more.slice(more.indexOf('function OwnerMoreHome'), more.indexOf('export function AppMoreHome'));
   const ownerMore = [...ownerBlock.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
   const other = labelsIn(more.slice(more.indexOf('export function AppMoreOther'), more.indexOf('Rows from')));
-  assert.deepEqual(adminMore, ['Inventory', 'Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Other']);
+  assert.deepEqual(adminMore, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Other']);
+  assert.match(more, /PaulMoreDash/);
   assert.deepEqual(ownerMore, ['Manifests', 'Locations', 'Audit', 'Tickets', 'Numbers', 'Payouts', 'Reports', 'Safe', 'Cameras', 'Settings']);
   for (const label of ['eBay', 'Amazon', 'TikTok', 'Depop', 'Connections & sync', 'Dropship', 'Insights']) {
     assert.ok(other.includes(label), label);
@@ -92,8 +93,11 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   }
 
   const inventory = await readFile(path.join(root, 'appMode', 'AppInventory.tsx'), 'utf8');
-  const adminFilters = inventory.slice(inventory.indexOf("] : ["), inventory.indexOf(']) as [Filter'));
-  const staffFilters = inventory.slice(inventory.indexOf('staffMode ? ['), inventory.indexOf('] : ['));
+  const staffStart = inventory.indexOf('] : staffMode ? [');
+  const adminStart = inventory.indexOf("] : [\n          ['in_stock', 'In stock'", staffStart);
+  const filterEnd = inventory.indexOf(']) as [Filter', adminStart);
+  const staffFilters = inventory.slice(staffStart, adminStart);
+  const adminFilters = inventory.slice(adminStart, filterEnd);
   for (const label of ['Listed', 'Not ready', 'Sold', 'Needs check', 'No location', 'Never list']) {
     assert.match(adminFilters, new RegExp(label));
     assert.doesNotMatch(staffFilters, new RegExp(label === 'Sold' ? 'Listed' : label));
@@ -102,17 +106,24 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   assert.match(staffFilters, /Sold/);
   assert.match(inventory, /fullAccess && <span className="app-row-price">\{u\.sold_price_cents/);
   assert.match(inventory, /staffMode && filter === 'sold'/);
+  assert.match(inventory, /paulUi \? \[/);
 
   const orders = await readFile(path.join(root, 'appMode', 'AppOrders.tsx'), 'utf8');
-  const adminOrders = orders.slice(orders.indexOf('isAdmin ? ['), orders.indexOf('] : ['));
-  const staffOrders = orders.slice(orders.indexOf('] : ['), orders.indexOf(']) as [Seg'));
+  const paulOrders = orders.slice(orders.indexOf('paulUi ? ['), orders.indexOf('] : isAdmin ? ['));
+  const adminOrders = orders.slice(orders.indexOf('isAdmin ? ['), orders.indexOf('] : [\n          [\'verifyWeight\''));
+  const staffOrders = orders.slice(orders.indexOf("] : [\n          ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],\n          ['toShip'"), orders.indexOf(']) as [Seg'));
   for (const label of ['Needs label', 'Shipped', 'Delivered', 'Canceled']) {
     assert.match(adminOrders, new RegExp(label));
     assert.doesNotMatch(staffOrders, new RegExp(label));
+    assert.doesNotMatch(paulOrders, new RegExp(label === 'Needs label' ? 'Shipped' : label));
   }
+  assert.match(paulOrders, /Verify weight/);
+  assert.match(paulOrders, /To ship/);
+  assert.match(paulOrders, /Needs label/);
   assert.match(staffOrders, /To ship/);
   assert.match(staffOrders, /Packaged/);
   assert.match(orders, /hideMoney=\{!isAdmin\}/);
+  assert.match(orders, /paulUi \? 'Pack queue'/);
 
   const item = await readFile(path.join(root, 'appMode', 'AppItemDetail.tsx'), 'utf8');
   assert.match(item, /staffMode \? 'staff_inventory_detail' : 'portal_inventory_detail'/);

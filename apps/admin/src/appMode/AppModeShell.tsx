@@ -435,6 +435,7 @@ export function AppModeShell({
               money={money}
               stamp={stamp}
               attentionSection={invAttention}
+              paulUi={paulUi}
               onOpen={(sku, missingFields) => {
                 setItemMissing(missingFields || []);
                 history.pushState({ floorApp: 1, sku }, '');
@@ -505,6 +506,7 @@ export function AppModeShell({
               seeTracking={fullAccess || ownerAccess}
               refreshKey={ordersKey}
               onPullReady={ordersPull.ready}
+              paulUi={paulUi}
             />
           )}
         </AppTabPanel>

@@ -56,6 +56,8 @@ type Props = {
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   /** Deep-link from Paul Home (e.g. missing-cost). */
   attentionSection?: string | null;
+  /** Paul: fewer filters, pill segments. */
+  paulUi?: boolean;
 };
 
 const CACHE_PREFIX = 'floor_inv_cache_v6_';
@@ -108,7 +110,7 @@ function needs(u: Row): string | null {
   return null;
 }
 
-export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, money, stamp, onOpen, scrollRef, refreshKey = 0, onPullReady, attentionSection = null }: Props) {
+export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, money, stamp, onOpen, scrollRef, refreshKey = 0, onPullReady, attentionSection = null , paulUi = !!0 }: Props) {
   const cacheScope = `${storeId}:${staffMode ? 'staff' : 'admin'}`;
   const openMissing = attentionSection === 'missing-cost';
   const [filter, setFilter] = useState<Filter>(() => (openMissing ? 'unfinished' : 'in_stock'));
@@ -340,7 +342,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
 
   return (
     <div ref={scrollRef as React.RefObject<HTMLDivElement>}>
-      <div className="app-large-title app-title-row"><h1>Inventory</h1><button type="button" className="app-title-link" onClick={() => searchRef.current?.focus()}>Scan</button></div>
+      <div className={`app-large-title app-title-row${paulUi ? ' paul-inv-title' : ''}`}><h1>Inventory</h1><button type="button" className="app-title-link" onClick={() => searchRef.current?.focus()}>Scan</button></div>
       <label className="app-search">
         <span aria-hidden>⌕</span>
         <input
@@ -355,9 +357,16 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           }}
         />
       </label>
-      <InventoryTotals client={client} variant="app" refreshKey={refreshKey} plain={staffMode} onTotals={setCardTotals} selected={filter in INVENTORY_BUCKET_LABELS ? filter as InventoryBucket : undefined} onSelect={bucket => { setQuery(''); setFilterTab(bucket); setList(null); }} />
-      <div className="app-segment app-segment-scroll" role="tablist" ref={tabRowRef}>
-        {((staffMode ? [
+      <InventoryTotals client={client} variant="app" refreshKey={refreshKey} plain={staffMode || paulUi} onTotals={setCardTotals} selected={filter in INVENTORY_BUCKET_LABELS ? filter as InventoryBucket : undefined} onSelect={bucket => { setQuery(''); setFilterTab(bucket); setList(null); }} />
+      <div className={`app-segment app-segment-scroll${paulUi ? ' paul-inv-pills' : ''}`} role="tablist" ref={tabRowRef}>
+        {((paulUi ? [
+          ['in_stock', 'In stock', null],
+          ['listed', 'Listed', cardTotals?.listed],
+          ['not_ready', 'Not ready', cardTotals?.not_ready],
+          ['sold', 'Sold', null],
+          ['unfinished', 'Unfinished', null],
+          ...(fullAccess ? [['missing_cost', 'Missing cost', missingCostCount] as const] : []),
+        ] : staffMode ? [
           ['in_stock', 'In stock', null],
           ['sold', 'Sold', null],
           ['ebay_fix', 'Needs eBay fixes', ebayFix?.count],

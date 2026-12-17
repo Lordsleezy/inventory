@@ -970,3 +970,341 @@ html.paul-ui.app-mode .app-mode-root .app-more-link {
 html.paul-ui.app-mode .app-mode-root .app-more-link:last-child {
   border-bottom: 0 !important;
 }
+
+/* === Structural redesign (not theme paint) === */
+
+/* Tab bar: filled pill active, not iOS underline */
+html.paul-ui.app-mode .app-mode-root .app-tabbar {
+  background: var(--paul-surface) !important;
+  border-top: 1px solid var(--paul-line) !important;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 4px;
+}
+html.paul-ui.app-mode .app-mode-root .app-tabbar button {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  color: #7a8794 !important;
+  min-height: 48px;
+}
+html.paul-ui.app-mode .app-mode-root .app-tabbar button.active {
+  color: var(--paul-accent) !important;
+  background: #e8eef3 !important;
+  background-color: #e8eef3 !important;
+  box-shadow: none !important;
+  font-weight: 650;
+}
+
+/* Home: Needs you as hero */
+html.paul-ui .paul-home-who {
+  margin: 0;
+  font-size: 13px;
+  color: var(--paul-muted) !important;
+  font-weight: 500;
+}
+html.paul-ui .paul-home-hero-head {
+  display: grid !important;
+  gap: 4px;
+}
+html.paul-ui .paul-home-hero-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+html.paul-ui .paul-home-hero-head p {
+  margin: 0;
+  font-size: 14px;
+}
+html.paul-ui .paul-need-card {
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+}
+html.paul-ui .paul-need-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e8eef3 !important;
+  background-color: #e8eef3 !important;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+html.paul-ui .paul-need-ico::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--paul-accent);
+  border-radius: 3px;
+}
+html.paul-ui .paul-need-ico-scale::before {
+  border-radius: 50%;
+  border-bottom-width: 3px;
+}
+html.paul-ui .paul-need-ico-ticket::before {
+  border-radius: 2px;
+  width: 16px;
+  height: 10px;
+}
+html.paul-ui .paul-need-ico-cost::before {
+  content: "$";
+  width: auto;
+  height: auto;
+  border: 0;
+  color: var(--paul-accent);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+html.paul-ui .paul-ship-sku {
+  font-size: 11px;
+  color: var(--paul-muted) !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html.paul-ui .paul-today-bar {
+  grid-template-columns: auto 1fr auto auto;
+}
+html.paul-ui .paul-today-dollar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e8eef3 !important;
+  background-color: #e8eef3 !important;
+  color: var(--paul-accent) !important;
+  font-weight: 700;
+  font-size: 14px;
+}
+html.paul-ui .paul-today-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+html.paul-ui .paul-today-copy .paul-today-label {
+  font-size: 13px;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .paul-today-copy strong {
+  font-size: 18px;
+}
+
+/* More dashboard */
+html.paul-ui .paul-more {
+  padding: 18px 18px 28px;
+  display: grid;
+  gap: 22px;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+}
+html.paul-ui .paul-more-head h1 {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+html.paul-ui .paul-more-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .paul-more-section {
+  display: grid;
+  gap: 10px;
+}
+html.paul-ui .paul-more-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .paul-more-hero-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+html.paul-ui .paul-more-hero {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 16px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--paul-line) !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .paul-more-hero span {
+  font-size: 13px;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .paul-more-hero strong {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+html.paul-ui .paul-more-hero small {
+  font-size: 12px;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .paul-more-list {
+  border: 1px solid var(--paul-line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+}
+html.paul-ui .paul-more-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--paul-line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+html.paul-ui .paul-more-row:last-child {
+  border-bottom: 0 !important;
+}
+html.paul-ui .paul-more-row-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+html.paul-ui .paul-more-row-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+html.paul-ui .paul-more-row-copy small {
+  font-size: 12px;
+  color: var(--paul-muted) !important;
+}
+html.paul-ui .paul-more-tile-chevron {
+  color: #9aa5b1 !important;
+  font-size: 18px;
+}
+
+/* Orders pack queue */
+html.paul-ui .paul-orders {
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+}
+html.paul-ui .paul-orders .orders-sticky-head {
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  padding: 12px 16px 0 !important;
+  border-bottom: 0 !important;
+}
+html.paul-ui .paul-orders .orders-screen-eyebrow {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  color: var(--paul-ink) !important;
+  text-transform: none !important;
+}
+html.paul-ui .paul-orders .orders-segment {
+  gap: 8px !important;
+  padding: 10px 0 12px !important;
+  border-bottom: 0 !important;
+}
+html.paul-ui .paul-orders .orders-segment button {
+  border-radius: 999px !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  padding: 8px 12px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  box-shadow: none !important;
+  white-space: nowrap;
+  font-weight: 550;
+}
+html.paul-ui .paul-orders .orders-segment button.active {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
+  box-shadow: none !important;
+}
+html.paul-ui .paul-orders .app-group {
+  margin: 0 12px 16px !important;
+  border: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  display: grid;
+  gap: 12px;
+  overflow: visible;
+}
+html.paul-ui .paul-orders .app-order-row-v2 {
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 16px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  padding: 12px !important;
+  display: grid;
+  gap: 10px;
+  border-bottom: 1px solid var(--paul-line) !important;
+}
+html.paul-ui .paul-orders .app-order-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+html.paul-ui .paul-orders .app-order-action-primary,
+html.paul-ui .paul-orders .app-order-action-outline {
+  border-radius: 12px !important;
+  min-height: 40px;
+  padding: 0 14px !important;
+  font-weight: 600;
+}
+html.paul-ui .paul-orders .app-order-action-primary {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border: 0 !important;
+}
+html.paul-ui .paul-orders .app-order-action-outline {
+  background: var(--paul-surface) !important;
+  color: var(--paul-accent) !important;
+  border: 1px solid var(--paul-accent) !important;
+}
+html.paul-ui .paul-orders .app-order-problem {
+  color: var(--paul-danger) !important;
+  font-weight: 600;
+}
+
+/* Inventory pills */
+html.paul-ui .paul-inv-title h1 {
+  font-size: 28px !important;
+  font-weight: 700 !important;
+}
+html.paul-ui .paul-inv-pills {
+  gap: 8px !important;
+  padding: 4px 0 12px !important;
+}
+html.paul-ui .paul-inv-pills button {
+  border-radius: 999px !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  padding: 8px 12px !important;
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  box-shadow: none !important;
+  flex: none !important;
+}
+html.paul-ui .paul-inv-pills button.active {
+  background: var(--paul-accent) !important;
+  background-color: var(--paul-accent) !important;
+  color: var(--paul-accent-ink) !important;
+  border-color: var(--paul-accent) !important;
+  box-shadow: none !important;
+}
+html.paul-ui .paul-inv-pills button.active strong {
+  color: var(--paul-accent-ink) !important;
+}

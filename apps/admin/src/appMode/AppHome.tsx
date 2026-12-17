@@ -4,7 +4,7 @@ import type { DeskPulse } from '../deskPulse';
 import { loadHomeDesk } from '../homeDesk';
 import { orderStage, type StageOrder } from '../orderStage';
 import { displayOrderTitle } from '../orderDisplay';
-import { dayPart, firstName } from '../homeGreeting';
+import { firstName } from '../homeGreeting';
 
 type ShipPreview = {
   id: string;
@@ -34,16 +34,6 @@ function initials(name: string) {
   return `${parts[0]![0] || ''}${parts[parts.length - 1]![0] || ''}`.toUpperCase();
 }
 
-function helloNow() {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' })
-      .formatToParts(new Date())
-      .find((p) => p.type === 'hour')?.value || '12',
-  );
-  const part = dayPart(hour);
-  return part === 'morning' ? 'Good morning' : part === 'afternoon' ? 'Good afternoon' : 'Good evening';
-}
-
 export function AppHome({
   client,
   accessToken,
@@ -58,7 +48,6 @@ export function AppHome({
   onOpenLiveSales,
 }: Props) {
   const name = firstName(displayName, email);
-  const [hello] = useState(helloNow);
   const [tickets, setTickets] = useState<number | null>(null);
   const [missingCost, setMissingCost] = useState<number | null>(null);
   const [nextShip, setNextShip] = useState<ShipPreview[]>([]);
@@ -76,7 +65,7 @@ export function AppHome({
         if (error) throw error;
         setTickets(Array.isArray(data) ? data.length : 0);
       } catch {
-        if (alive) setTickets(null);
+        if (alive) setTickets(0);
       }
     })();
     return () => { alive = false; };
@@ -132,32 +121,36 @@ export function AppHome({
       <header className="paul-home-top">
         <div>
           <p className="paul-home-brand">Floor</p>
-          <h1 className="paul-home-hello">{hello}, {name}.</h1>
+          <p className="paul-home-who">{name}</p>
         </div>
-        <button type="button" className="paul-home-refresh" onClick={() => setHomeKey((n) => n + 1)} aria-label="Refresh">
+        <button type="button" className="paul-home-refresh" onClick={() => setHomeKey((n) => n + 1)} aria-label="Refresh home">
           Refresh
         </button>
       </header>
 
       <section className="paul-home-section">
-        <div className="paul-home-section-head">
-          <h2>Needs you</h2>
+        <div className="paul-home-section-head paul-home-hero-head">
+          <h1>Needs you</h1>
           <p>Here’s what needs your attention.</p>
         </div>
         <div className="paul-needs-grid">
           <button type="button" className="paul-need-card" onClick={onOpenOrders}>
+            <span className="paul-need-ico paul-need-ico-ship" aria-hidden />
             <span className="paul-need-label">To ship</span>
             <strong>{toShip == null ? '…' : toShip}</strong>
           </button>
           <button type="button" className="paul-need-card" onClick={onOpenOrders}>
+            <span className="paul-need-ico paul-need-ico-scale" aria-hidden />
             <span className="paul-need-label">Verify weight</span>
             <strong>{verify == null ? '…' : verify}</strong>
           </button>
           <button type="button" className="paul-need-card" onClick={onOpenTickets}>
+            <span className="paul-need-ico paul-need-ico-ticket" aria-hidden />
             <span className="paul-need-label">Tickets</span>
             <strong>{tickets == null ? '…' : tickets}</strong>
           </button>
           <button type="button" className="paul-need-card" onClick={onOpenMissingCost}>
+            <span className="paul-need-ico paul-need-ico-cost" aria-hidden />
             <span className="paul-need-label">Missing cost</span>
             <strong>{missingCost == null ? '…' : missingCost}</strong>
           </button>
@@ -178,9 +171,9 @@ export function AppHome({
                 <span className="paul-ship-avatar" aria-hidden>{initials(row.buyer)}</span>
                 <span className="paul-ship-copy">
                   <strong>{row.buyer}</strong>
-                  <small>{row.title}{row.sku ? ` · SKU ${row.sku}` : ''}</small>
+                  <small>{row.title}</small>
                 </span>
-                <span className="paul-ship-chevron">›</span>
+                <span className="paul-ship-sku">{row.sku ? `SKU ${row.sku}` : ''}</span>
               </button>
             ))}
           </div>
@@ -188,11 +181,15 @@ export function AppHome({
       </section>
 
       <button type="button" className="paul-today-bar" onClick={onOpenLiveSales}>
-        <span className="paul-today-label">Today</span>
-        <strong>{pulse.salesCents == null ? '…' : money(pulse.salesCents)}</strong>
+        <span className="paul-today-dollar" aria-hidden>$</span>
+        <span className="paul-today-copy">
+          <span className="paul-today-label">Today</span>
+          <strong>{pulse.salesCents == null ? '…' : money(pulse.salesCents)}</strong>
+        </span>
         <span className="paul-today-meta">
           {pulse.salesToday == null ? '' : `${pulse.salesToday} sale${pulse.salesToday === 1 ? '' : 's'}`}
         </span>
+        <span className="paul-ship-chevron" aria-hidden>›</span>
       </button>
     </div>
   );

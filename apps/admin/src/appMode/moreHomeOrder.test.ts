@@ -11,8 +11,17 @@ test('More home lists primary links in the phone order ending with Other', async
   const home = src.slice(src.indexOf('export function AppMoreHome'), src.indexOf('export function AppMoreOther'));
   const admin = home.slice(home.indexOf('{fullAccess ? ('), home.indexOf(') : ownerAccess ? ('));
   const labels = [...admin.matchAll(/Icon tone="[^"]+" \/>([^<]+)</g)].map((m) => m[1].trim());
-  // Inventory is Paul-only (tab moved off the bar); still listed first in source for paulUi.
-  assert.deepEqual(labels, ['Inventory', 'Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Other']);
+  assert.deepEqual(labels, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Other']);
+});
+
+test('Paul More is a grouped dashboard, not a flat Settings list', async () => {
+  const dash = await readFile(path.join(root, 'PaulMoreDash.tsx'), 'utf8');
+  assert.match(dash, /Money/);
+  assert.match(dash, /Floor/);
+  assert.match(dash, /Support/);
+  assert.match(dash, /Live sales/);
+  assert.match(dash, /paul-more-hero/);
+  assert.doesNotMatch(dash, /app-more-link/);
 });
 
 test('Owner More lists money and system extras', async () => {

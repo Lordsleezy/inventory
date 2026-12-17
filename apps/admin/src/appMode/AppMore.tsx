@@ -19,6 +19,7 @@ import type { ShipEstimateSettings, ShipPackage } from '../cheapestShipEstimate'
 import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from '../liveSalesShipPackages';
 import { dayPart, firstName } from '../homeGreeting';
 import { liveSalesWindow } from './liveSalesRange';
+import { PaulMoreDash } from './PaulMoreDash';
 
 /** Needs attention moved to Inventory → Unfinished; it is not a More page. */
 export type MoreId =
@@ -166,21 +167,20 @@ export function AppMoreHome({
 
   return (
     <>
+      {!paulUi && (
       <div className="app-nav app-more-nav">
         <span style={{ width: 48 }} aria-hidden />
         <div className="app-nav-title">More</div>
         <span style={{ width: 48 }} aria-hidden />
       </div>
+      )}
 
       {fullAccess ? (
+        paulUi ? (
+          <PaulMoreDash salesToday={salesToday} setPage={setPage} onOpenInventory={onOpenInventory} />
+        ) : (
         <>
           <div className="app-group">
-            {paulUi && onOpenInventory ? (
-              <button type="button" className="app-more-link" onClick={onOpenInventory}>
-                <span className="app-more-left"><Icon tone="#3A5F7A" />Inventory</span>
-                <span className="app-chevron">›</span>
-              </button>
-            ) : null}
             <button type="button" className="app-more-link" onClick={() => setPage('sales')}>
               <span className="app-more-left"><Icon tone="#30d158" />Live sales</span>
               <span className="app-more-right">{salesToday ?? '…'}<span className="app-chevron">›</span></span>
@@ -231,6 +231,7 @@ export function AppMoreHome({
             </button>
           </div>
         </>
+        )
       ) : ownerAccess ? (
         <OwnerMoreHome
           client={client}

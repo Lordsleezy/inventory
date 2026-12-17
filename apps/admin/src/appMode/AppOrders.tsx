@@ -60,13 +60,15 @@ type Props = {
   seeTracking?: boolean;
   refreshKey?: number;
   onPullReady?: () => void;
+  /** Paul pack-queue chrome (work stages only). */
+  paulUi?: boolean;
 };
 
 type TrackEvent = { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null };
 
-export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady }: Props) {
+export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0 }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
-  const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
+  const [showGuide, setShowGuide] = useState(() => !paulUi && !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
   const [shipTarget, setShipTarget] = useState<WebOrder | null>(null);
   const [scanOut, setScanOut] = useState(false);
@@ -1008,10 +1010,10 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }
 
   return (
-    <>
+    <div className={paulUi ? 'paul-orders' : undefined}>
       <div className="orders-sticky-head">
       <div className="orders-screen-eyebrow-row">
-        <p className="orders-screen-eyebrow">Orders · {SEG_SHORT[seg]}</p>
+        <p className="orders-screen-eyebrow">{paulUi ? 'Pack queue' : `Orders · ${SEG_SHORT[seg]}`}</p>
         {isAdmin && (
           <div className="orders-head-actions">
             {(seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip') && (
@@ -1058,7 +1060,11 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         )}
       </div>
       <div className="app-segment app-segment-scroll orders-segment" role="tablist" ref={tabRowRef}>
-        {((isAdmin ? [
+        {((paulUi ? [
+          ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
+          ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],
+          ['toShip', 'To ship', shipmentBuckets.toShip.length],
+        ] : isAdmin ? [
           ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
           ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],
           ['toShip', 'To ship', shipmentBuckets.toShip.length],
@@ -1248,6 +1254,6 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         />
       )}
       {packagedInitialsModal}
-    </>
+    </div>
   );
 }
