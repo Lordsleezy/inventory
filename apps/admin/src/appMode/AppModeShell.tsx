@@ -264,17 +264,24 @@ export function AppModeShell({
       const inner = window.innerHeight;
       const vv = window.visualViewport;
       const keyboard = vv ? inner - vv.height - vv.offsetTop : 0;
+      // Prefer layout height that reaches the physical bottom (home indicator),
+      // not visualViewport which often stops short and leaves a gap under the tab bar.
       const h = keyboard > 80 && vv ? Math.round(vv.offsetTop + vv.height) : inner;
       document.documentElement.style.setProperty('--floor-app-h', `${h}px`);
       const bar = document.querySelector<HTMLElement>('.app-tabbar');
       if (!bar) return;
+      bar.style.bottom = '0px';
+      bar.style.left = '0px';
+      bar.style.right = '0px';
       bar.style.transform = '';
       const gap = Math.round(h - bar.getBoundingClientRect().bottom);
       if (gap > 1) bar.style.transform = `translateY(${gap}px)`;
     };
     pin();
+    requestAnimationFrame(pin);
     window.visualViewport?.addEventListener('resize', pin);
     window.addEventListener('resize', pin);
+    window.addEventListener('orientationchange', pin);
     let startX = 0;
     let startY = 0;
     const atTop = (target: EventTarget | null) => {
@@ -314,6 +321,7 @@ export function AppModeShell({
       document.documentElement.style.removeProperty('--floor-app-h');
       window.visualViewport?.removeEventListener('resize', pin);
       window.removeEventListener('resize', pin);
+      window.removeEventListener('orientationchange', pin);
       document.removeEventListener('touchstart', onStart, { capture: true });
       document.removeEventListener('touchmove', onMove, { capture: true });
       document.removeEventListener('focusin', onFocus);
