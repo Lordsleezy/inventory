@@ -261,9 +261,7 @@ function AdminHome({
   const untracked = desk?.returnsUntracked || 0;
   const bookCount = desk?.booksIssues?.count || 0;
   const payoutN = payoutRequests.length;
-  const payoutConfirm = payoutRequests.filter((r) => r.status === 'staff_confirmed').length;
-  if (payoutConfirm > 0) needs.push({ title: `${payoutConfirm} payout${payoutConfirm === 1 ? '' : 's'} confirmed by staff`, note: 'Mark paid when you verify — you are the final step', action: 'Open Payouts', patch: { page: 'reports', reportTab: 'payouts' } });
-  else if (payoutN > 0) needs.push({ title: `${payoutN} payout request${payoutN === 1 ? '' : 's'} waiting`, note: 'Review, then tell Steve yourself', action: 'Open Payouts', patch: { page: 'reports', reportTab: 'payouts' } });
+  if (payoutN > 0) needs.push({ title: `${payoutN} payout request${payoutN === 1 ? '' : 's'} waiting`, note: 'Confirm it was paid and the amount', action: 'Open Payouts', patch: { page: 'reports', reportTab: 'payouts' } });
   if (verify > 0) needs.push({ title: `${verify} order${verify === 1 ? '' : 's'} need${verify === 1 ? 's' : ''} a weight check`, note: 'Confirm unpacked item weight before labels', action: 'Open orders', patch: { page: 'orders' } });
   if (labels > 0) needs.push({ title: `${labels} order${labels === 1 ? '' : 's'} need${labels === 1 ? 's' : ''} a label`, note: 'Buy or upload labels before they ship late', action: 'Open orders', patch: { page: 'orders' } });
   if (issues > 0) needs.push({ title: `${issues} listing issue${issues === 1 ? '' : 's'}`, note: 'Items that failed to list or sync', action: 'Review', patch: { page: 'inventory', inventoryTab: 'in-stock' } });

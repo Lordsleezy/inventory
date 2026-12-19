@@ -693,7 +693,7 @@ export function NativePayouts({
               <p className="rpt-note">{splitBits.join(' · ')}</p>
             )}
             {viewerCanSeeSafeCash(card.person.display_name, null) ? (
-              <p className="rpt-note">Pay {card.person.display_name.split(' ')[0]} from the request at the top, after they confirm they got paid.</p>
+              <p className="rpt-note">Pay {card.person.display_name.split(' ')[0]} from the request at the top. Confirm the amount that was paid.</p>
             ) : (
               <>
                 {/\bpaul\b/i.test(card.person.display_name) && (

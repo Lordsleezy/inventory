@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   loadOpenPayoutRequests,
   markPayoutRequestPaid,
-  payoutRequestStatusLabel,
   reviewPayoutRequest,
   type PayoutRequest,
 } from './payoutRequests';
@@ -18,7 +17,7 @@ type Props = {
   onChanged?: () => void;
 };
 
-/** Paul: review queue. Mark paid is always the final step. */
+/** Paul: staff request a payout. Paul confirms it was paid and the amount. */
 export function PayoutRequestQueue({ client, money, personName, onChanged }: Props) {
   const [rows, setRows] = useState<PayoutRequest[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -45,11 +44,11 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
     };
   }
 
-  async function review(id: string, action: 'approve' | 'hold' | 'reject') {
+  async function reject(id: string) {
     setBusyId(id);
     setError('');
     try {
-      await reviewPayoutRequest(client, id, action);
+      await reviewPayoutRequest(client, id, 'reject');
       await reload();
       onChanged?.();
     } catch (err) {
@@ -63,7 +62,7 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
     const draft = draftFor(row);
     const cents = Math.round(Number(draft.amount) * 100);
     if (!Number.isFinite(cents) || cents <= 0) {
-      setError('Enter a valid paid amount.');
+      setError('Enter the amount that was paid.');
       return;
     }
     setBusyId(row.id);
@@ -86,7 +85,7 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
         <h2>Payout requests</h2>
         <button type="button" className="desk-text" onClick={() => void reload()}>Refresh</button>
       </div>
-      <p className="desk-quiet">Review the request, tell Steve to pay, wait for Jacob or Brooke to confirm they got paid, then mark paid. Their confirm is not you getting paid.</p>
+      <p className="desk-quiet">They request a payout. You confirm it was paid and the amount.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {!rows.length && !error && (
         <p className="desk-quiet">No open requests yet. Jacob or Brooke tap <strong>Request payout</strong> on their Payout tab — then it shows up here.</p>
@@ -99,58 +98,39 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
           <div key={row.id} className="payout-request-card">
             <div className="payout-request-top">
               <strong>{who}</strong>
-              <span>{payoutRequestStatusLabel(row.status, 'paul')}</span>
-              <b>{money(row.amount_cents)}</b>
+              <span>Requested {money(row.amount_cents)}</span>
             </div>
             <small>
               Requested {new Date(row.requested_at).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })}
-              {row.staff_confirmed_at ? ' · Staff confirmed paid' : ''}
             </small>
-            {(row.status === 'requested' || row.status === 'held') && (
-              <div className="payout-request-actions">
-                <button type="button" disabled={busy} onClick={() => void review(row.id, 'approve')}>
-                  Approve (tell Steve)
-                </button>
-                <button type="button" className="secondary" disabled={busy} onClick={() => void review(row.id, 'hold')}>
-                  Hold
-                </button>
-                <button type="button" className="secondary" disabled={busy} onClick={() => void review(row.id, 'reject')}>
-                  Reject
-                </button>
-              </div>
-            )}
-            {row.status === 'approved' && (
-              <p className="desk-quiet">Approved. Tell Steve to pay {money(row.amount_cents)}. Waiting for them to confirm.</p>
-            )}
-            {row.status === 'staff_confirmed' && (
-              <form
-                className="payout-request-pay"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void markPaid(row);
+            <form
+              className="payout-request-pay"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void markPaid(row);
+              }}
+            >
+              <input
+                aria-label={`Amount paid to ${who}`}
+                inputMode="decimal"
+                value={draft.amount}
+                onChange={(e) => {
+                  if (moneyEntry.test(e.target.value)) {
+                    setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, amount: e.target.value } }));
+                  }
                 }}
-              >
-                <input
-                  aria-label={`Paid amount for ${who}`}
-                  inputMode="decimal"
-                  value={draft.amount}
-                  onChange={(e) => {
-                    if (moneyEntry.test(e.target.value)) {
-                      setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, amount: e.target.value } }));
-                    }
-                  }}
-                  required
-                />
-                <input
-                  aria-label={`Paid date for ${who}`}
-                  type="date"
-                  value={draft.date}
-                  onChange={(e) => setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, date: e.target.value } }))}
-                  required
-                />
-                <button type="submit" disabled={busy}>Mark paid</button>
-              </form>
-            )}
+                required
+              />
+              <input
+                aria-label={`Paid date for ${who}`}
+                type="date"
+                value={draft.date}
+                onChange={(e) => setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, date: e.target.value } }))}
+                required
+              />
+              <button type="submit" disabled={busy}>Confirm paid</button>
+            </form>
+            <button type="button" className="desk-text" disabled={busy} onClick={() => void reject(row.id)}>Reject</button>
           </div>
         );
       })}

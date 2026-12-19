@@ -6,7 +6,6 @@ import {
   isPayoutRequestNudgeDay,
   loadMyPayoutRequests,
   payoutRequestStatusLabel,
-  staffConfirmPayoutRequest,
   type PayoutRequest,
 } from './payoutRequests';
 
@@ -64,22 +63,6 @@ export function StaffPayoutActions({ client, money, dueCents, compact, onChanged
     }
   }
 
-  async function confirmPaid() {
-    if (!open) return;
-    if (!window.confirm('Confirm you got paid? Paul still has to mark it paid in Floor as the final step.')) return;
-    setBusy(true);
-    setError('');
-    try {
-      await staffConfirmPayoutRequest(client, open.id);
-      await reload();
-      onChanged?.();
-    } catch (err) {
-      setError(String((err as Error).message || err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (!ready) return null;
 
   return (
@@ -93,17 +76,7 @@ export function StaffPayoutActions({ client, money, dueCents, compact, onChanged
             <strong>{payoutRequestStatusLabel(open.status)}</strong>
             <span> · {money(open.amount_cents)} requested</span>
           </p>
-          {open.status === 'requested' && (
-            <p className="desk-quiet">Waiting for Paul to review. Confirm only after you actually get paid.</p>
-          )}
-          {open.status === 'approved' && (
-            <button type="button" disabled={busy} onClick={() => void confirmPaid()}>
-              Confirm I got paid
-            </button>
-          )}
-          {open.status === 'staff_confirmed' && (
-            <p className="desk-quiet">Paul was notified. He marks paid when he verifies.</p>
-          )}
+          <p className="desk-quiet">Waiting for Paul to confirm it was paid.</p>
         </>
       ) : (
         <button
