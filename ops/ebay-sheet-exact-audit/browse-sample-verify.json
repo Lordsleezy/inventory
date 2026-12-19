@@ -1,0 +1,682 @@
+{
+  "at": "2026-12-09T03:06:47.598Z",
+  "summary": {
+    "sampled": 60,
+    "ok": 59,
+    "fail": 1,
+    "fails": [
+      {
+        "sku": "11303",
+        "expected": 3799,
+        "intent": "set_new",
+        "listingId": "820256310001",
+        "browseCents": 4799,
+        "ok": 0,
+        "marketing": {
+          "originalPrice": {
+            "value": "52.99",
+            "currency": "USD"
+          },
+          "discountPercentage": "9.0",
+          "discountAmount": {
+            "value": "5.00",
+            "currency": "USD"
+          },
+          "priceTreatment": "MARKDOWN"
+        }
+      }
+    ]
+  },
+  "out": [
+    {
+      "sku": "11169",
+      "expected": 7199,
+      "intent": "keep_live",
+      "listingId": "820244299631",
+      "browseCents": 7199,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11200",
+      "expected": 1899,
+      "intent": "keep_live",
+      "listingId": "820256234989",
+      "browseCents": 1899,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11201",
+      "expected": 1899,
+      "intent": "keep_live",
+      "listingId": "820253053664",
+      "browseCents": 1899,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11202",
+      "expected": 1899,
+      "intent": "keep_live",
+      "listingId": "820253074317",
+      "browseCents": 1899,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11203",
+      "expected": 1299,
+      "intent": "keep_live",
+      "listingId": "820253074453",
+      "browseCents": 1299,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11204",
+      "expected": 1599,
+      "intent": "keep_live",
+      "listingId": "820253074800",
+      "browseCents": 1599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11205",
+      "expected": 3199,
+      "intent": "keep_live",
+      "listingId": "820253074961",
+      "browseCents": 3199,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11298",
+      "expected": 3599,
+      "intent": "keep_live",
+      "listingId": "820256273868",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11299",
+      "expected": 3599,
+      "intent": "keep_live",
+      "listingId": "820256274478",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11300",
+      "expected": 3599,
+      "intent": "keep_live",
+      "listingId": "820256307978",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11301",
+      "expected": 3599,
+      "intent": "keep_live",
+      "listingId": "820256308488",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11302",
+      "expected": 3599,
+      "intent": "keep_live",
+      "listingId": "820256309319",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11309",
+      "expected": 3499,
+      "intent": "keep_live",
+      "listingId": "820244186901",
+      "browseCents": 3499,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11312",
+      "expected": 3099,
+      "intent": "keep_live",
+      "listingId": "820244238139",
+      "browseCents": 3099,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11324",
+      "expected": 2499,
+      "intent": "keep_live",
+      "listingId": "820244164689",
+      "browseCents": 2499,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11331",
+      "expected": 1799,
+      "intent": "keep_live",
+      "listingId": "820244262159",
+      "browseCents": 1799,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11341",
+      "expected": 2899,
+      "intent": "keep_live",
+      "listingId": "820256311187",
+      "browseCents": 2899,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11346",
+      "expected": 5099,
+      "intent": "keep_live",
+      "listingId": "820256278219",
+      "browseCents": 5099,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11353",
+      "expected": 3899,
+      "intent": "keep_live",
+      "listingId": "820253079261",
+      "browseCents": 3899,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11369",
+      "expected": 3599,
+      "intent": "keep_live",
+      "listingId": "820244247351",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11170",
+      "expected": 34799,
+      "intent": "set_new",
+      "listingId": "820244276392",
+      "browseCents": 34799,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11171",
+      "expected": 17499,
+      "intent": "set_new",
+      "listingId": "820244212897",
+      "browseCents": 17499,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11303",
+      "expected": 3799,
+      "intent": "set_new",
+      "listingId": "820256310001",
+      "browseCents": 4799,
+      "ok": 0,
+      "marketing": {
+        "originalPrice": {
+          "value": "52.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "9.0",
+        "discountAmount": {
+          "value": "5.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11304",
+      "expected": 3599,
+      "intent": "set_new",
+      "listingId": "820256275576",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "45.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "22.0",
+        "discountAmount": {
+          "value": "10.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11305",
+      "expected": 2399,
+      "intent": "set_new",
+      "listingId": "820256310562",
+      "browseCents": 2399,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11306",
+      "expected": 3599,
+      "intent": "set_new",
+      "listingId": "820244252499",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "42.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "16.0",
+        "discountAmount": {
+          "value": "7.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11313",
+      "expected": 2999,
+      "intent": "set_new",
+      "listingId": "820244169908",
+      "browseCents": 2999,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11315",
+      "expected": 6999,
+      "intent": "set_new",
+      "listingId": "820244177812",
+      "browseCents": 6999,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11318",
+      "expected": 4099,
+      "intent": "set_new",
+      "listingId": "820244254343",
+      "browseCents": 4099,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "65.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "38.0",
+        "discountAmount": {
+          "value": "25.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11319",
+      "expected": 3599,
+      "intent": "set_new",
+      "listingId": "820244178623",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "49.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "28.0",
+        "discountAmount": {
+          "value": "14.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11323",
+      "expected": 6999,
+      "intent": "set_new",
+      "listingId": "820244276824",
+      "browseCents": 6999,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "126.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "45.0",
+        "discountAmount": {
+          "value": "57.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11326",
+      "expected": 4699,
+      "intent": "set_new",
+      "listingId": "820247811431",
+      "browseCents": 4699,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "76.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "39.0",
+        "discountAmount": {
+          "value": "30.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11327",
+      "expected": 11699,
+      "intent": "set_new",
+      "listingId": "820244163002",
+      "browseCents": 11699,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11328",
+      "expected": 3599,
+      "intent": "set_new",
+      "listingId": "820244163656",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11329",
+      "expected": 3599,
+      "intent": "set_new",
+      "listingId": "820244230709",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "44.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "20.0",
+        "discountAmount": {
+          "value": "9.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11333",
+      "expected": 2399,
+      "intent": "set_new",
+      "listingId": "820256277606",
+      "browseCents": 2399,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11334",
+      "expected": 6999,
+      "intent": "set_new",
+      "listingId": "820244259096",
+      "browseCents": 6999,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11336",
+      "expected": 9399,
+      "intent": "set_new",
+      "listingId": "820244220492",
+      "browseCents": 9399,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11338",
+      "expected": 6099,
+      "intent": "set_new",
+      "listingId": "820244164838",
+      "browseCents": 6099,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "93.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "35.0",
+        "discountAmount": {
+          "value": "33.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11339",
+      "expected": 6999,
+      "intent": "set_new",
+      "listingId": "820244160995",
+      "browseCents": 6999,
+      "ok": 1,
+      "marketing": {
+        "originalPrice": {
+          "value": "76.99",
+          "currency": "USD"
+        },
+        "discountPercentage": "9.0",
+        "discountAmount": {
+          "value": "7.00",
+          "currency": "USD"
+        },
+        "priceTreatment": "MARKDOWN"
+      }
+    },
+    {
+      "sku": "11206",
+      "expected": 1399,
+      "intent": "unmarked",
+      "listingId": "820253075230",
+      "browseCents": 1399,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11207",
+      "expected": 1699,
+      "intent": "unmarked",
+      "listingId": "820253073406",
+      "browseCents": 1699,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11208",
+      "expected": 1299,
+      "intent": "unmarked",
+      "listingId": "820253072791",
+      "browseCents": 1299,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11209",
+      "expected": 1899,
+      "intent": "unmarked",
+      "listingId": "820253072542",
+      "browseCents": 1899,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11210",
+      "expected": 1399,
+      "intent": "unmarked",
+      "listingId": "820253054275",
+      "browseCents": 1399,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11211",
+      "expected": 1399,
+      "intent": "unmarked",
+      "listingId": "820253054155",
+      "browseCents": 1399,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11212",
+      "expected": 4699,
+      "intent": "unmarked",
+      "listingId": "820253074039",
+      "browseCents": 4699,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11213",
+      "expected": 1999,
+      "intent": "unmarked",
+      "listingId": "820256246027",
+      "browseCents": 1999,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11214",
+      "expected": 4699,
+      "intent": "unmarked",
+      "listingId": "820253074154",
+      "browseCents": 4699,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11215",
+      "expected": 4699,
+      "intent": "unmarked",
+      "listingId": "820256247535",
+      "browseCents": 4699,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11216",
+      "expected": 6199,
+      "intent": "unmarked",
+      "listingId": "820264565801",
+      "browseCents": 6199,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11217",
+      "expected": 3899,
+      "intent": "unmarked",
+      "listingId": "820244258625",
+      "browseCents": 3899,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11218",
+      "expected": 3599,
+      "intent": "unmarked",
+      "listingId": "820244200197",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11219",
+      "expected": 3799,
+      "intent": "unmarked",
+      "listingId": "820244196165",
+      "browseCents": 3799,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11220",
+      "expected": 4699,
+      "intent": "unmarked",
+      "listingId": "820244259828",
+      "browseCents": 4699,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11221",
+      "expected": 3599,
+      "intent": "unmarked",
+      "listingId": "820256258568",
+      "browseCents": 3599,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11222",
+      "expected": 1799,
+      "intent": "unmarked",
+      "listingId": "820244205114",
+      "browseCents": 1799,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11223",
+      "expected": 3300,
+      "intent": "unmarked",
+      "listingId": "820244197328",
+      "browseCents": 3300,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11224",
+      "expected": 1999,
+      "intent": "unmarked",
+      "listingId": "820244179353",
+      "browseCents": 1999,
+      "ok": 1,
+      "marketing": null
+    },
+    {
+      "sku": "11225",
+      "expected": 8599,
+      "intent": "unmarked",
+      "listingId": "820244205252",
+      "browseCents": 8599,
+      "ok": 1,
+      "marketing": null
+    }
+  ]
+}

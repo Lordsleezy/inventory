@@ -1,0 +1,51 @@
+{
+  "at": "2026-12-09T05:16:51.268Z",
+  "mig": {
+    "responses": [
+      {
+        "statusCode": 200,
+        "listingId": "820244216752",
+        "marketplaceId": "EBAY_US",
+        "inventoryItems": [
+          {
+            "sku": "11256",
+            "offerId": "400930070011"
+          }
+        ]
+      },
+      {
+        "statusCode": 200,
+        "listingId": "820244210449",
+        "marketplaceId": "EBAY_US",
+        "inventoryItems": [
+          {
+            "sku": "99094",
+            "offerId": "400930074011"
+          }
+        ]
+      },
+      {
+        "statusCode": 200,
+        "listingId": "820244199713",
+        "marketplaceId": "EBAY_US",
+        "inventoryItems": [
+          {
+            "sku": "11275",
+            "offerId": "400930072011"
+          }
+        ]
+      },
+      {
+        "statusCode": 200,
+        "listingId": "820244167912",
+        "marketplaceId": "EBAY_US",
+        "inventoryItems": [
+          {
+            "sku": "11288",
+            "offerId": "400930076011"
+          }
+        ]
+      }
+    ]
+  }
+}

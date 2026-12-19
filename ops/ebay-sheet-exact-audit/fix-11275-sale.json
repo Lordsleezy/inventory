@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-09T05:17:58.408Z",
+  "hits": [
+    "1217927688601@EBAY_US"
+  ],
+  "actions": [
+    {
+      "step": "pause",
+      "id": "1217927688601@EBAY_US",
+      "ok": 0,
+      "error": "Resource not found A resource (URI) associated with the request could not be resolved. errorId 2002 | parameters: reason=HTTP 404 Not Found"
+    },
+    {
+      "step": "remove_listing_from_sale",
+      "id": "1217927688601@EBAY_US",
+      "ok": 0,
+      "error": "Invalid input for the 'promotionStatus' field. For help, see the documentation for this call. errorId 38240 | parameters: promotionStatus"
+    }
+  ],
+  "priceResult": {
+    "ok": 0,
+    "error": "{\"responses\":[{\"statusCode\":400,\"sku\":\"11275\"},{\"statusCode\":400,\"sku\":\"11275\",\"offerId\":\"400930072011\",\"errors\":[{\"errorId\":25019,\"domain\":\"API_INVENTORY\",\"subdomain\":\"Selling\",\"category\":\"REQUEST\",\"message\":\"Cannot revise listing. The price for this item cannot be updated since it is a part of a sale.  If you wish to update the price of this item, please remove it from sale, or use a sale settin"
+  },
+  "after": 10000,
+  "expected": 15794,
+  "ok": 0
+}
