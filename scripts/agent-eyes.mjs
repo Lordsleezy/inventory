@@ -83,8 +83,7 @@ async function openPath(page, name, sku) {
     return;
   }
   if (name === 'settings') {
-    await openTab(page, 'More');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 15000 });
+    await openSettings(page);
     await page.waitForTimeout(600);
     return;
   }
@@ -93,15 +92,87 @@ async function openPath(page, name, sku) {
   await openTab(page, label);
 }
 
-async function signOut(page) {
-  const more = page.locator('nav[aria-label="App"] button', { hasText: 'More' });
-  const settingsTab = page.locator('nav[aria-label="App"] button', { hasText: 'Settings' });
-  if (await more.count()) {
-    await more.first().click({ timeout: 10000 });
-    await page.getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 15000 });
-  } else if (await settingsTab.count()) {
-    await settingsTab.first().click({ timeout: 10000 });
+async function fieldsMatch(page, login, password) {
+  return page.evaluate((lens) => {
+    const user = document.querySelector('input[autocomplete="username"]');
+    const pass = document.querySelector('input[autocomplete="current-password"]');
+    return !!user && !!pass && user.value.length === lens.user && pass.value.length === lens.pass;
+  }, { user: login.length, pass: password.length });
+}
+
+/**
+ * The admin app rewrites a bare URL to ?page=home with history.replaceState
+ * on first paint. Filling before that finishes remounts the form empty, so
+ * Sign in never runs and the shot stays on the login screen.
+ */
+async function signIn(page, login, password) {
+  const user = page.locator('input[autocomplete="username"]');
+  const pass = page.locator('input[autocomplete="current-password"]');
+  await user.waitFor({ timeout: 30000 });
+  await page.waitForURL(/[?&]page=/, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(400);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await user.waitFor({ timeout: 10000 });
+    await user.fill(login);
+    await pass.fill(password);
+    const stuck = await page.waitForFunction((lens) => {
+      const userEl = document.querySelector('input[autocomplete="username"]');
+      const passEl = document.querySelector('input[autocomplete="current-password"]');
+      return !!userEl && !!passEl && userEl.value.length === lens.user && passEl.value.length === lens.pass;
+    }, { user: login.length, pass: password.length }, { timeout: 2000 }).then(() => true).catch(() => false);
+    if (!stuck) continue;
+    await page.waitForTimeout(300);
+    if (!(await fieldsMatch(page, login, password))) continue;
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    return;
   }
+  throw new Error('Login form reset before Sign in. The admin URL was still settling.');
+}
+
+/** Camera scan covers the tab bar. This VM has no camera, so Close lands on the screen under it. */
+async function dismissBlockers(page) {
+  for (let i = 0; i < 4; i++) {
+    const dialog = page.locator('[role="dialog"]');
+    if (!(await dialog.count())) return;
+    const close = dialog.getByRole('button', { name: 'Close' }).first();
+    if (await close.count()) await close.click({ timeout: 4000 }).catch(() => {});
+    else await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(400);
+  }
+}
+
+async function settleView(page) {
+  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(
+    () => !document.body.innerText.includes('Loading…'),
+    null,
+    { timeout: 12000 },
+  ).catch(() => {});
+}
+
+/** Managers keep Settings under More → Other. Associates may have a Settings tab. */
+async function openSettings(page) {
+  const settingsTab = page.locator('nav[aria-label="App"] button', { hasText: 'Settings' });
+  if (await settingsTab.count()) {
+    await settingsTab.first().click({ timeout: 10000 });
+    return;
+  }
+  const more = page.locator('nav[aria-label="App"] button', { hasText: 'More' });
+  if (await more.count()) await more.first().click({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  const row = (label) => page.locator('button.app-more-link').filter({ hasText: label });
+  let settings = row('Settings');
+  if (!(await settings.count())) {
+    await row('Other').click({ timeout: 10000 });
+    await page.waitForTimeout(400);
+    settings = row('Settings');
+  }
+  await settings.click({ timeout: 15000 });
+}
+
+async function signOut(page) {
+  await dismissBlockers(page);
+  await openSettings(page);
   await page.getByRole('button', { name: 'Sign out', exact: true }).click({ timeout: 15000 });
   await page.getByRole('button', { name: 'Sign in' }).waitFor({ timeout: 20000 });
 }
@@ -175,10 +246,7 @@ async function main() {
   const page = await context.newPage();
   try {
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.locator('input[autocomplete="username"]').waitFor({ timeout: 30000 });
-    await page.locator('input[autocomplete="username"]').fill(login);
-    await page.locator('input[autocomplete="current-password"]').fill(password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await signIn(page, login, password);
 
     const receive = page.locator('nav[aria-label="App"] button', { hasText: 'Receive' });
     const blocked = page.getByRole('heading', { name: 'Access unavailable' });
@@ -191,11 +259,16 @@ async function main() {
       throw new Error('Signed in, but this account is not attached to the store.');
     }
     result.shell = 'phone';
+    await settleView(page);
     result.shots.push(await shot(page, dir, 'home'));
 
     for (const name of names) {
       await openPath(page, name, sku);
-      await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+      await dismissBlockers(page);
+      if (name === 'receive') {
+        await page.getByRole('heading', { name: 'Receive' }).waitFor({ timeout: 15000 });
+      }
+      await settleView(page);
       result.shots.push(await shot(page, dir, name.replace(/[^a-z0-9-]+/gi, '-')));
     }
 
