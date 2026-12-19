@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errText } from './errText';
 import { DepopSalePanel } from './DepopSalePanel';
@@ -23,6 +23,8 @@ export function DepopLiveListingsPanel({ client, money, variant }: { client: Sup
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [swipe, setSwipe] = useState<{ id: string; x: number } | null>(null);
+  const touchOrigin = useRef<{ id: string; x: number } | null>(null);
   const load = useCallback(async () => {
     const { data, error: e } = await client.rpc('portal_depop_live_listings');
     if (e) { setError(errText(e)); return; }
@@ -88,18 +90,62 @@ export function DepopLiveListingsPanel({ client, money, variant }: { client: Sup
     {!adding && !selected && <section className="panel"><label>Search SKU<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search SKU" /></label>
       {rows === null ? <p className="hint">Loading Depop SKUs…</p> : shown.length === 0 ? <div className="empty">No matching live Depop SKUs.</div> : <>
         {needsRemoval.length > 0 && <div className="depop-needs-head">Needs removal</div>}
-        {needsRemoval.length > 0 && <div className="depop-sku-list has-needs">{needsRemoval.map(row => <div className="depop-sku-row needs-removal" key={row.listing_url || row.sku}>
-          <button type="button" className="depop-sku-open" onClick={() => { if (!row.sku) return; setError(''); setSelected(row); }}><strong>{row.sku || 'No SKU'}</strong>{row.price_cents != null && <small>{money(row.price_cents)}</small>}<b aria-hidden={!!1 /* pragma: allowlist secret */}>›</b></button>
-          <button type="button" className="depop-needs-btn" disabled={busy} onClick={() => void remove(row)}>Needs removal</button>
-        </div>)}</div>}
-        {rest.length > 0 && <div className="depop-sku-list">{rest.map(row => <div className="depop-sku-row" key={row.listing_url || row.sku}>
-            <button type="button" className="depop-sku-open" onClick={() => { if (!row.sku) return; setError(''); setSelected(row); }}><strong>{row.sku || 'No SKU'}</strong>{row.price_cents != null && <small>{money(row.price_cents)}</small>}<b aria-hidden="true">›</b></button>
-            <button type="button" className="text-button depop-remove" disabled={busy} onClick={() => void remove(row)}>Remove</button>
-          </div>)}</div>}
+        {needsRemoval.length > 0 && <p className="hint depop-swipe-hint">Swipe right on a SKU, then tap Delete.</p>}
+        {needsRemoval.length > 0 && <div className="depop-sku-list has-needs">{needsRemoval.map(row => <DepopSwipeRow key={row.listing_url || row.sku} row={row} money={money} busy={busy} needsRemoval swipe={swipe} setSwipe={setSwipe} touchOrigin={touchOrigin} onOpen={() => { if (!row.sku) return; setError(''); setSelected(row); }} onDelete={() => void remove(row)} />)}</div>}
+        {rest.length > 0 && <div className="depop-sku-list">{rest.map(row => <DepopSwipeRow key={row.listing_url || row.sku} row={row} money={money} busy={busy} swipe={swipe} setSwipe={setSwipe} touchOrigin={touchOrigin} onOpen={() => { if (!row.sku) return; setError(''); setSelected(row); }} onDelete={() => void remove(row)} />)}</div>}
       </>}
     </section>}
     {selected && <section className="depop-mark-sold"><button type="button" className="text-button" onClick={() => setSelected(null)}>‹ Depop SKUs</button>
       <DepopSalePanel key={selected.sku} client={client} money={money} variant={variant} initialSku={selected.sku} initialSaleCents={selected.price_cents} onClose={() => setSelected(null)} onSaved={() => { setSelected(null); void load(); }} />
     </section>}
   </div>;
+}
+
+function DepopSwipeRow({
+  row, money, busy, needsRemoval, swipe, setSwipe, touchOrigin, onOpen, onDelete,
+}: {
+  row: Row;
+  money: (n: number) => string;
+  busy: boolean;
+  needsRemoval?: boolean;
+  swipe: { id: string; x: number } | null;
+  setSwipe: (next: { id: string; x: number } | null) => void;
+  touchOrigin: { current: { id: string; x: number } | null };
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const id = row.listing_url || row.sku;
+  const dx = swipe?.id === id ? swipe.x : 0;
+  return (
+    <div className={`depop-sku-row depop-swipe${needsRemoval ? ' needs-removal' : ''}`}>
+      <button type="button" className="depop-swipe-delete" tabIndex={-1} disabled={busy} onClick={onDelete}>Delete</button>
+      <div
+        className="depop-swipe-slide"
+        style={{ transform: dx > 0 ? `translateX(${dx}px)` : undefined }}
+        onTouchStart={(e) => { touchOrigin.current = { id, x: e.touches[0]?.clientX ?? 0 }; }}
+        onTouchMove={(e) => {
+          const o = touchOrigin.current;
+          if (!o || o.id !== id) return;
+          const x = (e.touches[0]?.clientX ?? 0) - o.x;
+          if (x > 8) setSwipe({ id, x: Math.min(88, x) });
+          else if (swipe?.id === id) setSwipe({ id, x: 0 });
+        }}
+        onTouchEnd={() => {
+          if (swipe?.id === id && swipe.x >= 56) setSwipe({ id, x: 80 });
+          else setSwipe(null);
+          touchOrigin.current = null;
+        }}
+      >
+        <button type="button" className="depop-sku-open" onClick={() => {
+          if (swipe?.id === id && swipe.x > 24) { setSwipe(null); return; }
+          onOpen();
+        }}>
+          <strong>{row.sku || 'No SKU'}</strong>
+          {row.price_cents != null && <small>{money(row.price_cents)}</small>}
+          {needsRemoval && <span className="depop-needs-chip">Needs removal</span>}
+          <b aria-hidden={!!1 /* pragma: allowlist secret */}>›</b>
+        </button>
+      </div>
+    </div>
+  );
 }
