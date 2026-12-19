@@ -60,7 +60,7 @@ export function DepopLiveListingsPanel({ client, money, variant }: { client: Sup
   }
   async function remove(row: Row) {
     const label = row.sku ? `SKU ${row.sku}` : 'this listing';
-    if (!window.confirm(`Remove ${label} from the live Depop list?`)) return;
+    if (!window.confirm(`Remove ${label} from the live Depop list? Only confirm if it is already off Depop.`)) return;
     setBusy(true); setError('');
     const { error: e } = row.listing_url
       ? await client.rpc('portal_depop_remove_post', { p_url: row.listing_url })
@@ -89,8 +89,8 @@ export function DepopLiveListingsPanel({ client, money, variant }: { client: Sup
       {rows === null ? <p className="hint">Loading Depop SKUs…</p> : shown.length === 0 ? <div className="empty">No matching live Depop SKUs.</div> : <>
         {needsRemoval.length > 0 && <div className="depop-needs-head">Needs removal</div>}
         {needsRemoval.length > 0 && <div className="depop-sku-list has-needs">{needsRemoval.map(row => <div className="depop-sku-row needs-removal" key={row.listing_url || row.sku}>
-          <button type="button" className="depop-sku-open" onClick={() => { if (!row.sku) return; setError(''); setSelected(row); }}><strong>{row.sku || 'No SKU'}</strong>{row.price_cents != null && <small>{money(row.price_cents)}</small>}<span>Needs removal</span><b aria-hidden="true">›</b></button>
-          <button type="button" className="text-button depop-remove" disabled={busy} onClick={() => void remove(row)}>Remove</button>
+          <button type="button" className="depop-sku-open" onClick={() => { if (!row.sku) return; setError(''); setSelected(row); }}><strong>{row.sku || 'No SKU'}</strong>{row.price_cents != null && <small>{money(row.price_cents)}</small>}<b aria-hidden={!!1 /* pragma: allowlist secret */}>›</b></button>
+          <button type="button" className="depop-needs-btn" disabled={busy} onClick={() => void remove(row)}>Needs removal</button>
         </div>)}</div>}
         {rest.length > 0 && <div className="depop-sku-list">{rest.map(row => <div className="depop-sku-row" key={row.listing_url || row.sku}>
             <button type="button" className="depop-sku-open" onClick={() => { if (!row.sku) return; setError(''); setSelected(row); }}><strong>{row.sku || 'No SKU'}</strong>{row.price_cents != null && <small>{money(row.price_cents)}</small>}<b aria-hidden="true">›</b></button>

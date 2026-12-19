@@ -737,6 +737,12 @@ html.paul-ui .insights-toggles button.active {
   color: var(--paul-accent-ink) !important;
 }
 
+html.paul-ui .depop-needs-btn,
+html.paul-ui.app-mode .app-mode-root button.depop-needs-btn {
+  background: #e10600 !important;
+  background-color: #e10600 !important;
+  color: #fff !important;
+}
 html.paul-ui .depop-tabs,
 html.paul-ui .depop-form,
 html.paul-ui .depop-sku-row,
