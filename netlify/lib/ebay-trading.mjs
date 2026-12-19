@@ -117,6 +117,7 @@ export function parseTradingOrders(xml) {
     const checkout = xmlBlocks(block, "CheckoutStatus")[0] || "";
     const txn = xmlBlocks(block, "Transaction")[0] || "";
     const item = xmlBlocks(txn, "Item")[0] || xmlBlocks(block, "Item")[0] || "";
+    const ship = xmlBlocks(block, "ShippingAddress")[0] || "";
     return {
       orderId: xmlTag(block, "OrderID"),
       orderStatus: xmlTag(block, "OrderStatus"),
@@ -127,6 +128,15 @@ export function parseTradingOrders(xml) {
       paymentMethod: xmlTag(checkout, "PaymentMethod"),
       sku: xmlTag(item, "SKU") || xmlTag(txn, "SKU") || xmlTag(block, "SKU"),
       itemId: xmlTag(item, "ItemID"),
+      title: xmlTag(item, "Title") || xmlTag(txn, "Title"),
+      buyerUserId: xmlTag(block, "BuyerUserID") || xmlTag(txn, "BuyerUserID"),
+      shipName: xmlTag(ship, "Name"),
+      shipPhone: xmlTag(ship, "Phone"),
+      shipLine1: xmlTag(ship, "Street1"),
+      shipLine2: xmlTag(ship, "Street2"),
+      shipCity: xmlTag(ship, "CityName"),
+      shipRegion: xmlTag(ship, "StateOrProvince"),
+      shipPostal: xmlTag(ship, "PostalCode"),
       quantityPurchased: Number(xmlTag(txn, "QuantityPurchased") || xmlTag(block, "QuantityPurchased") || 0),
       transactionPrice: xmlTag(txn, "TransactionPrice"),
       total: xmlTag(block, "Total"),
@@ -168,9 +178,29 @@ export function tradingOrderToIngest(order) {
       ? String(order.amountPaid)
       : String(order.total || order.transactionPrice || "0");
   const item = String(order.transactionPrice || value);
+  const username = String(order.buyerUserId || "").trim();
+  const shipTo = {
+    fullName: String(order.shipName || username || "").trim(),
+    primaryPhone: order.shipPhone ? { phoneNumber: String(order.shipPhone) } : undefined,
+    contactAddress: {
+      addressLine1: String(order.shipLine1 || "").trim(),
+      addressLine2: String(order.shipLine2 || "").trim(),
+      city: String(order.shipCity || "").trim(),
+      stateOrProvince: String(order.shipRegion || "").trim(),
+      postalCode: String(order.shipPostal || "").trim(),
+    },
+  };
+  const hasShip = Boolean(shipTo.fullName || shipTo.contactAddress.addressLine1);
   return {
     orderId: order.orderId,
-    lineItems: [{ sku: order.sku, lineItemCost: { value: item }, total: { value } }],
+    buyer: username ? { username } : undefined,
+    fulfillmentStartInstructions: hasShip ? [{ shippingStep: { shipTo } }] : undefined,
+    lineItems: [{
+      sku: order.sku,
+      title: order.title || undefined,
+      lineItemCost: { value: item },
+      total: { value },
+    }],
     pricingSummary: { priceSubtotal: { value: item }, total: { value } },
   };
 }

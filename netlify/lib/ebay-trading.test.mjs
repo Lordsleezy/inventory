@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { xmlEsc, tradingConditionId, parseShippingServiceDetails, pickApplianceShipping, parseTradingOrders, tradingOrderIsSale, tradingOrderToIngest, attachListingSku, tradingPackageReviseXml } from "./ebay-trading.mjs";
+import { ebayBuyerFillPatch } from "./ebay-price.mjs";
 
 test("a package revise sends dimensions and weight only", () => {
   const xml = tradingPackageReviseXml({ itemId: "820244179489", lengthIn: 12, widthIn: 10, heightIn: 4, weightLb: 8 });
@@ -175,3 +176,72 @@ test("paid Trading orders ingest even without soldQuantity map", () => {
   assert.equal(tradingOrderToIngest(order).pricingSummary.total.value, "199.0");
 });
 
+
+test("Trading orders keep the eBay buyer username and ship-to", () => {
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<GetOrdersResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+  <Order>
+    <OrderID>07-15594-17934</OrderID>
+    <OrderStatus>Completed</OrderStatus>
+    <BuyerUserID>voltage_electronics</BuyerUserID>
+    <AmountPaid currencyID="USD">21.99</AmountPaid>
+    <PaidTime>2026-12-19T16:55:43.000Z</PaidTime>
+    <CheckoutStatus><Status>Complete</Status></CheckoutStatus>
+    <CancelStatus>NotApplicable</CancelStatus>
+    <ShippingAddress>
+      <Name>Ryan Huguenin</Name>
+      <Street1>1 Main St</Street1>
+      <CityName>Austin</CityName>
+      <StateOrProvince>TX</StateOrProvince>
+      <PostalCode>78701</PostalCode>
+      <Phone>5125550100</Phone>
+    </ShippingAddress>
+    <Total currencyID="USD">21.99</Total>
+    <TransactionArray><Transaction>
+      <Item><SKU>11694</SKU><Title>Oral-B brush heads</Title></Item>
+      <QuantityPurchased>1</QuantityPurchased>
+      <TransactionPrice currencyID="USD">21.99</TransactionPrice>
+    </Transaction></TransactionArray>
+  </Order>
+</GetOrdersResponse>`;
+  const [order] = parseTradingOrders(xml);
+  assert.equal(order.buyerUserId, "voltage_electronics");
+  assert.equal(order.shipName, "Ryan Huguenin");
+  const ingest = tradingOrderToIngest(order);
+  assert.equal(ingest.buyer.username, "voltage_electronics");
+  assert.equal(ingest.lineItems[0].title, "Oral-B brush heads");
+  assert.equal(ingest.fulfillmentStartInstructions[0].shippingStep.shipTo.fullName, "Ryan Huguenin");
+  assert.equal(ingest.fulfillmentStartInstructions[0].shippingStep.shipTo.contactAddress.postalCode, "78701");
+});
+
+test("a thin eBay order fills a blank buyer without replacing a saved name", () => {
+  const order = {
+    orderId: "07-15594-17934",
+    buyer: { username: "voltage_electronics" },
+    lineItems: [{ title: "Oral-B brush heads" }],
+    fulfillmentStartInstructions: [{
+      shippingStep: {
+        shipTo: {
+          fullName: "Ryan Huguenin",
+          contactAddress: { addressLine1: "1 Main St", city: "Austin", stateOrProvince: "TX", postalCode: "78701" },
+        },
+      },
+    }],
+  };
+  const blank = ebayBuyerFillPatch({
+    order_no: "07-15594-17934",
+    buyer_name: null,
+    ship_line1: null,
+    marketplace_title: "eBay order 07-15594-17934",
+  }, order);
+  assert.equal(blank.buyer_name, "Ryan Huguenin");
+  assert.equal(blank.ship_line1, "1 Main St");
+  assert.equal(blank.marketplace_title, "Oral-B brush heads");
+  const kept = ebayBuyerFillPatch({
+    order_no: "07-15594-17934",
+    buyer_name: "Ryan Huguenin",
+    ship_line1: "1 Main St",
+    marketplace_title: "Oral-B brush heads",
+  }, order);
+  assert.deepEqual(kept, {});
+});

@@ -8,6 +8,7 @@ import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify } from '../orderStage
 import { CaptureFileButton } from '../ReceivePanel';
 import { UnitListThumb } from '../UnitListThumb';
 import { listThumbPhoto } from '../unitPhotos';
+import { orderBuyerLabel } from '../orderBuyer';
 import type { UnitPhoto } from '../unitPhotos';
 
 export type ShipmentView = {
@@ -118,7 +119,7 @@ export function AppShipmentCard({
           })}
         </span>
         <span className="app-order-copy">
-          <span className="app-order-title">{shipment.itemCount} items · {lead.buyer_name || 'Buyer'}</span>
+          <span className="app-order-title">{shipment.itemCount} items · {orderBuyerLabel(lead) || 'Buyer'}</span>
           <span className="app-order-sku-line clamp-2">{summary}{titles.length > 2 ? '…' : ''}</span>
           <span className="app-order-meta">{meta}</span>
           {pkg && (

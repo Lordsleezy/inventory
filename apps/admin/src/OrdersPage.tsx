@@ -33,6 +33,7 @@ import { packagedInitialsError } from './packagedInitials';
 import { PackagedInitialsModal } from './packagedInitialsModal';
 import { orderSegShowsSearch, shipmentMatchesQuery } from './orderSearch';
 import { orderLineQty } from './orderDisplay';
+import { orderBuyerLabel } from './orderBuyer';
 import { OrderQtyBadge } from './OrderQtyBadge';
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -51,7 +52,7 @@ const CHANNEL_LABEL: Record<string, string> = {
 
 export type WebOrder = {
   id: string; order_no: string | null; sku: string; line_qty?: number | null; title: string; status: string; fulfillment: 'ship' | 'pickup'; channel?: string;
-  buyer_name: string | null; buyer_email: string | null; buyer_phone: string | null;
+  buyer_name: string | null; buyer_username?: string | null; buyer_email: string | null; buyer_phone: string | null;
   ship_line1: string | null; ship_line2: string | null; ship_city: string | null; ship_region: string | null; ship_postal: string | null;
   item_cents: number; shipping_cents: number; tax_cents: number; total_cents: number; payment_env: string | null;
   created_at: string; paid_at: string | null; pickup_deadline: string | null; picked_up_at: string | null; picked_up_by: string | null;
@@ -659,7 +660,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     return <div className="ticket-items">
     {multiQty ? <OrderQtyBadge qty={o.line_qty} /> : null}
     <small>{skuLabel}</small>
-    <small>{o.buyer_name || 'Buyer'}</small>
+    <small>{orderBuyerLabel(o) || 'Buyer'}</small>
     {(o.buyer_email || o.buyer_phone) && (revealed.has(o.id)
       ? <small>{[o.buyer_email, o.buyer_phone].filter(Boolean).join(' · ')}</small>
       : <button type="button" className="text-button" onClick={() => setRevealed((prev) => new Set(prev).add(o.id))}>Reveal</button>)}
@@ -712,7 +713,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     const changed = weightChanged(o);
     const bundleShip = activeShipments.find((ship) => ship.bundled && ship.items.some((row) => row.id === o.id));
     const displayTitle = bundleShip
-      ? `${bundleShip.itemCount} items · ${o.buyer_name || 'Buyer'}`
+      ? `${bundleShip.itemCount} items · ${orderBuyerLabel(o) || 'Buyer'}`
       : o.match_status === 'matched' || (!!o.sku && o.sku !== 'UNMATCHED' && !!o.sale_id)
         ? (o.title || o.marketplace_title || 'Item') : (o.marketplace_title || o.title || 'Marketplace sale');
     const thumbPhoto = listThumbPhoto(photoMap[o.sku] || []);
@@ -1172,7 +1173,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                 const o = ship.lead;
                 const linked = o.match_status === 'matched' || (!!o.sku && o.sku !== 'UNMATCHED' && !!o.sale_id);
                 const title = ship.bundled
-                  ? `${ship.itemCount} items · ${o.buyer_name || 'Buyer'}`
+                  ? `${ship.itemCount} items · ${orderBuyerLabel(o) || 'Buyer'}`
                   : linked ? (o.title || o.marketplace_title || 'Item') : (o.marketplace_title || o.title || 'Marketplace sale');
                 const selected = ship.items.every((row) => selectedIds.includes(row.id));
                 const unbundleOk = ship.bundled && canUnbundle(ship.items).ok;

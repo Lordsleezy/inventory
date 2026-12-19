@@ -29,7 +29,7 @@ import { parseMeasure, specInches } from "./ebay-aspects.mjs";
 import { listingMeasures, prepareUnitAspects, prepareUnitCondition } from "./ebay-catalog.mjs";
 import { floorLog, redact, setTrace } from "./floor-log.mjs";
 import { sendResend } from "./receipt.mjs";
-import { ebayFeeCents, ebayOrderAmounts, ebayOrderIsLocalPickup, ebayShipTo } from "./ebay-price.mjs";
+import { ebayBuyerFillPatch, ebayFeeCents, ebayOrderAmounts, ebayOrderIsLocalPickup, ebayShipTo } from "./ebay-price.mjs";
 import { ebayLineRepair, orderRefundAmountCents, planEbayOrderLines, refundScope } from "../../shared/ebay-order-lines.mjs";
 import { fulfillmentPath, ordersWithShipment, trackingPatch } from "./ebay-shipment.mjs";
 import { compactTracking } from "./tracking-extract.mjs";
@@ -1332,6 +1332,38 @@ export async function cancelEbayOrderForSoldElsewhere(storeId, orderId, reason =
   }
 }
 
+async function repairEbayBuyerFields(sb, storeId, order) {
+  const orderId = String(order?.orderId || "");
+  if (!orderId) return;
+  const username = String(order?.buyer?.username || "").trim();
+  const { data: rows, error } = await sb
+    .from("web_orders")
+    .select("id, order_no, buyer_name, buyer_email, buyer_phone, ship_line1, ship_line2, ship_city, ship_region, ship_postal, marketplace_title")
+    .eq("store_id", storeId)
+    .eq("channel", "ebay")
+    .eq("order_no", orderId);
+  if (error) throw new Error(error.message);
+  for (const row of rows || []) {
+    const patch = ebayBuyerFillPatch(row, order);
+    if (!Object.keys(patch).length) continue;
+    patch.updated_at = new Date().toISOString();
+    const { error: upErr } = await sb.from("web_orders").update(patch).eq("id", row.id);
+    if (upErr) throw new Error(upErr.message);
+  }
+  if (!username) return;
+  const channelPatch = { buyer_username: username };
+  const userId = String(order?.buyer?.userId || "").trim();
+  if (userId) channelPatch.buyer_user_id = userId;
+  const { error: userErr } = await sb
+    .from("channel_orders")
+    .update(channelPatch)
+    .eq("store_id", storeId)
+    .eq("provider", "ebay")
+    .eq("order_id", orderId)
+    .is("buyer_username", null);
+  if (userErr) throw new Error(userErr.message);
+}
+
 async function ingestMultiEbayOrder(storeId, order, seller = {}) {
   const orderId = String(order.orderId);
   const sb = serviceClient();
@@ -1356,6 +1388,7 @@ async function ingestMultiEbayOrder(storeId, order, seller = {}) {
     .eq("store_id", storeId).eq("channel", "ebay").eq("order_no", orderId);
   if (existingError) throw new Error(existingError.message);
   const repair = ebayLineRepair(planned.plans, existing || []);
+  if ((existing || []).length) await repairEbayBuyerFields(sb, storeId, order);
   const ship = ebayShipTo(order);
   const isPickup = ebayOrderIsLocalPickup(order);
   const unitBySku = new Map((units || []).map((unit) => [unit.sku, unit]));
@@ -1524,8 +1557,12 @@ export async function ingestEbayOrder(storeId, order, seller = {}) {
     .eq("store_id", storeId)
     .eq("provider", "ebay")
     .eq("order_id", orderId)
-    .maybeSingle();
-  if (seen.data) return { skipped: true, sku, orderId };
+    .limit(1);
+  if (seen.error) throw new Error(seen.error.message);
+  if (seen.data?.length) {
+    await repairEbayBuyerFields(sb, storeId, order);
+    return { skipped: true, sku, orderId };
+  }
 
   // Dropship DS- SKUs never touch units / payouts / sold-but-listed.
   if (isDropshipSku(rawSku)) {

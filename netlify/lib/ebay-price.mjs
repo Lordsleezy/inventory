@@ -89,6 +89,33 @@ export function ebayOrderAmounts(order) {
   return { itemCents: toCents(item), shipCents: toCents(ship) };
 }
 
+/** Fill blank buyer / ship-to fields on an eBay order that was saved from a thin payload. */
+export function ebayBuyerFillPatch(row, order) {
+  const ship = ebayShipTo(order);
+  const username = String(order?.buyer?.username || "").trim();
+  const orderId = String(order?.orderId || row?.order_no || "").trim();
+  const title = String(order?.lineItems?.[0]?.title || "").trim();
+  const patch = {};
+  if (!String(row?.buyer_name || "").trim()) {
+    const name = String(ship.name || username || "").trim();
+    if (name) patch.buyer_name = name;
+  }
+  if (!String(row?.buyer_email || "").trim() && ship.email) patch.buyer_email = ship.email;
+  if (!String(row?.buyer_phone || "").trim() && ship.phone) patch.buyer_phone = ship.phone;
+  if (!String(row?.ship_line1 || "").trim() && ship.line1) {
+    patch.ship_line1 = ship.line1;
+    patch.ship_line2 = ship.line2 || null;
+    patch.ship_city = ship.city || null;
+    patch.ship_region = ship.region || null;
+    patch.ship_postal = ship.postal || null;
+  }
+  const fallbackTitle = orderId ? `eBay order ${orderId}` : "";
+  if (title && (!String(row?.marketplace_title || "").trim() || row.marketplace_title === fallbackTitle)) {
+    patch.marketplace_title = title.slice(0, 250);
+  }
+  return patch;
+}
+
 export function ebayShipTo(order) {
   const step = order?.fulfillmentStartInstructions?.[0]?.shippingStep?.shipTo;
   const buyer = order?.buyer?.buyerRegistrationAddress;

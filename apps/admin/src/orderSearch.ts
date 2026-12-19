@@ -5,6 +5,7 @@ export type OrderSearchFields = {
   title?: string | null;
   order_no?: string | null;
   buyer_name?: string | null;
+  buyer_username?: string | null;
   buyer_email?: string | null;
   tracking_number?: string | null;
   marketplace_tracking_number?: string | null;
@@ -18,6 +19,7 @@ export function orderSearchHaystack(o: OrderSearchFields): string {
     o.title,
     o.order_no,
     o.buyer_name,
+    o.buyer_username,
     o.buyer_email,
     o.tracking_number,
     o.marketplace_tracking_number,

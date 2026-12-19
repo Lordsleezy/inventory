@@ -11,6 +11,7 @@ import {
 } from '../orderStage';
 import { listThumbPhoto, type UnitPhoto } from '../unitPhotos';
 import type { WebOrder } from '../OrdersPage';
+import { orderBuyerLabel } from '../orderBuyer';
 import { UnitListThumb } from '../UnitListThumb';
 import { LabelTrackingPicker, LabelTrackingResult } from '../LabelTrackingResult';
 import { LabelTrackingProblem } from '../LabelTrackingProblem';
@@ -200,7 +201,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
           </div>
           <div className="app-order-hero-v2-copy">
             <h2 className="app-order-hero-v2-title">
-              {shipment.itemCount} items · {lead.buyer_name || 'Buyer'}
+              {shipment.itemCount} items · {orderBuyerLabel(lead) || 'Buyer'}
             </h2>
             <p className="app-order-hero-v2-meta">
               {channelName} · {shortDate(lead.paid_at || lead.created_at)}

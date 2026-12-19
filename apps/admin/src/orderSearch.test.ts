@@ -17,10 +17,12 @@ test('matches sku, buyer, order no, tracking', () => {
     title: 'Samsung Galaxy Buds PRO',
     order_no: '12-34567-89012',
     buyer_name: 'Alex Buyer',
+    buyer_username: 'alexbuys',
     tracking_number: '9400111899223344556677',
   };
   assert.equal(orderMatchesQuery(o, '12680'), true);
   assert.equal(orderMatchesQuery(o, 'alex'), true);
+  assert.equal(orderMatchesQuery(o, 'alexbuys'), true);
   assert.equal(orderMatchesQuery(o, '34567'), true);
   assert.equal(orderMatchesQuery(o, '940011'), true);
   assert.equal(orderMatchesQuery(o, 'buds'), true);

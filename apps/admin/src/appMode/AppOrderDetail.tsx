@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
 import { displayOrderTitle, orderLineQty } from '../orderDisplay';
+import { orderBuyerLabel } from '../orderBuyer';
 import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
@@ -122,7 +123,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   const thumbPhoto = listThumbPhoto(photos);
   const heroPath = thumbPhoto?.path || null;
   const channelName = CHANNEL[ch] || order.channel || 'Website';
-  const buyerName = String(order.buyer_name || '').trim();
+  const buyerName = orderBuyerLabel(order);
   const multiQty = orderLineQty(order.line_qty);
   const metaLine = [buyerName || null, `SKU ${order.sku || '—'}`, channelName, shortDate(order.paid_at || order.created_at)]
     .filter(Boolean)
