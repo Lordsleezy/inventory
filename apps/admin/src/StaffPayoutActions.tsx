@@ -93,7 +93,10 @@ export function StaffPayoutActions({ client, money, dueCents, compact, onChanged
             <strong>{payoutRequestStatusLabel(open.status)}</strong>
             <span> · {money(open.amount_cents)} requested</span>
           </p>
-          {(open.status === 'approved' || open.status === 'requested' || open.status === 'held') && (
+          {open.status === 'requested' && (
+            <p className="desk-quiet">Waiting for Paul to review. Confirm only after you actually get paid.</p>
+          )}
+          {open.status === 'approved' && (
             <button type="button" disabled={busy} onClick={() => void confirmPaid()}>
               Confirm I got paid
             </button>

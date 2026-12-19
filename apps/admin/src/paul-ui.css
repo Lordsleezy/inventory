@@ -253,6 +253,7 @@ html.paul-ui.dark .app *:not(img):not(video):not(canvas) {
 }
 html.paul-ui.app-mode .app-pull-sheet,
 html.paul-ui.app-mode .app-stack,
+html.paul-ui.app-mode .app-mode-root .app-nav,
 html.paul-ui.app-mode .app-nav,
 html.paul-ui.app-mode .inventory-backdrop,
 html.paul-ui.app-mode .inventory-detail,
@@ -646,6 +647,56 @@ html.paul-ui .payout-request {
   background: var(--paul-bg) !important;
   background-color: var(--paul-bg) !important;
   color: var(--paul-ink) !important;
+}
+html.paul-ui.app-mode .app-mode-root .app-nav {
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  z-index: 8;
+}
+html.app-mode .payout-request-queue,
+html.paul-ui .payout-request-queue {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+html.app-mode .payout-request-queue h2,
+html.paul-ui .payout-request-queue h2 {
+  margin: 0;
+  font-size: 18px;
+}
+html.app-mode .payout-request-card,
+html.paul-ui .payout-request-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d0d7df;
+  border-radius: 12px;
+  background: #fff !important;
+}
+html.app-mode .payout-request-top,
+html.paul-ui .payout-request-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+html.app-mode .payout-request-top span,
+html.paul-ui .payout-request-top span {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+html.app-mode .payout-request-pay,
+html.paul-ui .payout-request-pay,
+html.app-mode .payout-request-actions,
+html.paul-ui .payout-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+html.app-mode .payout-request-pay input,
+html.paul-ui .payout-request-pay input {
+  min-width: 0;
+  flex: 1 1 7rem;
 }
 
 html.paul-ui .audit-panel,

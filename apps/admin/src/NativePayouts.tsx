@@ -24,6 +24,7 @@ import {
 } from './payouts';
 import { ebayNeedsShippingLabel } from './shipCostSource';
 import { PayoutRequestQueue } from './PayoutRequestQueue';
+import { viewerCanSeeSafeCash } from './books/personMerge';
 
 const moneyEntry = /^\d*(?:\.\d{0,2})?$/;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
@@ -691,7 +692,16 @@ export function NativePayouts({
             {splitBits.length > 0 && card.reimburseOwed > 0 && (
               <p className="rpt-note">{splitBits.join(' · ')}</p>
             )}
-            <PayForm person={card.person} balance={card.balance} busy={busy} recordPayment={recordPayment} money={money} />
+            {viewerCanSeeSafeCash(card.person.display_name, null) ? (
+              <p className="rpt-note">Pay {card.person.display_name.split(' ')[0]} from the request at the top, after they confirm they got paid.</p>
+            ) : (
+              <>
+                {/\bpaul\b/i.test(card.person.display_name) && (
+                  <p className="rpt-note">Your commission. This records that you were paid — it is not Brooke or Jacob confirming.</p>
+                )}
+                <PayForm person={card.person} balance={card.balance} busy={busy} recordPayment={recordPayment} money={money} />
+              </>
+            )}
             <button type="button" className="rpt-break-link" onClick={() => { setOpenId(card.person.user_id); setFilter('all'); setOpenRow(null); setShowEarlier(!!0); /* pragma: allowlist secret */ }}>
               <span>Breakdown · {sales.length} sale{sales.length === 1 ? '' : 's'}</span>
               <span>

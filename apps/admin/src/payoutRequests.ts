@@ -42,12 +42,19 @@ export function isOpenPayoutRequest(status: PayoutRequestStatus): boolean {
   return OPEN_PAYOUT_STATUSES.includes(status);
 }
 
-export function payoutRequestStatusLabel(status: PayoutRequestStatus): string {
-  if (status === 'requested') return 'Waiting on Paul';
-  if (status === 'approved') return 'Approved — Paul telling Steve';
+export function payoutRequestStatusLabel(
+  status: PayoutRequestStatus,
+  viewer: 'staff' | 'paul' = 'staff',
+): string {
+  if (status === 'requested') return viewer === 'paul' ? 'Needs your review' : 'Waiting on Paul';
+  if (status === 'approved') {
+    return viewer === 'paul' ? 'Approved — waiting for them to confirm paid' : 'Approved — Paul telling Steve';
+  }
   if (status === 'held') return 'On hold';
   if (status === 'rejected') return 'Rejected';
-  if (status === 'staff_confirmed') return 'You confirmed paid — waiting on Paul';
+  if (status === 'staff_confirmed') {
+    return viewer === 'paul' ? 'They confirmed paid — mark paid' : 'You confirmed paid — waiting on Paul';
+  }
   if (status === 'paid') return 'Paid';
   return 'Cancelled';
 }

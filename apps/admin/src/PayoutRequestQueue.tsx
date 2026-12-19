@@ -86,7 +86,7 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
         <h2>Payout requests</h2>
         <button type="button" className="desk-text" onClick={() => void reload()}>Refresh</button>
       </div>
-      <p className="desk-quiet">You review, tell Steve yourself, then mark paid when they confirm — you are always the final step.</p>
+      <p className="desk-quiet">Review the request, tell Steve to pay, wait for Jacob or Brooke to confirm they got paid, then mark paid. Their confirm is not you getting paid.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {!rows.length && !error && (
         <p className="desk-quiet">No open requests yet. Jacob or Brooke tap <strong>Request payout</strong> on their Payout tab — then it shows up here.</p>
@@ -99,7 +99,7 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
           <div key={row.id} className="payout-request-card">
             <div className="payout-request-top">
               <strong>{who}</strong>
-              <span>{payoutRequestStatusLabel(row.status)}</span>
+              <span>{payoutRequestStatusLabel(row.status, 'paul')}</span>
               <b>{money(row.amount_cents)}</b>
             </div>
             <small>
@@ -122,7 +122,7 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
             {row.status === 'approved' && (
               <p className="desk-quiet">Approved. Tell Steve to pay {money(row.amount_cents)}. Waiting for them to confirm.</p>
             )}
-            {(row.status === 'staff_confirmed' || row.status === 'approved' || row.status === 'requested') && (
+            {row.status === 'staff_confirmed' && (
               <form
                 className="payout-request-pay"
                 onSubmit={(e) => {
