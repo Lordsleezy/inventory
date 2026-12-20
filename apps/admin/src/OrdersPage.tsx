@@ -20,6 +20,7 @@ import {
 import { loadLocationChoices, loadOrderLocations, locationCompare } from './locationOrder';
 import { sortLocationChoices, type LocationChoice } from './locationPlace';
 import { useVisibleInterval } from './useVisibleInterval';
+import { loadPortalWebOrders } from './webOrders';
 import { ScanOutPanel } from './ScanOutPanel';
 import { PackLabelScan } from './PackLabelScan';
 import { labelUploadUi, type LabelUploadResponse } from './labelUploadFeedback';
@@ -209,20 +210,28 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
 
   const load = useCallback(async () => {
     // No practical date hide: cover store day-one history (portal still clamps to p_days).
-    const { data, error: e } = await client.rpc('portal_web_orders', { p_days: 400 });
+    const { data, error: e } = await loadPortalWebOrders(client);
     if (e) { setError(e.message); return; }
     const list = dedupeOrders(Array.isArray(data) ? data as WebOrder[] : []) as WebOrder[];
     setOrders(list);
     const skus = [...new Set(list.map(o => o.sku).filter(Boolean))];
-    setLocations(await loadOrderLocations(client, storeId, skus));
-    setLocationOptions(sortLocationChoices(await loadLocationChoices(client, storeId)));
-    if (skus.length) {
-      const photos = await loadUnitPhotos(client, storeId, skus).catch(() => ({} as Record<string, UnitPhoto[]>));
-      setPhotoMap(photos);
-      mergePhotoUrls(await signListThumbs(client, listThumbOriginalPaths(photos)));
-    }
-    const { data: bundleState } = await client.rpc('portal_bundle_state');
-    const state = (bundleState || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[] };
+    const photosJob = skus.length
+      ? loadUnitPhotos(client, storeId, skus).then(async (photos) => ({
+        photos,
+        signed: await signListThumbs(client, listThumbOriginalPaths(photos)),
+      })).catch(() => ({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> }))
+      : Promise.resolve({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> });
+    const [locations, locationChoices, photoPack, bundleRes] = await Promise.all([
+      loadOrderLocations(client, storeId, skus),
+      loadLocationChoices(client, storeId),
+      photosJob,
+      client.rpc('portal_bundle_state'),
+    ]);
+    setLocations(locations);
+    setLocationOptions(sortLocationChoices(locationChoices));
+    setPhotoMap(photoPack.photos);
+    mergePhotoUrls(photoPack.signed);
+    const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[] };
     setBundleLinks(Array.isArray(state.links) ? state.links : []);
     setBundleSplits((state.splits || []).map(String));
   }, [client, storeId]);

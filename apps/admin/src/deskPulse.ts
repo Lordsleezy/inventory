@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { floorFunctionUrl } from './floorApi';
+import { loadPortalWebOrders } from './webOrders';
 import { orderStage, type StageOrder } from './orderStage';
 import { isReplacementReturn, type ReturnRow } from './returns/returnsShared';
 import { countShipments } from './orderShipments';
@@ -47,7 +48,7 @@ export async function loadDeskPulse(
 ): Promise<DeskPulse> {
   const pulse = emptyPulse();
   const [orders, returns, issues, sales, counts, drop] = await Promise.allSettled([
-    client.rpc('portal_web_orders', { p_days: 400 }),
+    loadPortalWebOrders(client),
     client.rpc('portal_return_desk', { p_filter: 'open', p_query: null, p_from: null, p_to: laDate() }),
     client.rpc('portal_listing_issues', { p_limit: 200 }),
     client.rpc('portal_sales', { p_from: salesFrom, p_to: salesTo }),

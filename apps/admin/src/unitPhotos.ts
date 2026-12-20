@@ -13,6 +13,7 @@ export type UnitPhoto = {
 const URL_TTL_MS = 50 * 60 * 1000;
 const SESSION_KEY = 'floor_photo_urls_v1';
 const memoryCache = new Map<string, { url: string; at: number }>();
+const inflightSigns = new Map<string, Promise<string | null>>();
 
 function cacheGet(path: string): string | null {
   const row = memoryCache.get(path);
@@ -123,30 +124,37 @@ export function photoDisplayUrl(path: string | null | undefined, urls: Record<st
 export async function loadUnitPhotos(client: SupabaseClient, storeId: string, skus: string[]) {
   const unique = [...new Set(skus.filter((sku) => sku && sku !== 'UNMATCHED'))];
   const grouped: Record<string, UnitPhoto[]> = {};
-  for (let i = 0; i < unique.length; i += 80) {
-    const chunk = unique.slice(i, i + 80);
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += 80) chunks.push(unique.slice(i, i + 80));
+  const pages = await Promise.all(chunks.map(async (chunk) => {
     const { data, error } = await client.from('photos')
       .select('id,sku,path,source,is_primary,sort_order')
       .eq('store_id', storeId)
       .in('sku', chunk);
     if (error) throw error;
-    for (const row of data || []) {
-      const photo = row as UnitPhoto;
-      (grouped[photo.sku] ||= []).push(photo);
-    }
+    return (data || []) as UnitPhoto[];
+  }));
+  for (const rows of pages) {
+    for (const photo of rows) (grouped[photo.sku] ||= []).push(photo);
   }
   for (const sku of Object.keys(grouped)) grouped[sku] = orderScreenPhotos(grouped[sku]);
   return grouped;
 }
 
 export async function signOnePhotoUrl(client: SupabaseClient, path: string) {
-  const hit = cacheGet(path);
-  if (hit) return hit;
-  const { data, error } = await client.storage.from('unit-photos').createSignedUrl(path, 3600);
-  if (error) return null;
-  const url = data?.signedUrl || null;
-  if (url) cacheSet(path, url);
-  return url;
+  const signed = await signPhotoUrls(client, [path]).catch(() => ({} as Record<string, string>));
+  return signed[path] || null;
+}
+
+/** Sign the 400px list thumb, then the original when that derivative is missing. */
+export async function signListThumbUrl(client: SupabaseClient, originalPath: string) {
+  const thumb = listThumbStoragePath(originalPath) || originalPath;
+  const signed = await signPhotoUrls(client, [thumb]).catch(() => ({} as Record<string, string>));
+  if (signed[thumb]) return { path: thumb, url: signed[thumb] };
+  if (thumb === originalPath) return null;
+  const original = await signPhotoUrls(client, [originalPath]).catch(() => ({} as Record<string, string>));
+  if (original[originalPath]) return { path: originalPath, url: original[originalPath] };
+  return null;
 }
 
 /**
@@ -169,22 +177,47 @@ export async function signPhotoUrls(client: SupabaseClient, paths: string[]) {
   const keys = [...new Set(paths.filter(Boolean))];
   const out: Record<string, string> = {};
   const need: string[] = [];
+  const waiting: Promise<void>[] = [];
   for (const key of keys) {
     const hit = cacheGet(key);
-    if (hit) out[key] = hit;
-    else need.push(key);
+    if (hit) {
+      out[key] = hit;
+      continue;
+    }
+    const pending = inflightSigns.get(key);
+    if (pending) {
+      waiting.push(pending.then((url) => { if (url) out[key] = url; }));
+      continue;
+    }
+    need.push(key);
   }
-  if (!need.length) return out;
-  for (let i = 0; i < need.length; i += 100) {
-    const chunk = need.slice(i, i + 100);
-    const { data, error } = await client.storage.from('unit-photos').createSignedUrls(chunk, 3600);
-    if (error) throw error;
-    for (const row of data || []) {
-      if (row?.path && row.signedUrl && !row.error) {
-        out[row.path] = row.signedUrl;
-        cacheSet(row.path, row.signedUrl);
+  if (need.length) {
+    const resolvers = new Map<string, (url: string | null) => void>();
+    for (const key of need) {
+      let resolve!: (url: string | null) => void;
+      const pending = new Promise<string | null>((done) => { resolve = done; });
+      inflightSigns.set(key, pending);
+      resolvers.set(key, resolve);
+    }
+    try {
+      for (let i = 0; i < need.length; i += 100) {
+        const chunk = need.slice(i, i + 100);
+        const { data, error } = await client.storage.from('unit-photos').createSignedUrls(chunk, 3600);
+        if (error) throw error;
+        for (const row of data || []) {
+          if (row?.path && row.signedUrl && !row.error) {
+            out[row.path] = row.signedUrl;
+            cacheSet(row.path, row.signedUrl);
+          }
+        }
+      }
+    } finally {
+      for (const key of need) {
+        resolvers.get(key)?.(out[key] || null);
+        inflightSigns.delete(key);
       }
     }
   }
+  if (waiting.length) await Promise.all(waiting);
   return out;
 }

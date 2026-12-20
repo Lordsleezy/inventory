@@ -10,6 +10,7 @@ import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
 import { openShippingLabel } from '../labelPrint';
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
+import { loadPortalWebOrders } from '../webOrders';
 import { ScanOutPanel } from '../ScanOutPanel';
 import { SEG_SHORT } from '../orderDisplay';
 import { AppOrderDetail } from './AppOrderDetail';
@@ -127,7 +128,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
 
   const load = useCallback(async () => {
     try {
-      const { data, error: e } = await client.rpc('portal_web_orders', { p_days: 400 });
+      const { data, error: e } = await loadPortalWebOrders(client);
       if (e) throw e;
       const raw = Array.isArray(data) ? (data as WebOrder[]) : [];
       const list = dedupeOrders(raw.filter((o) => o.payment_env !== 'sandbox' && !(o.order_no || '').toLowerCase().startsWith('sandbox'))) as WebOrder[];
@@ -135,13 +136,21 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       setOpen((prev) => (prev ? list.find((o) => o.id === prev.id) || prev : null));
       // Keep shipment detail open across reload when the bundle still exists.
       const skus = [...new Set(list.map((o) => o.sku).filter(Boolean))];
-      setLocations(await loadOrderLocations(client, storeId, skus));
-      const photos = await loadUnitPhotos(client, storeId, skus).catch(() => ({} as Record<string, UnitPhoto[]>));
-      setPhotoMap(photos);
-      mergePhotoUrls(await signListThumbs(client, listThumbOriginalPaths(photos)));
-      setLocationOptions(sortLocationChoices(await loadLocationChoices(client, storeId)));
-      const { data: bundleState } = await client.rpc('portal_bundle_state');
-      const state = (bundleState || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[]; rates?: unknown[] };
+      const photosJob = loadUnitPhotos(client, storeId, skus).then(async (photos) => ({
+        photos,
+        signed: await signListThumbs(client, listThumbOriginalPaths(photos)),
+      })).catch(() => ({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> }));
+      const [locations, locationChoices, photoPack, bundleRes] = await Promise.all([
+        loadOrderLocations(client, storeId, skus),
+        loadLocationChoices(client, storeId),
+        photosJob,
+        client.rpc('portal_bundle_state'),
+      ]);
+      setLocations(locations);
+      setPhotoMap(photoPack.photos);
+      mergePhotoUrls(photoPack.signed);
+      setLocationOptions(sortLocationChoices(locationChoices));
+      const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[]; rates?: unknown[] };
       setBundleLinks(Array.isArray(state.links) ? state.links : []);
       setBundleSplits((state.splits || []).map(String));
       setBundleRates(Array.isArray(state.rates) ? state.rates : []);

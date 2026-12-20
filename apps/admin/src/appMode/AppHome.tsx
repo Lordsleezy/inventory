@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DeskPulse } from '../deskPulse';
-import { loadHomeDesk } from '../homeDesk';
 import { orderStage, type StageOrder } from '../orderStage';
+import { loadPortalWebOrders } from '../webOrders';
 import { displayOrderTitle } from '../orderDisplay';
 import { firstName } from '../homeGreeting';
 
@@ -36,7 +36,6 @@ function initials(name: string) {
 
 export function AppHome({
   client,
-  accessToken,
   storeId,
   displayName,
   email,
@@ -75,17 +74,24 @@ export function AppHome({
     if (!storeId) return;
     let alive = true;
     setMissingCost(null);
-    void loadHomeDesk(client, accessToken, storeId, pulse)
-      .then((desk) => { if (alive) setMissingCost(desk.missingCost ?? 0); })
-      .catch(() => { if (alive) setMissingCost(0); });
+    void (async () => {
+      try {
+        const res = await client.rpc('portal_units_missing_cost', { p_limit: 1, p_offset: 0 });
+        if (!alive) return;
+        if (res.error) setMissingCost(0);
+        else setMissingCost(Number((res.data as { total?: number } | null)?.total || 0));
+      } catch {
+        if (alive) setMissingCost(0);
+      }
+    })();
     return () => { alive = false; };
-  }, [client, accessToken, storeId, pulse, homeKey]);
+  }, [client, storeId, homeKey]);
 
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
-        const { data, error } = await client.rpc('portal_web_orders', { p_days: 400 });
+        const { data, error } = await loadPortalWebOrders(client);
         if (!alive) return;
         if (error) throw error;
         const rows = (Array.isArray(data) ? data : []) as (StageOrder & {

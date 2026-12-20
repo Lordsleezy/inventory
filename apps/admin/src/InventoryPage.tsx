@@ -20,7 +20,7 @@ import { ReceiveIssueLinks } from './ReceiveWorkStatus';
 import { INVENTORY_BUCKET_LABELS, inventoryBucketStatus, type InventoryBucket } from './totalsMath';
 import { StockMergePage } from './StockMergePage';
 import { FixTitlesPage } from './FixTitlesPage';
-import { hydratePhotoUrlCache, listThumbPathsFromOriginals, persistPhotoUrlCache, signPhotoUrls } from './unitPhotos';
+import { hydratePhotoUrlCache, persistPhotoUrlCache, signListThumbs, signPhotoUrls } from './unitPhotos';
 import { UnitListThumb } from './UnitListThumb';
 import { locationMenuLabel, sortLocationChoices, type LocationChoice } from './locationPlace';
 import { inventoryListStatus } from './inventoryListStatus';
@@ -156,7 +156,7 @@ export function InventoryPage({
           setList(next);
           setLoading(false);
         }
-        const signed = await signPhotoUrls(client, listThumbPathsFromOriginals(next.items.map((x) => x.photo_path))).catch(() => ({}));
+        const signed = await signListThumbs(client, next.items.map((x) => x.photo_path)).catch(() => ({}));
         if (active) mergeUrls(signed);
       } catch (e) { if (active) setError(errText(e)); }
       finally { if (active) setLoading(false); }
