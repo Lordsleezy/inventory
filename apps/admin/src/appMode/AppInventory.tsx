@@ -10,7 +10,7 @@ import { InventoryTotals } from '../InventoryTotals';
 import { inventoryMissingText } from '../inventoryMissing';
 import { INVENTORY_BUCKET_LABELS, inventoryBucketStatus, type InventoryBucket, type InventoryTotalsData } from '../totalsMath';
 import { MissingCostList } from './MissingCostList';
-import { hydratePhotoUrlCache, listThumbPathsFromOriginals, persistPhotoUrlCache, signPhotoUrls } from '../unitPhotos';
+import { hydratePhotoUrlCache, listThumbStoragePath, persistPhotoUrlCache, signListThumbs } from '../unitPhotos';
 import { UnitListThumb } from '../UnitListThumb';
 import { locationMenuLabel, sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { inventoryListStatus } from '../inventoryListStatus';
@@ -159,14 +159,10 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
       if (active && typeof data === 'number') setNoLocationCount(data);
     });
     if (fullAccess) {
-      void Promise.all([
-        client.rpc('receive_inventory_list', { p_query: '', p_status: 'in_stock', p_unfinished: false, p_sort: 'sku', p_offset: 0, p_limit: 1, p_location: 'all' }),
-        client.rpc('receive_inventory_list', { p_query: '', p_status: 'sold', p_unfinished: false, p_sort: 'sku', p_offset: 0, p_limit: 1, p_location: 'all' }),
-      ]).then(([stock, sold]) => {
-        if (!active) return;
-        const stockMissing = (stock.data as { totals?: { missing_cost?: number | null } } | null)?.totals?.missing_cost;
-        const soldMissing = (sold.data as { totals?: { missing_cost?: number | null } } | null)?.totals?.missing_cost;
-        if (typeof stockMissing === 'number' && typeof soldMissing === 'number') setMissingCostCount(stockMissing + soldMissing);
+      void client.rpc('portal_units_missing_cost', { p_limit: 1, p_offset: 0 }).then(({ data, error }) => {
+        if (!active || error) return;
+        const total = (data as { total?: number } | null)?.total;
+        if (typeof total === 'number') setMissingCostCount(total);
       });
     }
     return () => { active = false; };
@@ -225,9 +221,13 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
   }
 
   async function signItemPhotos(items: Row[], apply: (urls: Record<string, string>) => void) {
-    const need = listThumbPathsFromOriginals(items.map((x) => x.photo_path)).filter((p) => !urlsRef.current[p]);
+    const need = items.map((x) => x.photo_path).filter((path): path is string => {
+      if (!path) return false;
+      const thumb = listThumbStoragePath(path);
+      return !urlsRef.current[path] && !(thumb && urlsRef.current[thumb]);
+    });
     if (!need.length) return;
-    apply(await signPhotoUrls(client, need).catch(() => ({})));
+    apply(await signListThumbs(client, need).catch(() => ({})));
   }
 
   useEffect(() => {

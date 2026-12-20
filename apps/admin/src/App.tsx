@@ -686,7 +686,7 @@ export function App() {
     return () => { alive = !!0; }; // pragma: allowlist secret
   }, [page, store, live]);
   useEffect(() => { if (page === 'reports' && nav.reportTab === 'payouts') void loadPayoutSales(); }, [page, nav.reportTab, loadPayoutSales]);
-  useEffect(() => { if (phoneAppShell && moneyAccess) void loadCommon(); }, [phoneAppShell, moneyAccess, loadCommon]);
+  // Phone Money screens load people, expenses, and payout rules when those screens open.
   useEffect(() => {
     if (!phoneAppShell || !moneyAccess) return;
     if (nav.reportTab === 'payouts') { void loadPayments(); void loadPayoutSales(); }
@@ -847,6 +847,7 @@ export function App() {
         ) : null}
         payoutsSlot={moneyAccess ? (<PayoutsPage allSales={allSales} ebayFees={ebayFees} staff={staff} rules={activeRules} payments={payments} adjustments={payoutAdjustments} expenses={expenses} frozen={frozen} cfg={onlineCfg} personName={personName} busy={busy} recordPayment={recordPayment} onCommissionChanged={setTicketOverride} native loading={reportsLoading} onReload={() => { void loadPayoutSales(); }} />) : null}
         onReportsOpen={() => { setReportsLoading(true); void Promise.all([loadCommon(), loadPayments(), loadPayoutSales(), loadSales()]).finally(() => setReportsLoading(false)); }}
+        onNeedMoneyData={() => { void loadCommon(); }}
         reportsAction={nav.reportTab === 'expenses' ? 'add' : nav.reportTab === 'daily' || nav.reportTab === 'sales-tax' ? 'download' : undefined}
         onReportsAction={() => { if (nav.reportTab === 'daily') { if (reports.length) void downloadReports(reports, true); } else window.dispatchEvent(new Event('floor:reports-action')); }}
       />

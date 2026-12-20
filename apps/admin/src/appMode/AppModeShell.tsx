@@ -73,6 +73,8 @@ type Props = {
   /** Standalone Payouts (owed + week/month/all-time). */
   payoutsSlot?: React.ReactNode;
   onReportsOpen?: () => void;
+  /** Load payout people and expenses when Settings opens. Reports already request this. */
+  onNeedMoneyData?: () => void;
   reportsAction?: 'add' | 'download' | 'owner';
   onReportsAction?: () => void;
 };
@@ -201,6 +203,7 @@ export function AppModeShell({
   reportsSlot,
   payoutsSlot,
   onReportsOpen,
+  onNeedMoneyData,
   reportsAction,
   onReportsAction,
 }: Props) {
@@ -252,6 +255,11 @@ export function AppModeShell({
   const reportsOpenRef = useRef(onReportsOpen);
   reportsOpenRef.current = onReportsOpen;
   useEffect(() => { if (morePage === 'reports' || morePage === 'payouts') reportsOpenRef.current?.(); }, [morePage]);
+  useEffect(() => { if (morePage === 'settings') onNeedMoneyData?.(); }, [morePage, onNeedMoneyData]);
+  const [inventoryMounted, setInventoryMounted] = useState(() => !paulUi);
+  useEffect(() => {
+    if (tab === 'inventory' || itemSku) setInventoryMounted(true);
+  }, [tab, itemSku]);
 
   useEffect(() => {
     document.documentElement.classList.add('app-mode', 'dark');
@@ -431,8 +439,8 @@ export function AppModeShell({
           hidden={tab !== 'inventory' || !!itemSku}
           onPullRefresh={invPull.pull}
         >
-          {/* Keep mounted across tab switches so returning to Inventory is instant. */}
-          <GuidedClerkPage guide={INVENTORY_GUIDE}>
+          {/* Paul lands on Home. Mount Inventory on first visit, then keep it so the return is instant. */}
+          {inventoryMounted && <GuidedClerkPage guide={INVENTORY_GUIDE}>
             <AppInventory
               refreshKey={invKey}
               onPullReady={invPull.ready}
@@ -450,7 +458,7 @@ export function AppModeShell({
                 setItemSku(sku);
               }}
             />
-          </GuidedClerkPage>
+          </GuidedClerkPage>}
         </AppTabPanel>
 
         {itemSku && (

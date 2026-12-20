@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { derivativePath, isStockPhoto, listThumbPhoto, orderScreenPhotos, photoDisplayUrl, photoKind } from './unitPhotos.ts';
+import { derivativePath, isStockPhoto, listThumbPhoto, orderScreenPhotos, photoDisplayUrl, photoKind, signPhotoUrls } from './unitPhotos.ts';
 
 const rows = [
   { id: 2, source: 'stock', sort_order: 0, path: 's' },
@@ -32,6 +32,32 @@ test('order photos use the original file when the small web copy was not signed'
     photoDisplayUrl(original, { [original]: 'https://files.example/original.jpg', [web || '']: 'https://files.example/thumb.webp' }),
     'https://files.example/thumb.webp',
   );
+});
+
+test('overlapping photo signs share one storage request', async () => {
+  let calls = 0;
+  let release: (value: { data: { path: string; signedUrl: string; error: null }[]; error: null }) => void = () => undefined;
+  const pending = new Promise<{ data: { path: string; signedUrl: string; error: null }[]; error: null }>((resolve) => { release = resolve; });
+  const client = {
+    storage: {
+      from() {
+        return {
+          createSignedUrls(paths: string[]) {
+            calls += 1;
+            assert.deepEqual(paths, ['store/1/photo.jpg']);
+            return pending;
+          },
+        };
+      },
+    },
+  };
+  const first = signPhotoUrls(client as never, ['store/1/photo.jpg']);
+  const second = signPhotoUrls(client as never, ['store/1/photo.jpg']);
+  release({ data: [{ path: 'store/1/photo.jpg', signedUrl: 'https://files.example/photo.jpg', error: null }], error: null });
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(calls, 1);
+  assert.equal(a['store/1/photo.jpg'], 'https://files.example/photo.jpg');
+  assert.equal(b['store/1/photo.jpg'], 'https://files.example/photo.jpg');
 });
 
 test('thumbnail and detail keys stay on the web derivatives, not the original file', () => {
