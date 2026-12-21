@@ -57,6 +57,7 @@
     "listing-feed",
     "listing-manager",
     "listing-manager-background",
+    "login-attempt",
     "loyalty-email",
     "loyalty-web",
     "manifest-prewarm",
