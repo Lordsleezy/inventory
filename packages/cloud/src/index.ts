@@ -1,4 +1,5 @@
 export { employeeSignInEmail, staffSignInAttempts } from "./employee-login.ts";
+export { reportFailedLogin } from "./login-attempt.ts";
 export { importPhoneBackup, createServiceClient, requiredStoreId, type ImportResult } from "./import-backup.ts";
 export { DEFAULT_SKU_DIGITS, isSku, padSku, skuCeiling, storagePathForPhoto } from "./sku.ts";
 export {

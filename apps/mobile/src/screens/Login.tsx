@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { authErrorMessage, floorCloud, staffSignInAttempts } from "@floor/cloud";
+import { authErrorMessage, floorCloud, isNetworkAuthFailure, reportFailedLogin, staffSignInAttempts } from "@floor/cloud";
 import { Label, Notice } from "../components/ui";
 
 export function LoginScreen({ onReady }: { onReady?: () => void }) {
@@ -22,6 +22,9 @@ export function LoginScreen({ onReady }: { onReady?: () => void }) {
           return;
         }
         last = authError;
+      }
+      if (!isNetworkAuthFailure(last)) {
+        reportFailedLogin({ identifier, signInEmails: attempts.map((attempt) => attempt.email), error: last, app: "mobile" });
       }
       throw last;
     } catch (err) {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { authErrorMessage, floorCloud, isNetworkAuthFailure, staffSignInAttempts } from "@floor/cloud";
+import { authErrorMessage, floorCloud, isNetworkAuthFailure, reportFailedLogin, staffSignInAttempts } from "@floor/cloud";
 
 export function LoginScreen() {
   const [identifier, setIdentifier] = useState("");
@@ -20,6 +20,9 @@ export function LoginScreen() {
         const { error: authError } = await floorCloud().auth.signInWithPassword(attempt);
         if (!authError) return;
         last = authError;
+      }
+      if (!isNetworkAuthFailure(last)) {
+        reportFailedLogin({ identifier, signInEmails: attempts.map((attempt) => attempt.email), error: last, app: "pos" });
       }
       throw last;
     } catch (err) {

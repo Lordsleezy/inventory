@@ -6,6 +6,7 @@ import { useVisibleInterval } from './useVisibleInterval';
 type Log = { id: number; created_at: string; sku: string | null; trace_id: string; source: string; level: string; event: string; message: string | null; detail: unknown };
 type Stalled = { trace_id: string; created_at: string; source: string; sku: string | null; action: string | null };
 type SourceSummary = { source: string; errors: number; warnings: number };
+type LoginAttempt = { id: string; created_at: string; identifier: string; sign_in_emails: string[]; error_message: string | null; ip: string | null; app: string | null };
 type Job = {
   source: string;
   label: string;
@@ -33,6 +34,7 @@ export function LogsPage({ accessToken, stamp }: Props) {
   const [summary, setSummary] = useState<SourceSummary[]>([]);
   const [stalled, setStalled] = useState<Stalled[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [loginAttempts, setLoginAttempts] = useState<LoginAttempt[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -57,10 +59,16 @@ export function LogsPage({ accessToken, stamp }: Props) {
       setStalled(d.stalled);
       if (d.jobs) setJobs(d.jobs);
       setMore(d.logs.length >= 80);
+      const attemptRes = await fetch(floorFunctionUrl('login-attempt'), {
+        method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'list', limit: 40 }),
+      });
+      const attemptBody = await attemptRes.json().catch(() => ({}));
+      if (attemptRes.ok) setLoginAttempts(Array.isArray(attemptBody.attempts) ? attemptBody.attempts : []);
     }
     catch (e) { setError(errText(e)); }
     finally { setLoading(false); }
-  }, [fetchLogs]);
+  }, [fetchLogs, accessToken]);
 
   useEffect(() => { const t = setTimeout(() => { void load(); }, 250); return () => clearTimeout(t); }, [load]);
   useVisibleInterval(load, 60_000, auto, false);
@@ -86,6 +94,24 @@ export function LogsPage({ accessToken, stamp }: Props) {
     <header><div><div className="eyebrow">BACKEND</div><h1>Logs</h1><p>What the backend did and what went wrong: web requests, background jobs, eBay pushes, and errors the portal hit in your browser. Kept for 14 days.</p></div>
       <div className="actions"><label className="inventory-check"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} />Auto-refresh</label><button className="secondary" onClick={() => void load()}>Refresh</button></div></header>
     {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
+
+    <section className="panel">
+      <h2>Failed sign-ins</h2>
+      <p className="hint">Wrong passwords and banned logins from the Floor sign-in screens. The password itself is never stored.</p>
+      {loginAttempts.length === 0 ? <p className="hint">No failed sign-ins recorded yet.</p> : (
+        <table className="tbl"><thead><tr><th>Time</th><th>Tried</th><th>App</th><th>IP</th><th>Result</th></tr></thead>
+          <tbody>{loginAttempts.map(row => (
+            <tr key={row.id}>
+              <td style={{ whiteSpace: 'nowrap' }}>{stamp(row.created_at)}</td>
+              <td>{row.identifier}</td>
+              <td>{row.app || ''}</td>
+              <td>{row.ip || ''}</td>
+              <td>{row.error_message || 'Sign-in failed'}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+    </section>
 
     <section className={`panel${jobBad ? ' jobs-bad' : ''}`}>
       <h2>Jobs {jobBad ? <span className="tag off">attention</span> : <span className="tag">ok</span>}</h2>
