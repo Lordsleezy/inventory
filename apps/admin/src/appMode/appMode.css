@@ -1001,6 +1001,49 @@ html.app-mode .live-sales-breakdown .app-kv {
   padding: 10px 14px;
 }
 
+/* iPhone 15 Pro screenshot: keep the Live sales totals above the tab bar. */
+html.app-mode .live-sales-screen .app-nav {
+  padding: 2px 8px 2px;
+  min-height: 36px;
+}
+html.app-mode .live-sales-screen .app-segment {
+  margin: 0 16px 6px;
+}
+html.app-mode .live-sales-screen .app-segment button {
+  min-height: 32px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+html.app-mode .live-sales-screen .app-stat-grid {
+  margin: 0 16px 8px;
+}
+html.app-mode .live-sales-screen .app-stat-grid > div {
+  padding: 8px 12px;
+  gap: 2px;
+}
+html.app-mode .live-sales-screen .app-stat-grid strong {
+  font-size: 17px;
+}
+html.app-mode .live-sales-screen .live-sales-breakdown {
+  margin: 0 12px 8px;
+}
+html.app-mode .live-sales-screen .live-sales-breakdown .app-kv {
+  padding: 5px 12px;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.2;
+  align-items: center;
+}
+html.app-mode .live-sales-screen .live-sales-breakdown .app-kv span,
+html.app-mode .live-sales-screen .live-sales-breakdown .app-kv strong {
+  white-space: nowrap;
+}
+html.app-mode .live-sales-screen .live-sales-breakdown .app-kv span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 html.app-mode .app-channel-tools {
   display: flex;
   justify-content: space-between;

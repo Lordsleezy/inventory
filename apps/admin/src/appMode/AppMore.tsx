@@ -464,7 +464,7 @@ export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
     : money(summary.itemCost);
 
   return (
-    <div className="app-stack">
+    <div className="app-stack live-sales-screen">
       <div className="app-nav">
         <button type="button" onClick={onBack}>‹ More</button>
         <div className="app-nav-title">Live sales</div>
