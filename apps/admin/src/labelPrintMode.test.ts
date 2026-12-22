@@ -10,11 +10,18 @@ test('the store phone opens the Android print dialog instead of a hidden PDF fra
   assert.equal(labelPrintKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0'), 'frame');
 });
 
-test('android print stays on the orders page and calls the system print sheet', () => {
+test('phone print opens the share sheet from the prepared label', () => {
   const src = readFileSync(new URL('./labelPrint.ts', import.meta.url), 'utf8');
   const orders = readFileSync(new URL('./appMode/AppOrders.tsx', import.meta.url), 'utf8');
+  assert.match(src, /export function shareLabelFile/);
+  assert.match(src, /navigator\.share/);
   assert.match(src, /async function printOnAndroid[\s\S]*window\.print\(\)/);
-  assert.match(src, /floor-label-print/);
+  assert.match(orders, /shareWarmedLabel/);
+  assert.match(orders, /warmLabel/);
+  const dialog = readFileSync(new URL('./LabelDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dialog, /printBoughtLabel/);
+  assert.match(dialog, /shareLabelFile/);
+  assert.match(orders, /Tap Print again to open the share sheet/);
   assert.doesNotMatch(src, /Building the label|intent:\/\/|about:blank|startAndroidPrint/);
   assert.doesNotMatch(orders, /startAndroidPrint/);
 });

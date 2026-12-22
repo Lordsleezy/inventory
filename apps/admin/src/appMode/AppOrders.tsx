@@ -7,7 +7,7 @@ import { shortError } from './shortError';
 import { loadLocationChoices, loadOrderLocations, locationCompare } from '../locationOrder';
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
-import { openShippingLabel } from '../labelPrint';
+import { canShareLabelFile, labelPdfFile, loadPrintableLabel, openShippingLabel, phoneLabelPrint, refreshLabelPaper, shareLabelFile } from '../labelPrint';
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { loadPortalWebOrders } from '../webOrders';
@@ -269,6 +269,23 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     if (!openShipment) return;
     setPackPrepReady(orderPackPrepDone(openShipment.lead.id) || isClerkGuideSkippedToday('order_pack'));
   }, [openShipment?.lead.id]);
+
+  useEffect(() => {
+    if (!phoneLabelPrint() || !orders) return;
+    for (const order of orders) {
+      if (!hasLabel(order)) continue;
+      const stage = orderStage(order);
+      if (stage !== 'toShip' && stage !== 'packaged') continue;
+      void warmLabel(order).catch(() => undefined);
+    }
+  }, [orders]);
+
+  useEffect(() => {
+    if (!phoneLabelPrint()) return;
+    const target = open || openShipment?.lead || null;
+    if (!target || !hasLabel(target)) return;
+    void warmLabel(target).catch(() => undefined);
+  }, [open?.id, openShipment?.lead.id]);
 
   const selectMode = isAdmin && bundlePickMode && (seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip');
   const selectedOrders = useMemo(() => {
@@ -683,17 +700,59 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     });
   }
 
-  async function printLabel(o: WebOrder, download = false) {
-    setBusy(download ? 'save-label' : 'print');
+  const warmedLabels = useRef(new Map<string, File>());
+
+  async function warmLabel(o: WebOrder) {
+    const cached = warmedLabels.current.get(o.id);
+    if (cached) return cached;
+    const url = await labelFileUrl(client, o);
+    if (!url) return null;
+    const paper = await refreshLabelPaper(client);
+    const blob = await loadPrintableLabel(url, paper);
+    const file = labelPdfFile(new Uint8Array(await blob.arrayBuffer()), paper);
+    warmedLabels.current.set(o.id, file);
+    return file;
+  }
+
+  function shareWarmedLabel(file: File) {
+    setBusy('print');
     setError('');
+    void shareLabelFile(file).catch((e) => {
+      if (e instanceof Error && e.name === 'AbortError') return;
+      setError('Tap Print again to open the share sheet.');
+    }).finally(() => setBusy(''));
+  }
+
+  async function printLabel(o: WebOrder, download = false) {
+    setError('');
+    if (!download && phoneLabelPrint()) {
+      const cached = warmedLabels.current.get(o.id);
+      if (cached && canShareLabelFile(cached)) {
+        shareWarmedLabel(cached);
+        return;
+      }
+    }
+    const iosPreview = !download && phoneLabelPrint() && typeof navigator.share !== 'function'
+      ? window.open('about:blank')
+      : null;
+    setBusy(download ? 'save-label' : 'print');
     try {
       const url = await labelFileUrl(client, o);
       if (!url) {
+        iosPreview?.close();
         setError('No label file on this order yet.');
         return;
       }
-      await openShippingLabel(url, download, client);
+      if (!download && phoneLabelPrint()) {
+        const file = await warmLabel(o);
+        if (file && canShareLabelFile(file)) {
+          setError('Tap Print again to open the share sheet.');
+          return;
+        }
+      }
+      await openShippingLabel(url, download, client, iosPreview);
     } catch (e) {
+      iosPreview?.close();
       setError(shortError(errText(e)));
     } finally {
       setBusy('');
