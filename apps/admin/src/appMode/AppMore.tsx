@@ -476,11 +476,11 @@ export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
         ))}
       </div>
       <div className="app-stat-grid cols-2">
-        <div><span>Sales</span><strong>{money(summary.sales)}</strong></div>
-        <div><span>Cost</span><strong>{costLabel}</strong></div>
         <div><span>Orders</span><strong>{summary.orders}</strong></div>
+        <div><span>Sales</span><strong>{money(summary.sales)}</strong></div>
       </div>
       <div className="app-group live-sales-breakdown">
+        <div className="app-kv"><span>Cost</span><strong>{costLabel}</strong></div>
         <div className="app-kv"><span>Marketplace fees</span><strong>{money(summary.marketplaceFees)}</strong></div>
         <div className="app-kv"><span>Card fees</span><strong>{money(cardFees)}</strong></div>
         <div className="app-kv"><span>Tax collected</span><strong>{money(summary.taxCollected)}</strong></div>
@@ -501,6 +501,10 @@ export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
         </div>
         <div className="app-kv"><span>Buyer shipping</span><strong>{money(summary.buyerShipping)}</strong></div>
         <div className="app-kv"><span>Profit on buyer shipping</span><strong>{money(summary.buyerShipProfit)}</strong></div>
+        <div className="app-kv">
+          <span>Estimated true profit after estimated shipping</span>{/* pragma: allowlist secret */}
+          <strong>{summary.estCombinedProfitAfterShipping == null ? 'Pending cost' : money(summary.estCombinedProfitAfterShipping)}</strong>
+        </div>
       </div>
       {error && <p className="app-inline-error">{error}</p>}
       <div className="app-group">

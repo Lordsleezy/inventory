@@ -63,6 +63,8 @@ export type LiveSalesBreakdown = {
   estProfitAfterLabels: number | null;
   /** Buyer-paid shipping minus the Pirate Ship label cost for those orders. */
   buyerShipProfit: number;
+  /** Estimated profit after labels plus profit on buyer shipping. */
+  estCombinedProfitAfterShipping: number | null;
 };
 
 /** Roll portal_sales lines into ticket totals + fee/cost/shipping breakdown. */
@@ -111,10 +113,20 @@ export function liveSalesBreakdown(
   const ship = splitLiveSalesShipping(rows, pkgBySku, shipSettings);
   const list = [...tickets.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
   const profitBits = liveSalesProfitSummary(list.map((t) => ({ profitCents: t.profit, cost: t.cost })));
+  const sales = list.reduce((n, t) => n + t.total, 0);
+  const buyerShipProfit = buyerShipping - ship.buyerShipLabelCents;
+  const estProfitAfterLabels = profitBits.itemCostCents == null
+    ? null
+    : sales
+      - profitBits.itemCostCents
+      - marketplaceFees
+      - (processingFees || cardFees)
+      - taxCollected
+      - ship.freeShipLabelCents;
   return {
     list,
     orders: list.length,
-    sales: list.reduce((n, t) => n + t.total, 0),
+    sales,
     itemCost: profitBits.itemCostCents,
     pendingCost: profitBits.pendingCost,
     profit: profitBits.profitCents,
@@ -127,14 +139,8 @@ export function liveSalesBreakdown(
     pendingLabelCredit: ship.pendingLabelCreditCents,
     buyerShipping,
     taxCollected,
-    estProfitAfterLabels: profitBits.itemCostCents == null
-      ? null
-      : list.reduce((n, t) => n + t.total, 0)
-        - profitBits.itemCostCents
-        - marketplaceFees
-        - (processingFees || cardFees)
-        - taxCollected
-        - ship.freeShipLabelCents,
-    buyerShipProfit: buyerShipping - ship.buyerShipLabelCents,
+    estProfitAfterLabels,
+    buyerShipProfit,
+    estCombinedProfitAfterShipping: estProfitAfterLabels == null ? null : estProfitAfterLabels + buyerShipProfit,
   };
 }

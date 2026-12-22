@@ -978,13 +978,13 @@ export function App() {
     return <><header><div><div className="eyebrow">REGISTER ACTIVITY</div><h1>Live Sales</h1><p>Click a sale for profit, fees, cost, and shipping. Online totals use the same ledger math as Reports.{unmatchedN > 0 ? ` ${unmatchedN} marketplace sale${unmatchedN === 1 ? '' : 's'} still need a Floor SKU link.` : ''}</p></div>
       {salesFilters}
     </header>
-    <div className="desk-headline">
-      <div><span>Sales</span><strong>{money(salesDollars)}</strong></div>
-      <div><span>Cost</span><strong>{itemCost === null ? (pendingCostN ? `${pendingCostN} pending` : 'Pending') : money(itemCost)}</strong></div>
+    <div className="desk-headline live-sales-headline">
       <div><span>Orders</span><strong>{liveShown.length}</strong></div>
+      <div><span>Sales</span><strong>{money(salesDollars)}</strong></div>
     </div>
     <div className="desk-groups">
       <section><h2>Costs</h2><ul>
+        <li><span>Cost</span><b>{itemCost === null ? (pendingCostN ? `${pendingCostN} pending` : 'Pending') : money(itemCost)}</b></li>
         <li><span>Marketplace fees</span><b>{money(marketplaceFees)}</b></li>
         <li><span>Card fees</span><b>{money(cardFees)}</b></li>
         <li><span>Tax collected</span><b>{money(taxCollected)}</b></li>
@@ -999,6 +999,10 @@ export function App() {
         </li>
         <li><span>Buyer shipping</span><b>{money(buyerShip)}</b></li>
         <li><span>Profit on buyer shipping</span><b>{money(buyerShip - shipSplit.buyerShipLabelCents)}</b></li>
+        <li>
+          <span>Estimated true profit after estimated shipping</span>{/* pragma: allowlist secret */}
+          <b>{itemCost === null ? 'Pending cost' : money((salesDollars - itemCost - marketplaceFees - cardFees - taxCollected - shipSplit.freeShipLabelCents) + (buyerShip - shipSplit.buyerShipLabelCents))}</b>
+        </li>
       </ul></section>
       <section><h2>Payment</h2><ul>
         {salesScope !== 'online' && <li><span>Cash</span><b>{money(liveSum.cash_cents)}</b></li>}
