@@ -80,11 +80,10 @@ export async function loadPrintableLabel(url: string, paper: LabelPaper = cached
 
 const PRINT_ROOT_ID = 'floor-label-print';
 
-function printStyle(paper: LabelPaper) {
-  const sheet = paper === 'letter' ? 'letter' : '4in 6in';
-  const wide = paper === 'letter' ? '8.5in' : '4in';
-  const tall = paper === 'letter' ? '11in' : '6in';
-  return `@page { size: ${sheet}; margin: 0; }
+function printStyle(width: number, height: number) {
+  const wide = `${width}pt`;
+  const tall = `${height}pt`;
+  return `@page { size: ${wide} ${tall}; margin: 0; }
 #${PRINT_ROOT_ID} { position: fixed; width: 0; height: 0; overflow: hidden; }
 @media print {
   html, body { background: #fff !important; }
@@ -101,8 +100,15 @@ async function labelPngs(bytes: Uint8Array) {
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
   const pngs: Blob[] = [];
+  let width = 288;
+  let height = 432;
   for (let i = 1; i <= doc.numPages; i += 1) {
     const page = await doc.getPage(i);
+    const natural = page.getViewport({ scale: 1 });
+    if (i === 1) {
+      width = natural.width;
+      height = natural.height;
+    }
     const viewport = page.getViewport({ scale: 2 });
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(viewport.width);
@@ -116,18 +122,20 @@ async function labelPngs(bytes: Uint8Array) {
     pngs.push(png);
   }
   if (!pngs.length) throw new Error('Could not prepare the label.');
-  return pngs;
+  return { pngs, width, height };
 }
 
-/** Draw the label on this page and open Android's print sheet. No extra window. */
-async function printOnAndroid(bytes: Uint8Array, paper: LabelPaper) {
-  const pngs = await labelPngs(bytes);
+let preparedPrintKey = '';
+
+/** Draw the cut-down label on this page. Page size comes from the PDF, same as desktop. */
+export async function preparePhoneLabelPrint(bytes: Uint8Array, key: string) {
+  const { pngs, width, height } = await labelPngs(bytes);
   const urls = pngs.map((png) => URL.createObjectURL(png));
   document.getElementById(PRINT_ROOT_ID)?.remove();
   document.querySelector('style[data-floor-label-print]')?.remove();
   const style = document.createElement('style');
   style.setAttribute('data-floor-label-print', '');
-  style.textContent = printStyle(paper);
+  style.textContent = printStyle(width, height);
   const root = document.createElement('div');
   root.id = PRINT_ROOT_ID;
   const images = urls.map((url) => {
@@ -155,10 +163,25 @@ async function printOnAndroid(bytes: Uint8Array, paper: LabelPaper) {
     style.remove();
     urls.forEach((url) => URL.revokeObjectURL(url));
     window.removeEventListener('afterprint', cleanup);
+    if (preparedPrintKey === key) preparedPrintKey = '';
   };
   window.addEventListener('afterprint', cleanup);
-  window.print();
   window.setTimeout(cleanup, 120_000);
+  preparedPrintKey = key;
+  root.dataset.printKey = key;
+}
+
+/** Must run in the tap itself. Phones drop the print sheet after an await. */
+export function printPreparedPhoneLabel(key: string) {
+  const root = document.getElementById(PRINT_ROOT_ID);
+  if (!root || preparedPrintKey !== key || root.dataset.printKey !== key) return false;
+  window.print();
+  return true;
+}
+
+async function printOnAndroid(bytes: Uint8Array) {
+  await preparePhoneLabelPrint(bytes, 'now');
+  window.print();
 }
 
 export function labelPdfFile(bytes: Uint8Array, paper: LabelPaper = 'label') {
@@ -195,36 +218,12 @@ export async function printPdfBytes(
 ) {
   const kind = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
   if (kind === 'ios' || kind === 'android') {
-    const file = labelPdfFile(bytes, host?.paper || 'label');
-    if (canShareLabelFile(file)) {
-      try {
-        await shareLabelFile(file);
-        return;
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return;
-        if (kind === 'ios') throw err;
-      }
-    }
-  }
-  if (kind === 'android') {
-    await printOnAndroid(bytes, host?.paper || 'label');
+    await printOnAndroid(bytes);
     return;
   }
   const blob = new Blob([bytes.slice()], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const href = `${url}#zoom=100`;
-  if (kind === 'ios') {
-    const opened = window.open(href, '_blank');
-    if (!opened) {
-      const link = document.createElement('a');
-      link.href = href;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.click();
-    }
-    window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
-    return;
-  }
   const frame = document.createElement('iframe');
   frame.title = 'Shipping label';
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
