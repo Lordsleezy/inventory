@@ -1038,10 +1038,13 @@ html.app-mode .live-sales-screen .live-sales-breakdown .app-kv span,
 html.app-mode .live-sales-screen .live-sales-breakdown .app-kv strong {
   white-space: nowrap;
 }
-html.app-mode .live-sales-screen .live-sales-breakdown .app-kv span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+html.app-mode .live-sales-screen .live-sales-breakdown .app-kv:last-child {
+  align-items: flex-start;
+}
+html.app-mode .live-sales-screen .live-sales-breakdown .app-kv:last-child span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
 }
 
 html.app-mode .app-channel-tools {
