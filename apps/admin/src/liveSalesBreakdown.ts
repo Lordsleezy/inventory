@@ -59,6 +59,10 @@ export type LiveSalesBreakdown = {
   pendingLabelCredit: number;
   buyerShipping: number;
   taxCollected: number;
+  /** Sales − cost − fees − tax − free-ship labels. Buyer shipping is separate. */
+  estProfitAfterLabels: number | null;
+  /** Buyer-paid shipping minus the Pirate Ship label cost for those orders. */
+  buyerShipProfit: number;
 };
 
 /** Roll portal_sales lines into ticket totals + fee/cost/shipping breakdown. */
@@ -123,5 +127,14 @@ export function liveSalesBreakdown(
     pendingLabelCredit: ship.pendingLabelCreditCents,
     buyerShipping,
     taxCollected,
+    estProfitAfterLabels: profitBits.itemCostCents == null
+      ? null
+      : list.reduce((n, t) => n + t.total, 0)
+        - profitBits.itemCostCents
+        - marketplaceFees
+        - (processingFees || cardFees)
+        - taxCollected
+        - ship.freeShipLabelCents,
+    buyerShipProfit: buyerShipping - ship.buyerShipLabelCents,
   };
 }

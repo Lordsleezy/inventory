@@ -94,8 +94,11 @@ import { liveSalesBreakdown } from './liveSalesBreakdown.ts';
   assert.equal(summary.processingFees, 150);
   // Bought labels only (a + c); estimated (e) and weight guess (d) are separate.
   assert.equal(summary.shippingCost, 900 + 500);
-  assert.equal(summary.estShippingCost, 1800 + 650);
+  // Ticket c paid buyer shipping, so only d and e stay in est. shipping.
+  // d is Pirate Ship under $6.50. e falls back to the $18.00 quote, also Pirate Ship.
+  assert.equal(summary.estShippingCost, 631 + 1746);
   assert.equal(summary.estShippingOrders, 2);
+  assert.equal(summary.buyerShipProfit, 600 - 500);
   assert.equal(summary.pendingLabelCredit, 110);
   assert.equal(summary.buyerShipping, 600);
   assert.equal(summary.taxCollected, 800 + 400);

@@ -959,6 +959,7 @@ export function App() {
         ship_cost_cents: l.ship_cost_cents,
         baked_ship_cents: l.baked_ship_cents,
         ship_cost_source: l.ship_cost_source ?? t.shipCostSource,
+        shipping_cents: l.shipping_cents ?? t.shippingCents,
         ticket_key: t.key,
       }))),
       liveShipPkgs,
@@ -970,7 +971,6 @@ export function App() {
     const buyerShip = liveShown.reduce((n, t) => n + t.shippingCents, 0);
     const liveProfit = liveSalesProfitSummary(liveShown);
     const itemCost = liveProfit.itemCostCents;
-    const profitTotal = liveProfit.profitCents;
     const pendingCostN = liveProfit.pendingCost;
     const onlineN = liveShown.filter(t => !isInStoreChannel(t.channel)).length;
     const instoreN = liveShown.filter(t => isInStoreChannel(t.channel)).length;
@@ -982,21 +982,23 @@ export function App() {
       <div><span>Sales</span><strong>{money(salesDollars)}</strong></div>
       <div><span>Cost</span><strong>{itemCost === null ? (pendingCostN ? `${pendingCostN} pending` : 'Pending') : money(itemCost)}</strong></div>
       <div><span>Orders</span><strong>{liveShown.length}</strong></div>
-      <div><span>Profit</span><strong>{money(profitTotal)}</strong>{pendingCostN > 0 ? <small> · {pendingCostN} need cost</small> : null}</div>
     </div>
     <div className="desk-groups">
       <section><h2>Costs</h2><ul>
         <li><span>Marketplace fees</span><b>{money(marketplaceFees)}</b></li>
         <li><span>Card fees</span><b>{money(cardFees)}</b></li>
         <li><span>Tax collected</span><b>{money(taxCollected)}</b></li>
-        <li><span>Shipping</span><b>{formatLabelWithPending(money, shippingCost, pendingLabelCredit)}</b></li>
-        {estShippingCost > 0 && (
-          <li>
-            <span>Est. shipping</span>
-            <b>{money(estShippingCost)}{shipSplit.estOrderCount > 0 ? ` · ${shipSplit.estOrderCount} unlabeled` : ''}</b>
-          </li>
-        )}
-        {buyerShip > 0 && <li><span>Buyer shipping</span><b>{money(buyerShip)}</b></li>}
+        <li><span>Shipping labels</span><b>{formatLabelWithPending(money, shippingCost, pendingLabelCredit)}</b></li>
+        <li>
+          <span>Est. shipping</span>
+          <b>{money(estShippingCost)}{shipSplit.estOrderCount > 0 ? ` · ${shipSplit.estOrderCount} unlabeled` : ''}</b>
+        </li>
+        <li>
+          <span>Estimated profit after labels</span>
+          <b>{itemCost === null ? 'Pending cost' : money(salesDollars - itemCost - marketplaceFees - cardFees - taxCollected - shipSplit.freeShipLabelCents)}</b>
+        </li>
+        <li><span>Buyer shipping</span><b>{money(buyerShip)}</b></li>
+        <li><span>Profit on buyer shipping</span><b>{money(buyerShip - shipSplit.buyerShipLabelCents)}</b></li>
       </ul></section>
       <section><h2>Payment</h2><ul>
         {salesScope !== 'online' && <li><span>Cash</span><b>{money(liveSum.cash_cents)}</b></li>}

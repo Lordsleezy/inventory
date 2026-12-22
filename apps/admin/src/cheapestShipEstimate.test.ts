@@ -4,6 +4,7 @@ import {
   cheapestShipEstimateCents,
   isEstimatedShipSource,
   isRealLabelShipSource,
+  pirateShipLabelCents,
   splitLiveSalesShipping,
 } from './cheapestShipEstimate.ts';
 
@@ -26,6 +27,8 @@ import {
   );
   assert.equal(cheapestShipEstimateCents({ weight_lb: 0 }), null);
   assert.equal(cheapestShipEstimateCents(null), null);
+  assert.equal(pirateShipLabelCents(650), 631);
+  assert.equal(pirateShipLabelCents(880), 854);
 }
 
 {
@@ -78,9 +81,11 @@ import {
   );
 
   assert.equal(split.actualLabelCents, 900);
-  // Baked ledger $15 replaced with zone-6 $6.50; pending also $6.50.
-  assert.equal(split.estShippingCents, 650 + 650);
+  // Baked ledger replaced with Pirate Ship under the zone-6 $6.50 label; pending too.
+  assert.equal(split.estShippingCents, 631 + 631);
   assert.equal(split.estOrderCount, 2);
+  assert.equal(split.freeShipLabelCents, 900 + 631 + 631);
+  assert.equal(split.buyerShipLabelCents, 0);
   assert.equal(split.pendingLabelCreditCents, 0);
 }
 
@@ -97,7 +102,22 @@ import {
     },
   );
   assert.equal(split.estOrderCount, 1);
-  assert.equal(split.estShippingCents, 880); // 2 lb combined → ≤5 lb bracket
+  assert.equal(split.estShippingCents, 854); // 2 lb combined → ≤5 lb bracket, Pirate Ship
+}
+
+{
+  // Buyer-paid shipping stays out of the free-ship label estimate.
+  const split = splitLiveSalesShipping(
+    [
+      { ticket_key: 'free', channel: 'ebay', sku: '1001', ship_cost_source: 'none', shipping_cents: 0 },
+      { ticket_key: 'buyer', channel: 'ebay', sku: '1001', ship_cost_source: 'none', shipping_cents: 799 },
+    ],
+    { '1001': { weight_lb: 1, length_in: 10, width_in: 8, height_in: 4 } },
+  );
+  assert.equal(split.estOrderCount, 1);
+  assert.equal(split.estShippingCents, 631);
+  assert.equal(split.freeShipLabelCents, 631);
+  assert.equal(split.buyerShipLabelCents, 631);
 }
 
 console.log('cheapestShipEstimate.test.ts: ok');
