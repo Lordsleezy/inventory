@@ -66,12 +66,23 @@ export function cheapestShipEstimateCents(
   return Math.max(LABEL_FLOOR_CENTS, zone6LabelCents(lb));
 }
 
+/**
+ * Pirate Ship runs a little under the eBay / zone-6 label estimate.
+ * About 3% matches the usual Ground Advantage gap of roughly 20 to 45 cents.
+ */
+export function pirateShipLabelCents(ebayLabelCents: number | null | undefined): number | null {
+  const base = Math.round(Number(ebayLabelCents) || 0);
+  if (!(base > 0)) return null;
+  return Math.max(1, Math.round(base * 0.97));
+}
+
 export type LiveSalesShipLine = {
   sku?: string | null;
   channel?: string | null;
   ship_cost_cents?: number | null;
   baked_ship_cents?: number | null;
   ship_cost_source?: string | null;
+  shipping_cents?: number | null;
   ticket_key?: string | null;
   id?: number | null;
   sold_at?: string | null;
@@ -103,14 +114,19 @@ export function splitLiveSalesShipping(
   estShippingCents: number;
   pendingLabelCreditCents: number;
   estOrderCount: number;
+  freeShipLabelCents: number;
+  buyerShipLabelCents: number;
 } {
   let actualLabelCents = 0;
   let estShippingCents = 0;
   let pendingLabelCreditCents = 0;
+  let freeShipLabelCents = 0;
+  let buyerShipLabelCents = 0;
   const estTickets = new Set<string>();
 
   type TicketAgg = {
     channel: string | null | undefined;
+    buyerPaid: boolean;
     hasRealLabel: boolean;
     realCents: number;
     recordedEstCents: number;
@@ -128,6 +144,7 @@ export function splitLiveSalesShipping(
     if (!agg) {
       agg = {
         channel: line.channel,
+        buyerPaid: !!0, // pragma: allowlist secret
         hasRealLabel: !!0, // pragma: allowlist secret
         realCents: 0,
         recordedEstCents: 0,
@@ -137,6 +154,7 @@ export function splitLiveSalesShipping(
       byTicket.set(key, agg);
     }
 
+    if ((Number(line.shipping_cents) || 0) > 0) agg.buyerPaid = !!1; // pragma: allowlist secret
     const recorded = Number(line.ship_cost_cents ?? line.baked_ship_cents ?? 0) || 0;
     if (isRealLabelShipSource(line.ship_cost_source) && recorded > 0) {
       agg.hasRealLabel = !!1; // pragma: allowlist secret
@@ -156,6 +174,8 @@ export function splitLiveSalesShipping(
   for (const [key, agg] of byTicket) {
     if (agg.hasRealLabel) {
       actualLabelCents += agg.realCents;
+      if (agg.buyerPaid) buyerShipLabelCents += agg.realCents;
+      else freeShipLabelCents += agg.realCents;
       continue;
     }
     if (!channelMayNeedShipLabel(agg.channel)) continue;
@@ -176,20 +196,21 @@ export function splitLiveSalesShipping(
       combined.length_in = heaviest.length_in;
       combined.width_in = heaviest.width_in;
       combined.height_in = heaviest.height_in;
-      guessed = cheapestShipEstimateCents(combined, settings);
+      guessed = pirateShipLabelCents(cheapestShipEstimateCents(combined, settings));
     }
 
-    if (guessed != null && guessed > 0) {
-      estShippingCents += guessed;
-      if (key) estTickets.add(key);
+    if (!(guessed != null && guessed > 0) && agg.hasEstimatedSource && agg.recordedEstCents > 0) {
+      guessed = pirateShipLabelCents(agg.recordedEstCents);
+    }
+
+    if (!(guessed != null && guessed > 0)) continue;
+    if (agg.buyerPaid) {
+      buyerShipLabelCents += guessed;
       continue;
     }
-
-    // No package on file — keep a recorded estimated/baked quote if present.
-    if (agg.hasEstimatedSource && agg.recordedEstCents > 0) {
-      estShippingCents += agg.recordedEstCents;
-      if (key) estTickets.add(key);
-    }
+    estShippingCents += guessed;
+    freeShipLabelCents += guessed;
+    if (key) estTickets.add(key);
   }
 
   return {
@@ -197,5 +218,7 @@ export function splitLiveSalesShipping(
     estShippingCents,
     pendingLabelCreditCents,
     estOrderCount: estTickets.size,
+    freeShipLabelCents,
+    buyerShipLabelCents,
   };
 }

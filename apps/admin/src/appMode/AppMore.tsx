@@ -479,11 +479,6 @@ export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
         <div><span>Sales</span><strong>{money(summary.sales)}</strong></div>
         <div><span>Cost</span><strong>{costLabel}</strong></div>
         <div><span>Orders</span><strong>{summary.orders}</strong></div>
-        <div>
-          <span>Profit</span>
-          <strong className="pos">{money(summary.profit)}</strong>
-          {summary.pendingCost > 0 ? <small>{summary.pendingCost} need cost</small> : null}
-        </div>
       </div>
       <div className="app-group live-sales-breakdown">
         <div className="app-kv"><span>Marketplace fees</span><strong>{money(summary.marketplaceFees)}</strong></div>
@@ -493,18 +488,19 @@ export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
           <span>Shipping labels</span>
           <strong>{formatLabelWithPending(money, summary.shippingCost, summary.pendingLabelCredit)}</strong>
         </div>
-        {summary.estShippingCost > 0 && (
-          <div className="app-kv">
-            <span>Est. shipping</span>
-            <strong>
-              {money(summary.estShippingCost)}
-              {summary.estShippingOrders > 0 ? ` · ${summary.estShippingOrders} unlabeled` : ''}
-            </strong>
-          </div>
-        )}
-        {summary.buyerShipping > 0 && (
-          <div className="app-kv"><span>Buyer shipping</span><strong>{money(summary.buyerShipping)}</strong></div>
-        )}
+        <div className="app-kv">
+          <span>Est. shipping</span>
+          <strong>
+            {money(summary.estShippingCost)}
+            {summary.estShippingOrders > 0 ? ` · ${summary.estShippingOrders} unlabeled` : ''}
+          </strong>
+        </div>
+        <div className="app-kv">
+          <span>Estimated profit after labels</span>
+          <strong>{summary.estProfitAfterLabels == null ? 'Pending cost' : money(summary.estProfitAfterLabels)}</strong>
+        </div>
+        <div className="app-kv"><span>Buyer shipping</span><strong>{money(summary.buyerShipping)}</strong></div>
+        <div className="app-kv"><span>Profit on buyer shipping</span><strong>{money(summary.buyerShipProfit)}</strong></div>
       </div>
       {error && <p className="app-inline-error">{error}</p>}
       <div className="app-group">
