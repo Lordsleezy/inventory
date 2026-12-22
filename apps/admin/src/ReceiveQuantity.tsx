@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export function QuantityPicker({ value, onChange, disabled = false, minimum = 1, maximum = 999, label = 'Quantity', showHint = true }: { value: number | string; onChange: (n: string) => void; disabled?: boolean; minimum?: number; maximum?: number; label?: string; showHint?: boolean }) {
+export function QuantityPicker({ value, onChange, disabled = false, minimum = 1, maximum = 9999, label = 'Quantity', showHint = true }: { value: number | string; onChange: (n: string) => void; disabled?: boolean; minimum?: number; maximum?: number; label?: string; showHint?: boolean }) {
   const parsed = Number(value);
   const valid = Number.isInteger(parsed) && parsed >= minimum && parsed <= maximum;
   const [typing, setTyping] = useState(false);
