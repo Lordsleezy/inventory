@@ -161,12 +161,51 @@ async function printOnAndroid(bytes: Uint8Array, paper: LabelPaper) {
   window.setTimeout(cleanup, 120_000);
 }
 
+export function labelPdfFile(bytes: Uint8Array, paper: LabelPaper = 'label') {
+  const name = paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf';
+  return new File([bytes.slice()], name, { type: 'application/pdf' });
+}
+
+export function canShareLabelFile(file: File) {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
+  const data = { files: [file], title: 'Shipping label' };
+  try {
+    return typeof navigator.canShare === 'function' ? navigator.canShare(data) : true;
+  } catch {
+    return false;
+  }
+}
+
+/** Must run in the tap itself. iPhone and Android drop the share sheet after an await. */
+export function shareLabelFile(file: File) {
+  const data = { files: [file], title: 'Shipping label' };
+  if (!canShareLabelFile(file)) return Promise.reject(new Error('share-unavailable'));
+  return navigator.share(data).then(() => undefined);
+}
+
+export function phoneLabelPrint() {
+  const kind = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
+  return kind === 'ios' || kind === 'android';
+}
+
 /** Open the PDF itself. Its page size is 4×6 or letter, so AirPrint and desktop print at that size. */
 export async function printPdfBytes(
   bytes: Uint8Array,
   host?: { client?: SupabaseClient; paper?: LabelPaper },
 ) {
   const kind = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
+  if (kind === 'ios' || kind === 'android') {
+    const file = labelPdfFile(bytes, host?.paper || 'label');
+    if (canShareLabelFile(file)) {
+      try {
+        await shareLabelFile(file);
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        if (kind === 'ios') throw err;
+      }
+    }
+  }
   if (kind === 'android') {
     await printOnAndroid(bytes, host?.paper || 'label');
     return;
@@ -203,7 +242,7 @@ export async function printPdfBytes(
   }, 120_000);
 }
 
-export async function openShippingLabel(url: string, download = false, client?: SupabaseClient) {
+export async function openShippingLabel(url: string, download = false, client?: SupabaseClient, preview?: Window | null) {
   const paper = await paperForPrint(client);
   const blob = await loadPrintableLabel(url, paper);
   if (download) {
@@ -213,6 +252,12 @@ export async function openShippingLabel(url: string, download = false, client?: 
     a.download = paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf';
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    return;
+  }
+  if (preview) {
+    const href = URL.createObjectURL(blob);
+    preview.location.href = `${href}#zoom=100`;
+    window.setTimeout(() => URL.revokeObjectURL(href), 120_000);
     return;
   }
   await printPdfBytes(new Uint8Array(await blob.arrayBuffer()), { client, paper });

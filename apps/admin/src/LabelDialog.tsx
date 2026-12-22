@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WebOrder } from './OrdersPage';
 import { errText } from './errText';
-import { openShippingLabel } from './labelPrint';
+import { cachedLabelPaper, canShareLabelFile, labelPdfFile, loadPrintableLabel, openShippingLabel, phoneLabelPrint, shareLabelFile } from './labelPrint';
 import { floorFunctionUrl } from './floorApi';
 
 type Rate = {
@@ -74,6 +74,7 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
     order.pack_condition === 'ok' || order.pack_condition === 'not_as_listed' ? order.pack_condition : '',
   );
   const [boughtUrl, setBoughtUrl] = useState<string | null>(order.label_url || null);
+  const warmedLabel = useRef<File | null>(null);
   const [purchaseToken] = useState(() => newPurchaseToken());
   const channel = (order.channel || 'website').toLowerCase();
   const isWebsite = channel === 'website' || channel === 'web';
@@ -121,6 +122,53 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
     if (boxValid()) void requote();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    warmedLabel.current = null;
+    if (!boughtUrl || !phoneLabelPrint()) return;
+    let stop = false;
+    const paper = cachedLabelPaper();
+    void loadPrintableLabel(boughtUrl, paper).then(async (blob) => {
+      const file = labelPdfFile(new Uint8Array(await blob.arrayBuffer()), paper);
+      if (!stop) warmedLabel.current = file;
+    }).catch(() => undefined);
+    return () => { stop = true; };
+  }, [boughtUrl]);
+
+  async function printBoughtLabel() {
+    if (!boughtUrl) return;
+    setError('');
+    if (phoneLabelPrint()) {
+      const cached = warmedLabel.current;
+      if (cached && canShareLabelFile(cached)) {
+        try {
+          await shareLabelFile(cached);
+        } catch (e) {
+          if (e instanceof Error && e.name === 'AbortError') return;
+          setError('Tap Print again to open the share sheet.');
+        }
+        return;
+      }
+      try {
+        const paper = cachedLabelPaper();
+        const blob = await loadPrintableLabel(boughtUrl, paper);
+        const file = labelPdfFile(new Uint8Array(await blob.arrayBuffer()), paper);
+        warmedLabel.current = file;
+        if (canShareLabelFile(file)) {
+          setError('Tap Print again to open the share sheet.');
+          return;
+        }
+      } catch (e) {
+        setError(errText(e));
+        return;
+      }
+    }
+    try {
+      await openShippingLabel(boughtUrl);
+    } catch (e) {
+      setError(errText(e));
+    }
+  }
 
   const selected = quote?.rates.find((r) => r.id === rateId);
   const paid = quote?.order.paid_shipping_cents ?? order.shipping_cents;
@@ -239,7 +287,7 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
           </div>
           {error && <div className={appMode ? 'app-inline-error' : 'alert'} role="alert">{error}</div>}
           <div className={appMode ? 'app-actions' : 'actions'}>
-            <button type="button" onClick={() => void openShippingLabel(boughtUrl)}>Print 4×6</button>
+            <button type="button" onClick={() => void printBoughtLabel()}>Print 4×6</button>
             <button type="button" className={appMode ? '' : 'secondary'} onClick={() => void openShippingLabel(boughtUrl, true)}>
               Save PDF
             </button>
