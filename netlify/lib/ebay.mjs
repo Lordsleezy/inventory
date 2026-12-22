@@ -60,6 +60,7 @@ import {
   resolveEbayAccount,
   userTokenForAccount,
   ebayAccountFeedsFloorOrders,
+  ebayRefreshNeedsReconnect,
 } from "./ebay-accounts.mjs";
 import { applyBuyerPaysReturnPolicy, buyerPaysReturnPolicyBody, ensureBusinessPolicies } from "./ebay-policies.mjs";
 
@@ -2221,7 +2222,12 @@ export async function disconnectEbay(storeId, accountId = null) {
 
 export async function ebayConnectionStatus(storeId) {
   const sb = serviceClient();
-  const accounts = await listEbayAccounts(storeId);
+  const accounts = (await listEbayAccounts(storeId)).map((account) => {
+    if (account.status === "connected" && ebayRefreshNeedsReconnect(account.last_error)) {
+      return { ...account, status: "expired" };
+    }
+    return account;
+  });
   const selling = accounts.find((a) => a.role === "selling" && a.status === "connected") || null;
   const ordersOnlyAccount =
     accounts.find((a) => a.role === "orders_only" && a.status === "connected") || null;
@@ -2256,7 +2262,9 @@ export async function ebayConnectionStatus(storeId) {
     lastSync = sync?.value ?? null;
   }
 
-  const connected = Boolean(primary) || legacy?.status === "connected";
+  const legacyConnected =
+    legacy?.status === "connected" && !ebayRefreshNeedsReconnect(legacy?.last_error);
+  const connected = Boolean(primary) || legacyConnected;
   return {
     connected,
     username: primary?.username || legacy?.account_label || null,
