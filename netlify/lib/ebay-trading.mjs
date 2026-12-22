@@ -648,6 +648,13 @@ export async function getItemShippingPackage(token, itemId, account) {
   return { itemId: id, listingStatus, box };
 }
 
+/** One post-sale message to the buyer. CustomizedSubject keeps eBay from labeling it as a question. */
+export async function sendBuyerOrderMessage(token, { itemId, buyerUsername }, account) {
+  const { reviewMessageXml } = await import("./ebay-review-message.mjs");
+  const xml = await tradingCall(token, "AddMemberMessageAAQToPartner", reviewMessageXml({ itemId, buyerUsername }), account);
+  return { ack: xmlTag(xml, "Ack") };
+}
+
 /** In-place revise of condition, description, and pictures only. */
 export async function reviseFixedPriceStandards(token, change, account) {
   const { reviseStandardsXml } = await import("./ebay-listing-standards.mjs");
