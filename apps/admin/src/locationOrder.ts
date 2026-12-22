@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { locationMenuLabel, type LocationChoice } from './locationPlace.ts';
+import { compareBays, locationMenuLabel, type LocationChoice } from './locationPlace.ts';
 
 export function locationCompare(a: string, b: string): number {
   const left = a.split('-').map(Number), right = b.split('-').map(Number);
@@ -8,6 +8,42 @@ export function locationCompare(a: string, b: string): number {
     if (diff) return diff;
   }
   return 0;
+}
+
+function choiceForCode(code: string, choices: LocationChoice[]): LocationChoice {
+  const hit = choices.find((location) => location.code === code);
+  if (hit) return hit;
+  const parts = locationParts(code);
+  if (!parts) return { code, bay_no: 0, bay_name: null };
+  const named = choices.find((location) => Number(location.bay_no) === parts.bay && String(location.bay_name || '').trim());
+  return {
+    code,
+    bay_no: parts.bay,
+    row_no: parts.row,
+    bin_no: parts.bin,
+    bay_name: named?.bay_name ?? null,
+  };
+}
+
+/** Bay 1–15 first, then Old bays, then named spots. Falls back to the raw code when bay names are missing. */
+export function orderLocationCompare(a: string, b: string, choices: LocationChoice[] = []): number {
+  if (!choices.some((location) => String(location.bay_name || '').trim())) return locationCompare(a, b);
+  const left = choiceForCode(a, choices);
+  const right = choiceForCode(b, choices);
+  const bay = compareBays(
+    { bay_no: left.bay_no, bay_name: left.bay_name },
+    { bay_no: right.bay_no, bay_name: right.bay_name },
+  );
+  if (bay) return bay;
+  return locationCompare(a, b);
+}
+
+/** Pick location first when that unit is still stocked there. Otherwise Bay 1–15 before Old bays. */
+export function orderPickCodes(codes: string[], choices: LocationChoice[] = [], pick?: string | null): string[] {
+  const unique = [...new Set(codes.filter(Boolean))];
+  unique.sort((a, b) => orderLocationCompare(a, b, choices));
+  if (pick && unique.includes(pick)) return [pick, ...unique.filter((code) => code !== pick)];
+  return unique;
 }
 
 export function locationParts(code?: string | null) {
@@ -72,9 +108,9 @@ export async function loadOrderLocations(client: SupabaseClient, storeId: string
   for (const rows of stockPages) {
     for (const row of rows) (result[row.sku] ||= []).push(row.location_code);
   }
-  const missing = unique.filter(sku => !result[sku]?.length);
+  const pickBy: Record<string, string> = {};
   const pickChunks: string[][] = [];
-  for (let i = 0; i < missing.length; i += 100) pickChunks.push(missing.slice(i, i + 100));
+  for (let i = 0; i < unique.length; i += 100) pickChunks.push(unique.slice(i, i + 100));
   const pickPages = await Promise.all(pickChunks.map(async (chunk) => {
     const { data, error } = await client.from('unit_pick_locations')
       .select('sku,location_code').eq('store_id', storeId).in('sku', chunk);
@@ -82,7 +118,10 @@ export async function loadOrderLocations(client: SupabaseClient, storeId: string
     return data || [];
   }));
   for (const rows of pickPages) {
-    for (const row of rows) result[row.sku] = [row.location_code];
+    for (const row of rows) {
+      pickBy[row.sku] = row.location_code;
+      if (!result[row.sku]?.length) result[row.sku] = [row.location_code];
+    }
   }
   const moved = unique.filter(sku => !result[sku]?.length);
   const moveChunks: string[][] = [];
@@ -97,6 +136,7 @@ export async function loadOrderLocations(client: SupabaseClient, storeId: string
   for (const rows of movePages) {
     for (const row of rows) if (!result[row.sku]?.length) result[row.sku] = [row.to_location];
   }
-  for (const codes of Object.values(result)) codes.sort(locationCompare);
+  const choices = await loadLocationChoices(client, storeId);
+  for (const sku of Object.keys(result)) result[sku] = orderPickCodes(result[sku], choices, pickBy[sku]);
   return result;
 }

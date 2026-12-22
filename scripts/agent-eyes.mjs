@@ -98,7 +98,17 @@ async function signOut(page) {
   const settingsTab = page.locator('nav[aria-label="App"] button', { hasText: 'Settings' });
   if (await more.count()) {
     await more.first().click({ timeout: 10000 });
-    await page.getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 15000 });
+    const signOutNow = page.getByRole('button', { name: 'Sign out', exact: true });
+    if (!(await signOutNow.count())) {
+      const other = page.getByRole('button', { name: 'Other' });
+      if (await other.count()) {
+        await other.first().click({ timeout: 10000 });
+        await page.getByRole('button', { name: 'Settings' }).first().waitFor({ timeout: 10000 });
+      }
+      const settings = page.getByRole('button', { name: 'Settings' });
+      if (await settings.count()) await settings.first().click({ timeout: 15000 });
+      await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor({ timeout: 10000 });
+    }
   } else if (await settingsTab.count()) {
     await settingsTab.first().click({ timeout: 10000 });
   }
@@ -172,10 +182,19 @@ async function main() {
       return orig(query);
     };
   });
+  await context.addInitScript(() => {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    for (const id of ['orders', 'inventory', 'locations', 'register', 'tickets', 'order_pack']) {
+      localStorage.setItem(`floor:clerk-guide-skip:${id}`, day);
+    }
+    localStorage.setItem('floor_install_dismissed_until', String(Date.now() + 86400000));
+  });
   const page = await context.newPage();
   try {
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('input[autocomplete="username"]').waitFor({ timeout: 30000 });
+    await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
     await page.locator('input[autocomplete="username"]').fill(login);
     await page.locator('input[autocomplete="current-password"]').fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
@@ -196,6 +215,10 @@ async function main() {
     for (const name of names) {
       await openPath(page, name, sku);
       await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+      if (name === 'orders') {
+        await page.getByText(/BAY |OLD |LARGE ITEMS|RUGS AND MATS/).first().waitFor({ timeout: 20000 }).catch(() => {});
+        await page.waitForTimeout(1500);
+      }
       result.shots.push(await shot(page, dir, name.replace(/[^a-z0-9-]+/gi, '-')));
     }
 

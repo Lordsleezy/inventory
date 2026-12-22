@@ -17,7 +17,7 @@ import {
   orderNeedsLabel, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale, shippedStale,
   weightChanged,
 } from './orderStage';
-import { loadLocationChoices, loadOrderLocations, locationCompare } from './locationOrder';
+import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from './locationOrder';
 import { sortLocationChoices, type LocationChoice } from './locationPlace';
 import { useVisibleInterval } from './useVisibleInterval';
 import { loadPortalWebOrders } from './webOrders';
@@ -601,15 +601,16 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     } else {
       ships = (listShipments(groups[view], { links: bundleLinks, splitIds: bundleSplits }) as DeskShipment[])
         .slice()
-        .sort((a: DeskShipment, b: DeskShipment) => locationCompare(
+        .sort((a: DeskShipment, b: DeskShipment) => orderLocationCompare(
           locations[a.lead.sku]?.[0] || '99999',
           locations[b.lead.sku]?.[0] || '99999',
+          locationOptions,
         ));
     }
     const searchable = view === 'all' || orderSegShowsSearch(view);
     if (!searchable) return ships;
     return ships.filter((ship) => shipmentMatchesQuery(ship, orderQuery));
-  }, [groups, view, bundleLinks, bundleSplits, locations, orderQuery]);
+  }, [groups, view, bundleLinks, bundleSplits, locations, locationOptions, orderQuery]);
 
   const active = activeShipments.flatMap((ship: DeskShipment) => ship.items);
   const summary = useMemo(() => breakdown(groups[view]), [groups, view]);
