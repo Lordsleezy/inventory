@@ -30,7 +30,7 @@ export function ReceiveStockPicker({ client, matches, incomingPrice, incomingCon
   }, [matches, client]);
   if (!matches.length) return null;
   const picked = matches.find(m=>m.sku===selected?.sku) || null;
-  const add = () => {const q=Number(quantity);if(picked&&Number.isInteger(q)&&q>=1&&q<=999&&(picked.is_stocked||picked.can_convert))onAdd(picked,q);};
+  const add = () => {const q=Number(quantity);if(picked&&Number.isInteger(q)&&q>=1&&q<=9999&&(picked.is_stocked||picked.can_convert))onAdd(picked,q);};
   return <div className="receive-modal stock-match-backdrop"><section className="receive-modal-card stock-match-modal" role="dialog" aria-modal="true" aria-labelledby="stock-match-title">
     <h2 id="stock-match-title">This item already exists in inventory</h2>
     <p>{matches.length===1?`Found SKU ${matches[0].sku}. Add this item to the existing SKU?`:'Choose the matching SKU. All matching in-stock items are listed.'}</p>
@@ -42,8 +42,8 @@ export function ReceiveStockPicker({ client, matches, incomingPrice, incomingCon
       <button type="button" className="secondary" disabled={!m.is_stocked&&!m.can_convert} aria-pressed={selected?.sku===m.sku} onClick={()=>setSelected(m)}>{selected?.sku===m.sku?'Selected':'Choose this SKU'}</button>
     </div>)}</div>
     {picked&&<div className="stock-match-confirm"><p>SKU {picked.sku} will have {picked.quantity}+ the received quantity on hand. The existing price and condition stay unchanged.</p>
-      <QuantityPicker value={quantity} onChange={setQuantity} label="Quantity to add" maximum={999}/>
-      <button type="button" disabled={!Number.isInteger(Number(quantity))||Number(quantity)<1||Number(quantity)>999||(!picked.is_stocked&&!picked.can_convert)} onClick={add}>{picked.is_stocked?'Add to':'Convert and add to'} SKU {picked.sku}</button>
+      <QuantityPicker value={quantity} onChange={setQuantity} label="Quantity to add" maximum={9999}/>
+      <button type="button" disabled={!Number.isInteger(Number(quantity))||Number(quantity)<1||Number(quantity)>9999||(!picked.is_stocked&&!picked.can_convert)} onClick={add}>{picked.is_stocked?'Add to':'Convert and add to'} SKU {picked.sku}</button>
     </div>}
     <div className="stock-match-actions"><button type="button" className="secondary" onClick={()=>onDismiss(true)}>No, create a new SKU</button><button type="button" className="text-button" onClick={()=>onDismiss(false)}>Cancel</button></div>
   </section></div>;

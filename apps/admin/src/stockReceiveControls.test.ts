@@ -7,12 +7,21 @@ import path from 'node:path';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const source = async (name: string) => readFile(path.join(root, name), 'utf8');
 
-test('quantity control provides a scrollable 1–100 list and typed whole numbers to 999', async () => {
+test('quantity control provides a scrollable 1–100 list and typed whole numbers to 9999', async () => {
   const file = await source('ReceiveQuantity.tsx');
+  const panel = await source('ReceivePanel.tsx');
+  const picker = await source('ReceiveStockPicker.tsx');
+  const migration = await readFile(path.resolve(root, '../../../supabase/migrations/20261231180000_receive_quantity_9999.sql'), 'utf8');
   assert.match(file, /Array\.from\(\{ length: 100 \}/);
-  assert.match(file, /maximum = 999/);
+  assert.match(file, /maximum = 9999/);
   assert.match(file, /step=\{1\}/);
   assert.match(file, /Number\.isInteger/);
+  assert.match(panel, /quantity > 9999/);
+  assert.match(panel, /Quantity must be 1–9999/);
+  assert.doesNotMatch(panel, /quantity > 100/);
+  assert.match(picker, /maximum=\{9999\}/);
+  assert.match(migration, /quantity_must_be_1_to_9999/);
+  assert.match(migration, /p_quantity>9999/);
 });
 
 test('receive matching popup shows field differences and lets a clerk add to stocked SKUs', async () => {

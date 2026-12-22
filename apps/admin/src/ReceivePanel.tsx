@@ -1521,7 +1521,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   /** Listing requirements only (price, condition, brand, UPC, weight+dims, photo). eBay category is not one of them. */
   function missingFor(p: Parsed): string[] {
     const photo = personPhotoReady();
-    const quantityOk = Number(form.quantity) >= 1;
+    const quantityOk = Number(form.quantity) >= 1 && Number(form.quantity) <= 9999;
     const hasDimensions = dimensionsReady();
     const hasLocation = appChrome || Boolean(selectedLocation.trim());
     if (titleOnlyReceive) {
@@ -1597,7 +1597,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     }
     if (!manual && current?.status === 'loading') { setError('Lookup still running…'); return; }
     const quantity = Number(form.quantity);
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) { setError('Quantity must be 1–100.'); return; }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) { setError('Quantity must be 1–9999.'); return; }
     let acceptedStockPhotoPath = titleOnlyReceive ? '' : stockPhotoPath;
     let acceptedStockPhotoUrl = titleOnlyReceive ? '' : stockPhotoSourceUrl;
     const stockUrl = String(stockPhotoUrls[0]?.url || '');
@@ -1799,7 +1799,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
 
   async function addToExistingStock(match: StockMatch, locationCode?: string | null) {
     const quantity = Number(form.quantity);
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) { setError('Enter a valid quantity.'); return; }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) { setError('Enter a valid quantity.'); return; }
     const place = locationCode === undefined ? (selectedLocation || null) : (locationCode?.trim() || null);
     setBusy(true); setError('');
     try {

@@ -290,6 +290,8 @@ export function authErrorMessage(err: unknown): string {
   }
   if (/return_qty_exceeds_sale/i.test(text)) return "That sale was already returned.";
   if (/sku_not_found/i.test(text)) return "That item is no longer in inventory.";
+  if (/quantity_must_be_1_to_9999/i.test(text)) return "Quantity must be 1–9999.";
+  if (/quantity_must_be_1_to_999/i.test(text)) return "Quantity must be 1–999.";
   if (/quantity_must_be_1_to_100/i.test(text)) return "Quantity must be 1–100.";
   if (/dims_must_be_positive/i.test(text)) return "Dimensions and weight must be positive numbers (or blank).";
   if (/invalid_shippable/i.test(text)) return "Shippable must be Automatic, Yes, or Pickup only.";
