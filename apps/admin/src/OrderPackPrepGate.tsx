@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ORDER_PACK_GUIDE, setClerkGuideSkippedToday } from './clerkGuides';
+import { checklistReachedEnd } from './checklistScroll';
 import './receive-rules-gate.css';
 
 type Props = {
@@ -24,17 +25,6 @@ export function markOrderPackPrepDone(orderKey: string) {
   } catch { /* ignore */ }
 }
 
-function distanceFromBottom(el: HTMLElement) {
-  return el.scrollHeight - (el.scrollTop + el.clientHeight);
-}
-
-/** Latch at the bottom; only unlock after scrolling clearly back up. */
-function updateReadAll(el: HTMLElement, wasRead: boolean) {
-  const left = distanceFromBottom(el);
-  if (wasRead) return left > 72 ? false : true;
-  return left <= 28;
-}
-
 /**
  * To ship — must confirm grab + print label before packing UI.
  * Checklist is read fully; first two steps require explicit checks.
@@ -51,7 +41,7 @@ export function OrderPackPrepGate({ orderKey, onReady, onCancel }: Props) {
     const el = scrollRef.current;
     if (!el) return;
     setReadAll(false);
-    const check = () => setReadAll((was) => updateReadAll(el, was));
+    const check = () => setReadAll((was) => checklistReachedEnd(el, was));
     check();
     const t = window.setTimeout(check, 50);
     el.addEventListener('scroll', check, { passive: true });

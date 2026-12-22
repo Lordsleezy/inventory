@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { checklistReachedEnd } from './checklistScroll';
 import './receive-rules-gate.css';
 
 export type ReceiveEntryMethod = 'barcode' | 'video' | 'manual';
@@ -90,17 +91,6 @@ type Props = {
   startAt?: 'rules' | 'choose';
 };
 
-function distanceFromBottom(el: HTMLElement) {
-  return el.scrollHeight - (el.scrollTop + el.clientHeight);
-}
-
-/** Latch at the bottom; only unlock after scrolling clearly back up (stops footer flicker). */
-function updateReadAll(el: HTMLElement, wasRead: boolean) {
-  const left = distanceFromBottom(el);
-  if (wasRead) return left > 72 ? false : true;
-  return left <= 28;
-}
-
 /** Blocking Receive training sheet, then Barcode / Video / Manual chooser. */
 export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
   const [step, setStep] = useState<'rules' | 'choose'>(startAt);
@@ -112,7 +102,7 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
     if (step !== 'rules') return;
     const el = scrollRef.current;
     if (!el) return;
-    const check = () => setReadAll((was) => updateReadAll(el, was));
+    const check = () => setReadAll((was) => checklistReachedEnd(el, was));
     check();
     el.addEventListener('scroll', check, { passive: true });
     return () => {

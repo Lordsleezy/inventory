@@ -38,6 +38,17 @@ test('store phone removes the keyboard popup button', () => {
   }), true);
 });
 
+test('store phone removes scanner and keyboard controls even when they sit on the checklist dialog', () => {
+  assert.equal(shouldRemoveStorePhoneControl({
+    position: 'fixed',
+    box: box({ left: 180, width: 170, top: 760, bottom: 808 }),
+    viewport: phone,
+    text: 'Scanner · connecting...',
+    className: '',
+    kept: false,
+  }), true);
+});
+
 test('store phone leaves the tab bar, scanner close, and wide Next button', () => {
   assert.equal(shouldRemoveStorePhoneControl({
     position: 'fixed', box: box({ top: 860, bottom: 915, left: 300, width: 80 }), viewport: phone, text: 'Settings', className: 'app-tabbar', kept: true,

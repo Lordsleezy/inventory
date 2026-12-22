@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WebOrder } from './OrdersPage';
 import { errText } from './errText';
-import { cachedLabelPaper, canShareLabelFile, labelPdfFile, loadPrintableLabel, openShippingLabel, phoneLabelPrint, shareLabelFile } from './labelPrint';
+import { cachedLabelPaper, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, printPreparedPhoneLabel } from './labelPrint';
 import { floorFunctionUrl } from './floorApi';
 
 type Rate = {
@@ -129,8 +129,10 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
     let stop = false;
     const paper = cachedLabelPaper();
     void loadPrintableLabel(boughtUrl, paper).then(async (blob) => {
-      const file = labelPdfFile(new Uint8Array(await blob.arrayBuffer()), paper);
-      if (!stop) warmedLabel.current = file;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (stop) return;
+      warmedLabel.current = new File([bytes.slice()], paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf', { type: 'application/pdf' });
+      await preparePhoneLabelPrint(bytes, boughtUrl);
     }).catch(() => undefined);
     return () => { stop = true; };
   }, [boughtUrl]);
@@ -139,29 +141,18 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
     if (!boughtUrl) return;
     setError('');
     if (phoneLabelPrint()) {
-      const cached = warmedLabel.current;
-      if (cached && canShareLabelFile(cached)) {
-        try {
-          await shareLabelFile(cached);
-        } catch (e) {
-          if (e instanceof Error && e.name === 'AbortError') return;
-          setError('Tap Print again to open the share sheet.');
-        }
-        return;
-      }
+      if (printPreparedPhoneLabel(boughtUrl)) return;
       try {
         const paper = cachedLabelPaper();
         const blob = await loadPrintableLabel(boughtUrl, paper);
-        const file = labelPdfFile(new Uint8Array(await blob.arrayBuffer()), paper);
-        warmedLabel.current = file;
-        if (canShareLabelFile(file)) {
-          setError('Tap Print again to open the share sheet.');
-          return;
-        }
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        warmedLabel.current = new File([bytes.slice()], paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf', { type: 'application/pdf' });
+        await preparePhoneLabelPrint(bytes, boughtUrl);
+        if (!printPreparedPhoneLabel(boughtUrl)) setError('Tap Print again to open the print sheet.');
       } catch (e) {
         setError(errText(e));
-        return;
       }
+      return;
     }
     try {
       await openShippingLabel(boughtUrl);

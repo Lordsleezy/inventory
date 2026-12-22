@@ -10,18 +10,21 @@ test('the store phone opens the Android print dialog instead of a hidden PDF fra
   assert.equal(labelPrintKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0'), 'frame');
 });
 
-test('phone print opens the share sheet from the prepared label', () => {
+test('phone print uses the cut-down label page instead of the share sheet', () => {
   const src = readFileSync(new URL('./labelPrint.ts', import.meta.url), 'utf8');
   const orders = readFileSync(new URL('./appMode/AppOrders.tsx', import.meta.url), 'utf8');
-  assert.match(src, /export function shareLabelFile/);
-  assert.match(src, /navigator\.share/);
-  assert.match(src, /async function printOnAndroid[\s\S]*window\.print\(\)/);
-  assert.match(orders, /shareWarmedLabel/);
-  assert.match(orders, /warmLabel/);
   const dialog = readFileSync(new URL('./LabelDialog.tsx', import.meta.url), 'utf8');
-  assert.match(dialog, /printBoughtLabel/);
-  assert.match(dialog, /shareLabelFile/);
-  assert.match(orders, /Tap Print again to open the share sheet/);
+  assert.match(src, /preparePhoneLabelPrint/);
+  assert.match(src, /printPreparedPhoneLabel/);
+  assert.match(src, /@page \{ size: \$\{wide\} \$\{tall\}/);
+  assert.match(src, /natural\.width/);
+  assert.match(orders, /printPreparedPhoneLabel/);
+  assert.match(orders, /preparePhoneLabelPrint/);
+  assert.match(orders, /warmLabel/);
+  assert.match(dialog, /printPreparedPhoneLabel/);
+  assert.match(dialog, /preparePhoneLabelPrint/);
+  assert.match(orders, /Tap Print again to open the print sheet/);
+  assert.doesNotMatch(orders, /shareWarmedLabel/);
   assert.doesNotMatch(src, /Building the label|intent:\/\/|about:blank|startAndroidPrint/);
   assert.doesNotMatch(orders, /startAndroidPrint/);
 });
