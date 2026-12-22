@@ -96,6 +96,11 @@
   schedule = "*/15 * * * *"
   timeout = 60
 
+# One delivered-order message asking for feedback/review.
+[functions."ebay-review-message"]
+  schedule = "*/15 * * * *"
+  timeout = 60
+
 # Orders-only sync: pull eBay sales into Floor every few minutes. Never pushes listings.
 [functions."ebay-sync"]
   schedule = "*/5 * * * *"
