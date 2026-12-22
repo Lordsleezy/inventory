@@ -28,16 +28,21 @@ export function shouldRemoveStorePhoneControl(input: {
   return floating && corner && input.box.width <= 84 && input.box.height <= 84 && text.length <= 24;
 }
 
-const KEEP = '.app-tabbar, .receive-scanner, .install-gate, [role="dialog"]';
+const KEEP = '.app-tabbar, .receive-scanner, .install-gate, .receive-rules-continue, .receive-rules-back, .receive-rules-skip-today, .receive-entry-row, .clerk-pack-check';
+
+function guideControl(el: HTMLElement): boolean {
+  return Boolean(el.closest(KEEP));
+}
 
 export function removeStorePhoneCornerControls(doc: Document): number {
   const view = doc.defaultView;
   if (!view) return 0;
   const viewport = { width: view.innerWidth, height: view.innerHeight };
   let removed = 0;
-  const nodes = doc.body.querySelectorAll<HTMLElement>('button, a, [role="button"], [role="status"]');
+  const nodes = doc.body.querySelectorAll<HTMLElement>('button, a, [role="button"], [role="status"], div, span');
   for (let i = 0; i < nodes.length; i++) {
     const el = nodes[i];
+    if (!el.isConnected || el.querySelector('.receive-rules-card, .receive-rules-gate, .app-tabbar')) continue;
     const style = view.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     if (!shouldRemoveStorePhoneControl({
@@ -46,7 +51,7 @@ export function removeStorePhoneCornerControls(doc: Document): number {
       viewport,
       text: `${el.innerText || ''} ${el.getAttribute('aria-label') || ''}`,
       className: typeof el.className === 'string' ? el.className : '',
-      kept: Boolean(el.closest(KEEP)),
+      kept: guideControl(el),
     })) continue;
     el.remove();
     removed += 1;

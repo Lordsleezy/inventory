@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { setClerkGuideSkippedToday, type ClerkGuide } from './clerkGuides';
+import { checklistReachedEnd } from './checklistScroll';
 import './receive-rules-gate.css';
 
 type Props = {
@@ -9,17 +10,6 @@ type Props = {
   onBack?: () => void;
   backLabel?: string;
 };
-
-function distanceFromBottom(el: HTMLElement) {
-  return el.scrollHeight - (el.scrollTop + el.clientHeight);
-}
-
-/** Latch at the bottom; only unlock after scrolling clearly back up. */
-function updateReadAll(el: HTMLElement, wasRead: boolean) {
-  const left = distanceFromBottom(el);
-  if (wasRead) return left > 72 ? false : true;
-  return left <= 28;
-}
 
 /** Blocking job guide — scroll to the end, then continue. Same shell as Receive. */
 export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }: Props) {
@@ -31,7 +21,7 @@ export function ClerkGuideGate({ guide, onContinue, onBack, backLabel = 'Back' }
     const el = scrollRef.current;
     if (!el) return;
     setReadAll(false);
-    const check = () => setReadAll((was) => updateReadAll(el, was));
+    const check = () => setReadAll((was) => checklistReachedEnd(el, was));
     check();
     const t = window.setTimeout(check, 50);
     el.addEventListener('scroll', check, { passive: true });

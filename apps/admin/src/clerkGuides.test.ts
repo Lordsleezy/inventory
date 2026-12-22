@@ -57,7 +57,7 @@ test('Audit guide is gone; phone shell no longer wraps Audit in a guide', async 
   assert.match(shell, /morePage === 'audit'/);
   assert.match(shell, /app-stack/);
   assert.match(gate, /Scroll to bottom to continue/);
-  assert.match(gate, /updateReadAll/);
+  assert.match(gate, /checklistReachedEnd/);
 });
 
 test('Orders and tickets are wired into the phone shell', async () => {
