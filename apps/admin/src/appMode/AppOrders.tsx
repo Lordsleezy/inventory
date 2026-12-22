@@ -4,7 +4,7 @@ import { type WebOrder } from '../OrdersPage';
 import { hydratePhotoUrlCache, listThumbOriginalPaths, listThumbPhoto, loadUnitPhotos, persistPhotoUrlCache, signListThumbs, signPhotoUrls, type UnitPhoto } from '../unitPhotos';
 import { errText } from '../errText';
 import { shortError } from './shortError';
-import { loadLocationChoices, loadOrderLocations, locationCompare } from '../locationOrder';
+import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from '../locationOrder';
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
 import { canShareLabelFile, labelPdfFile, loadPrintableLabel, openShippingLabel, phoneLabelPrint, refreshLabelPaper, shareLabelFile } from '../labelPrint';
@@ -226,9 +226,10 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           const bt = b.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
           if (at !== bt) return at - bt;
         }
-        return locationCompare(
+        return orderLocationCompare(
           locations[a.lead.sku]?.[0] || '99999',
           locations[b.lead.sku]?.[0] || '99999',
+          locationOptions,
         );
       });
     }
@@ -238,7 +239,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       }));
     }
     return out;
-  }, [buckets, bundleOpts, isAdmin, locations]);
+  }, [buckets, bundleOpts, isAdmin, locations, locationOptions]);
 
   const shipments = useMemo(() => {
     const list = shipmentBuckets[seg] || [];

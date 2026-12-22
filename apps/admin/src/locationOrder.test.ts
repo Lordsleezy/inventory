@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { orderLocationLine } from './locationOrder.ts';
+import { orderLocationCompare, orderLocationLine, orderPickCodes } from './locationOrder.ts';
+
+const choices = [
+  { code: '16-1-4', bay_no: 16, row_no: 1, bin_no: 4, bay_name: 'Old 16' },
+  { code: '19-1-1', bay_no: 19, row_no: 1, bin_no: 1, bay_name: 'Bay 1' },
+  { code: '22-1-1', bay_no: 22, row_no: 1, bin_no: 1, bay_name: 'Bay 4' },
+  { code: '18-1-1', bay_no: 18, row_no: 1, bin_no: 1, bay_name: 'Old 18' },
+  { code: '9-1-1', bay_no: 9, row_no: 1, bin_no: 1, bay_name: 'Large Items' },
+];
 
 {
   const label = orderLocationLine('20-2-1', [
@@ -26,6 +34,17 @@ import { orderLocationLine } from './locationOrder.ts';
     { code: '20-1-1', bay_no: 20, row_no: 1, bin_no: 1, bay_name: 'Bay 2' },
   ]);
   assert.equal(label, 'BAY 2 · R2-B1');
+}
+
+{
+  assert.ok(orderLocationCompare('19-1-1', '16-1-4', choices) < 0);
+  assert.ok(orderLocationCompare('22-1-1', '18-1-1', choices) < 0);
+  assert.ok(orderLocationCompare('16-1-4', '9-1-1', choices) < 0);
+}
+
+{
+  assert.deepEqual(orderPickCodes(['18-1-1', '22-1-1'], choices, '22-1-1'), ['22-1-1', '18-1-1']);
+  assert.deepEqual(orderPickCodes(['18-1-1', '22-1-1'], choices), ['22-1-1', '18-1-1']);
 }
 
 console.log('locationOrder.test.ts: ok');
