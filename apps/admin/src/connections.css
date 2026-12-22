@@ -10,6 +10,7 @@
 .connection-account { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 0; border-top: 1px solid #8884; }
 .connection-account > div { flex: 1; min-width: 150px; overflow-wrap: anywhere; }
 .connection-account small { display: block; margin-top: 4px; color: #777; }
+.connection-account-error { flex-basis: 100%; color: #c53636; }
 .connection-account .connection-login { margin-top: 0; }
 .connection-error { margin-top: 16px; overflow-wrap: anywhere; color: #c53636; }
 .connection-error button { min-height: 44px; }
@@ -21,7 +22,7 @@ html.app-mode .connection-status, html.app-mode .connection-account small { colo
 html.app-mode .connection-status.is-connected { color: #30d158; }
 html.app-mode .connection-login { background: #0a84ff; color: #fff; border: 0; border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
 html.app-mode .connection-login:disabled { opacity: .5; }
-html.app-mode .connection-error { color: #ff6961; }
+html.app-mode .connection-error, html.app-mode .connection-account-error { color: #ff6961; }
 @media (max-width: 420px) {
   .connection-heading > .connection-status { flex-basis: 100%; margin-left: 56px; }
   .connection-account .connection-login { width: 100%; }

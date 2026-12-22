@@ -45,6 +45,39 @@ export function scopesForRole(role) {
   return role === "selling" ? EBAY_LISTING_OAUTH_SCOPES : EBAY_ORDERS_OAUTH_SCOPES;
 }
 
+/** A dead refresh token cannot be repaired by another sync. Floor has to send the seller through eBay login again. */
+export function ebayRefreshNeedsReconnect(message) {
+  const text = String(message || "").toLowerCase();
+  if (!text) return false;
+  return (
+    text.includes("refresh token is invalid") ||
+    text.includes("issued to another client") ||
+    text.includes("invalid_grant") ||
+    text.includes("ebay_needs_reconnect")
+  );
+}
+
+async function markEbayAccountExpired(account, message) {
+  const sb = serviceClient();
+  const lastError = String(message || "ebay_needs_reconnect").slice(0, 500);
+  const updatedAt = new Date().toISOString();
+  if (account.id) {
+    await sb
+      .from("ebay_accounts")
+      .update({ status: "expired", last_error: lastError, updated_at: updatedAt })
+      .eq("id", account.id);
+  }
+  if (account._legacy || account.role === "selling") {
+    await sb
+      .from("connections")
+      .update({ status: "expired", last_error: lastError, updated_at: updatedAt })
+      .eq("store_id", account.store_id)
+      .eq("provider", "ebay");
+  }
+  account.status = "expired";
+  account.last_error = lastError;
+}
+
 export function accountAllowsListing(account) {
   if (ebayDisabled()) return false;
   return account?.role === "selling" && account?.status === "connected";
@@ -165,7 +198,10 @@ export async function userTokenForAccount(account) {
   if (!account?.token_ciphertext) throw new Error("ebay_not_connected");
   const exp = account.expires_at ? new Date(account.expires_at).getTime() : 0;
   if (exp > Date.now() + 120_000) return decryptSecret(account.token_ciphertext);
-  if (!account.refresh_ciphertext) throw new Error("ebay_needs_reconnect");
+  if (!account.refresh_ciphertext) {
+    await markEbayAccountExpired(account, "ebay_needs_reconnect");
+    throw new Error("ebay_needs_reconnect");
+  }
 
   const sb = serviceClient();
   let tokens;
@@ -173,13 +209,14 @@ export async function userTokenForAccount(account) {
     tokens = await refreshEbay(decryptSecret(account.refresh_ciphertext));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    if (account.id) {
+    if (ebayRefreshNeedsReconnect(message)) {
+      await markEbayAccountExpired(account, message);
+    } else if (account.id) {
       await sb
         .from("ebay_accounts")
         .update({ last_error: message.slice(0, 500), updated_at: new Date().toISOString() })
         .eq("id", account.id);
-    }
-    if (account._legacy) {
+    } else if (account._legacy) {
       await sb
         .from("connections")
         .update({ last_error: message.slice(0, 500), updated_at: new Date().toISOString() })

@@ -4,7 +4,13 @@ import { errText } from './errText';
 import './connections.css';
 
 type Provider = 'ebay' | 'amazon' | 'tiktok';
-type EbayAccount = { id: string; username: string; role: string; status: string };
+type EbayAccount = { id: string; username: string; role: string; status: string; last_error?: string | null };
+
+function ebayAccountNeedsLogin(account: EbayAccount) {
+  if (account.status !== 'connected') return true;
+  const error = String(account.last_error || '').toLowerCase();
+  return error.includes('refresh token is invalid') || error.includes('issued to another client') || error.includes('invalid_grant') || error.includes('ebay_needs_reconnect');
+}
 type Connection = {
   connected: boolean;
   accounts?: EbayAccount[];
@@ -96,8 +102,9 @@ export function ConnectionsPage({ accessToken, standalone = false }: { accessTok
           {connection && !state?.loading && (key === 'ebay' ? <div className="connection-accounts">
             {ebayAccounts.map(account => <div className="connection-account" key={account.id}>
               <div><strong>{account.username}</strong><small>{account.role === 'selling' ? 'Store account' : 'Orders only'}</small></div>
-              <span className={`connection-status${account.status === 'connected' ? ' is-connected' : ''}`}>{account.status === 'connected' ? 'Connected' : 'Disconnected'}</span>
-              {account.status !== 'connected' && login(key, account.role)}
+              <span className={`connection-status${ebayAccountNeedsLogin(account) ? '' : ' is-connected'}`}>{ebayAccountNeedsLogin(account) ? 'Disconnected' : 'Connected'}</span>
+              {ebayAccountNeedsLogin(account) && login(key, account.role, account.status === 'disconnected' && !account.last_error ? 'Log in to connect' : 'Log in to reconnect')}
+              {ebayAccountNeedsLogin(account) && account.last_error ? <small className="connection-account-error">{account.last_error}</small> : null}
             </div>)}
             {!hasRole('selling') && <div className="connection-account"><div><strong>ikonikdeals2026</strong><small>Store account · Disconnected</small></div>{login(key)}</div>}
             {!hasRole('orders_only') && <div className="connection-account"><div><strong>{connection.requiredUsername || 'pgg124-5'}</strong><small>Orders only · Disconnected</small></div>{login(key, 'orders_only')}</div>}
