@@ -24,6 +24,16 @@ import { hydratePhotoUrlCache, persistPhotoUrlCache, signListThumbs, signPhotoUr
 import { UnitListThumb } from './UnitListThumb';
 import { locationMenuLabel, sortLocationChoices, type LocationChoice } from './locationPlace';
 import { inventoryListStatus } from './inventoryListStatus';
+import { inventorySoldLabel, inventoryUnitSold } from './inventorySoldMark';
+import {
+  DEFAULT_INVENTORY_FILTERS,
+  INVENTORY_PRICE_FILTERS,
+  INVENTORY_RECEIVED_FILTERS,
+  INVENTORY_SORTS,
+  inventoryFiltersActive,
+  inventoryListRpcExtras,
+  type InventoryListFilters,
+} from './inventoryFilters';
 
 type Row = GroupedInventory & {
   sku: string; brand: string; model: string; title: string; condition: string | null;
@@ -83,6 +93,8 @@ export function InventoryPage({
   const [location, setLocation] = useState('all');
   const [locationOptions, setLocationOptions] = useState<LocationChoice[]>([]);
   const [sort, setSort] = useState('sku');
+  const [listFilters, setListFilters] = useState<InventoryListFilters>(DEFAULT_INVENTORY_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [offset, setOffset] = useState(0);
   const [list, setList] = useState<List | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -145,9 +157,12 @@ export function InventoryPage({
     let active = true;
     const timer = setTimeout(() => { setLoading(true); setError(''); void (async () => {
       try {
+        const filterArgs = inventoryListRpcExtras(listFilters);
         const { data, error: e } = await client.rpc('receive_inventory_list', {
           p_query: query, p_status: pStatus, p_unfinished: pUnfinished,
-          p_sort: listTab === 'no-location' ? 'sku' : sort, p_offset: offset, p_limit: 24, p_location: effectiveLocation,
+          p_sort: listTab === 'no-location' ? 'sku' : filterArgs.p_sort ?? sort,
+          ...(filterArgs.p_received ? { p_received: filterArgs.p_received, p_price: filterArgs.p_price } : {}),
+          p_offset: offset, p_limit: 24, p_location: effectiveLocation,
         });
         if (e) throw e;
         const next = data as List;
@@ -162,7 +177,7 @@ export function InventoryPage({
       finally { if (active) setLoading(false); }
     })(); }, 200);
     return () => { active = false; clearTimeout(timer); };
-  }, [client, listTab, queue, query, pStatus, pUnfinished, sort, offset, refresh, effectiveLocation]);
+  }, [client, listTab, queue, query, pStatus, pUnfinished, sort, offset, refresh, effectiveLocation, listFilters]);
 
   useEffect(() => {
     if (!selected) { setDetail(null); return; }
@@ -231,7 +246,22 @@ export function InventoryPage({
         <option value="sku">SKU (newest)</option>{!hideMoney && <option value="price">Price (low to high)</option>}
         <option value="date">{listTab === 'sold' ? 'Date sold (newest)' : 'Date added (newest)'}</option>
       </select></label>
+      <button type="button" className={inventoryFiltersActive(listFilters) ? undefined : 'secondary'} onClick={() => setFilterOpen(open => !open)}>
+        Filter{inventoryFiltersActive(listFilters) ? ' · On' : ''}
+      </button>
     </div>
+    {filterOpen && <div className="inventory-controls">
+      <label>Received<select value={listFilters.received} onChange={e => change(() => setListFilters(prev => ({ ...prev, received: e.target.value as InventoryListFilters['received'] })))}>
+        {INVENTORY_RECEIVED_FILTERS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+      </select></label>
+      <label>Price<select value={listFilters.price} onChange={e => change(() => setListFilters(prev => ({ ...prev, price: e.target.value as InventoryListFilters['price'] })))}>
+        {INVENTORY_PRICE_FILTERS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+      </select></label>
+      <label>Filter sort<select value={listFilters.sort} onChange={e => change(() => setListFilters(prev => ({ ...prev, sort: e.target.value as InventoryListFilters['sort'] })))}>
+        {INVENTORY_SORTS.filter(([id]) => !hideMoney || (id !== 'price' && id !== 'price_desc')).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+      </select></label>
+      {inventoryFiltersActive(listFilters) && <button type="button" className="secondary" onClick={() => change(() => setListFilters(DEFAULT_INVENTORY_FILTERS))}>Clear filters</button>}
+    </div>}
     {error && <div className="alert" role="alert">{error}</div>}
     <div className={`stats inventory-stats${(list?.totals.piece_count != null && list.totals.piece_count !== total) || (!associateBrowseOnly && list?.totals.missing_cost != null) ? '' : ' inventory-stats-one'}`}>
       <div className="stat"><span>Units</span><strong>{list?.totals.piece_count ?? total}</strong></div>
@@ -242,10 +272,11 @@ export function InventoryPage({
       {loading && <p className="hint">Loading inventory…</p>}
       {!loading && list?.items.length === 0 && <div className="empty">{query.trim() ? 'No units match that search.' : staffTabs && listTab === 'in-stock' ? 'No in-stock units match.' : listTab === 'in-stock' ? 'No for-sale units match. Not-for-sale and defective units are under Defective.' : 'No units match this filter.'}</div>}
       {list?.items.map((u, idx) => { if(u.group_id && (u.group_total || 0) > 1) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={canDelete} money={money} onOpen={(sku,missing)=>{setSelected(sku);setSelectedMissing(missing||[])}} searchQuery={query} onChanged={()=>{setRefresh(n=>n+1);onCostChanged()}} />;
-      const showAsSold = listTab === 'sold' || u.state === 'sold';
+      const showAsSold = listTab === 'sold' || inventoryUnitSold(u);
+      const soldMark = inventorySoldLabel(u);
       return <button type="button" className="inventory-row" key={u.sku} onClick={() => { setSelected(u.sku); setSelectedMissing(u.missing||[]); }}>
         <span className="inventory-photo"><UnitListThumb client={client} photoPath={u.photo_path} urls={urls} onUrl={(p, url) => mergeUrls({ [p]: url })} eager={idx < 16} placeholder="No photo" /></span>
-        <span className="inventory-identity"><strong>{name(u)}</strong><small>SKU {u.sku}{u.title && u.title !== name(u) ? ` · ${u.title}` : ''}</small></span>
+        <span className="inventory-identity"><strong>{name(u)}</strong><small>SKU {u.sku}{u.title && u.title !== name(u) ? ` · ${u.title}` : ''}</small>{soldMark ? <small className="inv-sold-mark">{soldMark}</small> : null}</span>
         <span className="inventory-meta">{u.condition || 'No grade'}<small>{u.not_for_sale ? 'Not for sale' : showAsSold && u.sold_at ? `Sold ${stamp(u.sold_at)}` : label(u.state)}{(u.is_stocked || (u.qty_on_hand ?? 1) > 1) && <b className="stock-quantity-badge">×{showAsSold ? (u.sold_qty ?? 0) : u.qty_on_hand}</b>}</small>{listTab === 'unfinished' && !!u.missing?.length && <small className="inventory-missing">{missingText(u.missing)}</small>}</span>
         <span className="inventory-location">{u.locations ? [...locationOptions].sort((a, b) => b.code.length - a.code.length).reduce((text, location) => text.split(location.code).join(locationMenuLabel(location)), u.locations) : 'Unassigned'}</span>
         {hideMoney || (associateBrowseOnly && showAsSold)

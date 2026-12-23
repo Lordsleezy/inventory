@@ -17,6 +17,7 @@ import { floorFunctionUrl } from '../floorApi';
 import { locationParts } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import { errText } from '../errText';
+import { inventorySoldLabel } from '../inventorySoldMark';
 import { scannerLifecycle } from '../scannerLifecycle';
 import {
   hasUpcValue,
@@ -578,7 +579,9 @@ export function AppItemDetail({
             </p>
             <p className="app-item-status">
               <span className="app-item-status-main">
-                {inStock
+                {inventorySoldLabel({ state: String(unit.state || ''), qty_on_hand: qty, is_stocked: isStocked })
+                  ? <span className="inv-sold-mark">SOLD</span>
+                  : inStock
                   ? `In stock · ${qty || 1}`
                   : String(unit.state || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) || 'Out of stock'}
               </span>

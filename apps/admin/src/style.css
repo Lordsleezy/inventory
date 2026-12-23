@@ -815,6 +815,7 @@ html.dark .mboard-progress-bar{background:#2a3340}
 }
 /* Inventory → Unfinished: what each unit is still missing. */
 .inventory-row small.inventory-missing{color:#b45309;white-space:normal}
+.inv-sold-mark{color:#d70015!important;font-weight:800;letter-spacing:.04em}
 /* Withdrawals share portal panels on desktop and the app's grouped rows in standalone mode. */
 .withdrawal-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
 .withdrawal-form label{display:grid;gap:5px;font-size:.82rem;font-weight:650;color:#627282}
