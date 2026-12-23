@@ -20,7 +20,8 @@ import { AppShipmentDetail } from './AppShipmentDetail';
 import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { floorFunctionUrl } from '../floorApi';
 import { shipBundleRest } from '../bundleShip';
-import { labelUploadUi, type LabelUploadResponse } from '../labelUploadFeedback';
+import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from '../labelUploadFeedback';
+import { LabelCostModal } from '../LabelCostModal';
 import { LabelTrackingPicker, LabelTrackingResult } from '../LabelTrackingResult';
 import {
   BundleShipToForm,
@@ -99,6 +100,9 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [trackingDraft, setTrackingDraft] = useState('');
   const [labelHit, setLabelHit] = useState<{ number: string; carrier?: string | null; layer?: string | null } | null>(null);
   const [trackingPick, setTrackingPick] = useState<LabelUploadResponse['tracking_candidates']>();
+  const [labelCostAsk, setLabelCostAsk] = useState<{ order: WebOrder; ui: LabelUploadUi } | null>(null);
+  const [labelCostError, setLabelCostError] = useState('');
+  const [labelCostBusy, setLabelCostBusy] = useState(!!0); // pragma: allowlist secret
   const [bundleLinks, setBundleLinks] = useState<{ order_id: string; peer_id: string }[]>([]);
   const [bundleSplits, setBundleSplits] = useState<string[]>([]);
   const [bundleRates, setBundleRates] = useState<unknown[]>([]);
@@ -774,21 +778,44 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       setLabelHit(null);
       setTrackingPick(undefined);
       setError('');
-      if (ui.kind === 'manual') {
-        // Open the detail page so the tracking field is actually on screen.
-        openOrderOrShipment(o);
-        setError('');
-      } else if (ui.kind === 'mismatch') {
-        openOrderOrShipment(o);
-        setError('');
-      } else if (ui.kind === 'picker') {
-        openOrderOrShipment(o);
-        setTrackingPick(ui.candidates);
-      } else if (ui.kind === 'hit') {
-        setLabelHit({ number: ui.number, carrier: ui.carrier, layer: ui.layer });
-        setTrackingDraft(ui.number);
-      }
+      setLabelCostError('');
+      setLabelCostAsk({ order: o, ui });
     });
+  }
+
+  function applyUploadedLabelUi(o: WebOrder, ui: LabelUploadUi) {
+    if (ui.kind === 'manual' || ui.kind === 'mismatch') {
+      // Open the detail page so the tracking field is actually on screen.
+      openOrderOrShipment(o);
+      setError('');
+    } else if (ui.kind === 'picker') {
+      openOrderOrShipment(o);
+      setTrackingPick(ui.candidates);
+    } else if (ui.kind === 'hit') {
+      setLabelHit({ number: ui.number, carrier: ui.carrier, layer: ui.layer });
+      setTrackingDraft(ui.number);
+    }
+  }
+
+  async function saveUploadedLabelCost(cents: number) {
+    if (!labelCostAsk) return;
+    setLabelCostBusy(!!1); // pragma: allowlist secret
+    setLabelCostError('');
+    try {
+      const { error: e } = await client.rpc('portal_set_order_label_cost', {
+        p_order: labelCostAsk.order.id,
+        p_label_cents: cents,
+      });
+      if (e) throw e;
+      const pending = labelCostAsk;
+      setLabelCostAsk(null);
+      applyUploadedLabelUi(pending.order, pending.ui);
+      await load();
+    } catch (e) {
+      setLabelCostError(shortError(errText(e)));
+    } finally {
+      setLabelCostBusy(!!0); // pragma: allowlist secret
+    }
   }
 
   async function confirmPickedTracking(o: WebOrder, number: string, carrier?: string | null) {
@@ -895,6 +922,16 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
 
   // Must render on detail early-returns too — otherwise Mark packaged sets
   // packagedConfirm but the initials sheet never mounts (looks stuck).
+  const labelCostModal = labelCostAsk ? (
+    <LabelCostModal
+      orderLabel={`${CHANNEL[(labelCostAsk.order.channel || 'website').toLowerCase()] || labelCostAsk.order.channel || 'Order'} ${labelCostAsk.order.order_no || ''}`.trim()}
+      currentCents={labelCostAsk.order.label_cost_cents}
+      busy={labelCostBusy}
+      error={labelCostError}
+      onSave={(cents) => saveUploadedLabelCost(cents)}
+    />
+  ) : null;
+
   const packagedInitialsModal = packagedConfirm ? (
     <PackagedInitialsModal
       subtitle={
@@ -974,6 +1011,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onVerifyWeight={(lb) => void verifyShipmentWeight(openShipment, lb)}
       />
       {packagedInitialsModal}
+      {labelCostModal}
       </>
     );
   }
@@ -1043,6 +1081,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onManualTracking={(n, c) => void manualTracking(open, n, c)}
       />
       {packagedInitialsModal}
+      {labelCostModal}
       </>
     );
   }
@@ -1306,6 +1345,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         />
       )}
       {packagedInitialsModal}
+      {labelCostModal}
     </div>
   );
 }
