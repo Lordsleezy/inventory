@@ -25,7 +25,6 @@ import { ScanOutPanel } from './ScanOutPanel';
 import { PackLabelScan } from './PackLabelScan';
 import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from './labelUploadFeedback';
 import { LabelCostModal } from './LabelCostModal';
-import { newestUploadedLabelMissingCost, uploadedLabelFollowUp } from './labelCost';
 import { LabelTrackingPicker, LabelTrackingResult } from './LabelTrackingResult';
 import { LabelTrackingProblem } from './LabelTrackingProblem';
 import { BundleShipToForm, emptyShipTo, shipToReady, type ShipToDraft } from './BundleShipToForm';
@@ -246,13 +245,6 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   }, [packOnly, view]);
   useVisibleInterval(load, 60_000);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
-  useEffect(() => {
-    if (packOnly || !orders || labelCostAsk || busy) return;
-    const missing = newestUploadedLabelMissingCost(orders);
-    if (!missing) return;
-    setLabelCostError('');
-    setLabelCostAsk({ order: missing, ui: uploadedLabelFollowUp(missing) });
-  }, [orders, labelCostAsk, busy, packOnly]);
 
   async function verifyWeight(o: WebOrder, confirmed = false, overrideLb?: number) {
     const onFile = onFileWeightLb(o);

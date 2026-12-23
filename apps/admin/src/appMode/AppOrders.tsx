@@ -22,7 +22,6 @@ import { floorFunctionUrl } from '../floorApi';
 import { shipBundleRest } from '../bundleShip';
 import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from '../labelUploadFeedback';
 import { LabelCostModal } from '../LabelCostModal';
-import { newestUploadedLabelMissingCost, uploadedLabelFollowUp } from '../labelCost';
 import { LabelTrackingPicker, LabelTrackingResult } from '../LabelTrackingResult';
 import {
   BundleShipToForm,
@@ -170,16 +169,6 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     if (!refreshKey) return;
     void load().finally(() => onPullReady?.());
   }, [refreshKey, load, onPullReady]);
-
-  // A label can finish uploading and then the pack checklist covers the price sheet.
-  // Ask again for any uploaded label that still has no saved price.
-  useEffect(() => {
-    if (!isAdmin || !orders || labelCostAsk || busy === 'upload-label') return;
-    const missing = newestUploadedLabelMissingCost(orders);
-    if (!missing) return;
-    setLabelCostError('');
-    setLabelCostAsk({ order: missing, ui: uploadedLabelFollowUp(missing) });
-  }, [orders, isAdmin, labelCostAsk, busy]);
 
   const sign = useCallback((paths: string[]) => signPhotoUrls(client, paths), [client]);
 
