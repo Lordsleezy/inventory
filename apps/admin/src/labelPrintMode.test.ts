@@ -24,6 +24,9 @@ test('phone print uses the cut-down label page instead of the share sheet', () =
   assert.match(dialog, /printPreparedPhoneLabel/);
   assert.match(dialog, /preparePhoneLabelPrint/);
   assert.match(orders, /Tap Print again to open the print sheet/);
+  assert.match(src, /PRINT_PAPER: LabelPaper = 'letter'/);
+  assert.match(orders, /PRINT_PAPER/);
+  assert.match(dialog, /PRINT_PAPER/);
   assert.doesNotMatch(orders, /shareWarmedLabel/);
   assert.doesNotMatch(src, /Building the label|intent:\/\/|about:blank|startAndroidPrint/);
   assert.doesNotMatch(orders, /startAndroidPrint/);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WebOrder } from './OrdersPage';
 import { errText } from './errText';
-import { cachedLabelPaper, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, printPreparedPhoneLabel } from './labelPrint';
+import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, printPreparedPhoneLabel } from './labelPrint';
 import { floorFunctionUrl } from './floorApi';
 
 type Rate = {
@@ -127,11 +127,10 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
     warmedLabel.current = null;
     if (!boughtUrl || !phoneLabelPrint()) return;
     let stop = false;
-    const paper = cachedLabelPaper();
-    void loadPrintableLabel(boughtUrl, paper).then(async (blob) => {
+    void loadPrintableLabel(boughtUrl, PRINT_PAPER).then(async (blob) => {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       if (stop) return;
-      warmedLabel.current = new File([bytes.slice()], paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf', { type: 'application/pdf' });
+      warmedLabel.current = new File([bytes.slice()], 'label-letter.pdf', { type: 'application/pdf' });
       await preparePhoneLabelPrint(bytes, boughtUrl);
     }).catch(() => undefined);
     return () => { stop = true; };
@@ -143,10 +142,9 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
     if (phoneLabelPrint()) {
       if (printPreparedPhoneLabel(boughtUrl)) return;
       try {
-        const paper = cachedLabelPaper();
-        const blob = await loadPrintableLabel(boughtUrl, paper);
+        const blob = await loadPrintableLabel(boughtUrl, PRINT_PAPER);
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        warmedLabel.current = new File([bytes.slice()], paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf', { type: 'application/pdf' });
+        warmedLabel.current = new File([bytes.slice()], 'label-letter.pdf', { type: 'application/pdf' });
         await preparePhoneLabelPrint(bytes, boughtUrl);
         if (!printPreparedPhoneLabel(boughtUrl)) setError('Tap Print again to open the print sheet.');
       } catch (e) {

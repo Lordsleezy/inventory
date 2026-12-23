@@ -298,25 +298,17 @@ function finishPage(page: PDFPage, w: number, h: number) {
 type Placed = { pageW: number; pageH: number; x: number; y: number; dw: number; dh: number };
 
 /**
- * Letter: a full label fills the top-left quarter and may run past 5.5in
- * so a 4×6 is not squeezed down to about 3.5×5.3. It still stays on the sheet.
+ * Letter: hold the label at 4×6 on the top-left of a US Letter sheet.
+ * A letter printer scales a bare 4×6 PDF up to fill the page.
  * 4×6: fit the label on the label page without clipping.
  */
 function placement(visW: number, visH: number, paper: LabelPaper): Placed {
   const margin = SAFE_MARGIN;
   if (paper === 'letter') {
-    const quarterW = QUARTER_W - margin * 2;
-    const quarterH = QUARTER_H - margin * 2;
-    const pageInnerW = LETTER_W - margin * 2;
-    const pageInnerH = LETTER_H - margin * 2;
-    const contain = Math.min(quarterW / visW, quarterH / visH);
-    const cover = Math.max(quarterW / visW, quarterH / visH);
-    const fitPage = Math.min(pageInnerW / visW, pageInnerH / visH);
-    const fullLabel = Math.min(visW, visH) >= 2.5 * 72 && Math.max(visW, visH) >= 3.5 * 72;
-    const scale = Math.min(fullLabel ? cover : contain, fitPage);
+    const scale = Math.min(LABEL_W / visW, LABEL_H / visH);
     const dw = visW * scale;
     const dh = visH * scale;
-    return { pageW: LETTER_W, pageH: LETTER_H, x: margin, y: LETTER_H - margin - dh, dw, dh };
+    return { pageW: LETTER_W, pageH: LETTER_H, x: 0, y: LETTER_H - dh, dw, dh };
   }
   const maxW = LABEL_W - margin * 2;
   const maxH = LABEL_H - margin * 2;

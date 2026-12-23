@@ -7,7 +7,7 @@ import bwipjs from 'bwip-js';
 import sharp from 'sharp';
 // @ts-expect-error plain JavaScript decoder, used only to prove the barcode still scans
 import { decodeTrackingBarcodes } from '../../../netlify/lib/tracking-barcode.mjs';
-import { LABEL_H, LABEL_W, LETTER_H, LETTER_W, QUARTER_H, QUARTER_W, SAFE_MARGIN, buildLabelPdf } from './labelSheet.ts';
+import { LABEL_H, LABEL_W, LETTER_H, LETTER_W, SAFE_MARGIN, buildLabelPdf } from './labelSheet.ts';
 
 const TRACK = '9400108106244728534798';
 const OUT = tmpdir();
@@ -334,21 +334,19 @@ async function ebayCornerLabel() {
   return src.save();
 }
 
-test('letter paper fills the top-left quarter with the label frame', async () => {
+test('letter paper holds the label frame at 4x6 on the top-left of the sheet', async () => {
   const outBytes = await buildLabelPdf(await ebayCornerLabel(), 'letter');
   const out = await PDFDocument.load(outBytes);
   assert.equal(out.getPages()[0].getWidth(), LETTER_W);
   assert.equal(out.getPages()[0].getHeight(), LETTER_H);
   const ink = await inkInches(outBytes);
   writeFileSync(`${OUT}/label-quarter.png`, ink.png);
-  const innerW = (QUARTER_W - SAFE_MARGIN * 2) / 72;
-  const innerH = (QUARTER_H - SAFE_MARGIN * 2) / 72;
-  closeTo(ink.widthIn, innerW, 'quarter width');
-  closeTo(ink.heightIn, innerW / 0.77, 'quarter height');
-  assert.ok(ink.heightIn < innerH * 1.03, `${ink.heightIn} taller than the quarter`);
-  assert.ok(Math.abs(ink.leftIn - SAFE_MARGIN / 72) < 0.05, `quarter left ${ink.leftIn.toFixed(3)}`);
-  assert.ok(Math.abs(ink.topIn - SAFE_MARGIN / 72) < 0.05, `quarter top ${ink.topIn.toFixed(3)}`);
-  console.log(`letter quarter ink ${ink.widthIn.toFixed(3)} x ${ink.heightIn.toFixed(3)} in at ${ink.leftIn.toFixed(3)}, ${ink.topIn.toFixed(3)}`);
+  closeTo(ink.widthIn, 4, '4x6 width');
+  closeTo(ink.heightIn, 4 / 0.77, '4x6 height');
+  assert.ok(ink.heightIn <= 6.05, `${ink.heightIn} taller than 6in`);
+  assert.ok(ink.leftIn < 0.08, `letter left ${ink.leftIn.toFixed(3)}`);
+  assert.ok(ink.topIn < 0.08, `letter top ${ink.topIn.toFixed(3)}`);
+  console.log(`letter 4x6 ink ${ink.widthIn.toFixed(3)} x ${ink.heightIn.toFixed(3)} in at ${ink.leftIn.toFixed(3)}, ${ink.topIn.toFixed(3)}`);
   const shot = await renderPng(outBytes);
   writeFileSync(`${OUT}/label-quarter-art.png`, shot.png);
   const decoded = await scan(shot.png);
@@ -381,7 +379,7 @@ function onPage(ink: { leftIn: number; topIn: number; widthIn: number; heightIn:
   assert.ok(ink.topIn + ink.heightIn <= pageH + 0.05, `bottom ${ink.topIn + ink.heightIn}`);
 }
 
-test('a 4x6 label on letter paper fills the quarter instead of shrinking to 3x5', async () => {
+test('a 4x6 label on letter paper stays 4x6 instead of shrinking to 3x5', async () => {
   const png = await barcodePng();
   const src = await PDFDocument.create();
   const page = src.addPage([LABEL_W, LABEL_H]);
@@ -403,6 +401,8 @@ test('a 4x6 label on letter paper fills the quarter instead of shrinking to 3x5'
   onPage(ink, LETTER_W / 72, LETTER_H / 72);
   assert.ok(ink.widthIn > 3.9, `width ${ink.widthIn.toFixed(3)} still about 3in`);
   assert.ok(ink.heightIn > 5.7, `height ${ink.heightIn.toFixed(3)} still about 5in`);
+  assert.ok(ink.leftIn < 0.2, `left ${ink.leftIn.toFixed(3)}`);
+  assert.ok(ink.topIn < 0.2, `top ${ink.topIn.toFixed(3)}`);
   const decoded = await scan(await renderPng(outBytes).then((shot) => shot.png));
   assert.equal(decoded[0]?.number, TRACK);
 });
@@ -529,4 +529,28 @@ test('FedEx mail-place hairline barcode is kept on the 4x6 print', async () => {
   // Bars must sit near the bottom of the 4x6, not get cropped above the 9622 line.
   assert.ok(hair.minY < SAFE_MARGIN + 36, `mail-place barcode floated too high: y=${hair.minY}`);
   console.log(`FedEx hairlines ${hair.count} down to y=${hair.minY.toFixed(2)}`);
+});
+
+test('FedEx mail-place hairline barcode stays on the 4x6 letter print', async () => {
+  const outBytes = await buildLabelPdf(await fedexHairlineLetterLabel(), 'letter');
+  const out = await PDFDocument.load(outBytes);
+  assert.equal(out.getPages()[0].getWidth(), LETTER_W);
+  assert.equal(out.getPages()[0].getHeight(), LETTER_H);
+  const textDoc = await (await import('pdfjs-dist/legacy/build/pdf.mjs')).getDocument({ data: outBytes.slice(), verbosity: 0 }).promise;
+  const line = (await (await textDoc.getPage(1)).getTextContent()).items
+    .map((item) => ('str' in item ? item.str : ''))
+    .join(' ');
+  assert.match(line, /9622 0804/);
+  assert.match(line, /FEDEX HOME DELIVERY/);
+  const hair = await hairlineFloor(outBytes);
+  assert.ok(hair.count >= 30, `mail-place bars missing: ${hair.count}`);
+  const labelBottom = LETTER_H - LABEL_H;
+  assert.ok(hair.minY > labelBottom - 2, `mail-place barcode dropped below the 4x6: y=${hair.minY}`);
+  assert.ok(hair.minY < labelBottom + 40, `mail-place barcode floated too high: y=${hair.minY}`);
+  const ink = await inkInches(outBytes);
+  writeFileSync(`${OUT}/label-fedex-letter.png`, ink.png);
+  assert.ok(ink.widthIn <= 4.05, `width ${ink.widthIn.toFixed(3)}`);
+  assert.ok(ink.heightIn <= 6.05, `height ${ink.heightIn.toFixed(3)}`);
+  assert.ok(ink.leftIn < 0.08, `left ${ink.leftIn.toFixed(3)}`);
+  assert.ok(ink.topIn < 0.08, `top ${ink.topIn.toFixed(3)}`);
 });
