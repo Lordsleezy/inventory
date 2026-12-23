@@ -26,6 +26,20 @@ test("rebuilds the eBay code when iOS drops the query and leaves only the fragme
   assert.equal(parsed.code, "v^1.1#r^1#i^1#p^3#I^3#f^0#t^H4sI");
 });
 
+test("reads the Amazon seller callback code and selling partner id", () => {
+  const parsed = paramsFromNetlifyEvent({
+    httpMethod: "GET",
+    queryStringParameters: {
+      state: "nonce",
+      selling_partner_id: "A1NEWSELLER02",
+      spapi_oauth_code: "amazon-code",
+    },
+  });
+  assert.equal(parsed.code, "amazon-code");
+  assert.equal(parsed.state, "nonce");
+  assert.equal(parsed.sellingPartnerId, "A1NEWSELLER02");
+});
+
 test("reads POST body when query string is empty", () => {
   const parsed = paramsFromNetlifyEvent({
     httpMethod: "POST",

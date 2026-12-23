@@ -5,7 +5,8 @@
 .connection-icon { display: none; }
 .connection-status { color: #777; font-size: 14px; font-weight: 600; }
 .connection-status.is-connected { color: #168444; }
-.connection-login { margin-top: 16px; min-height: 44px; }
+.connection-login, .connection-disconnect { margin-top: 16px; min-height: 44px; }
+.connection-hint { margin: 12px 0 0; color: #777; font-size: 14px; }
 .connection-accounts { margin-top: 16px; }
 .connection-account { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 0; border-top: 1px solid #8884; }
 .connection-account > div { flex: 1; min-width: 150px; overflow-wrap: anywhere; }
@@ -20,9 +21,11 @@ html.app-mode .connection-heading h2 { font-size: 22px; }
 html.app-mode .connection-status, html.app-mode .connection-account small { color: #98989d; }
 html.app-mode .connection-status.is-connected { color: #30d158; }
 html.app-mode .connection-login { background: #0a84ff; color: #fff; border: 0; border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
-html.app-mode .connection-login:disabled { opacity: .5; }
+html.app-mode .connection-disconnect { background: transparent; color: #ff6961; border: 1px solid #ff6961; border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
+html.app-mode .connection-login:disabled, html.app-mode .connection-disconnect:disabled { opacity: .5; }
+html.app-mode .connection-hint { color: #98989d; }
 html.app-mode .connection-error { color: #ff6961; }
 @media (max-width: 420px) {
   .connection-heading > .connection-status { flex-basis: 100%; margin-left: 56px; }
-  .connection-account .connection-login { width: 100%; }
+  .connection-account .connection-login, .connection-account .connection-disconnect { width: 100%; }
 }

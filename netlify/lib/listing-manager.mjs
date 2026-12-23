@@ -14,6 +14,7 @@ import {
   suggestAmazonPriceCents,
   prepareAmazonQueueItem,
   listAmazonOffer,
+  amazonSellerId,
 } from "./amazon.mjs";
 import { createAmazonCatalogListing } from "./amazon-create.mjs";
 import { amazonImageLocatorPatches, tiktokMainImagePayload } from "./listing-image-payloads.mjs";
@@ -45,10 +46,6 @@ import { calcListPrice, estimateLabelCost, getFeeConfig } from "./marketplace-pr
 import { composeChannelDescription, parseListingSpecs } from "./listing-copy.mjs";
 import { channelGaps } from "./listing-requirements.mjs";
 import { prepareUnitAspects } from "./ebay-catalog.mjs";
-
-function sellerId() {
-  return (process.env.AMAZON_SELLER_ID || "").trim();
-}
 
 function syncKey(channel) {
   return `listing_manager_last_sync_${channel}`;
@@ -158,7 +155,7 @@ export async function listAmazonListings(storeId = STORE_DEFAULT, {
   limit = LISTING_MANAGER_LIMIT,
   live = true,
 } = {}) {
-  const sid = sellerId();
+  const sid = await amazonSellerId(storeId);
   const sb = serviceClient();
   const { data: floorRows, error: floorError } = await sb
     .from("listings")
@@ -181,7 +178,7 @@ export async function listAmazonListings(storeId = STORE_DEFAULT, {
   let apiItems = [];
   let apiError = null;
   if (live) {
-    if (!sid) apiError = "AMAZON_SELLER_ID missing";
+    if (!sid) apiError = "Amazon seller id is missing. Connect Amazon again.";
     else {
       try {
         apiItems = await pullAmazonSearchItems(storeId, sid);
@@ -256,8 +253,8 @@ export async function patchAmazonListing(
     syncFloorAsk = true,
   } = {},
 ) {
-  const sid = sellerId();
-  if (!sid) return { ok: false, error: "AMAZON_SELLER_ID missing" };
+  const sid = await amazonSellerId(storeId);
+  if (!sid) return { ok: false, error: "Amazon seller id is missing. Connect Amazon again." };
   const sb = serviceClient();
   const { data: unit } = await sb.from("units").select("*").eq("store_id", storeId).eq("sku", sku).maybeSingle();
   const warn = underFloorWarn(unit, priceCents);

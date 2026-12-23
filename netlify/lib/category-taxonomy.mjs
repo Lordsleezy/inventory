@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { serviceClient } from "./server.mjs";
 import { fetchCategoryTree, fetchLiveAspects } from "./ebay-catalog.mjs";
 import { aspectFieldsFromTaxonomy } from "./ebay-specifics.mjs";
-import { marketplaceId, spapiFetch } from "./amazon.mjs";
+import { marketplaceId, spapiFetch, amazonSellerId } from "./amazon.mjs";
 import { tiktokApiFetch } from "./tiktok-shop.mjs";
 
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -123,9 +123,10 @@ export async function refreshChannelCategoryFields(channel, storeId, categoryId)
     if (rules?.data?.size_chart?.is_required) defs.push({ name: 'size_chart', label: 'Size chart',
       required: true, allowed: [], kind: 'unsupported_document' });
   } else if (channel === 'amazon') {
+    const amazonSeller = await amazonSellerId(storeId);
     const def = await retryLimited(() => spapiFetch(storeId, 'GET', `/definitions/2020-09-01/productTypes/${encodeURIComponent(categoryId)}` +
       `?marketplaceIds=${marketplaceId()}&requirements=LISTING_OFFER_ONLY&requirementsEnforced=ENFORCED` +
-      (process.env.AMAZON_SELLER_ID ? `&sellerId=${encodeURIComponent(process.env.AMAZON_SELLER_ID)}` : '')));
+      (amazonSeller ? `&sellerId=${encodeURIComponent(amazonSeller)}` : '')));
     const schemaUrl = def.schema?.link?.resource;
     if (!schemaUrl) throw new Error(`amazon_definition_missing_schema:${categoryId}`);
     const response = await fetch(schemaUrl);
