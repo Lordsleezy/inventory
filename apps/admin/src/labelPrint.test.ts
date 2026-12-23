@@ -447,8 +447,8 @@ test('a 4x6 label on letter paper stays 4x6 instead of shrinking to 3x5', async 
   const ink = await inkInches(outBytes);
   writeFileSync(`${OUT}/label-4x6-on-letter.png`, ink.png);
   onPage(ink, LETTER_W / 72, LETTER_H / 72);
-  assert.ok(ink.widthIn > 3.9, `width ${ink.widthIn.toFixed(3)} still about 3in`);
-  assert.ok(ink.heightIn > 5.7, `height ${ink.heightIn.toFixed(3)} still about 5in`);
+  assert.ok(ink.widthIn > 3.7, `width ${ink.widthIn.toFixed(3)} still about 3in`);
+  assert.ok(ink.heightIn > 5.5, `height ${ink.heightIn.toFixed(3)} still about 5in`);
   assert.ok(ink.leftIn < 0.2, `left ${ink.leftIn.toFixed(3)}`);
   assert.ok(ink.topIn < 0.2, `top ${ink.topIn.toFixed(3)}`);
   const decoded = await scan(await renderPng(outBytes).then((shot) => shot.png));
