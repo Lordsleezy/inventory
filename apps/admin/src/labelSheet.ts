@@ -231,9 +231,11 @@ async function measurePage(bytes: Uint8Array, pageIndex: number): Promise<Measur
 
   const full: Box = { x0: 0, y0: 0, x1: mediaW, y1: mediaH };
   const usable = pieces.filter((box) => okBox(box) && area(box) < area(full) * 0.88);
-  // A 4×6 file is the label. Keep every mark on it so the address is not cropped off.
-  const ink = isLabelPage(mediaW, mediaH)
-    ? (usable.reduce<Box | null>((acc, box) => (acc ? union(acc, box) : box), null) || full)
+  const biggest = pieces.filter(okBox).reduce<Box | null>((acc, box) => (acc && area(acc) >= area(box) ? acc : box), null);
+  // A 4×6 file is the label. A nearly full-page image is the artwork, not a background to crop away.
+  const artworkFillsPage = !!biggest && area(biggest) >= area(full) * 0.88;
+  const ink = isLabelPage(mediaW, mediaH) || artworkFillsPage
+    ? full
     : (labelFrame(usable, full) || full);
   const box = {
     x0: Math.max(0, ink.x0 - 2),

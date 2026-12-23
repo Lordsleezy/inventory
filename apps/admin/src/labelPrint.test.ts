@@ -154,6 +154,54 @@ test('a label already at 4x6 stays 4x6 and the barcode still scans', async () =>
   assert.ok(mark.dw > 216 * 2, JSON.stringify(mark));
 });
 
+test('a 4x6 label drawn as one image keeps the whole label instead of the logo', async () => {
+  const art = await sharp({
+    create: { width: 800, height: 1200, channels: 3, background: '#ffffff' },
+  }).composite([
+    { input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"><rect x="8" y="8" width="784" height="1184" fill="none" stroke="#000" stroke-width="8"/><text x="40" y="80" font-size="36" font-family="sans-serif">UPS GROUND</text><rect x="40" y="900" width="520" height="80" fill="#000"/></svg>'), top: 0, left: 0 },
+  ]).png().toBuffer();
+  const src = await PDFDocument.create();
+  const page = src.addPage([LABEL_W, LABEL_H]);
+  const image = await src.embedPng(art);
+  page.drawImage(image, { x: 4, y: 4, width: LABEL_W - 8, height: LABEL_H - 8 });
+  page.drawRectangle({ x: 250, y: 390, width: 28, height: 30, color: rgb(0, 0, 0) });
+  const outBytes = await buildLabelPdf(await src.save(), 'letter');
+  const out = await PDFDocument.load(outBytes);
+  assert.equal(out.getPages()[0].getWidth(), LETTER_W);
+  assert.equal(out.getPages()[0].getHeight(), LETTER_H);
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: outBytes.slice(), verbosity: 0 }).promise;
+  const printed = await doc.getPage(1);
+  const op = await printed.getOperatorList();
+  const OPS = pdfjs.OPS;
+  let ctm = [1, 0, 0, 1, 0, 0];
+  const stack: number[][] = [];
+  let widest = 0;
+  let tallest = 0;
+  for (let i = 0; i < op.fnArray.length; i += 1) {
+    const fn = op.fnArray[i];
+    const args = op.argsArray[i] as unknown;
+    if (fn === OPS.save || fn === OPS.paintFormXObjectBegin) {
+      stack.push(ctm.slice());
+      if (fn === OPS.paintFormXObjectBegin && Array.isArray(args)) {
+        const matrix = (args as unknown[])[0];
+        if (Array.isArray(matrix) && matrix.length >= 6) ctm = mul(ctm, matrix as number[]);
+      }
+    } else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+    else if (fn === OPS.transform && Array.isArray(args)) ctm = mul(ctm, args as number[]);
+    else if (fn === OPS.paintImageXObject) {
+      const w = Math.hypot(ctm[0], ctm[1]);
+      const h = Math.hypot(ctm[2], ctm[3]);
+      widest = Math.max(widest, w);
+      tallest = Math.max(tallest, h);
+    }
+  }
+  assert.ok(widest / 72 > 3.7, `image width ${ (widest / 72).toFixed(2) } in, logo crop`);
+  assert.ok(tallest / 72 > 5.5, `image height ${ (tallest / 72).toFixed(2) } in, logo crop`);
+  assert.ok(widest / 72 <= 4.05, `image width ${ (widest / 72).toFixed(2) } in`);
+  assert.ok(tallest / 72 <= 6.05, `image height ${ (tallest / 72).toFixed(2) } in`);
+});
+
 test('a 4x6 label in the top-left of a letter page is cropped out at full size', async () => {
   const png = await barcodePng();
   const src = await PDFDocument.create();
