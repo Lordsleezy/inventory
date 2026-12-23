@@ -25,6 +25,7 @@ import { ScanOutPanel } from './ScanOutPanel';
 import { PackLabelScan } from './PackLabelScan';
 import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from './labelUploadFeedback';
 import { LabelCostModal } from './LabelCostModal';
+import { newestUploadedLabelMissingCost, uploadedLabelFollowUp } from './labelCost';
 import { LabelTrackingPicker, LabelTrackingResult } from './LabelTrackingResult';
 import { LabelTrackingProblem } from './LabelTrackingProblem';
 import { BundleShipToForm, emptyShipTo, shipToReady, type ShipToDraft } from './BundleShipToForm';
@@ -245,6 +246,13 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   }, [packOnly, view]);
   useVisibleInterval(load, 60_000);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    if (packOnly || !orders || labelCostAsk || busy) return;
+    const missing = newestUploadedLabelMissingCost(orders);
+    if (!missing) return;
+    setLabelCostError('');
+    setLabelCostAsk({ order: missing, ui: uploadedLabelFollowUp(missing) });
+  }, [orders, labelCostAsk, busy, packOnly]);
 
   async function verifyWeight(o: WebOrder, confirmed = false, overrideLb?: number) {
     const onFile = onFileWeightLb(o);
@@ -374,6 +382,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       return;
     }
     const pending = labelCostAsk;
+    setOrders((prev) => prev ? prev.map((row) => row.id === pending.order.id ? { ...row, label_cost_cents: cents } : row) : prev);
     setLabelCostAsk(null);
     applyUploadedLabelUi(pending.order, pending.ui);
     await load();
@@ -565,7 +574,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     finally { setBusy(null); }
   }
   async function recordLabelCost(o: WebOrder) {
-    if (o.pack_condition !== 'ok') {
+    if (o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at) {
       setError('Confirm the item matches the listing before recording a label cost.');
       return;
     }
@@ -1011,7 +1020,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                   {busy === o.id + 'step-back' ? 'Saving…' : orderStepBackActionLabel(o)}
                 </button>
               )}
-              {(o.channel || '').toLowerCase() !== 'depop' && <button className="secondary" disabled={!!busy || (o.label_cost_cents == null && o.pack_condition !== 'ok')} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
+              {(o.channel || '').toLowerCase() !== 'depop' && <button className="secondary" disabled={!!busy || (o.label_cost_cents == null && o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at)} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
               {(!o.channel || o.channel === 'website') && <button className="text-button danger" disabled={!!busy} onClick={() => void cancel(o)}>Cancel & refund</button>}
               <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
             </div>
