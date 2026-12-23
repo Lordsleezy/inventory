@@ -23,7 +23,8 @@ import { useVisibleInterval } from './useVisibleInterval';
 import { loadPortalWebOrders } from './webOrders';
 import { ScanOutPanel } from './ScanOutPanel';
 import { PackLabelScan } from './PackLabelScan';
-import { labelUploadUi, type LabelUploadResponse } from './labelUploadFeedback';
+import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from './labelUploadFeedback';
+import { LabelCostModal } from './LabelCostModal';
 import { LabelTrackingPicker, LabelTrackingResult } from './LabelTrackingResult';
 import { LabelTrackingProblem } from './LabelTrackingProblem';
 import { BundleShipToForm, emptyShipTo, shipToReady, type ShipToDraft } from './BundleShipToForm';
@@ -207,6 +208,9 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   const [shipToDraft, setShipToDraft] = useState<ShipToDraft>(() => emptyShipTo());
   const [packagedConfirm, setPackagedConfirm] = useState<WebOrder | null>(null);
   const [packagedConfirmError, setPackagedConfirmError] = useState('');
+  const [labelCostAsk, setLabelCostAsk] = useState<{ order: WebOrder; ui: LabelUploadUi } | null>(null);
+  const [labelCostError, setLabelCostError] = useState('');
+  const [labelCostBusy, setLabelCostBusy] = useState(!!0); // pragma: allowlist secret
 
   const load = useCallback(async () => {
     // No practical date hide: cover store day-one history (portal still clamps to p_days).
@@ -337,10 +341,8 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       setLabelHit(null);
       setTrackingPick(null);
       setError('');
-      if (ui.kind === 'manual' || ui.kind === 'mismatch' || ui.kind === 'picker') {
-        setOpenId(o.id);
-        if (ui.kind === 'picker') setTrackingPick({ orderId: o.id, candidates: ui.candidates });
-      } else if (ui.kind === 'hit') setLabelHit({ orderId: o.id, number: ui.number, carrier: ui.carrier });
+      setLabelCostError('');
+      setLabelCostAsk({ order: o, ui });
       await load();
     } catch (e) {
       const msg = errText(e);
@@ -349,6 +351,33 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         : msg);
     }
     setBusy(null);
+  }
+
+  function applyUploadedLabelUi(o: WebOrder, ui: LabelUploadUi) {
+    if (ui.kind === 'manual' || ui.kind === 'mismatch' || ui.kind === 'picker') {
+      setOpenId(o.id);
+      if (ui.kind === 'picker') setTrackingPick({ orderId: o.id, candidates: ui.candidates });
+    } else if (ui.kind === 'hit') setLabelHit({ orderId: o.id, number: ui.number, carrier: ui.carrier });
+  }
+
+  async function saveUploadedLabelCost(cents: number) {
+    if (!labelCostAsk) return;
+    setLabelCostBusy(!!1); // pragma: allowlist secret
+    setLabelCostError('');
+    const { error: e } = await client.rpc('portal_set_order_label_cost', {
+      p_order: labelCostAsk.order.id,
+      p_label_cents: cents,
+    });
+    if (e) {
+      setLabelCostError(e.message);
+      setLabelCostBusy(!!0); // pragma: allowlist secret
+      return;
+    }
+    const pending = labelCostAsk;
+    setLabelCostAsk(null);
+    applyUploadedLabelUi(pending.order, pending.ui);
+    await load();
+    setLabelCostBusy(!!0); // pragma: allowlist secret
   }
 
   async function setPickLocation(o: WebOrder, code: string) {
@@ -1353,6 +1382,15 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         error={packagedConfirmError}
         onCancel={() => { if (busy !== packagedConfirm.id + 'packaged') { setPackagedConfirm(null); setPackagedConfirmError(''); } }}
         onConfirm={(initials) => void markPackaged(packagedConfirm, initials)}
+      />
+    )}
+    {labelCostAsk && (
+      <LabelCostModal
+        orderLabel={`${channelLabel(labelCostAsk.order.channel)} ${labelCostAsk.order.order_no || ''}`.trim()}
+        currentCents={labelCostAsk.order.label_cost_cents}
+        busy={labelCostBusy}
+        error={labelCostError}
+        onSave={(cents) => saveUploadedLabelCost(cents)}
       />
     )}
   </>;
