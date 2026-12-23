@@ -14,6 +14,16 @@ import { hydratePhotoUrlCache, listThumbStoragePath, persistPhotoUrlCache, signL
 import { UnitListThumb } from '../UnitListThumb';
 import { locationMenuLabel, sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { inventoryListStatus } from '../inventoryListStatus';
+import { inventorySoldLabel, inventoryUnitSold } from '../inventorySoldMark';
+import {
+  DEFAULT_INVENTORY_FILTERS,
+  INVENTORY_PRICE_FILTERS,
+  INVENTORY_RECEIVED_FILTERS,
+  INVENTORY_SORTS,
+  inventoryFiltersActive,
+  inventoryListRpcExtras,
+  type InventoryListFilters,
+} from '../inventoryFilters';
 
 /** Same stock subtabs as desktop Inventory. */
 type Filter = 'in_stock' | 'sold' | 'unfinished' | 'needs_check' | 'no_location' | 'missing_cost' | 'ebay_fix' | 'defective' | 'dns' | 'never_list' | InventoryBucket;
@@ -60,16 +70,16 @@ type Props = {
   paulUi?: boolean;
 };
 
-const CACHE_PREFIX = 'floor_inv_cache_v6_';
+const CACHE_PREFIX = 'floor_inv_cache_v7_';
 const PAGE = 40;
 
-function cacheKey(scope: string, filter: Filter, query: string, offset: number) {
-  return `${CACHE_PREFIX}${scope}:${filter}:${query.trim().toLowerCase()}:${offset}`;
+function cacheKey(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters) {
+  return `${CACHE_PREFIX}${scope}:${filter}:${query.trim().toLowerCase()}:${offset}:${listFilters.received}:${listFilters.price}:${listFilters.sort}`;
 }
 
-function readCache(scope: string, filter: Filter, query: string, offset: number): List | null {
+function readCache(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters): List | null {
   try {
-    const raw = sessionStorage.getItem(cacheKey(scope, filter, query, offset));
+    const raw = sessionStorage.getItem(cacheKey(scope, filter, query, offset, listFilters));
     if (!raw) return null;
     return JSON.parse(raw) as List;
   } catch {
@@ -77,9 +87,9 @@ function readCache(scope: string, filter: Filter, query: string, offset: number)
   }
 }
 
-function writeCache(scope: string, filter: Filter, query: string, offset: number, list: List) {
+function writeCache(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters, list: List) {
   try {
-    sessionStorage.setItem(cacheKey(scope, filter, query, offset), JSON.stringify(list));
+    sessionStorage.setItem(cacheKey(scope, filter, query, offset, listFilters), JSON.stringify(list));
   } catch { /* quota */ }
 }
 
@@ -116,7 +126,9 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
   const [filter, setFilter] = useState<Filter>(() => (openMissing ? 'unfinished' : 'in_stock'));
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
-  const [list, setList] = useState<List | null>(() => readCache(cacheScope, openMissing ? 'unfinished' : 'in_stock', '', 0));
+  const [listFilters, setListFilters] = useState<InventoryListFilters>(DEFAULT_INVENTORY_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [list, setList] = useState<List | null>(() => readCache(cacheScope, openMissing ? 'unfinished' : 'in_stock', '', 0, DEFAULT_INVENTORY_FILTERS));
   const [urls, setUrls] = useState<Record<string, string>>(() => {
     hydratePhotoUrlCache(cacheScope);
     return {};
@@ -239,7 +251,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
       setLoading(false);
       return;
     }
-    const cached = readCache(cacheScope, filter, query, offset);
+    const cached = readCache(cacheScope, filter, query, offset, listFilters);
     if (cached) {
       setList(cached);
       // Warm cache: start signing immediately — don't wait on the revalidate RPC.
@@ -256,9 +268,11 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           // Typed search looks across every state so sold SKUs still resolve without switching tabs.
           const status = inventoryListStatus(tabStatus, query);
           const unfinished = filter === 'unfinished';
+          const filterArgs = inventoryListRpcExtras(listFilters);
           const { data, error: e } = await client.rpc('receive_inventory_list', {
             p_query: query, p_status: status, p_unfinished: unfinished,
-            p_sort: staffMode && filter === 'sold' ? 'date' : 'sku',
+            p_sort: filterArgs.p_sort ?? (staffMode && filter === 'sold' ? 'date' : 'sku'),
+            ...(filterArgs.p_received ? { p_received: filterArgs.p_received, p_price: filterArgs.p_price } : {}),
             p_offset:offset,p_limit:PAGE,p_location:filter==='no_location'?'unassigned':'all',
           });
           if (e) throw e;
@@ -266,7 +280,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           if (!alive) return;
           if (filter === 'no_location') next.items.sort((a, b) => missingCostRank(a) - missingCostRank(b) || Number(b.state === 'reserved') - Number(a.state === 'reserved') || Number(b.state === 'sold') - Number(a.state === 'sold') || Number(b.sku) - Number(a.sku));
           setList(next);
-          writeCache(cacheScope, filter, query, offset, next);
+          writeCache(cacheScope, filter, query, offset, listFilters, next);
           setLoading(false);
           await signItemPhotos(next.items, apply);
         } catch (err) {
@@ -286,7 +300,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
       alive = false;
       clearTimeout(t);
     };
-  }, [client, filter, query, offset, staffMode, cacheScope, refreshKey, queueRefresh]);
+  }, [client, filter, query, offset, staffMode, cacheScope, refreshKey, queueRefresh, listFilters]);
 
   useEffect(() => {
     let alive = true;
@@ -311,16 +325,17 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
     if (filter === 'missing_cost') return `${missingCostCount ?? 0} units missing a cost`;
     if (filter === 'ebay_fix') return `${ebayFix?.count ?? 0} need eBay fixes`;
     if (filter === 'sold') return `${pieces} units sold${rowsNote}`;
+    if (filter === 'in_stock' && query.trim()) return `${pieces} ${pieces === 1 ? 'match' : 'matches'}${rowsNote}`;
     if (filter === 'dns') return `${pieces} units DNS / Do not ship${rowsNote}`;
     if (filter === 'defective') return `${pieces} units defective / not for sale${rowsNote}`;
     return `${pieces} units in stock${rowsNote}`;
-  }, [filter, total, pieces, rowsNote, missingCostCount, ebayFix?.count]);
+  }, [filter, total, pieces, rowsNote, missingCostCount, ebayFix?.count, query]);
 
   function setFilterTab(next: Filter) {
     setFilter(next);
     setQueue(null);
     setOffset(0);
-    const hit = readCache(cacheScope, next, query, 0);
+    const hit = readCache(cacheScope, next, query, 0, listFilters);
     setList(hit);
   }
 
@@ -357,6 +372,33 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           }}
         />
       </label>
+      <div className="app-inv-filter-bar">
+        <button type="button" className={inventoryFiltersActive(listFilters) ? 'active' : ''} onClick={() => setFilterOpen((open) => !open)}>
+          Filter{inventoryFiltersActive(listFilters) ? ' · On' : ''}
+        </button>
+      </div>
+      {filterOpen && (
+        <div className="app-inv-filters">
+          <label>Received
+            <select value={listFilters.received} onChange={(e) => { setListFilters((prev) => ({ ...prev, received: e.target.value as InventoryListFilters['received'] })); setOffset(0); }}>
+              {INVENTORY_RECEIVED_FILTERS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <label>Price
+            <select value={listFilters.price} onChange={(e) => { setListFilters((prev) => ({ ...prev, price: e.target.value as InventoryListFilters['price'] })); setOffset(0); }}>
+              {INVENTORY_PRICE_FILTERS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <label>Sort
+            <select value={listFilters.sort} onChange={(e) => { setListFilters((prev) => ({ ...prev, sort: e.target.value as InventoryListFilters['sort'] })); setOffset(0); }}>
+              {INVENTORY_SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          {inventoryFiltersActive(listFilters) && (
+            <button type="button" className="secondary" onClick={() => { setListFilters(DEFAULT_INVENTORY_FILTERS); setOffset(0); }}>Clear filters</button>
+          )}
+        </div>
+      )}
       <InventoryTotals client={client} variant="app" refreshKey={refreshKey} plain={staffMode || paulUi} onTotals={setCardTotals} selected={filter in INVENTORY_BUCKET_LABELS ? filter as InventoryBucket : undefined} onSelect={bucket => { setQuery(''); setFilterTab(bucket); setList(null); }} />
       <div className={`app-segment app-segment-scroll${paulUi ? ' paul-inv-pills' : ''}`} role="tablist" ref={tabRowRef}>
         {((paulUi ? [
@@ -469,7 +511,8 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
             .split(',')[0]?.trim();
           const bulkPick = filter === 'no_location' && noLocSelecting;
           const checked = noLocSelected.has(u.sku);
-          const showAsSold = filter === 'sold' || u.state === 'sold';
+          const showAsSold = filter === 'sold' || inventoryUnitSold(u);
+          const soldMark = inventorySoldLabel(u);
           const soldDay = u.sold_at ? new Date(u.sold_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
           const prevDay = arr[idx - 1]?.sold_at ? new Date(arr[idx - 1].sold_at as string).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
           return (
@@ -500,6 +543,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
               </span>
               <span className="app-row-text">
                 <strong className={staffMode ? 'app-row-title' : undefined}>{name(u)}</strong>
+                {soldMark ? <small className="inv-sold-mark">{soldMark}</small> : null}
                 {staffMode ? (
                   <>
                     <small className="app-sku-line"><span className="lbl">SKU</span> <strong>{u.sku}</strong></small>

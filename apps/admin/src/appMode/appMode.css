@@ -3702,6 +3702,46 @@ html.app-mode .app-item-status {
 }
 html.app-mode .app-item-status-main { color: #fff; font-weight: 500; }
 html.app-mode .app-item-status-side { color: #9a9a9a; }
+html.app-mode .inv-sold-mark,
+html.app-mode .app-row-text small.inv-sold-mark {
+  display: block;
+  margin-top: 2px;
+  color: #FF453A;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+html.app-mode .app-item-status .inv-sold-mark {
+  display: inline;
+  margin: 0;
+  font-size: 15px;
+}
+html.app-mode .app-inv-filter-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 16px 8px;
+}
+html.app-mode .app-inv-filter-bar button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+html.app-mode .app-inv-filter-bar button.active { color: #FF453A; }
+html.app-mode .app-inv-filters {
+  display: grid;
+  gap: 8px;
+  margin: 0 16px 12px;
+}
+html.app-mode .app-inv-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: #8e8e93;
+}
+html.app-mode .app-inv-filters select {
+  min-height: 40px;
+  font-size: 16px;
+}
 html.app-mode .app-item-photo-block { margin: 0 16px 12px; }
 html.app-mode .app-item-hero {
   position: relative;

@@ -23,6 +23,7 @@ import {
   unassignedQty,
 } from './locationStock';
 import { acquisitionCostCents as cents } from './missingCost';
+import { inventorySoldLabel } from './inventorySoldMark';
 import { profitAfterFeesCents } from './scanPricing';
 
 const EDIT_SECTIONS = [
@@ -700,7 +701,9 @@ export function UnitEditDrawer({
   const notForSale = dnlOn;
   const unsold = ['available', 'reserved', 'repair'].includes(String(unit.state || ''));
   const orderedPhotos = [...photos].sort((a, b) => Number(b.source === 'stock') - Number(a.source === 'stock') || Number(b.is_primary) - Number(a.is_primary) || (a.sort_order ?? a.id) - (b.sort_order ?? b.id));
-  const statusLabel = notForSale ? 'Not for sale' : /^\s*(defective|scratch)/i.test(String(unit.condition||'')) ? 'Defective' : String(unit.state || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+  const statusLabel = inventorySoldLabel({ state: String(unit.state || ''), qty_on_hand: unit.qty_on_hand == null ? null : Number(unit.qty_on_hand), is_stocked: Boolean(unit.is_stocked) })
+    ? 'SOLD'
+    : notForSale ? 'Not for sale' : /^\s*(defective|scratch)/i.test(String(unit.condition||'')) ? 'Defective' : String(unit.state || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
   const liveProfit = profitAfterFeesCents(cents(form.price) ?? null, cents(form.cost) ?? null);
   const locationSummary = locationDraft
     ? formatLocationSummary(Math.max(1, Number(stockQuantity) || 1), locationAllocations.length ? locationAllocations : [{ location_code: locationDraft, quantity: Math.max(1, Number(stockQuantity) || 1) }])
@@ -1081,7 +1084,7 @@ export function UnitEditDrawer({
         <div className={`unit-edit-grid${appMode ? ' unit-edit-stock-meta' : ''}`}>
           <div className="unit-edit-wide unit-edit-status-row">
             <span>Status</span>
-            <strong>{statusLabel}</strong>
+            <strong className={statusLabel === 'SOLD' ? 'inv-sold-mark' : undefined}>{statusLabel}</strong>
           </div>
           {appMode ? (
             <div id="unit-edit-location" className="unit-edit-wide">
