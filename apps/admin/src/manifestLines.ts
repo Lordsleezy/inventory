@@ -45,7 +45,7 @@ export function parseManifestLines(source: string): ManifestLine[] {
   const headers = (rows.shift() || []).map(cell => cell.trim().toLowerCase());
   const has = (names: string[]) => names.some(name => headers.includes(name.toLowerCase()));
   const missing = [];
-  if (!has(['UPC'])) missing.push('UPC');
+  if (!has(['UPC']) && !has(['Item #', 'Item Number', 'TCIN'])) missing.push('UPC or Item #');
   if (!has(['Qty', 'Quantity'])) missing.push('Qty');
   if (!has(['Unit Retail', 'unit_retail'])) missing.push('Unit Retail');
   if (!has(['Condition', 'manifest_condition'])) missing.push('Condition');
@@ -65,15 +65,23 @@ export function parseManifestLines(source: string): ManifestLine[] {
     const condition = firstCell(headers, cells, ['Condition', 'manifest_condition']);
     const fail = (why: string): never => { throw new Error(`Manifest row ${index + 2}: ${why}.`); };
     if (cells.length !== headers.length) fail('column count does not match header');
-    if (!upc_normalized) fail('UPC must contain digits (kept as text)');
+    const item_number = itemNumberFromRow(headers, cells)
+      || firstCell(headers, cells, ['costco_item_number', 'Item #', 'Item Number']);
+    const tcin = firstCell(headers, cells, ['TCIN']) || item_number;
+    // Petco sheets leave UPC blank and identify the row by Item #. Keep that
+    // number as the item number. Do not copy it into UPC: 6–7 digit item
+    // numbers expand as UPC-E and would look up the wrong product.
+    if (!upc_normalized) {
+      if (upc_raw.trim()) fail('UPC must contain digits (kept as text)');
+      if (!normalizeManifestUpc(item_number) && !normalizeManifestUpc(tcin)) {
+        fail('UPC or Item # must contain digits (kept as text)');
+      }
+    }
     if (!Number.isSafeInteger(qty) || qty <= 0 || qty > 2147483647) fail('Qty must be a positive whole number');
     if (!/^\d+(\.\d{1,2})?$/.test(price)) fail('Unit Retail must be a nonnegative amount with at most two decimals');
     const unit_retail_cents = Math.round(Number(price) * 100);
     if (!Number.isSafeInteger(unit_retail_cents) || unit_retail_cents > 2147483647) fail('Unit Retail is too large');
     if (!condition) fail('Condition is required');
-    const item_number = itemNumberFromRow(headers, cells)
-      || firstCell(headers, cells, ['costco_item_number', 'Item #', 'Item Number']);
-    const tcin = firstCell(headers, cells, ['TCIN']) || item_number;
     const description = firstCell(headers, cells, ['Item Description', 'description', 'Description']);
     const brand = firstCell(headers, cells, ['Brand', 'brand']);
     return {

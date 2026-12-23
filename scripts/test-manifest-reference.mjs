@@ -73,6 +73,24 @@ test('manifest upload, lookup, store isolation, and server permissions', { timeo
     await db.query('select public.portal_import_manifest_lines($1,$2::jsonb)', [id, JSON.stringify([{ ...fixture[0], unit_retail_cents: 1 }])]);
     assert.equal((await ref('199268613418')).retail_cents, 4999);
     await assert.rejects(create(oldId, [{ ...fixture[0], upc_raw: 199268613418 }]), /text UPC/);
+    const itemOnlyId = '30000000-0000-0000-0000-000000000005';
+    await create(itemOnlyId, [{
+      upc_raw: '', upc_normalized: '', item_number: '3289209', tcin: '3289209',
+      description: 'EveryYay Front Walking Reflective Dog Harness', brand: '',
+      qty: 2, unit_retail_cents: 3999, condition: 'NEW', lot_id: '600_BUNDLE_44',
+    }], '2026-12-22', 'Pet supplies');
+    const itemOnly = (await db.query(
+      'select upc_raw, upc_normalized, item_number from public.manifest_lines where manifest_id=$1',
+      [itemOnlyId],
+    )).rows[0];
+    assert.equal(itemOnly.upc_raw, '');
+    assert.equal(itemOnly.upc_normalized, '');
+    assert.equal(itemOnly.item_number, '3289209');
+    assert.equal((await ref('3289209')).retail_cents, 3999);
+    assert.equal((await ref('3289209')).description, 'EveryYay Front Walking Reflective Dog Harness');
+    await assert.rejects(create('30000000-0000-0000-0000-000000000006', [{
+      ...fixture[0], upc_raw: '', item_number: '', tcin: '',
+    }]), /text UPC/);
     assert.equal((await db.query('select id from public.store_manifests where id=$1',[oldId])).rows.length, 0, 'failed import rolls back parent manifest');
     await create(oldId, [{ ...fixture[0], upc_raw: '491234567890', condition: 'NEW' }], '2026-10-01');
     assert.equal((await ref('0491234567890')).retail_cents, 4999);

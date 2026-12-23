@@ -74,6 +74,28 @@ test('Item # maps into tcin when TCIN is absent; identity columns are captured',
   assert.equal(lines[0].seller_category, 'ELECTRONICS');
 });
 
+test('blank UPC is accepted when Item # has digits, and the item number is not stored as a UPC', () => {
+  const lines = parseManifestLines(
+    'Item #,Item Description,Qty,Unit Retail,UPC,Condition\n'
+    + '3289209,EveryYay Front Walking Reflective Dog Harness,144,39.99,,NEW\n',
+  );
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].upc_raw, '');
+  assert.equal(lines[0].upc_normalized, '');
+  assert.equal(lines[0].item_number, '3289209');
+  assert.equal(lines[0].tcin, '3289209');
+  assert.equal(lines[0].qty, 144);
+  assert.equal(lines[0].unit_retail_cents, 3999);
+  assert.throws(
+    () => parseManifestLines('Item #,Qty,Unit Retail,UPC,Condition\n,1,9.99,,NEW'),
+    /UPC or Item # must contain digits/,
+  );
+  assert.throws(
+    () => parseManifestLines('Item #,Qty,Unit Retail,UPC,Condition\n3289209,1,9.99,N/A,NEW'),
+    /UPC must contain digits/,
+  );
+});
+
 test('trailing empty cells do not fail column-count checks', () => {
   const lines = parseManifestLines('UPC,Qty,Unit Retail,Condition\n096801681609,1,20.00,NEW,,\n');
   assert.equal(lines.length, 1);
