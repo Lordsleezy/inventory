@@ -4,6 +4,9 @@ import { labelPrintKind } from './labelPrintKind';
 
 const PAPER_KEY = 'floor-label-paper';
 
+/** Print always uses a letter sheet with the label held at 4×6. */
+export const PRINT_PAPER: LabelPaper = 'letter';
+
 export function cachedLabelPaper(): LabelPaper {
   try {
     return labelPaperName(localStorage.getItem(PAPER_KEY));
@@ -64,12 +67,11 @@ export async function labelFileToPrintPdf(input: Uint8Array | ArrayBuffer, mime 
   return imageToLabelPdf(await rasterToPng(bytes, type), 'png', paper);
 }
 
-async function paperForPrint(client?: SupabaseClient): Promise<LabelPaper> {
-  if (!client) return cachedLabelPaper();
-  return refreshLabelPaper(client);
+async function paperForPrint(_client?: SupabaseClient): Promise<LabelPaper> {
+  return PRINT_PAPER;
 }
 
-export async function loadPrintableLabel(url: string, paper: LabelPaper = cachedLabelPaper()) {
+export async function loadPrintableLabel(url: string, paper: LabelPaper = PRINT_PAPER) {
   const res = await fetch(url);
   if (!res.ok) throw new Error('Could not load the label.');
   const mime = res.headers.get('content-type') || '';
@@ -184,7 +186,7 @@ async function printOnAndroid(bytes: Uint8Array) {
   window.print();
 }
 
-export function labelPdfFile(bytes: Uint8Array, paper: LabelPaper = 'label') {
+export function labelPdfFile(bytes: Uint8Array, paper: LabelPaper = PRINT_PAPER) {
   const name = paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf';
   return new File([bytes.slice()], name, { type: 'application/pdf' });
 }
@@ -211,7 +213,7 @@ export function phoneLabelPrint() {
   return kind === 'ios' || kind === 'android';
 }
 
-/** Open the PDF itself. Its page size is 4×6 or letter, so AirPrint and desktop print at that size. */
+/** Open the PDF itself. The page is letter with a 4×6 label, so the printer does not scale it up. */
 export async function printPdfBytes(
   bytes: Uint8Array,
   host?: { client?: SupabaseClient; paper?: LabelPaper },
@@ -248,7 +250,7 @@ export async function openShippingLabel(url: string, download = false, client?: 
     const href = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = href;
-    a.download = paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf';
+    a.download = 'label-letter.pdf';
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
     return;

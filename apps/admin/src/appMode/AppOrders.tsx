@@ -7,7 +7,7 @@ import { shortError } from './shortError';
 import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from '../locationOrder';
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
-import { loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, printPreparedPhoneLabel, refreshLabelPaper } from '../labelPrint';
+import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, printPreparedPhoneLabel } from '../labelPrint';
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { loadPortalWebOrders } from '../webOrders';
@@ -715,10 +715,9 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     if (cached) return cached;
     const url = await labelFileUrl(client, o);
     if (!url) return null;
-    const paper = await refreshLabelPaper(client);
-    const blob = await loadPrintableLabel(url, paper);
+    const blob = await loadPrintableLabel(url, PRINT_PAPER);
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    const file = new File([bytes.slice()], paper === 'letter' ? 'label-letter.pdf' : 'label-4x6.pdf', { type: 'application/pdf' });
+    const file = new File([bytes.slice()], 'label-letter.pdf', { type: 'application/pdf' });
     warmedLabels.current.set(o.id, file);
     return file;
   }
