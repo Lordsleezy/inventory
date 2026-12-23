@@ -1230,6 +1230,10 @@ html.app-mode .packaged-initials-sheet {
   z-index: 60;
 }
 
+html.app-mode .label-cost-sheet {
+  z-index: 10080;
+}
+
 html.app-mode .packaged-initials-panel {
   background: #1c1c1e;
   border-top: 1px solid #3a3a3c;

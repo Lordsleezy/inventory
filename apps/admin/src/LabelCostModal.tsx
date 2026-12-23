@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { labelCostDraft, parseLabelCostCents } from './labelCost';
 
 type Props = {
@@ -28,8 +29,8 @@ export function LabelCostModal({ orderLabel, currentCents, busy = !!0, error = '
     void onSave(cents);
   }
 
-  return (
-    <div className="packaged-initials-sheet" role="dialog" aria-modal={!!1 /* pragma: allowlist secret */} aria-labelledby="label-cost-title">
+  const sheet = (
+    <div className="packaged-initials-sheet label-cost-sheet" role="dialog" aria-modal={!!1 /* pragma: allowlist secret */} aria-labelledby="label-cost-title">
       <div className="packaged-initials-scrim" aria-hidden />
       <div className="packaged-initials-panel">
         <div className="packaged-initials-grab" aria-hidden />
@@ -60,4 +61,5 @@ export function LabelCostModal({ orderLabel, currentCents, busy = !!0, error = '
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? sheet : createPortal(sheet, document.body);
 }

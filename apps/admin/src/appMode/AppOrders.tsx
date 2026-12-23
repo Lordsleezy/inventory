@@ -22,6 +22,7 @@ import { floorFunctionUrl } from '../floorApi';
 import { shipBundleRest } from '../bundleShip';
 import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from '../labelUploadFeedback';
 import { LabelCostModal } from '../LabelCostModal';
+import { newestUploadedLabelMissingCost, uploadedLabelFollowUp } from '../labelCost';
 import { LabelTrackingPicker, LabelTrackingResult } from '../LabelTrackingResult';
 import {
   BundleShipToForm,
@@ -169,6 +170,16 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     if (!refreshKey) return;
     void load().finally(() => onPullReady?.());
   }, [refreshKey, load, onPullReady]);
+
+  // A label can finish uploading and then the pack checklist covers the price sheet.
+  // Ask again for any uploaded label that still has no saved price.
+  useEffect(() => {
+    if (!isAdmin || !orders || labelCostAsk || busy === 'upload-label') return;
+    const missing = newestUploadedLabelMissingCost(orders);
+    if (!missing) return;
+    setLabelCostError('');
+    setLabelCostAsk({ order: missing, ui: uploadedLabelFollowUp(missing) });
+  }, [orders, isAdmin, labelCostAsk, busy]);
 
   const sign = useCallback((paths: string[]) => signPhotoUrls(client, paths), [client]);
 
@@ -808,6 +819,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       });
       if (e) throw e;
       const pending = labelCostAsk;
+      setOrders((prev) => prev ? prev.map((row) => row.id === pending.order.id ? { ...row, label_cost_cents: cents } : row) : prev);
       setLabelCostAsk(null);
       applyUploadedLabelUi(pending.order, pending.ui);
       await load();
@@ -899,7 +911,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }
 
   async function recordLabelCost(o: WebOrder) {
-    if (o.pack_condition !== 'ok') {
+    if (o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at) {
       setError('Confirm the item matches the listing before recording a label cost.');
       return;
     }
@@ -950,18 +962,26 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   ) : null;
 
   if (showGuide) {
-    return <ClerkGuideGate guide={ORDERS_GUIDE} onContinue={() => setShowGuide(false)} />;
+    return (
+      <>
+        <ClerkGuideGate guide={ORDERS_GUIDE} onContinue={() => setShowGuide(false)} />
+        {labelCostModal}
+      </>
+    );
   }
 
   if (openShipment) {
     const shipStage = shipmentListStage(openShipment.items);
-    if (shipStage === 'toShip' && !packPrepReady) {
+    if (!labelCostAsk && shipStage === 'toShip' && !packPrepReady) {
       return (
+        <>
         <OrderPackPrepGate
           orderKey={openShipment.lead.id}
           onReady={() => setPackPrepReady(true)}
           onCancel={() => setOpenShipmentId(null)}
         />
+        {labelCostModal}
+        </>
       );
     }
     const lead = openShipment.lead;
@@ -1017,13 +1037,16 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }
 
   if (open) {
-    if (orderStage(open) === 'toShip' && !packPrepReady) {
+    if (!labelCostAsk && orderStage(open) === 'toShip' && !packPrepReady) {
       return (
+        <>
         <OrderPackPrepGate
           orderKey={open.id}
           onReady={() => setPackPrepReady(true)}
           onCancel={() => setOpen(null)}
         />
+        {labelCostModal}
+        </>
       );
     }
     return (
@@ -1089,7 +1112,12 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const stale = buckets.packaged.filter((o) => packagedStale(o)).length;
   const late = buckets.shipped.filter((o) => shippedStale(o)).length;
   if (scanOut) {
-    return <ScanOutPanel client={client} storeId={storeId} stamp={stamp} appMode onClose={() => setScanOut(false)} />;
+    return (
+      <>
+        <ScanOutPanel client={client} storeId={storeId} stamp={stamp} appMode onClose={() => setScanOut(false)} />
+        {labelCostModal}
+      </>
+    );
   }
   if (replacementOpen && isAdmin) {
     return (
