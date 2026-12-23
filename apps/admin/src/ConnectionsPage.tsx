@@ -9,6 +9,7 @@ type Connection = {
   connected: boolean;
   accounts?: EbayAccount[];
   username?: string | null;
+  sellerId?: string | null;
   ordersOnly?: boolean;
   requiredUsername?: string;
 };
@@ -72,6 +73,20 @@ export function ConnectionsPage({ accessToken, standalone = false }: { accessTok
     </button>;
   }
 
+  async function disconnectAmazon() {
+    if (!window.confirm('Disconnect the current Amazon account? You can then log in with a different seller account.')) return;
+    setConnecting('amazon:disconnect');
+    setCards(old => ({ ...old, amazon: { ...old.amazon!, error: undefined } }));
+    try {
+      const connection: Connection = await request(accessToken, 'amazon-list', 'disconnect');
+      setCards(old => ({ ...old, amazon: { connection, loading: false } }));
+    } catch (error) {
+      setCards(old => ({ ...old, amazon: { ...old.amazon!, error: errText(error), loading: false } }));
+    } finally {
+      setConnecting(null);
+    }
+  }
+
   return <div className="connections-page">
     {!standalone && <header><h1>Connections & sync</h1></header>}
     <div className="connection-cards">
@@ -101,7 +116,16 @@ export function ConnectionsPage({ accessToken, standalone = false }: { accessTok
             </div>)}
             {!hasRole('selling') && <div className="connection-account"><div><strong>ikonikdeals2026</strong><small>Store account · Disconnected</small></div>{login(key)}</div>}
             {!hasRole('orders_only') && <div className="connection-account"><div><strong>{connection.requiredUsername || 'pgg124-5'}</strong><small>Orders only · Disconnected</small></div>{login(key, 'orders_only')}</div>}
-          </div> : !connection.connected && login(key))}
+          </div> : <div className="connection-accounts">
+            {key === 'amazon' && connection.connected && <div className="connection-account">
+              <div><strong>{connection.sellerId || 'Amazon seller'}</strong><small>Seller account</small></div>
+              <button type="button" className="connection-disconnect" disabled={connecting !== null} onClick={() => void disconnectAmazon()}>
+                {connecting === 'amazon:disconnect' ? 'Disconnecting…' : 'Disconnect'}
+              </button>
+            </div>}
+            {!connection.connected && login(key, 'selling', key === 'amazon' ? 'Log in to connect a seller account' : 'Log in to connect')}
+            {key === 'amazon' && !connection.connected && <p className="connection-hint">Sign in with the Amazon seller account you want Floor to use.</p>}
+          </div>)}
         </section>;
       })}
     </div>

@@ -7,6 +7,7 @@ import { portalAdminFromEvent } from "../lib/portal-auth.mjs";
 import { wrapHandler, asNetlifyFunction } from "../lib/floor-log.mjs";
 import {
   amazonConnectionStatus,
+  disconnectAmazon,
   amazonListingEnabled,
   prepareAmazonQueueItem,
   listAmazonOffer,
@@ -31,6 +32,11 @@ async function handleStaff(event) {
 
   if (action === "status" || !action) {
     const status = await amazonConnectionStatus(storeId);
+    return json(200, { ok: true, ...status, listingEnabled: amazonListingEnabled() });
+  }
+
+  if (action === "disconnect") {
+    const status = await disconnectAmazon(storeId);
     return json(200, { ok: true, ...status, listingEnabled: amazonListingEnabled() });
   }
 

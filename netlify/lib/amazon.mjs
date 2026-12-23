@@ -6,6 +6,11 @@
  * Listing gated by AMAZON_LISTING_ENABLED=1. Never upload AI images — catalog ASIN offers only.
  */
 import { serviceClient, decryptSecret, encryptSecret, requireEnv } from "./server.mjs";
+import {
+  amazonEnvMayBootstrap,
+  amazonSellerFromConnection,
+  amazonStatusConnected,
+} from "./amazon-connection.mjs";
 import { assertBundlePush } from "./bundle-gate.mjs";
 import { sendInternalAlert, gmailConfigured } from "./mail.mjs";
 import { isMattressAccessory } from "../../shared/receive-category.mjs";
@@ -76,6 +81,24 @@ async function connectionRow(storeId) {
   return data;
 }
 
+async function amazonConnectionRecord(storeId) {
+  const sb = serviceClient();
+  const { data, error } = await sb
+    .from("connections")
+    .select("*")
+    .eq("store_id", storeId)
+    .eq("provider", "amazon")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Seller id for the Amazon account Floor is connected to. A new OAuth connect replaces the env seller. */
+export async function amazonSellerId(storeId = STORE_DEFAULT) {
+  const row = await amazonConnectionRecord(storeId).catch(() => null);
+  return amazonSellerFromConnection(row, sellerId());
+}
+
 /** Copy long AMAZON_REFRESH_TOKEN out of Netlify env into encrypted connections (once). */
 export async function ensureAmazonRefreshStored(storeId = STORE_DEFAULT) {
   const envRefresh = (process.env.AMAZON_REFRESH_TOKEN || "").trim();
@@ -86,11 +109,14 @@ export async function ensureAmazonRefreshStored(storeId = STORE_DEFAULT) {
   const sb = serviceClient();
   const { data: row } = await sb
     .from("connections")
-    .select("refresh_ciphertext")
+    .select("status, refresh_ciphertext")
     .eq("store_id", storeId)
     .eq("provider", "amazon")
     .maybeSingle();
-  if (row?.refresh_ciphertext) return { seeded: false, reason: "already_stored" };
+  // A saved row, including an explicit disconnect, must not be overwritten by the old env token.
+  if (!amazonEnvMayBootstrap(row)) {
+    return { seeded: false, reason: row?.refresh_ciphertext ? "already_stored" : "row_exists" };
+  }
   const { error } = await sb.from("connections").upsert(
     {
       store_id: storeId,
@@ -132,7 +158,11 @@ async function lwaRefresh(refreshToken) {
 
 async function refreshAccessToken(storeId, row) {
   const envRefresh = (process.env.AMAZON_REFRESH_TOKEN || "").trim();
-  const refresh = row?.refresh_ciphertext ? decryptSecret(row.refresh_ciphertext) : envRefresh || null;
+  const refresh = row?.refresh_ciphertext
+    ? decryptSecret(row.refresh_ciphertext)
+    : !row
+      ? envRefresh || null
+      : null;
   if (!refresh) throw new Error("amazon_no_refresh_token");
   const json = await lwaRefresh(refresh);
   const sb = serviceClient();
@@ -145,11 +175,12 @@ async function refreshAccessToken(storeId, row) {
           provider: "amazon",
           status: "connected",
           token_ciphertext: encryptSecret(json.access_token),
-          refresh_ciphertext: row?.refresh_ciphertext || (envRefresh ? encryptSecret(envRefresh) : null),
+          refresh_ciphertext: row?.refresh_ciphertext || (!row && envRefresh ? encryptSecret(envRefresh) : null),
           expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
           updated_at: new Date().toISOString(),
           last_error: null,
-          account_label: process.env.AMAZON_SELLER_ID || row?.account_label || null,
+          // Keep the seller that authorized Floor. The env seller is only the original bootstrap account.
+          account_label: row?.account_label || process.env.AMAZON_SELLER_ID || null,
           connected_at: row?.connected_at || new Date().toISOString(),
         },
         { onConflict: "store_id,provider" },
@@ -162,13 +193,17 @@ async function refreshAccessToken(storeId, row) {
 }
 
 async function accessToken(storeId) {
-  const row = await connectionRow(storeId).catch(() => null);
+  const row = await amazonConnectionRecord(storeId).catch(() => null);
+  if (row && row.status !== "connected") throw new Error("amazon_not_connected");
   const exp = row?.expires_at ? new Date(row.expires_at).getTime() : 0;
   if (row?.token_ciphertext && exp > Date.now() + 60_000) {
     return decryptSecret(row.token_ciphertext);
   }
-  if (row?.refresh_ciphertext || process.env.AMAZON_REFRESH_TOKEN) {
-    return refreshAccessToken(storeId, row);
+  if (row?.refresh_ciphertext) return refreshAccessToken(storeId, row);
+  if (!row && process.env.AMAZON_REFRESH_TOKEN) {
+    await ensureAmazonRefreshStored(storeId).catch(() => undefined);
+    const seeded = await connectionRow(storeId).catch(() => null);
+    return refreshAccessToken(storeId, seeded);
   }
   throw new Error("amazon_not_connected");
 }
@@ -204,17 +239,43 @@ export async function spapiFetch(storeId, method, path, body) {
   return json;
 }
 
+export async function disconnectAmazon(storeId = STORE_DEFAULT) {
+  const sb = serviceClient();
+  const now = new Date().toISOString();
+  const { error } = await sb.from("connections").upsert(
+    {
+      store_id: storeId,
+      provider: "amazon",
+      status: "disconnected",
+      account_label: null,
+      token_ciphertext: null,
+      refresh_ciphertext: null,
+      expires_at: null,
+      last_error: null,
+      updated_at: now,
+    },
+    { onConflict: "store_id,provider" },
+  );
+  if (error) throw new Error(error.message);
+  await sb.from("channel_config").upsert(
+    { store_id: storeId, channel: "amazon", mode: "off", updated_at: now },
+    { onConflict: "store_id,channel" },
+  );
+  return amazonConnectionStatus(storeId);
+}
+
 export async function amazonConnectionStatus(storeId = STORE_DEFAULT) {
   const seeded = await ensureAmazonRefreshStored(storeId).catch((e) => ({ seeded: false, reason: String(e) }));
   const clientId = (process.env.AMAZON_LWA_CLIENT_ID || "").trim();
   const hasEnv = Boolean(clientId && process.env.AMAZON_LWA_CLIENT_SECRET);
-  const row = await connectionRow(storeId).catch(() => null);
+  const row = await amazonConnectionRecord(storeId).catch(() => null);
   const envRefreshLen = (process.env.AMAZON_REFRESH_TOKEN || "").trim().length;
   const hasStoredRefresh = Boolean(row?.refresh_ciphertext);
+  const connected = amazonStatusConnected(row, envRefreshLen);
   let healthy = false;
   let participations = null;
   let lastError = row?.last_error || null;
-  try {
+  if (connected) try {
     if (clientId.startsWith("amzn1.sp.solution") || clientId.startsWith("amzn1.sp.sol")) {
       lastError =
         "AMAZON_LWA_CLIENT_ID looks like an Application ID (amzn1.sp.solution…), not the LWA Client identifier (amzn1.application-oa2-client…). Fix in Netlify env / Seller Central → Develop Apps.";
@@ -233,9 +294,9 @@ export async function amazonConnectionStatus(storeId = STORE_DEFAULT) {
     lastError = String(e?.message || e).slice(0, 300);
   }
   return {
-    connected: Boolean(row?.status === "connected" || envRefreshLen > 40),
+    connected,
     healthy,
-    sellerId: sellerId() || row?.account_label || null,
+    sellerId: connected ? (await amazonSellerId(storeId)) || null : null,
     marketplaceId: marketplaceId(),
     listingEnabled: amazonListingEnabled(),
     hasEnvCreds: hasEnv,
@@ -800,7 +861,7 @@ export async function competitivePriceByAsin(storeId, asin) {
  */
 /** Read-only: true when this seller SKU already exists on Amazon (any status). */
 export async function amazonListingExists(storeId, sku) {
-  const sid = sellerId();
+  const sid = await amazonSellerId(storeId);
   if (!sid) throw new Error("missing_seller_id");
   try {
     const item = await spapiFetch(
@@ -866,8 +927,8 @@ export async function listAmazonOffer(storeId, kit) {
   const price = suggestAmazonPriceCents(unit, feePct || 0.15, returnReservePct);
   const listCents = kit.priceCents || price.listCents;
 
-  const sid = sellerId();
-  if (!sid) return { ok: false, reason: "missing_seller_id", message: "AMAZON_SELLER_ID not set" };
+  const sid = await amazonSellerId(storeId);
+  if (!sid) return { ok: false, reason: "missing_seller_id", message: "Amazon seller id is missing. Connect Amazon again." };
 
   const restr = await checkListingRestrictions(storeId, { asin, sellerId: sid, conditionType: cond.amazon });
   if (restr.blocked) {
@@ -964,7 +1025,7 @@ export async function amazonGatingCheck(_storeId, { brand, category, asin }) {
  * Empty restrictions (or none matching condition) means eligible to list.
  */
 export async function checkListingRestrictions(storeId, { asin, sellerId: sid, conditionType }) {
-  const seller = sid || sellerId();
+  const seller = sid || (await amazonSellerId(storeId));
   if (!asin || !seller) {
     return {
       blocked: true,
@@ -1061,7 +1122,7 @@ export async function zeroAmazonQuantityForSku(storeId, sku) {
     await spapiFetch(
       storeId,
       "PATCH",
-      `/listings/2021-08-01/items/${encodeURIComponent(sellerId() || "SELLER")}/${encodeURIComponent(sku)}?marketplaceIds=${marketplaceId()}`,
+      `/listings/2021-08-01/items/${encodeURIComponent((await amazonSellerId(storeId)) || "SELLER")}/${encodeURIComponent(sku)}?marketplaceIds=${marketplaceId()}`,
       {
         productType: listing.offer_id || "PRODUCT",
         patches: [
@@ -1134,7 +1195,7 @@ export async function syncAmazonOfferQuantity(storeId, offerSku) {
     await spapiFetch(
       storeId,
       "PATCH",
-      `/listings/2021-08-01/items/${encodeURIComponent(sellerId() || "SELLER")}/${encodeURIComponent(listing.listing_id || sku)}?marketplaceIds=${marketplaceId()}`,
+      `/listings/2021-08-01/items/${encodeURIComponent((await amazonSellerId(storeId)) || "SELLER")}/${encodeURIComponent(listing.listing_id || sku)}?marketplaceIds=${marketplaceId()}`,
       {
         productType: listing.offer_id || "PRODUCT",
         patches: [
@@ -1447,9 +1508,11 @@ export async function runAmazonSyncJob(storeIdHint = STORE_DEFAULT) {
     .eq("status", "connected");
 
   const storeIds = new Set((rows || []).map((r) => r.store_id));
-  // Env refresh is a bootstrap fallback until encrypted connections row exists.
-  if (storeIds.size === 0 && (process.env.AMAZON_REFRESH_TOKEN || storeIdHint)) {
-    storeIds.add(storeIdHint || STORE_DEFAULT);
+  // Env refresh is a bootstrap fallback only when this store has never stored an Amazon connection.
+  if (storeIds.size === 0 && process.env.AMAZON_REFRESH_TOKEN) {
+    const hint = storeIdHint || STORE_DEFAULT;
+    const existing = await amazonConnectionRecord(hint).catch(() => null);
+    if (amazonEnvMayBootstrap(existing)) storeIds.add(hint);
   }
 
   const out = [];

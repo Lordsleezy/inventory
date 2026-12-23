@@ -14,13 +14,10 @@ import {
   suggestAmazonPriceCents,
   amazonListingEnabled,
   amazonNeverListReason,
+  amazonSellerId,
 } from "./amazon.mjs";
 
 const LANG = "en_US";
-
-function sellerId() {
-  return (process.env.AMAZON_SELLER_ID || "").trim();
-}
 
 function v(mp, value) {
   return [{ value, marketplace_id: mp }];
@@ -196,8 +193,8 @@ export async function createAmazonCatalogListing(
       message: `New Amazon catalog creation is supported for STRING_LIGHT only; ${assignedCategory.category_id} needs a product-type-specific builder.` };
   }
 
-  const sid = sellerId();
-  if (!sid) return { ok: false, reason: "missing_seller_id", message: "AMAZON_SELLER_ID not set" };
+  const sid = await amazonSellerId(storeId);
+  if (!sid) return { ok: false, reason: "missing_seller_id", message: "Amazon seller id is missing. Connect Amazon again." };
 
   let built;
   try {

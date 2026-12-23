@@ -42,7 +42,7 @@ export function parseOAuthCallbackHref(href) {
     return empty;
   }
   const search = Object.fromEntries(url.searchParams.entries());
-  let code = String(search.code || search.isAuthToken || search.ebaytkn || "");
+  let code = String(search.code || search.spapi_oauth_code || search.isAuthToken || search.ebaytkn || "");
   let state = String(search.state || "");
   let error = String(search.error_description || search.error || "");
   const hash = (url.hash || "").replace(/^#/, "");
@@ -95,8 +95,9 @@ export function paramsFromNetlifyEvent(event) {
     if (parsed.error) merged.error = parsed.error;
   }
   return {
-    code: String(merged.code || merged.isAuthToken || merged.ebaytkn || ""),
+    code: String(merged.code || merged.spapi_oauth_code || merged.isAuthToken || merged.ebaytkn || ""),
     state: String(merged.state || ""),
+    sellingPartnerId: String(merged.selling_partner_id || ""),
     error: String(merged.error_description || merged.error || ""),
     recovered: merged.recovered === "1" || merged.recovered === true,
   };

@@ -187,6 +187,7 @@ async function handle(event) {
   const params = paramsFromNetlifyEvent(event);
   let nonce = params.state;
   const code = params.code;
+  const sellingPartnerId = String(params.sellingPartnerId || "").trim();
   const err = params.error;
 
   console.log(
@@ -262,6 +263,11 @@ async function handle(event) {
     const refresh = tokens.refresh_token || tokens.refreshToken;
     const expiresIn = Number(tokens.expires_in || tokens.expiresIn || 86400);
     let accountLabel = null;
+    if (state.provider === "amazon") {
+      if (!sellingPartnerId) throw new Error("Amazon did not return the seller id. Start Connect again.");
+      if (!refresh) throw new Error("Amazon did not return a refresh token. Start Connect again.");
+      accountLabel = sellingPartnerId;
+    }
     let expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
 
     if (state.provider === "ebay") {

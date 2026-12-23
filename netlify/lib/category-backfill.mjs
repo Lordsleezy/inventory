@@ -1,13 +1,11 @@
 import { serviceClient } from './server.mjs';
 import { inspectLiveSku } from './ebay.mjs';
-import { spapiFetch, marketplaceId } from './amazon.mjs';
+import { spapiFetch, marketplaceId, amazonSellerId } from './amazon.mjs';
 import { tiktokApiFetch } from './tiktok-shop.mjs';
 import { resolveUnitCategories } from './category-resolve.mjs';
 import { resolveEbayAccount, userTokenForAccount } from './ebay-accounts.mjs';
 import { getTradingItem } from './ebay-trading.mjs';
 import { refreshChannelCategoryFields } from './category-taxonomy.mjs';
-
-const sellerId = () => String(process.env.AMAZON_SELLER_ID || '').trim();
 
 async function adoptLive(storeId, sku, channel, categoryId, attributes = {}) {
   if (!categoryId) return false;
@@ -69,11 +67,12 @@ async function adoptListingCategories(storeId, unit) {
         attributes = Object.fromEntries(Object.entries(live.aspects || live.specifics || {}).map(([key, value]) =>
           [key, Array.isArray(value) ? String(value[0] || '') : String(value)]));
       }
-      if (listing.channel === 'amazon' && sellerId()) {
+      const amazonSeller = listing.channel === 'amazon' ? await amazonSellerId(storeId) : '';
+      if (listing.channel === 'amazon' && amazonSeller) {
         const { data: amazonLink } = await sb.from('amazon_list_items').select('listing_sku,offer_sku')
           .eq('store_id', storeId).eq('sku', sku).maybeSingle();
         const sellerSku = amazonLink?.listing_sku || amazonLink?.offer_sku || sku;
-        const row = await spapiFetch(storeId, 'GET', `/listings/2021-08-01/items/${encodeURIComponent(sellerId())}/${encodeURIComponent(sellerSku)}` +
+        const row = await spapiFetch(storeId, 'GET', `/listings/2021-08-01/items/${encodeURIComponent(amazonSeller)}/${encodeURIComponent(sellerSku)}` +
           `?marketplaceIds=${marketplaceId()}&includedData=summaries`);
         id = row.summaries?.[0]?.productType || row.productType || null;
       }
