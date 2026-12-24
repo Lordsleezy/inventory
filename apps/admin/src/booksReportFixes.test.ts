@@ -4,7 +4,8 @@ import { bonusPayoutLines } from './books/bonusPayout.ts';
 import { carriedLossCents, unpaidCarryCents } from './books/carryExpenses.ts';
 import { buildExpenses } from './books/expenseBuild.ts';
 import { profitStatement } from './books/profitSheet.ts';
-import { applySaleFeeAdjustments } from './books/saleAdjustments.ts';
+import { clearDepopLabelCosts } from './books/booksMath.ts';
+import { applySaleFeeAdjustments, applySaleLabelCosts } from './books/saleAdjustments.ts';
 import type { BooksWorkbook, Report } from './books/types.ts';
 
 test('a promoted listing fee lands on that sale marketplace fee', () => {
@@ -158,4 +159,23 @@ test('an unpaid reimbursement from an earlier month stays until a payment covers
     '2026-11-30',
   );
   assert.equal(partial.get('old'), 1500);
+});
+
+test('Depop label cost stays out of Books profit', () => {
+  const cleared = clearDepopLabelCosts([
+    { channel: 'depop', ship_cost_cents: 854, profit_cents: 285 },
+    { channel: 'ebay', ship_cost_cents: 5152, profit_cents: 4651 },
+  ]);
+  assert.equal(cleared[0].ship_cost_cents, 0);
+  assert.equal(cleared[0].profit_cents, 285 + 854);
+  assert.equal(cleared[1].ship_cost_cents, 5152);
+  assert.equal(cleared[1].profit_cents, 4651);
+
+  const labeled = applySaleLabelCosts({
+    sales: [{ id: '563', sku: '11524', channel: 'depop', receipt_no: 'R-00503', ship_cost_cents: 0, profit_cents: 285 }],
+    labels: [{ id: 'lbl-1', sku: '11524', order_id: 'R-00503', cost_cents: 854, carrier: 'usps' }],
+    expenses: [],
+  } as unknown as Report);
+  assert.equal(labeled.sales[0].ship_cost_cents, 0);
+  assert.equal(labeled.sales[0].profit_cents, 285);
 });

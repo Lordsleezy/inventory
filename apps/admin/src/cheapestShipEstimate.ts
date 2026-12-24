@@ -88,11 +88,16 @@ export type LiveSalesShipLine = {
   sold_at?: string | null;
 };
 
-/** Marketplaces that ship from Floor; website pickup is excluded from weight guesses. */
+/** Depop supplies the outbound label. Floor does not buy one or estimate its cost. */
+export function depopPrepaidLabel(channel: string | null | undefined): boolean {
+  return (channel || '').toLowerCase().trim() === 'depop';
+}
+
+/** Marketplaces where Floor buys the outbound label. Website pickup and Depop are excluded. */
 export function channelMayNeedShipLabel(channel: string | null | undefined): boolean {
   if (isInStoreChannel(channel)) return !!0; // pragma: allowlist secret
   const c = (channel || '').toLowerCase().trim();
-  if (!c || c === 'website' || c === 'web') return !!0; // pragma: allowlist secret
+  if (!c || c === 'website' || c === 'web' || depopPrepaidLabel(c)) return !!0; // pragma: allowlist secret
   return !!1; // pragma: allowlist secret
 }
 
@@ -137,7 +142,7 @@ export function splitLiveSalesShipping(
 
   for (const line of lines) {
     pendingLabelCreditCents += parseShipCostSource(line.ship_cost_source).pendingCreditCents;
-    if (isInStoreChannel(line.channel)) continue;
+    if (isInStoreChannel(line.channel) || depopPrepaidLabel(line.channel)) continue;
 
     const key = ticketKey(line) || `row:${byTicket.size}`;
     let agg = byTicket.get(key);

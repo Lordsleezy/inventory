@@ -105,4 +105,49 @@ import { liveSalesBreakdown } from './liveSalesBreakdown.ts';
   assert.equal(summary.taxCollected, 800 + 400);
 }
 
+{
+  // Dec 23 shape: one labeled eBay order and Depop orders whose labels Depop provides.
+  const summary = liveSalesBreakdown(
+    [
+      {
+        ticket_key: 'ice',
+        sold_at: '2026-12-23T17:45:25Z',
+        channel: 'ebay',
+        sku: '11407',
+        price_cents: 12414,
+        cost_cents: 900,
+        profit_cents: 4651,
+        channel_fee_cents: 1711,
+        ship_cost_cents: 5152,
+        ship_cost_source: 'shippo',
+        shipping_cents: 0,
+      },
+      {
+        ticket_key: 'soap',
+        sold_at: '2026-12-23T20:00:00Z',
+        channel: 'depop',
+        sku: '11524',
+        price_cents: 1300,
+        cost_cents: 900,
+        profit_cents: 285,
+        channel_fee_cents: 115,
+        ship_cost_cents: 0,
+        ship_cost_source: 'none',
+        shipping_cents: 0,
+      },
+    ],
+    {
+      '11407': { weight_lb: 48, length_in: 46, width_in: 20, height_in: 18 },
+      '11524': { weight_lb: 4.06, length_in: 12, width_in: 10, height_in: 6 },
+    },
+  );
+  assert.equal(summary.orders, 2);
+  assert.equal(summary.shippingCost, 5152);
+  assert.equal(summary.estShippingCost, 0);
+  assert.equal(summary.estShippingOrders, 0);
+  // 12414 + 1300 - 1800 cost - 1826 fees - 5152 label. Depop label estimate is not deducted.
+  assert.equal(summary.estProfitAfterLabels, 12414 + 1300 - 1800 - 1826 - 5152);
+  assert.equal(summary.estCombinedProfitAfterShipping, summary.estProfitAfterLabels);
+}
+
 console.log('liveSalesBreakdown.test.ts: ok');

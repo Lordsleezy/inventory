@@ -69,7 +69,20 @@ export function normalizeReport(raw: Report): Report {
     allocateTicketPayments((next.sales || []).map((sale) => enrichSaleCost(sale))),
     raw.square_payments || [],
   );
-  return applySaleLabelCosts(applySaleFeeAdjustments(next));
+  const adjusted = applySaleLabelCosts(applySaleFeeAdjustments(next));
+  adjusted.sales = clearDepopLabelCosts(adjusted.sales || []);
+  return adjusted;
+}
+
+/** Depop provides the outbound label. A recorded or estimated label cost stays out of Books profit. */
+export function clearDepopLabelCosts(sales: Row[]): Row[] {
+  return sales.map((sale) => {
+    if (String(sale.channel || '').toLowerCase() !== 'depop') return sale;
+    const ship = Math.max(0, Number(sale.ship_cost_cents || 0));
+    const next: Row = { ...sale, ship_cost_cents: 0 };
+    if (ship > 0 && typeof sale.profit_cents === 'number') next.profit_cents = Number(sale.profit_cents) + ship;
+    return next;
+  });
 }
 
 /**

@@ -21,6 +21,10 @@ test('Orders asks for the label price only after a label upload', () => {
   assert.equal(desktop.includes('newestUploadedLabelMissingCost'), false);
   assert.match(phone, /setLabelCostAsk\(\{ order: o, ui \}\)/);
   assert.match(desktop, /setLabelCostAsk\(\{ order: o, ui \}\)/);
+  assert.match(phone, /channel \|\| ''\)\.toLowerCase\(\) === 'depop'/);
+  assert.match(desktop, /channel \|\| ''\)\.toLowerCase\(\) === 'depop'/);
+  assert.match(phone, /p_label_cents: 0/);
+  assert.match(desktop, /p_label_cents: 0/);
   const gateReturns = phone.split('return (').filter((chunk) => chunk.includes('<OrderPackPrepGate'));
   assert.equal(gateReturns.length, 2);
   for (const chunk of gateReturns) {

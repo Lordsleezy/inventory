@@ -778,6 +778,12 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       setTrackingPick(undefined);
       setError('');
       setLabelCostError('');
+      if ((o.channel || '').toLowerCase() === 'depop') {
+        const { error: costErr } = await client.rpc('portal_set_order_label_cost', { p_order: o.id, p_label_cents: 0 });
+        if (costErr) throw costErr;
+        applyUploadedLabelUi(o, ui);
+        return;
+      }
       setLabelCostAsk({ order: o, ui });
     });
   }
@@ -1072,7 +1078,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onUploadLabel={() => labelInput.current?.click()}
         onUploadPackProof={() => packProofInput.current?.click()}
         onVoidLabel={() => void voidLabel(open)}
-        onRecordLabelCost={isAdmin ? () => void recordLabelCost(open) : undefined}
+        onRecordLabelCost={isAdmin && (open.channel || '').toLowerCase() !== 'depop' ? () => void recordLabelCost(open) : undefined}
         labelInputRef={labelInput}
         packProofInputRef={packProofInput}
         onLabelOpen={() => setLabelOpen(true)}
