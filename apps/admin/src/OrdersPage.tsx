@@ -342,6 +342,13 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       setTrackingPick(null);
       setError('');
       setLabelCostError('');
+      if ((o.channel || '').toLowerCase() === 'depop') {
+        const { error: costErr } = await client.rpc('portal_set_order_label_cost', { p_order: o.id, p_label_cents: 0 });
+        if (costErr) throw costErr;
+        applyUploadedLabelUi(o, ui);
+        await load();
+        return;
+      }
       setLabelCostAsk({ order: o, ui });
       await load();
     } catch (e) {
@@ -574,7 +581,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     const raw = window.prompt(
       (o.channel || '').toLowerCase() === 'mercari'
         ? `Label cost for Mercari order ${o.order_no || o.id} (USD).\n\nThis is reimbursed to you. It is not deducted from the sale or from payouts.`
-        : `Label cost for ${channelLabel(o.channel)} order ${o.order_no || o.id} (USD).\n\nUse this for Pirate Ship, USPS, eBay labels, Depop, Amazon, TikTok — whatever you paid to ship.`,
+        : `Label cost for ${channelLabel(o.channel)} order ${o.order_no || o.id} (USD).\n\nUse this for Pirate Ship, USPS, eBay labels, Amazon, TikTok — whatever you paid to ship.`,
       current,
     );
     if (raw == null) return;

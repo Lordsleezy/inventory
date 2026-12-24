@@ -40,6 +40,7 @@ import {
   assert.equal(channelMayNeedShipLabel('ebay'), !!1); // pragma: allowlist secret
   assert.equal(channelMayNeedShipLabel('floor'), !!0); // pragma: allowlist secret
   assert.equal(channelMayNeedShipLabel('website'), !!0); // pragma: allowlist secret
+  assert.equal(channelMayNeedShipLabel('depop'), !!0); // pragma: allowlist secret
 }
 
 {
@@ -118,6 +119,27 @@ import {
   assert.equal(split.estShippingCents, 631);
   assert.equal(split.freeShipLabelCents, 631);
   assert.equal(split.buyerShipLabelCents, 631);
+}
+
+{
+  // Depop provides the label. A weight guess, a baked quote, and a recorded cost stay out.
+  const split = splitLiveSalesShipping(
+    [
+      { ticket_key: 'soap', channel: 'depop', sku: '11524', ship_cost_source: 'none', shipping_cents: 0 },
+      { ticket_key: 'rug', channel: 'Depop', sku: '11861', ship_cost_cents: 1358, ship_cost_source: 'estimated', shipping_cents: 0 },
+      { ticket_key: 'typed', channel: 'depop', sku: '11524', ship_cost_cents: 900, ship_cost_source: 'manual', shipping_cents: 0 },
+      { ticket_key: 'ebay', channel: 'ebay', sku: '1001', ship_cost_source: 'none', shipping_cents: 0 },
+    ],
+    {
+      '11524': { weight_lb: 4.06, length_in: 12, width_in: 10, height_in: 6 },
+      '11861': { weight_lb: 6, length_in: 60, width_in: 5, height_in: 5 },
+      '1001': { weight_lb: 1, length_in: 10, width_in: 8, height_in: 4 },
+    },
+  );
+  assert.equal(split.estOrderCount, 1);
+  assert.equal(split.estShippingCents, 631);
+  assert.equal(split.actualLabelCents, 0);
+  assert.equal(split.freeShipLabelCents, 631);
 }
 
 console.log('cheapestShipEstimate.test.ts: ok');

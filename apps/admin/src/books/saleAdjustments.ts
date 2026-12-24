@@ -211,6 +211,10 @@ export function applySaleLabelCosts(report: Report): Report {
       pushUnmatched(String(l.id), String(l.date || l.purchased_at || ''), cents, title);
       continue;
     }
+    if (String(sales[idx].channel || '').toLowerCase() === 'depop') {
+      dedupLabelIds.add(String(l.id));
+      continue;
+    }
     const already = Number(sales[idx].ship_cost_cents || 0);
     if (already >= cents) {
       dedupLabelIds.add(String(l.id));
@@ -230,6 +234,10 @@ export function applySaleLabelCosts(report: Report): Report {
     const idx = pickSaleIndex(sales, maps, { saleId: e.sale_id, orderId: e.order_id, sku: e.sku, channel: String(e.channel || e.source || '') });
     if (idx == null) {
       pushUnmatched(String(e.id), String(e.spent_on || e.date || ''), cents, String(e.description || 'Shipping label'));
+      continue;
+    }
+    if (String(sales[idx].channel || '').toLowerCase() === 'depop') {
+      dedupExpenseIds.add(String(e.id));
       continue;
     }
     if (Number(sales[idx].ship_cost_cents || 0) < cents) addShip(idx, cents - Number(sales[idx].ship_cost_cents || 0));
