@@ -1,0 +1,32 @@
+# Refresh stock for saved dropship products and renew CJ stock webhooks.
+# Runs on GitHub Actions so the 15-minute Netlify poll is unnecessary.
+name: Dropship listed stock
+
+on:
+  schedule:
+    - cron: "20 11 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: dropship-listed-stock
+  cancel-in-progress: false
+
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci --omit=dev
+      - name: Refresh listed stock
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CONNECTIONS_KEY: ${{ secrets.CONNECTIONS_KEY }}
+          DROPSHIP_STORE_ID: ${{ secrets.DROPSHIP_STORE_ID }}
+        run: node scripts/dropship-listed-stock.mjs

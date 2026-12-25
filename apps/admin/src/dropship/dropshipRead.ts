@@ -1,5 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+function effectiveCatalogStock(stockQty: unknown, raw: unknown) {
+  const col = Number(stockQty);
+  if (Number.isFinite(col) && col > 0) return Math.trunc(col);
+  if (!raw || typeof raw !== 'object') return 0;
+  let best = 0;
+  for (const key of ['warehouseInventoryNum', 'totalVerifiedInventory', 'inventoryNum'] as const) {
+    const n = Number((raw as Record<string, unknown>)[key]);
+    if (Number.isFinite(n) && n > best) best = Math.trunc(n);
+  }
+  return best;
+}
+
 type CatalogFilters = {
   q?: string;
   offset?: number;
@@ -42,19 +54,24 @@ export async function readDropshipFallback(
   }
 
   if (action === 'list_categories') {
-    let query = client
-      .from('supplier_catalog_items')
-      .select('category')
-      .not('category', 'is', null)
-      .gt('cost_cents', 0)
-      .limit(8000);
-    if (flag(body.usOnly, true)) query = query.eq('ships_from_us', true);
-    if (flag(body.inStock, false)) query = query.gt('stock_qty', 0);
-    const maxCost = body.maxCostCents != null ? Number(body.maxCostCents) : null;
-    if (maxCost != null && Number.isFinite(maxCost)) query = query.lte('cost_cents', maxCost);
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return { categories: categoriesFrom(data || []) };
+    const rows: Array<{ category?: string | null }> = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      let query = client
+        .from('supplier_catalog_items')
+        .select('category')
+        .not('category', 'is', null)
+        .gt('cost_cents', 0)
+        .range(from, from + 999);
+      if (flag(body.usOnly, true)) query = query.eq('ships_from_us', true);
+      if (flag(body.inStock, false)) query = query.gt('stock_qty', 0);
+      const maxCost = body.maxCostCents != null ? Number(body.maxCostCents) : null;
+      if (maxCost != null && Number.isFinite(maxCost)) query = query.lte('cost_cents', maxCost);
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return { categories: categoriesFrom(rows) };
   }
 
   if (action === 'browse_catalog') {
@@ -65,7 +82,7 @@ export async function readDropshipFallback(
     let query = client
       .from('supplier_catalog_items')
       .select(
-        'id, supplier, supplier_product_id, title, brand, category, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, processing_days, stock_qty',
+        'id, supplier, supplier_product_id, title, brand, category, image_url, cost_cents, shipping_cents, landed_cents, ships_from_us, processing_days, stock_qty, raw',
         { count: 'exact' },
       )
       .lte('processing_days', maxShipDays)
@@ -81,11 +98,14 @@ export async function readDropshipFallback(
     if (q) query = query.ilike('title', `%${q}%`);
     const { data, error, count } = await query;
     if (error) throw new Error(error.message);
-    const items = (data || []).map((row) => ({
-      ...row,
-      item_cents: row.cost_cents,
-      stock_qty: Number(row.stock_qty) || 0,
-    }));
+    const items = (data || []).map((row) => {
+      const { raw: _raw, ...publicRow } = row;
+      return {
+        ...publicRow,
+        item_cents: row.cost_cents,
+        stock_qty: effectiveCatalogStock(row.stock_qty, row.raw),
+      };
+    });
     return {
       items,
       total: count ?? items.length,

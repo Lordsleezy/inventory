@@ -18,6 +18,7 @@
     "dispatch-alerts",
     "dropship-admin",
     "dropship-autopilot",
+    "dropship-cj-webhook",
     "dropship-enrich-quotes-background",
     "dropship-everyday-deals",
     "dropship-hunter",
