@@ -211,7 +211,28 @@ async function main() {
   console.log(`master ${masterSha} release ${releaseSha}`);
 
   if (masterSha === releaseSha) {
-    console.log("master and release are the same commit. Nothing to release.");
+    try {
+      const live = await verifyAdminLive(masterSha);
+      console.log(`master and release are the same commit. Admin is already live at ${live.sha.slice(0, 7)}.`);
+      return;
+    } catch (err) {
+      console.log(`release already points at ${masterSha.slice(0, 7)}, but admin is behind: ${redact(err?.message || err)}`);
+    }
+    const startedMs = Date.now();
+    for (const site of SITES) {
+      console.log(`triggering Netlify rebuild for ${site.name}`);
+      await triggerNetlifyBuild(site.id);
+    }
+    const siteResults = await waitForSites(masterSha, SITES, startedMs);
+    const bad = SITES.filter((site) => siteResults[site.name].state !== "deployed");
+    if (bad.length) {
+      await fail(
+        "[Floor] Release failed: Netlify rebuild did not succeed",
+        `release is already ${masterSha}. Rebuild did not publish every site.`,
+      );
+    }
+    const live = await ensureAdminLive(masterSha, startedMs);
+    console.log(`admin live verified: ${live.sha.slice(0, 7)} (${live.builtAt || "no date"})`);
     return;
   }
 
