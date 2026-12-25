@@ -1,0 +1,23 @@
+{
+  "best_offer": {
+    "listed": 845,
+    "already_enabled": 836,
+    "enabled_via_trading": 9,
+    "fail": 0,
+    "result": "all_845_accept_offers"
+  },
+  "promoted_listings_cps": {
+    "target_bid_percentage": "10.0",
+    "funding_model": "COST_PER_SALE",
+    "ad_rate_strategy": "FIXED",
+    "seller_eligibility": "ELIGIBLE",
+    "api_status": "blocked_403_ad_campaign",
+    "seller_hub_browser": "not_logged_in",
+    "script": "scripts/ebay-promote-all-cps.mjs --apply --rate=10.0",
+    "unblock": [
+      "Confirm eBay developer Application Keys include sell.marketing (Promoted Listings campaigns)",
+      "Admin \u2192 Connections \u2192 reconnect selling account ikonikdeals2026",
+      "Or sign into Seller Hub in the agent browser and re-run the promote step"
+    ]
+  }
+}
