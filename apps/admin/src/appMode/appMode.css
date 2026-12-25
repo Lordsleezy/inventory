@@ -10,6 +10,11 @@ html.app-mode body {
   min-height: 100%;
   min-height: -webkit-fill-available;
   min-height: 100dvh;
+  min-height: var(--floor-app-h, 100dvh);
+}
+
+html.app-mode {
+  --floor-tab-safe: env(safe-area-inset-bottom, 0px);
 }
 
 html.app-mode body {
@@ -22,6 +27,7 @@ html.app-mode body {
   height: 100%;
   height: -webkit-fill-available;
   height: 100dvh;
+  height: var(--floor-app-h, 100dvh);
   overscroll-behavior: none;
 }
 
@@ -37,11 +43,12 @@ html.app-mode .app-mode-root {
   left: 0;
   display: flex;
   flex-direction: column;
-  /* Fill the screen, including the home-indicator area. JS sets --floor-app-h only while the keyboard is open. */
+  /* JS sets --floor-app-h to the glass height. iPhone home-screen viewports can stop short. */
   height: var(--floor-app-h, 100dvh);
   min-height: 100%;
   min-height: -webkit-fill-available;
   min-height: 100dvh;
+  min-height: var(--floor-app-h, 100dvh);
   max-height: none;
   bottom: 0;
   background: #000;
@@ -573,7 +580,7 @@ html.app-mode .app-tabbar {
   background: #161618;
   border-top: 0.5px solid rgba(84, 84, 88, 0.65);
   margin: 0;
-  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  padding: 0 0 var(--floor-tab-safe, env(safe-area-inset-bottom, 0px));
   z-index: 40;
   scrollbar-width: none;
 }

@@ -274,23 +274,41 @@ export function AppModeShell({
       const vv = window.visualViewport;
       const keyboard = vv ? inner - vv.height - vv.offsetTop : 0;
       const visualBottom = vv ? Math.round(vv.offsetTop + vv.height) : inner;
-      // iPhone home-screen app: innerHeight can stop short of the glass. Use the taller measure.
+      // iPhone home-screen app: the layout viewport can stop short of the glass
+      // by about the status-bar height, which leaves a band under the tab bar.
       const standalone = window.matchMedia('(display-mode: standalone)').matches
         || Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
-      const screenH = standalone ? Math.round(window.screen.height || 0) : 0;
+      const portrait = window.innerHeight >= window.innerWidth;
+      const screenLong = Math.max(window.screen.height || 0, window.screen.width || 0);
+      const screenShort = Math.min(window.screen.height || 0, window.screen.width || 0);
+      const screenH = standalone ? Math.round(portrait ? screenLong : screenShort) : 0;
+      const shortBy = screenH - inner;
+      const glassH = shortBy > 1 && shortBy <= 120 ? screenH : 0;
       const h = keyboard > 80 && vv
         ? visualBottom
-        : Math.max(inner, document.documentElement.clientHeight, visualBottom, screenH);
-      if (keyboard > 80) document.documentElement.style.setProperty('--floor-app-h', `${h}px`);
-      else document.documentElement.style.removeProperty('--floor-app-h');
+        : Math.max(inner, document.documentElement.clientHeight, visualBottom, glassH);
+      document.documentElement.style.setProperty('--floor-app-h', `${h}px`);
       const bar = document.querySelector<HTMLElement>('.app-tabbar');
       if (!bar) return;
       bar.style.bottom = '0px';
       bar.style.left = '0px';
       bar.style.right = '0px';
       bar.style.transform = '';
+      bar.style.removeProperty('padding-bottom');
       const gap = Math.round(h - bar.getBoundingClientRect().bottom);
       if (gap > 1) bar.style.transform = `translateY(${gap}px)`;
+      const iosHome = Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;visibility:hidden;padding-bottom:env(safe-area-inset-bottom, 0px)';
+      document.body.appendChild(probe);
+      const envPad = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+      probe.remove();
+      if (iosHome && keyboard <= 80 && glassH > 0 && envPad < 1) {
+        bar.style.setProperty('padding-bottom', '34px', 'important');
+        document.documentElement.style.setProperty('--floor-tab-safe', '34px');
+      } else {
+        document.documentElement.style.removeProperty('--floor-tab-safe');
+      }
     };
     pin();
     requestAnimationFrame(pin);
@@ -334,6 +352,7 @@ export function AppModeShell({
       document.documentElement.classList.remove('app-mode', 'dark');
       document.body.classList.remove('app-mode');
       document.documentElement.style.removeProperty('--floor-app-h');
+      document.documentElement.style.removeProperty('--floor-tab-safe');
       window.visualViewport?.removeEventListener('resize', pin);
       window.removeEventListener('resize', pin);
       window.removeEventListener('orientationchange', pin);

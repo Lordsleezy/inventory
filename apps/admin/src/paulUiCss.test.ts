@@ -14,6 +14,6 @@ test('paul tab bar is pinned to the screen bottom and clears the home indicator'
   assert.match(css, /\.app-mode-root \.app-tabbar \{[\s\S]*?bottom:\s*0\s*!important/i);
   assert.match(
     css,
-    /\.app-mode-root \.app-tabbar \{[\s\S]*?padding:\s*4px 6px env\(safe-area-inset-bottom,\s*0px\)\s*!important/i,
+    /\.app-mode-root \.app-tabbar \{[\s\S]*?padding:\s*4px 6px var\(--floor-tab-safe,\s*env\(safe-area-inset-bottom,\s*0px\)\)\s*!important/i,
   );
 });

@@ -403,7 +403,7 @@ html.paul-ui.app-mode .app-tab-panel,
 html.paul-ui.app-mode .app-stack,
 html.paul-ui.app-mode .app-pull-sheet {
   /* Tab bar is ~52px flush to bottom; keep content clear of it + home indicator. */
-  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(56px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px))) !important;
 }
 html.paul-ui.app-mode .app-mode-root select,
 html.paul-ui.app-mode .app-mode-root .loc-field select {
@@ -1063,7 +1063,7 @@ html.paul-ui.app-mode .app-mode-root .app-tabbar {
   background: var(--paul-surface) !important;
   background-color: var(--paul-surface) !important;
   border-top: 1px solid var(--paul-line) !important;
-  padding: 4px 6px env(safe-area-inset-bottom, 0px) !important;
+  padding: 4px 6px var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)) !important;
   gap: 4px;
   min-height: 0 !important;
   z-index: 80 !important;
