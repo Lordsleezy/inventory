@@ -773,12 +773,21 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         ? `Bought${o.label_cost_cents != null ? ` · ${money(o.label_cost_cents)}` : ''}`
         : orderNeedsLabel(o) ? 'Needed' : buy ? 'Buy label' : '—';
     return (
-      <div className="ticket order" key={o.id}>
-        <OrderPhotoCarousel photos={photoMap[o.sku] || []} urls={photoUrls} sign={sign} />
-        <div className="order-detail-copy">
-          {!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="hero" /> : null}
-          <OrderTitle title={displayTitle} />
-          <p>{channelLabel(o.channel)} · {money(o.item_cents)} · {o.paid_at ? stamp(o.paid_at) : stamp(o.created_at)}</p>
+      <div className="ticket order desk-order-sheet" key={o.id}>
+        <header className="desk-order-head">
+          <div>
+            <p className="desk-order-kicker">{channelLabel(o.channel)}{o.order_no ? ` · ${o.order_no}` : ''}</p>
+            <span className="desk-order-status">{cardStatus}</span>
+          </div>
+        </header>
+        <div className="desk-order-hero">
+          <OrderPhotoCarousel photos={photoMap[o.sku] || []} urls={photoUrls} sign={sign} />
+          <div className="order-detail-copy">
+            {!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="hero" /> : null}
+            <OrderTitle title={displayTitle} />
+            <p>{channelLabel(o.channel)} · {money(o.item_cents)} · {o.paid_at ? stamp(o.paid_at) : stamp(o.created_at)}</p>
+            {!bundleShip ? <p className="desk-order-sku">SKU {o.sku && o.sku !== 'UNMATCHED' ? o.sku : 'Needs match'}</p> : null}
+          </div>
         </div>
         {bundleShip ? (
           <div className="desk-bundle-lines">
@@ -818,71 +827,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         ) : (
           <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
         )}
-        <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : `SKU ${o.sku}`}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
-        {o.fulfillment === 'ship' && !isCanceled && <OrderStepper stage={stage} />}
-        <OrderFacts label={labelText} labeled={labeled} order={o} />
-        {labelHit?.orderId === o.id && <LabelTrackingResult hit={labelHit} onDismiss={() => setLabelHit(null)} />}
-        {trackingPick?.orderId === o.id && (
-          <LabelTrackingPicker
-            candidates={trackingPick.candidates}
-            busy={!!busy}
-            onPick={async (number, carrier) => {
-              setBusy(o.id + 'tracking');
-              try {
-                await orderAdmin(accessToken, { action: 'set_tracking', id: o.id, tracking: number, carrier: carrier || o.carrier || 'USPS' });
-                setTrackingPick(null);
-                setLabelHit({ orderId: o.id, number, carrier });
-                setError('');
-                await load();
-              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
-            }}
-            onManual={() => setTrackingPick(null)}
-          />
-        )}
-        {(o.label_tracking_mismatch || o.tracking_exception || (o.tracking_needs_entry && !o.tracking_number)) && (
-          <LabelTrackingProblem
-            order={o}
-            busy={!!busy}
-            onUseMarketplace={async () => {
-              setBusy(o.id + 'ebay-track');
-              try {
-                await orderAdmin(accessToken, { action: 'accept_marketplace_tracking', id: o.id });
-                setError('');
-                await load();
-              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
-            }}
-            onUseLabel={async (number, carrier) => {
-              setBusy(o.id + 'label-track');
-              try {
-                await orderAdmin(accessToken, { action: 'accept_label_tracking', id: o.id, tracking: number, carrier });
-                setError('');
-                await load();
-              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
-            }}
-            onManual={async (number, carrier) => {
-              setBusy(o.id + 'tracking');
-              try {
-                await orderAdmin(accessToken, { action: 'set_tracking', id: o.id, tracking: number, carrier });
-                setError('');
-                await load();
-              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
-            }}
-            onRetry={async () => {
-              setBusy(o.id + 'retry');
-              try {
-                await orderAdmin(accessToken, { action: 'retry_label_extract', id: o.id });
-                setError('');
-                await load();
-              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
-            }}
-            onReplace={() => {
-              const input = document.getElementById(`order-label-${o.id}`) as HTMLInputElement | null;
-              input?.click();
-            }}
-          />
-        )}
-        {(isPackaged || isShipped || isDone) && <OrderTimelineList rows={orderTimeline(o, trackEvents[o.id])} stamp={stamp} />}
-        {head(o)}{item(o)}
+        <section className="desk-order-task">
         {isVerify && (
           <>
             <p className="hint">Confirm the unpacked item weight. Saving updates the unit for remaining qty.</p>
@@ -1081,6 +1026,83 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <p className="hint">Mark shipped when it leaves the building. That records who tapped it.</p>
           </>
         )}
+        {!packOnly && isNeeds && (
+          <div className="actions">
+            <button type="button" className="primary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>
+              {busy === o.id + 'upload' ? 'Uploading…' : o.label_storage_path ? 'Replace label' : 'Upload label'}
+            </button>
+            <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />
+            {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print label</button>}
+            {o.label_tracking_mismatch && <span className="hint">This PDF does not match the tracking number on eBay.</span>}
+            {o.marketplace_tracking_number && !o.label_storage_path && <span className="hint">eBay already has tracking {o.marketplace_tracking_number}. Upload the PDF.</span>}
+          </div>
+        )}
+        </section>
+        {head(o)}{item(o)}
+        <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : `SKU ${o.sku}`}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
+        {o.fulfillment === 'ship' && !isCanceled && <OrderStepper stage={stage} />}
+        <OrderFacts label={labelText} labeled={labeled} order={o} />
+        {labelHit?.orderId === o.id && <LabelTrackingResult hit={labelHit} onDismiss={() => setLabelHit(null)} />}
+        {trackingPick?.orderId === o.id && (
+          <LabelTrackingPicker
+            candidates={trackingPick.candidates}
+            busy={!!busy}
+            onPick={async (number, carrier) => {
+              setBusy(o.id + 'tracking');
+              try {
+                await orderAdmin(accessToken, { action: 'set_tracking', id: o.id, tracking: number, carrier: carrier || o.carrier || 'USPS' });
+                setTrackingPick(null);
+                setLabelHit({ orderId: o.id, number, carrier });
+                setError('');
+                await load();
+              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
+            }}
+            onManual={() => setTrackingPick(null)}
+          />
+        )}
+        {(o.label_tracking_mismatch || o.tracking_exception || (o.tracking_needs_entry && !o.tracking_number)) && (
+          <LabelTrackingProblem
+            order={o}
+            busy={!!busy}
+            onUseMarketplace={async () => {
+              setBusy(o.id + 'ebay-track');
+              try {
+                await orderAdmin(accessToken, { action: 'accept_marketplace_tracking', id: o.id });
+                setError('');
+                await load();
+              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
+            }}
+            onUseLabel={async (number, carrier) => {
+              setBusy(o.id + 'label-track');
+              try {
+                await orderAdmin(accessToken, { action: 'accept_label_tracking', id: o.id, tracking: number, carrier });
+                setError('');
+                await load();
+              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
+            }}
+            onManual={async (number, carrier) => {
+              setBusy(o.id + 'tracking');
+              try {
+                await orderAdmin(accessToken, { action: 'set_tracking', id: o.id, tracking: number, carrier });
+                setError('');
+                await load();
+              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
+            }}
+            onRetry={async () => {
+              setBusy(o.id + 'retry');
+              try {
+                await orderAdmin(accessToken, { action: 'retry_label_extract', id: o.id });
+                setError('');
+                await load();
+              } catch (e) { setError(errText(e)); } finally { setBusy(null); }
+            }}
+            onReplace={() => {
+              const input = document.getElementById(`order-label-${o.id}`) as HTMLInputElement | null;
+              input?.click();
+            }}
+          />
+        )}
+        {(isPackaged || isShipped || isDone) && <OrderTimelineList rows={orderTimeline(o, trackEvents[o.id])} stamp={stamp} />}
         {!packOnly && isShipped && (
           <>
             <small>Shipped {stamp(o.shipped_at!)}{o.shipped_by_name ? ` · ${o.shipped_by_name}` : ''}{shippedStale(o) ? ' · not marked delivered for 10 days' : ''}</small>
@@ -1120,16 +1142,6 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
             </div>
           </>
-        )}
-        {!packOnly && isNeeds && (
-          <div className="actions">
-            <button type="button" className="primary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>
-              {busy === o.id + 'upload' ? 'Uploading…' : o.label_storage_path ? 'Replace label' : 'Upload label'}
-            </button>
-            <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />
-            {o.label_tracking_mismatch && <span className="hint">This PDF does not match the tracking number on eBay.</span>}
-            {o.marketplace_tracking_number && !o.label_storage_path && <span className="hint">eBay already has tracking {o.marketplace_tracking_number}. Upload the PDF.</span>}
-          </div>
         )}
         {!packOnly && !isVerify && !isNeeds && !isToShip && !isPackaged && !isShipped && !isPickup && !isDone && !isCanceled && (
           <div className="actions">
@@ -1228,7 +1240,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       {activeShipments.length === 0
         ? <div className="empty">{view === 'all' ? 'No orders match this filter.' : view === 'verifyWeight' ? 'No orders are waiting on a weight check.' : view === 'needsLabel' ? 'No orders are waiting on a label.' : view === 'toShip' ? 'Nothing to ship.' : view === 'packaged' ? 'Nothing is waiting on a carrier scan.' : view === 'shipped' ? 'None in transit.' : view === 'delivered' ? 'No delivered orders yet.' : 'None.'}</div>
         : <table className="desk-table">
-            <thead><tr>{selectMode ? <th aria-label="Select" /> : null}<th>Order</th><th>Item</th><th>Channel</th><th>Status</th><th>Total</th></tr></thead>
+            <thead><tr>{selectMode ? <th aria-label="Select" /> : null}<th>SKU</th><th>Item</th><th>Channel</th><th>Status</th><th>Total</th></tr></thead>
             <tbody>
               {activeShipments.map((ship) => {
                 const o = ship.lead;
@@ -1257,7 +1269,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                     </td>
                   ) : null}
                   <td>
-                    <button type="button" className="linkish" onClick={() => setOpenId(o.id)}>{ship.bundled ? `${ship.itemCount} items` : (o.order_no || 'Order')}</button>
+                    <button type="button" className="linkish" onClick={() => setOpenId(o.id)}>{ship.bundled ? ship.items.map((row) => row.sku && row.sku !== 'UNMATCHED' ? row.sku : 'Needs SKU').join(', ') : (o.sku && o.sku !== 'UNMATCHED' ? o.sku : 'Needs SKU')}</button>
                     {unbundleOk ? (
                       <div><button type="button" className="text-button" onClick={() => void (async () => {
                         if (!window.confirm(`Split these ${ship.itemCount} items back into separate rows?`)) return;
