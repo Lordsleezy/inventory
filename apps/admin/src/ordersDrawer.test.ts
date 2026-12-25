@@ -24,6 +24,11 @@ test('desktop order sheet is an opaque panel and upload is a real button', async
   assert.match(orders, /Print or upload the label/);
   assert.match(orders, /Weigh the unpacked item/);
   assert.match(orders, /Pack the order/);
+  assert.match(orders, /1\. Print the label/);
+  assert.match(orders, /2\. Check the item/);
+  assert.match(orders, /3\. Photos and video/);
+  assert.match(orders, /4\. Scan and mark packaged/);
+  assert.match(orders, /is-ship/);
   assert.match(orders, /Take photos/);
   assert.match(orders, /Working video/);
   assert.match(orders, />Print label</);
