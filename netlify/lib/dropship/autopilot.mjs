@@ -429,19 +429,22 @@ export async function pullTrackingAndUpload(storeId, orderId) {
 }
 
 async function ebayUploadTracking(storeId, order, track) {
-  const { ebayFetch } = await import("../ebay.mjs");
-  // Fulfillment API: createShippingFulfillment
-  await ebayFetch(
+  const { pushEbayTracking } = await import("../shipping/marketplace-tracking.mjs");
+  const result = await pushEbayTracking(
     storeId,
-    "POST",
-    `/sell/fulfillment/v1/order/${encodeURIComponent(order.channel_order_id)}/shipping_fulfillment`,
-    {
-      lineItems: [{ lineItemId: order.raw?.line_item_id || undefined, quantity: 1 }],
-      shippedDate: new Date().toISOString(),
-      shippingCarrierCode: track.carrier || "OTHER",
-      trackingNumber: track.trackingNumber,
-    },
+    { order_no: order.channel_order_id },
+    { trackingNumber: track.trackingNumber, carrier: track.carrier || "Other" },
   );
+  if (!result?.ok) throw new Error(result?.error || "ebay_fulfillment_failed");
+  const sb = serviceClient();
+  await sb
+    .from("web_orders")
+    .update({
+      tracking_number: String(track.trackingNumber).slice(0, 80),
+      carrier: String(track.carrier || "Other").slice(0, 80),
+    })
+    .eq("store_id", storeId)
+    .eq("order_no", order.channel_order_id);
 }
 
 export async function recomputeHealth(storeId) {

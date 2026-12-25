@@ -212,3 +212,53 @@ test("cj placeOrder sends payType 3 when unpaid", async () => {
     globalThis.fetch = origFetch;
   }
 });
+
+test("cj getTracking reads the order detail, then the tracking number", async () => {
+  const urls = [];
+  const ctx = createCjContext({
+    apiKey: "x",
+    accessToken: "tok",
+    row: { token_expires_at: new Date(Date.now() + 3600_000).toISOString() },
+    pointsRemaining: 10000,
+    async saveTokens() {},
+  });
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    const href = String(url);
+    if (href.includes("/shopping/order/getOrderDetail")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          code: 200,
+          data: { orderStatus: "SHIPPED", logisticName: "CJPacket Ordinary", trackNumber: "SF1" },
+        }),
+      };
+    }
+    if (href.includes("/logistic/trackInfo")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          code: 200,
+          data: [{ trackingNumber: "SF1", logisticName: "CJPacket Ordinary", trackingStatus: "Dispatched" }],
+        }),
+      };
+    }
+    return { ok: false, status: 404, json: async () => ({ success: false, message: href }) };
+  };
+  try {
+    const out = await cjAdapter.getTracking(ctx, "SD1");
+    assert.equal(out.trackingNumber, "SF1");
+    assert.equal(out.carrier, "CJPacket Ordinary");
+    assert.equal(out.status, "Dispatched");
+    assert.match(urls[0], /getOrderDetail/);
+    assert.match(urls[1], /trackInfo/);
+    assert.doesNotMatch(urls.join(" "), /getTrackInfo/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

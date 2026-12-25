@@ -3,7 +3,7 @@
  * Skips when the label source already synced (Veeqo Amazon Buy Shipping, TikTok Create Packages).
  */
 
-import { ebayFetch, resolveEbayAccount, listEbayAccounts } from "../ebay.mjs";
+import { ebayFetch, resolveEbayAccount, listEbayAccounts, loadEbayAccount } from "../ebay.mjs";
 import { spapiFetch } from "../amazon.mjs";
 import { tiktokApiFetch } from "../tiktok-shop.mjs";
 
@@ -52,7 +52,16 @@ export async function pushEbayTracking(storeId, order, { trackingNumber, carrier
   });
 
   let lastErr = null;
-  for (const account of accounts) {
+  for (const listed of accounts) {
+    let account = listed;
+    if (listed?.id && !listed.token_ciphertext) {
+      try {
+        account = await loadEbayAccount(storeId, { id: listed.id, requireConnected: true });
+      } catch (err) {
+        lastErr = err.message || String(err);
+        continue;
+      }
+    }
     const hint = { _account: account, accountId: account.id };
     try {
       const lineItems = await ebayLineItems(storeId, orderId, hint);

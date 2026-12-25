@@ -46,7 +46,7 @@
 
 # Dropship: light Netlify jobs only. Heavy CJ catalog import runs on GitHub Actions.
 [functions."dropship-autopilot"]
-  # Paused: dropship tracking sync.
+  schedule = "*/15 * * * *"
   timeout = 60
 
 [functions."dropship-hunter"]

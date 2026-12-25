@@ -333,16 +333,33 @@ export const cjAdapter = {
 
   async getTracking(ctx, supplierOrderId) {
     const token = await ensureAccessToken(ctx);
-    const res = await ctx.queue.withBackoff(() =>
-      cjFetch(ctx, "GET", "/logistic/getTrackInfo", { orderId: supplierOrderId }, token),
+    const detail = await ctx.queue.withBackoff(() =>
+      cjFetch(ctx, "GET", "/shopping/order/getOrderDetail", { orderId: supplierOrderId }, token),
     );
-    const data = res?.data;
-    const first = Array.isArray(data) ? data[0] : data;
+    const order = detail?.data || {};
+    const trackingNumber = String(order.trackNumber || "").trim() || null;
+    if (!trackingNumber) {
+      return {
+        trackingNumber: null,
+        carrier: order.logisticName || null,
+        status: order.orderStatus || null,
+        raw: order,
+      };
+    }
+    let track = null;
+    try {
+      const res = await ctx.queue.withBackoff(() =>
+        cjFetch(ctx, "GET", "/logistic/trackInfo", { trackNumber: trackingNumber }, token),
+      );
+      track = Array.isArray(res?.data) ? res.data[0] : res?.data;
+    } catch {
+      track = null;
+    }
     return {
-      trackingNumber: first?.trackingNumber || first?.trackNumber || null,
-      carrier: first?.logisticName || first?.carrier || null,
-      status: first?.status || first?.trackStatus || null,
-      raw: data,
+      trackingNumber,
+      carrier: track?.logisticName || order.logisticName || null,
+      status: track?.trackingStatus || order.orderStatus || null,
+      raw: { orderStatus: order.orderStatus || null, trackingStatus: track?.trackingStatus || null },
     };
   },
 
