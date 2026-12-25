@@ -1,5 +1,5 @@
 /**
- * Lightweight 15-minute autopilot: tracking pulls + health.
+ * Twice-daily autopilot: tracking pulls + health.
  * Catalog import runs via GitHub Actions (not Netlify) to spare function minutes.
  * Ships no-op when DROPSHIP master switch is off.
  */
