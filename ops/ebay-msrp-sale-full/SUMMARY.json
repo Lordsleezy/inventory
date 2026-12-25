@@ -1,0 +1,24 @@
+{
+  "applied_at": "2026-12-08T09:37:56.616Z",
+  "markdown_window": {
+    "startDate": "2026-12-08T09:38:55Z",
+    "endDate": "2027-01-22T09:38:55Z"
+  },
+  "sheet_rows": 847,
+  "listed_ebay": 845,
+  "price_plans": 450,
+  "floor_conditions_updated": 290,
+  "floor_dns_removes": 8,
+  "list_price_ok": 425,
+  "list_price_fail": 25,
+  "markdown_promos_ok": 111,
+  "markdown_promos_fail_remaining": 1,
+  "ops_brick_due": "2027-01-22T09:38:55Z",
+  "notes": [
+    "X-marked rows kept current eBay price",
+    "Handwritten New price + 13.6% + 40\u00a2 fee gross-up",
+    "List = MSRP pick; markdown ~45 days",
+    "Used \u2192 Excellent global; handwritten Cond applied on Floor",
+    "Remove \u2192 Floor DNS/defective"
+  ]
+}
