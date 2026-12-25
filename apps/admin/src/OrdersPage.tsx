@@ -781,12 +781,12 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     const weighedCount = sheetLines.filter((row) => !!row.weight_verified_at).length;
     const openLineId = deskLineId && sheetLines.some((row) => row.id === deskLineId) ? deskLineId : (sheetLines.find((row) => !row.weight_verified_at)?.id || sheetLines[0]?.id);
     return (
-      <div className={`ticket order desk-order-sheet${isNeeds ? ' is-label' : ''}${bundleShip ? ' is-bundle' : ''}`} key={o.id}>
+      <div className={`ticket order desk-order-sheet${isNeeds || isToShip ? ' is-label' : ''}${isToShip ? ' is-ship' : ''}${bundleShip ? ' is-bundle' : ''}`} key={o.id}>
         <header className="desk-order-head">
           <div>
             <p className="desk-order-kicker">{bundleShip ? `${channelLabel(o.channel)} order` : (o.order_no || channelLabel(o.channel))}</p>
             {bundleShip ? <p className="desk-order-count">{bundleShip.itemCount} items</p> : null}
-            {!bundleShip && !isNeeds ? <span className="desk-order-status">{cardStatus}</span> : null}
+            {!bundleShip && !isNeeds && !isToShip ? <span className="desk-order-status">{cardStatus}</span> : null}
           </div>
           <button type="button" className="desk-order-close" onClick={() => { setOpenId(null); setDeskLineId(null); }}>Close</button>
         </header>
@@ -852,11 +852,11 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             })}
           </div>
           </>
-        ) : isNeeds ? (
+        ) : isNeeds || (isToShip && !bundleShip) ? (
           <>
             <div className="desk-order-title-row">
               <OrderTitle title={displayTitle} />
-              <span className="desk-order-status">{cardStatus}</span>
+              <span className="desk-order-status">{isToShip ? 'To ship' : cardStatus}</span>
             </div>
             <div className="desk-order-hero is-stack">
               <OrderPhotoCarousel photos={photoMap[o.sku] || []} urls={photoUrls} sign={sign} />
@@ -865,7 +865,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               <div><span>SKU</span><strong>{skuText}</strong></div>
               <div><span>location</span><strong>{place}</strong></div>
               <div><span>price</span><strong>{money(o.item_cents)}</strong></div>
-              <div><span>date</span><strong>{paidDay}</strong></div>
+              <div><span>{isToShip ? 'buyer' : 'date'}</span><strong>{isToShip ? (orderBuyerLabel(o) || '—') : paidDay}</strong></div>
             </div>
             <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
           </>
@@ -933,7 +933,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             </button>
           </div>
         )}
-        {(isNeeds || isToShip) && o.weight_verified_lb != null && (
+        {isNeeds && o.weight_verified_lb != null && (
           <p className="hint">
             Verified weight {o.weight_verified_lb} lb
             {changed && o.weight_on_file_lb != null && (
@@ -943,113 +943,87 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               <> · <span className="ok-text">Weight sent to eBay ✓</span></>
             )}
             {(o.channel || '').toLowerCase() === 'ebay' && o.ebay_weight_synced_at && o.ebay_weight_sync_ok === false && (
-              <> · <span className="bad-text">{o.ebay_weight_sync_error || 'eBay weight sync failed'}</span></>
+              <> · <span className="bad-text">eBay weight was not updated</span></>
             )}
           </p>
         )}
-        {isToShip && packOnly && (
+        {isToShip && (
           <>
             <h3 className="desk-task-title">Pack the order</h3>
-            <div className="order-address">{[o.buyer_name, o.ship_line1, o.ship_line2, [o.ship_city, o.ship_region, o.ship_postal].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
-            {((o.channel || '').toLowerCase() === 'amazon' || (o.channel || '').toLowerCase() === 'tiktok') && (
+            <p className="desk-ship-to">{[o.buyer_name, o.ship_line1, o.ship_line2, [o.ship_city, o.ship_region, o.ship_postal].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
+            {o.weight_verified_lb != null ? <p className="hint">Weight {o.weight_verified_lb} lb{changed && o.weight_on_file_lb != null ? ` · was ${o.weight_on_file_lb} lb` : ''}</p> : null}
+            {(o.channel || '').toLowerCase() === 'ebay' && o.ebay_weight_synced_at && o.ebay_weight_sync_ok === false ? <p className="hint">eBay weight was not updated.</p> : null}
+            {o.refund_requested_at && !packOnly ? <p className="hint">Cancel & refund in progress…</p> : <>
+            <div className="desk-pack-step">
+              <h4>1. Print the label</h4>
               <div className="actions">
-                <span className="hint">Pack proof (required)</span>
-                <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-proof-${o.id}`)?.click()}>
-                  {busy === o.id + 'proof' ? 'Uploading…' : o.pack_proof_photo_path ? 'Replace unit photo' : 'Photo of unit'}
-                </button>
-                <input id={`order-proof-${o.id}`} type="file" accept="image/*" capture="environment" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPackProof(o, f); e.target.value = ''; }} />
+                <button type="button" className="primary desk-wide" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
+                {!packOnly && !labeled && buy && <button type="button" disabled={!!busy || o.pack_condition === 'not_as_listed'} onClick={() => setLabelOrder(o)}>Buy label</button>}
+                {!packOnly && !labeled && !buy && <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>{busy === o.id + 'upload' ? 'Uploading…' : 'Add label'}</button>}
+                {!packOnly && !labeled && !buy && <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />}
+              </div>
+            </div>
+            {!packOnly && (
+              <div className="desk-pack-step">
+                <h4>2. Check the item</h4>
+                <div className="actions">
+                  <button className={o.pack_condition === 'ok' ? 'primary' : 'secondary'} disabled={!!busy} onClick={() => void setPackCondition(o, 'ok')}>{busy === o.id + 'pack' ? 'Saving…' : 'OK'}</button>
+                  <button className="secondary" disabled={!!busy} onClick={() => void setPackCondition(o, 'not_as_listed')}>Not as listed</button>
+                </div>
+                {o.pack_condition === 'not_as_listed' && <div className="alert" role="alert">Not as listed. The owner is alerted. Do not buy a label.</div>}
+                {o.pack_condition !== 'ok' && o.pack_condition !== 'not_as_listed' && <p className="hint">Check the item against the listing before packing.</p>}
               </div>
             )}
-            <div className="actions">
-              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
-              <button className="primary" disabled={!!busy} onClick={() => requestMarkPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
-              <CaptureFileButton
-                label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
-                className="secondary"
-                capture
-                multiple
-                disabled={!!busy}
-                onFiles={(files) => { void uploadOrderPhotos(o, files); }}
-              />
-              <CaptureFileButton
-                label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
-                className="secondary"
-                accept="video/*"
-                capture
-                disabled={!!busy}
-                onFiles={(files) => { void uploadOrderVideos(o, files); }}
-              />
-            </div>
-            <p className="hint">Print the label, then mark it packaged. Scan it out from Packaged when it is picked up.</p>
-          </>
-        )}
-        {isToShip && !packOnly && (
-          <>
-            <h3 className="desk-task-title">Pack the order</h3>
-            <div className="order-address">{[o.buyer_name, o.ship_line1, o.ship_line2, [o.ship_city, o.ship_region, o.ship_postal].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
-            {o.refund_requested_at ? <p className="hint">Cancel & refund in progress…</p> : <>
-            <div className="actions">
-              <span className="hint">Condition OK?</span>
-              <button className={o.pack_condition === 'ok' ? '' : 'secondary'} disabled={!!busy} onClick={() => void setPackCondition(o, 'ok')}>{busy === o.id + 'pack' ? 'Saving…' : 'OK'}</button>
-              <button className="secondary" disabled={!!busy} onClick={() => void setPackCondition(o, 'not_as_listed')}>Not as listed</button>
-            </div>
-            {o.pack_condition === 'not_as_listed' && <div className="alert" role="alert">Not as listed. The owner is alerted. Do not buy a label.</div>}
-            {o.pack_condition !== 'ok' && o.pack_condition !== 'not_as_listed' && <p className="hint">Check the item against the listing before a label is bought.</p>}
-            {((o.channel || '').toLowerCase() === 'amazon' || (o.channel || '').toLowerCase() === 'tiktok') && (
-              <div className="actions">
-                <span className="hint">Pack proof (required)</span>
-                <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-proof-${o.id}`)?.click()}>
-                  {busy === o.id + 'proof' ? 'Uploading…' : o.pack_proof_photo_path ? 'Replace unit photo' : 'Photo of unit'}
-                </button>
-                <input
-                  id={`order-proof-${o.id}`}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  hidden
-                  disabled={!!busy}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void uploadPackProof(o, f);
-                    e.target.value = '';
-                  }}
-                />
-                {o.pack_proof_at && <small className="ok-text">Proof saved {stamp(o.pack_proof_at)}{o.pack_proof_serial ? ` · S/N ${o.pack_proof_serial}` : ''}</small>}
-              </div>
-            )}
-            {labeled && <PackLabelScan client={client} disabled={!!busy} onDone={() => void load()} />}
-            <div className="actions">
-              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
-              {!labeled && buy && <button type="button" disabled={!!busy || o.pack_condition === 'not_as_listed'} onClick={() => setLabelOrder(o)}>Buy label</button>}
-              {!labeled && !buy && <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>{busy === o.id + 'upload' ? 'Uploading…' : 'Add label'}</button>}
-              {!labeled && !buy && <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />}
-              <button className="primary" disabled={!!busy} onClick={() => requestMarkPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
-              <CaptureFileButton
-                label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
-                className="secondary"
-                capture
-                multiple
-                disabled={!!busy}
-                onFiles={(files) => { void uploadOrderPhotos(o, files); }}
-              />
-              <CaptureFileButton
-                label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
-                className="secondary"
-                accept="video/*"
-                capture
-                disabled={!!busy}
-                onFiles={(files) => { void uploadOrderVideos(o, files); }}
-              />
-              {orderCanStepBack(o) && (
-                <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>
-                  {busy === o.id + 'step-back' ? 'Saving…' : orderStepBackActionLabel(o)}
-                </button>
+            <div className="desk-pack-step">
+              <h4>{packOnly ? '2. Photos and video' : '3. Photos and video'}</h4>
+              {((o.channel || '').toLowerCase() === 'amazon' || (o.channel || '').toLowerCase() === 'tiktok') && (
+                <div className="actions">
+                  <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-proof-${o.id}`)?.click()}>
+                    {busy === o.id + 'proof' ? 'Uploading…' : o.pack_proof_photo_path ? 'Replace unit photo' : 'Photo of unit'}
+                  </button>
+                  <input id={`order-proof-${o.id}`} type="file" accept="image/*" capture="environment" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPackProof(o, f); e.target.value = ''; }} />
+                  {o.pack_proof_at && <small className="ok-text">Proof saved {stamp(o.pack_proof_at)}{o.pack_proof_serial ? ` · S/N ${o.pack_proof_serial}` : ''}</small>}
+                </div>
               )}
-              {(o.channel || '').toLowerCase() !== 'depop' && <button className="secondary" disabled={!!busy || (o.label_cost_cents == null && o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at)} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
-              {(!o.channel || o.channel === 'website') && <button className="text-button danger" disabled={!!busy} onClick={() => void cancel(o)}>Cancel & refund</button>}
-              <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
+              <div className="actions">
+                <CaptureFileButton
+                  label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
+                  className="secondary"
+                  capture
+                  multiple
+                  disabled={!!busy}
+                  onFiles={(files) => { void uploadOrderPhotos(o, files); }}
+                />
+                <CaptureFileButton
+                  label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
+                  className="secondary"
+                  accept="video/*"
+                  capture
+                  disabled={!!busy}
+                  onFiles={(files) => { void uploadOrderVideos(o, files); }}
+                />
+              </div>
             </div>
-            <p className="hint">Tap Packaged once it's boxed and labeled. Then tap Mark shipped when it leaves.</p></>}
+            <div className="desk-pack-step">
+              <h4>{packOnly ? '3. Mark packaged' : '4. Scan and mark packaged'}</h4>
+              {!packOnly && labeled && <PackLabelScan client={client} disabled={!!busy} onDone={() => void load()} />}
+              <div className="actions">
+                <button className="primary desk-wide" disabled={!!busy} onClick={() => requestMarkPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
+              </div>
+            </div>
+            {!packOnly && (
+              <div className="desk-pack-more">
+                {orderCanStepBack(o) && (
+                  <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>
+                    {busy === o.id + 'step-back' ? 'Saving…' : orderStepBackActionLabel(o)}
+                  </button>
+                )}
+                {(o.channel || '').toLowerCase() !== 'depop' && <button className="secondary" disabled={!!busy || (o.label_cost_cents == null && o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at)} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
+                {(!o.channel || o.channel === 'website') && <button className="text-button danger" disabled={!!busy} onClick={() => void cancel(o)}>Cancel & refund</button>}
+                <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
+              </div>
+            )}
+            </>}
           </>
         )}
         {isPackaged && packOnly && (
