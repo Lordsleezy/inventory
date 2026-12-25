@@ -75,20 +75,9 @@ async function transport() {
 }
 
 /**
- * Send an internal alert. Returns `{ skipped: true }` when Gmail SMTP is not configured
- * or there is no recipient; throws on SMTP failure so callers can record the error.
+ * Owner notification email is off. Internal alerts are not sent.
  */
-export async function sendInternalAlert({ to, subject, text }) {
-  const user = process.env.GMAIL_SMTP_USER;
-  if (!gmailConfigured() || !to) return { skipped: true, reason: "gmail_smtp_not_configured" };
-  const recipients = filterDeliverableEmails(Array.isArray(to) ? to : [to]);
-  if (!recipients.length) return { skipped: true, reason: "no_deliverable_recipient" };
-  const tx = await transport();
-  const info = await tx.sendMail({
-    from: user,
-    to: recipients,
-    subject,
-    text,
-  });
-  return { ok: true, messageId: info?.messageId || null };
+export async function sendInternalAlert() {
+  return { skipped: 1, reason: "internal_email_off" };
 }
+

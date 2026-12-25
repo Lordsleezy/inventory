@@ -44,6 +44,7 @@ import { orderSegShowsSearch, shipmentMatchesQuery } from '../orderSearch';
 import { ClerkGuideGate } from '../ClerkGuideGate';
 import { isClerkGuideSkippedToday, ORDERS_GUIDE } from '../clerkGuides';
 import { OrderPackPrepGate, orderPackPrepDone } from '../OrderPackPrepGate';
+import { resyncOrders } from '../orderResync';
 
 type Seg = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
@@ -115,6 +116,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [packagedConfirm, setPackagedConfirm] = useState<{ kind: 'order'; order: WebOrder } | { kind: 'shipment'; shipment: ShipmentView } | null>(null);
   const [packagedConfirmError, setPackagedConfirmError] = useState('');
   const [orderQuery, setOrderQuery] = useState('');
+  const [resyncing, setResyncing] = useState(!!0);
+  const [resyncNote, setResyncNote] = useState('');
   const packProofInput = useRef<HTMLInputElement>(null);
   const [photoTick, setPhotoTick] = useState(0);
   const labelInput = useRef<HTMLInputElement>(null);
@@ -1133,6 +1136,21 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         <p className="orders-screen-eyebrow">Orders · {SEG_SHORT[seg]}</p>
         {isAdmin && (
           <div className="orders-head-actions">
+            <button
+              type="button"
+              className="orders-bundle-toggle"
+              disabled={resyncing}
+              onClick={() => {
+                setResyncing(!!1);
+                setResyncNote('');
+                void resyncOrders(accessToken).then(async (note) => {
+                  setResyncNote(note);
+                  await load();
+                }).catch((e) => setError(shortError(errText(e)))).finally(() => setResyncing(!!0));
+              }}
+            >
+              {resyncing ? 'Resyncing…' : 'Resync'}
+            </button>
             {(seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip') && (
               <button
                 type="button"
@@ -1176,6 +1194,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           </div>
         )}
       </div>
+      {resyncNote && <p className="hint">{resyncNote}</p>}
       <div className="app-segment app-segment-scroll orders-segment" role="tablist" ref={tabRowRef}>
         {((isAdmin ? [
           ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],

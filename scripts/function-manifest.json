@@ -71,6 +71,7 @@
     "oauth-callback",
     "oauth-go",
     "oauth-start",
+    "orders-resync",
     "portal-logs",
     "portal-match-action",
     "receive-finish",
@@ -113,19 +114,19 @@
     "web-ship"
   ],
   "schedules": {
-    "amazon-sync": "*/10 * * * *",
-    "tiktok-orders-sync": "*/10 * * * *",
-    "web-order-reconcile": "*/5 * * * *",
-    "ebay-sync": "*/5 * * * *"
+    "amazon-sync": "15 * * * *",
+    "inventory-reconcile": "20 14 * * *",
+    "ebay-sync": "0 * * * *",
+    "channel-fee-sync": "40 14 * * *"
   },
   "critical": [
     "amazon-sync",
+    "channel-fee-sync",
     "ebay-sync",
+    "inventory-reconcile",
     "oauth-callback",
     "square-mobile-token",
-    "tiktok-orders-sync",
-    "web-checkout",
-    "web-order-reconcile"
+    "web-checkout"
   ],
   "required_env": [
     "SUPABASE_URL",

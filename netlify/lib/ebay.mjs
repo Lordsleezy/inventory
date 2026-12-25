@@ -28,7 +28,6 @@ import { confirmCatalogVisual, matchCatalogPhoto } from "./ebay-catalog-photo.mj
 import { parseMeasure, specInches } from "./ebay-aspects.mjs";
 import { listingMeasures, prepareUnitAspects, prepareUnitCondition } from "./ebay-catalog.mjs";
 import { floorLog, redact, setTrace } from "./floor-log.mjs";
-import { sendResend } from "./receipt.mjs";
 import { ebayBuyerFillPatch, ebayFeeCents, ebayOrderAmounts, ebayOrderIsLocalPickup, ebayShipTo } from "./ebay-price.mjs";
 import { ebayLineRepair, orderRefundAmountCents, planEbayOrderLines, refundScope } from "../../shared/ebay-order-lines.mjs";
 import { fulfillmentPath, ordersWithShipment, trackingPatch } from "./ebay-shipment.mjs";
@@ -1213,15 +1212,10 @@ export async function reconcileListedOffers(storeId) {
 }
 
 async function emailEndFailure(sb, storeId, sku, message) {
-  const { data } = await sb.from("store_settings").select("value").eq("store_id", storeId).eq("key", "order_notify_emails").maybeSingle();
-  const emails = Array.isArray(data?.value) ? data.value : [];
-  for (const to of emails) {
-    await sendResend({
-      to,
-      subject: `eBay listing did not end — SKU ${sku}`,
-      text: `SKU ${sku} sold somewhere other than eBay, but Floor could not end the eBay listing.\n\n${message}\n\nFloor will keep retrying.`,
-    }).catch(() => undefined);
-  }
+  void sb;
+  void storeId;
+  void sku;
+  void message;
 }
 
 export async function withdrawOpenEbayTasks() {

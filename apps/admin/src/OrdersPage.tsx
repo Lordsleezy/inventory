@@ -36,6 +36,7 @@ import { PackagedInitialsModal } from './packagedInitialsModal';
 import { orderSegShowsSearch, shipmentMatchesQuery } from './orderSearch';
 import { orderLineQty } from './orderDisplay';
 import { orderBuyerLabel } from './orderBuyer';
+import { resyncOrders } from './orderResync';
 import { OrderQtyBadge } from './OrderQtyBadge';
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -172,6 +173,8 @@ function breakdown(rows: WebOrder[]) {
 
 export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false }: Props) {
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
+  const [resyncing, setResyncing] = useState(!!0);
+  const [resyncNote, setResyncNote] = useState('');
   const [photoMap, setPhotoMap] = useState<Record<string, UnitPhoto[]>>({});
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>(() => {
     hydratePhotoUrlCache(`${storeId}:orders`);
@@ -1144,7 +1147,18 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
 
   return <>
     <header><div><div className="eyebrow">WEBSITE AND MARKETPLACES</div><h1>Orders</h1><p>{packOnly ? 'Verify weight, package, and scan out. No money or Needs label.' : 'Every online order since day one. Returns, refunds, and replacements are on the Returns tab. No customer emails. Refreshes every 30 seconds.'}</p></div>
-      <div className="actions"><button className="secondary" onClick={() => void load()}>Refresh</button></div></header>
+      <div className="actions">
+        <button className="secondary" onClick={() => void load()}>Refresh</button>
+        {!packOnly && <button className="secondary" disabled={resyncing} onClick={() => {
+          setResyncing(!!1);
+          setResyncNote('');
+          void resyncOrders(accessToken).then(async (note) => {
+            setResyncNote(note);
+            await load();
+          }).catch((e) => setError(errText(e))).finally(() => setResyncing(!!0));
+        }}>{resyncing ? 'Resyncing…' : 'Resync orders'}</button>}
+      </div></header>
+    {resyncNote && <p className="hint">{resyncNote}</p>}
     {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
     <div className="inventory-tabs" role="tablist" aria-label="Order status">
       {(packOnly ? [
