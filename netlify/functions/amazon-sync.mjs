@@ -5,6 +5,7 @@
 import { json, corsHeaders } from "../lib/server.mjs";
 import { wrapHandler, asNetlifyFunction } from "../lib/floor-log.mjs";
 import { isNetlifyScheduleEvent } from "../lib/schedule.mjs";
+import { portalAdminFromEvent } from "../lib/portal-auth.mjs";
 import { withLock } from "../lib/bg-guard.mjs";
 import { amazonConnectionStatus, runAmazonSyncJob } from "../lib/amazon.mjs";
 
@@ -24,6 +25,13 @@ async function handle(event) {
 
   if (!isNetlifyScheduleEvent(event) && event.httpMethod && event.httpMethod !== "POST") {
     return json(405, { error: "method_not_allowed" });
+  }
+  if (!isNetlifyScheduleEvent(event)) {
+    try {
+      await portalAdminFromEvent(event);
+    } catch (err) {
+      return json(err.status || 401, { ok: 0, error: err.message || "unauthorized" });
+    }
   }
 
   try {

@@ -15,7 +15,7 @@
 
 # Gmail inbox reader for Depop / Mercari sale mail is DISABLED (no schedule); Depop sales are entered by hand.
 [functions."amazon-sync"]
-  schedule = "*/10 * * * *"
+  schedule = "15 * * * *"
   timeout = 60
 
 # Amazon MFN returns report + TikTok returns → returns table / decision alerts.
@@ -28,7 +28,7 @@
   timeout = 60
 
 [functions."tiktok-orders-sync"]
-  schedule = "*/10 * * * *"
+  # Paused: TikTok is not in use.
   timeout = 60
 
 [functions."tiktok-list"]
@@ -67,7 +67,7 @@
   # Paused: checkout and ship still send order mail directly.
 
 [functions."web-order-reconcile"]
-  schedule = "*/5 * * * *"
+  # Paused: website payment reconcile is off for now.
 
 [functions."web-pickup-sweep"]
   # Paused: pickup sweep.
@@ -98,7 +98,11 @@
 
 # Orders-only sync: pull eBay sales into Floor every few minutes. Never pushes listings.
 [functions."ebay-sync"]
-  schedule = "*/5 * * * *"
+  schedule = "0 * * * *"
+  timeout = 60
+
+# Admin-only Orders resync. Starts the eBay background sync and runs Amazon orders.
+[functions."orders-resync"]
   timeout = 60
 
 # Dispatch queued ebay_migration_request → ebay-migrate-background (agent/SQL can queue without secrets).
