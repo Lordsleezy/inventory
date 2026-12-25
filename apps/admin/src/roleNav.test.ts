@@ -106,7 +106,7 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   assert.match(staffFilters, /Sold/);
   assert.match(inventory, /fullAccess && <span className="app-row-price">\{u\.sold_price_cents/);
   assert.match(inventory, /staffMode && filter === 'sold'/);
-  assert.match(inventory, /paulUi \? \[/);
+  assert.match(inventory, /paulUi && !staffMode \? \[/);
 
   const orders = await readFile(path.join(root, 'appMode', 'AppOrders.tsx'), 'utf8');
   // Paul uses the same stage tabs as admin (guide + Packaged/Shipped/Delivered restored).

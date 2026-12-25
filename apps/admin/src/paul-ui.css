@@ -1,4 +1,4 @@
-/* Paul ops dashboard. Loaded last. Clerks / other staff never get html.paul-ui.
+/* Floor slate redesign. Loaded last. Every login gets html.paul-ui.
    No fonts.googleapis.com @import — that blocked the whole admin CSS bundle
    on phones that cannot reach Google (store Wi‑Fi / PWA), looking like a hang. */
 html.paul-ui {
@@ -51,6 +51,17 @@ html.paul-ui .checkout-bar {
   background: var(--paul-bg) !important;
   color: var(--paul-ink);
   font-family: var(--paul-font);
+}
+
+html.paul-ui .login .brand,
+html.paul-ui.dark .login .brand,
+html.paul-ui .auth .brand {
+  color: var(--paul-ink);
+}
+html.paul-ui .login .brand span,
+html.paul-ui.dark .login .brand span,
+html.paul-ui .auth .brand span {
+  color: var(--paul-muted);
 }
 
 html.paul-ui h1,

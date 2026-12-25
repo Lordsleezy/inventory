@@ -40,7 +40,7 @@ import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
 import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, type DeskAccess } from './deskNav';
-import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob, viewerIsPaul } from './books/personMerge';
+import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
 const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'tickets', 'logs'];
@@ -364,12 +364,12 @@ export function App() {
     viewerIsBrooke(staffSession?.displayName, session?.user.email)
     || viewerIsJacob(staffSession?.displayName, session?.user.email)
   );
-  /** Paper redesign: Paul's login only. Clerks (and other staff) keep the current black UI. */
-  const paulUi = viewerIsPaul(staffSession?.displayName, session?.user.email);
+  /** Slate redesign is the Floor look for every login, including the sign-in screen. */
+  const paulUi = true;
   useEffect(() => {
-    document.documentElement.classList.toggle('paul-ui', paulUi);
+    document.documentElement.classList.add('paul-ui');
     return () => document.documentElement.classList.remove('paul-ui');
-  }, [paulUi]);
+  }, []);
   const deskOpts = { safeCash: safeCashOnly };
   const [accessReady, setAccessReady] = useState(false);
   const [nav, setNav] = useState<NavState>(() => desktopLanding(parseNavFromLocation()));
