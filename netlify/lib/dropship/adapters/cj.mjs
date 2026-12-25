@@ -469,7 +469,7 @@ async function cjFetch(ctx, method, path, params, token) {
       if (Array.isArray(v)) {
         for (const item of v) q.append(k, String(item));
       } else if (typeof v === "boolean") {
-        q.set(k, v ? "!!1" : "!!0");
+        q.set(k, v ? "true" : "false");
       } else {
         q.set(k, String(v));
       }

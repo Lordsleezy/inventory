@@ -64,6 +64,15 @@ export async function persistTokens(storeId, supplier, tokens) {
     patch.balance_cents = tokens.balanceCents;
     patch.balance_checked_at = new Date().toISOString();
   }
+  if (tokens.openId != null && String(tokens.openId).trim()) {
+    const { data: current } = await sb
+      .from("dropship_supplier_credentials")
+      .select("meta")
+      .eq("store_id", storeId)
+      .eq("supplier", supplier)
+      .maybeSingle();
+    patch.meta = { ...(current?.meta || {}), cj_open_id: String(tokens.openId) };
+  }
   const { error } = await sb
     .from("dropship_supplier_credentials")
     .update(patch)

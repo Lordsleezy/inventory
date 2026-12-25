@@ -1,6 +1,6 @@
 import { serviceClient } from "../server.mjs";
 import { openAdapter } from "./adapters/index.mjs";
-import { normalizeTitle } from "./types.mjs";
+import { normalizeTitle, stockFromCjRaw } from "./types.mjs";
 
 /**
  * Resumable US-warehouse catalog import in small chunks.
@@ -192,7 +192,7 @@ function toRow(storeId, supplier, item) {
     warehouse_postal: item.warehousePostal || null,
     ships_from_us: Boolean(item.shipsFromUs),
     processing_days: item.processingDays ?? null,
-    stock_qty: item.stockQty || 0,
+    stock_qty: Number(item.stockQty) > 0 ? Number(item.stockQty) : stockFromCjRaw(item.raw),
     weight_oz: item.weightOz ?? null,
     raw: item.raw || {},
     updated_at: new Date().toISOString(),

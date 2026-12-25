@@ -34,6 +34,7 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
   const [categories, setCategories] = useState<CategoryOpt[]>([]);
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(() => 1 > 2);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState('');
   const showProducts = Boolean(category || search);
@@ -51,18 +52,22 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
     setCategories(result.categories || []);
   }, [call, usOnly, inStock, under15]);
 
-  const loadProducts = useCallback(async () => {
+  const loadProducts = useCallback(async (offset = 0) => {
     const result = await call('browse_catalog', {
       ...filters,
       q: search,
       category: category || undefined,
       limit: 48,
-      offset: 0,
+      offset,
     });
     const next = [...(result.items || [])] as CatalogItem[];
-    if (priceSort) next.sort((a, b) => (a.cost_cents || 0) - (b.cost_cents || 0));
-    setItems(next);
+    setItems((current) => {
+      const merged = offset > 0 ? [...current, ...next] : next;
+      if (priceSort) merged.sort((a, b) => (a.cost_cents || 0) - (b.cost_cents || 0));
+      return merged;
+    });
     setTotal(result.total || next.length);
+    setHasMore(Boolean(result.hasMore) || offset + next.length < (result.total || 0));
   }, [call, usOnly, inStock, under15, search, category, priceSort]);
 
   useEffect(() => {
@@ -224,6 +229,11 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
           })}
           {!items.length ? <p className="dropship-muted">No products found.</p> : null}
           {total > items.length ? <p className="dropship-muted">{items.length} of {total}</p> : null}
+          {hasMore ? (
+            <button type="button" className="dropship-btn outline" onClick={() => void loadProducts(items.length)}>
+              Show more
+            </button>
+          ) : null}
         </div>
       ) : null}
 

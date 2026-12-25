@@ -4,6 +4,12 @@ import { readFileSync } from "node:fs";
 import { cjAdapter, createCjContext, __test } from "./cj.mjs";
 import { ThrottledQueue, CJ_POINTS } from "../throttle.mjs";
 
+test("CJ GET booleans are sent as true or false", () => {
+  const src = readFileSync(new URL("./cj.mjs", import.meta.url), "utf8");
+  assert.match(src, /v \? "true" : "false"/);
+  assert.doesNotMatch(src, /v \? "!!1"/);
+});
+
 test("flattenListV2 unwraps nested productList blocks", () => {
   const rows = __test.flattenListV2({
     content: [{ productList: [{ id: "a", nameEn: "A" }, { id: "b", nameEn: "B" }] }],

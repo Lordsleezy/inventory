@@ -134,18 +134,23 @@ export async function listCatalogCategories(storeId, opts = {}) {
   const usOnly = opts.usOnly !== !!0;
   const inStock = opts.inStock === true || opts.inStock === "true" || opts.inStock === 1;
   const maxCost = opts.maxCostCents != null ? Number(opts.maxCostCents) : null;
-  let query = sb
-    .from("supplier_catalog_items")
-    .select("category")
-    .eq("store_id", storeId)
-    .not("category", "is", null)
-    .gt("cost_cents", 0)
-    .limit(8000);
-  if (usOnly) query = query.eq("ships_from_us", !!1);
-  if (inStock) query = query.gt("stock_qty", 0);
-  if (maxCost != null && Number.isFinite(maxCost)) query = query.lte("cost_cents", maxCost);
-  const { data, error } = await query;
-  if (error) throw error;
+  const data = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    let query = sb
+      .from("supplier_catalog_items")
+      .select("category")
+      .eq("store_id", storeId)
+      .not("category", "is", null)
+      .gt("cost_cents", 0)
+      .range(from, from + 999);
+    if (usOnly) query = query.eq("ships_from_us", !!1);
+    if (inStock) query = query.gt("stock_qty", 0);
+    if (maxCost != null && Number.isFinite(maxCost)) query = query.lte("cost_cents", maxCost);
+    const { data: page, error } = await query;
+    if (error) throw error;
+    data.push(...(page || []));
+    if (!page || page.length < 1000) break;
+  }
   const counts = new Map();
   for (const row of data || []) {
     const name = String(row.category || "").trim();
