@@ -7,6 +7,9 @@ html.app-mode body {
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
 }
 
 html.app-mode body {
@@ -17,6 +20,8 @@ html.app-mode body {
   inset: 0;
   width: 100%;
   height: 100%;
+  height: -webkit-fill-available;
+  height: 100dvh;
   overscroll-behavior: none;
 }
 
@@ -32,10 +37,13 @@ html.app-mode .app-mode-root {
   left: 0;
   display: flex;
   flex-direction: column;
-  /* innerHeight, not visualViewport. visualViewport stops above the home indicator. */
-  height: var(--floor-app-h, 100%);
+  /* Fill the screen, including the home-indicator area. JS sets --floor-app-h only while the keyboard is open. */
+  height: var(--floor-app-h, 100dvh);
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
   max-height: none;
-  bottom: auto;
+  bottom: 0;
   background: #000;
   color: #fff;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
@@ -565,7 +573,7 @@ html.app-mode .app-tabbar {
   background: #161618;
   border-top: 0.5px solid rgba(84, 84, 88, 0.65);
   margin: 0;
-  padding: 0;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
   z-index: 40;
   scrollbar-width: none;
 }

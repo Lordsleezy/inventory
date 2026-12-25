@@ -1053,7 +1053,7 @@ html.paul-ui.app-mode .app-mode-root .app-more-link:last-child {
 
 /* === Structural redesign (not theme paint) === */
 
-/* Tab bar: flush to the screen bottom (no safe-area pad — that floated it). */
+/* Tab bar sits on the physical bottom. Safe-area padding keeps labels above the home indicator. */
 html.paul-ui.app-mode .app-mode-root .app-tabbar {
   position: fixed !important;
   left: 0 !important;
@@ -1063,8 +1063,7 @@ html.paul-ui.app-mode .app-mode-root .app-tabbar {
   background: var(--paul-surface) !important;
   background-color: var(--paul-surface) !important;
   border-top: 1px solid var(--paul-line) !important;
-  /* Labels sit on the glass like the clerk bar — padding under icons made a white gap. */
-  padding: 4px 6px 0 !important;
+  padding: 4px 6px env(safe-area-inset-bottom, 0px) !important;
   gap: 4px;
   min-height: 0 !important;
   z-index: 80 !important;

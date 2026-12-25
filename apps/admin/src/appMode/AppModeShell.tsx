@@ -273,10 +273,16 @@ export function AppModeShell({
       const inner = window.innerHeight;
       const vv = window.visualViewport;
       const keyboard = vv ? inner - vv.height - vv.offsetTop : 0;
-      // Prefer layout height that reaches the physical bottom (home indicator),
-      // not visualViewport which often stops short and leaves a gap under the tab bar.
-      const h = keyboard > 80 && vv ? Math.round(vv.offsetTop + vv.height) : inner;
-      document.documentElement.style.setProperty('--floor-app-h', `${h}px`);
+      const visualBottom = vv ? Math.round(vv.offsetTop + vv.height) : inner;
+      // iPhone home-screen app: innerHeight can stop short of the glass. Use the taller measure.
+      const standalone = window.matchMedia('(display-mode: standalone)').matches
+        || Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
+      const screenH = standalone ? Math.round(window.screen.height || 0) : 0;
+      const h = keyboard > 80 && vv
+        ? visualBottom
+        : Math.max(inner, document.documentElement.clientHeight, visualBottom, screenH);
+      if (keyboard > 80) document.documentElement.style.setProperty('--floor-app-h', `${h}px`);
+      else document.documentElement.style.removeProperty('--floor-app-h');
       const bar = document.querySelector<HTMLElement>('.app-tabbar');
       if (!bar) return;
       bar.style.bottom = '0px';
