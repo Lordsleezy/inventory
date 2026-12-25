@@ -102,7 +102,7 @@ export async function syncCjStockSubscriptions(storeId) {
   const fresh = await openAdapter(storeId, "cj");
   const openId = fresh.ctx.row?.meta?.cj_open_id;
   const setting = await cjPost(fresh.ctx, "/webhook/set", {
-    product: { type: "CANCEL", callbackUrls: [WEBHOOK_URL] },
+    product: { type: "ENABLE", callbackUrls: [WEBHOOK_URL] },
     stock: { type: "ENABLE", callbackUrls: [WEBHOOK_URL] },
     order: { type: "CANCEL", callbackUrls: [WEBHOOK_URL] },
     logistics: { type: "CANCEL", callbackUrls: [WEBHOOK_URL] },
