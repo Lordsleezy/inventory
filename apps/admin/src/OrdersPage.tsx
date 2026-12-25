@@ -199,6 +199,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   const [view, setView] = useState<OrderView>(packOnly ? 'verifyWeight' : 'all');
   const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
+  const [deskLineId, setDeskLineId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [orderQuery, setOrderQuery] = useState('');
@@ -772,30 +773,37 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       : o.label_origin === 'bought' || o.label_purchased_at
         ? `Bought${o.label_cost_cents != null ? ` · ${money(o.label_cost_cents)}` : ''}`
         : orderNeedsLabel(o) ? 'Needed' : buy ? 'Buy label' : '—';
+    const paidAt = o.paid_at || o.created_at;
+    const paidDay = paidAt ? new Date(paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
+    const place = locations[o.sku]?.[0] || 'No location';
+    const skuText = o.sku && o.sku !== 'UNMATCHED' ? o.sku : 'Needs match';
+    const sheetLines = bundleShip ? bundleShip.items : [o];
+    const weighedCount = sheetLines.filter((row) => !!row.weight_verified_at).length;
+    const openLineId = deskLineId && sheetLines.some((row) => row.id === deskLineId) ? deskLineId : (sheetLines.find((row) => !row.weight_verified_at)?.id || sheetLines[0]?.id);
     return (
-      <div className="ticket order desk-order-sheet" key={o.id}>
+      <div className={`ticket order desk-order-sheet${isNeeds ? ' is-label' : ''}${bundleShip ? ' is-bundle' : ''}`} key={o.id}>
         <header className="desk-order-head">
           <div>
-            <p className="desk-order-kicker">{channelLabel(o.channel)}{o.order_no ? ` · ${o.order_no}` : ''}</p>
-            <span className="desk-order-status">{cardStatus}</span>
+            <p className="desk-order-kicker">{bundleShip ? `${channelLabel(o.channel)} order` : (o.order_no || channelLabel(o.channel))}</p>
+            {bundleShip ? <p className="desk-order-count">{bundleShip.itemCount} items</p> : null}
+            {!bundleShip && !isNeeds ? <span className="desk-order-status">{cardStatus}</span> : null}
           </div>
+          <button type="button" className="desk-order-close" onClick={() => { setOpenId(null); setDeskLineId(null); }}>Close</button>
         </header>
-        <div className="desk-order-hero">
-          <OrderPhotoCarousel photos={photoMap[o.sku] || []} urls={photoUrls} sign={sign} />
-          <div className="order-detail-copy">
-            {!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="hero" /> : null}
-            <OrderTitle title={displayTitle} />
-            <p>{channelLabel(o.channel)} · {money(o.item_cents)} · {o.paid_at ? stamp(o.paid_at) : stamp(o.created_at)}</p>
-            {!bundleShip ? <p className="desk-order-sku">SKU {o.sku && o.sku !== 'UNMATCHED' ? o.sku : 'Needs match'}</p> : null}
-          </div>
-        </div>
         {bundleShip ? (
-          <div className="desk-bundle-lines">
-            {bundleShip.items.map((row) => {
+          <>
+            <p className="desk-order-stage">{cardStatus}</p>
+            <div className="desk-bundle-lines">
+            {sheetLines.map((row) => {
               const rowPhoto = listThumbPhoto(photoMap[row.sku] || []);
               const where = locations[row.sku]?.[0] || 'No location';
+              const expanded = row.id === openLineId;
+              const rowOnFile = onFileWeightLb(row);
+              const rowWeight = weightDrafts[row.id] ?? (rowOnFile != null ? String(rowOnFile) : '');
+              const ready = !!row.weight_verified_at;
               return (
-                <div key={row.id} className="desk-bundle-line">
+                <div key={row.id} className={`desk-bundle-line${expanded ? ' is-open' : ''}`}>
+                  <button type="button" className="desk-bundle-toggle" aria-expanded={expanded} onClick={() => setDeskLineId(row.id)}>
                   <UnitListThumb
                     client={client}
                     photoPath={rowPhoto?.path}
@@ -804,12 +812,16 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                     className="desk-order-thumb"
                     placeholder={<span className="desk-order-thumb empty" aria-hidden="true" />}
                   />
-                  <div>
+                  <span className="desk-bundle-copy">
                     <OrderQtyBadge qty={row.line_qty} className="compact" />
                     <strong>{row.title || row.marketplace_title || 'Item'}</strong>
-                    <br />
-                    <small>SKU {row.sku} · {where}</small>
-                    <div>
+                    <small>SKU {row.sku && row.sku !== 'UNMATCHED' ? row.sku : 'Needs match'}</small>
+                    <b className="desk-loc-pill">{where}</b>
+                  </span>
+                  <span className={`desk-ready${ready ? ' is-ready' : ''}`}>{ready ? 'Ready' : 'Pending'}</span>
+                  </button>
+                  {expanded ? (
+                    <div className="desk-bundle-body">
                       <OrderFindRow
                         picker="button"
                         sku={row.sku}
@@ -818,35 +830,83 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                         disabled={!!busy || packOnly}
                         onChange={(code) => void setPickLocation(row, code)}
                       />
+                      {isVerify && !ready ? (
+                        <label className="desk-weight-field">
+                          Weight
+                          <input
+                            type="number"
+                            min={0.01}
+                            max={199.99}
+                            step={0.01}
+                            value={rowWeight}
+                            disabled={!!busy}
+                            onChange={(e) => setWeightDrafts((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                          />
+                        </label>
+                      ) : null}
+                      {ready && row.weight_verified_lb != null ? <p className="hint">Weight: {row.weight_verified_lb} lbs (saved)</p> : null}
                     </div>
-                  </div>
+                  ) : null}
                 </div>
               );
             })}
           </div>
+          </>
+        ) : isNeeds ? (
+          <>
+            <div className="desk-order-title-row">
+              <OrderTitle title={displayTitle} />
+              <span className="desk-order-status">{cardStatus}</span>
+            </div>
+            <div className="desk-order-hero is-stack">
+              <OrderPhotoCarousel photos={photoMap[o.sku] || []} urls={photoUrls} sign={sign} />
+            </div>
+            <div className="desk-fact-grid">
+              <div><span>SKU</span><strong>{skuText}</strong></div>
+              <div><span>location</span><strong>{place}</strong></div>
+              <div><span>price</span><strong>{money(o.item_cents)}</strong></div>
+              <div><span>date</span><strong>{paidDay}</strong></div>
+            </div>
+            <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
+          </>
         ) : (
-          <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
+          <>
+            <div className="desk-order-hero">
+              <OrderPhotoCarousel photos={photoMap[o.sku] || []} urls={photoUrls} sign={sign} />
+              <div className="order-detail-copy">
+                <OrderQtyBadge qty={o.line_qty} className="hero" />
+                <OrderTitle title={displayTitle} />
+              </div>
+            </div>
+            <div className="desk-id-card">
+              <p><span>SKU</span> {skuText}</p>
+              <p>{channelLabel(o.channel)}</p>
+              <p className="desk-id-price">{money(o.item_cents)}</p>
+              <p className="desk-id-buyer">buyer {orderBuyerLabel(o) || '—'}</p>
+            </div>
+            <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
+          </>
         )}
         <section className="desk-order-task">
-        {isVerify && (
+        {isVerify && !bundleShip && (
           <>
+            <h3 className="desk-task-title">Weigh the unpacked item</h3>
             <p className="hint">Confirm the unpacked item weight. Saving updates the unit for remaining qty.</p>
-            <div className="actions" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <label>
-                Weight (lb){' '}
-                <input
-                  type="number"
-                  min={0.01}
-                  max={199.99}
-                  step={0.01}
-                  value={weightValue}
-                  disabled={!!busy}
-                  onChange={(e) => setWeightDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
-                  style={{ width: 96 }}
-                />
-              </label>
-              {onFileLb != null && <span className="hint">On file: {onFileLb} lb</span>}
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void verifyWeight(o, false)}>
+            <label className="desk-weight-field">
+              Weight (lb)
+              <input
+                type="number"
+                min={0.01}
+                max={199.99}
+                step={0.01}
+                value={weightValue}
+                disabled={!!busy}
+                onChange={(e) => setWeightDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
+              />
+            </label>
+            {onFileLb != null && <span className="hint">On file: {onFileLb} lb</span>}
+            <div className="actions">
+              <button type="button" className="primary desk-wide" disabled={!!busy} onClick={() => void verifyWeight(o, false)}>
                 {busy === o.id + 'weight' ? 'Saving…' : 'Save weight'}
               </button>
               {onFileLb != null && (
@@ -856,6 +916,22 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               )}
             </div>
           </>
+        )}
+        {isVerify && bundleShip && (
+          <div className="desk-bundle-save">
+            <span>{weighedCount} of {sheetLines.length} weighed</span>
+            <button
+              type="button"
+              className="primary"
+              disabled={!!busy || !openLineId}
+              onClick={() => {
+                const row = sheetLines.find((item) => item.id === openLineId);
+                if (row) void verifyWeight(row, false);
+              }}
+            >
+              {busy && String(busy).endsWith('weight') ? 'Saving…' : 'Save weight'}
+            </button>
+          </div>
         )}
         {(isNeeds || isToShip) && o.weight_verified_lb != null && (
           <p className="hint">
@@ -873,6 +949,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         )}
         {isToShip && packOnly && (
           <>
+            <h3 className="desk-task-title">Pack the order</h3>
             <div className="order-address">{[o.buyer_name, o.ship_line1, o.ship_line2, [o.ship_city, o.ship_region, o.ship_postal].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
             {((o.channel || '').toLowerCase() === 'amazon' || (o.channel || '').toLowerCase() === 'tiktok') && (
               <div className="actions">
@@ -884,7 +961,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               </div>
             )}
             <div className="actions">
-              {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
+              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
               <button className="primary" disabled={!!busy} onClick={() => requestMarkPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
               <CaptureFileButton
                 label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
@@ -908,6 +985,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         )}
         {isToShip && !packOnly && (
           <>
+            <h3 className="desk-task-title">Pack the order</h3>
             <div className="order-address">{[o.buyer_name, o.ship_line1, o.ship_line2, [o.ship_city, o.ship_region, o.ship_postal].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
             {o.refund_requested_at ? <p className="hint">Cancel & refund in progress…</p> : <>
             <div className="actions">
@@ -941,7 +1019,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             )}
             {labeled && <PackLabelScan client={client} disabled={!!busy} onDone={() => void load()} />}
             <div className="actions">
-              {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
+              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
               {!labeled && buy && <button type="button" disabled={!!busy || o.pack_condition === 'not_as_listed'} onClick={() => setLabelOrder(o)}>Buy label</button>}
               {!labeled && !buy && <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>{busy === o.id + 'upload' ? 'Uploading…' : 'Add label'}</button>}
               {!labeled && !buy && <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />}
@@ -978,7 +1056,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
           <>
             <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}{o.packaged_initials ? ` · ${o.packaged_initials}` : ''}</small>
             <div className="actions">
-              {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
+              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
               <CaptureFileButton
                 label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
                 className="secondary"
@@ -1003,7 +1081,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
           <>
             <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}{o.packaged_initials ? ` · ${o.packaged_initials}` : ''}{packagedStale(o) ? ' · not marked shipped for 2 days' : ''}</small>
             <div className="actions">
-              {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
+              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
               <button type="button" className="primary" disabled={!!busy} onClick={() => void markShipped(o)}>{busy === o.id + 'shipped' ? 'Saving…' : 'Mark shipped'}</button>
               <CaptureFileButton
                 label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
@@ -1027,21 +1105,26 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
           </>
         )}
         {!packOnly && isNeeds && (
-          <div className="actions">
+          <div className="actions desk-label-actions">
+            <h3 className="desk-task-title">Print or upload the label</h3>
             <button type="button" className="primary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>
               {busy === o.id + 'upload' ? 'Uploading…' : o.label_storage_path ? 'Replace label' : 'Upload label'}
             </button>
             <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />
-            {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print label</button>}
+            <button type="button" className="primary" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
             {o.label_tracking_mismatch && <span className="hint">This PDF does not match the tracking number on eBay.</span>}
             {o.marketplace_tracking_number && !o.label_storage_path && <span className="hint">eBay already has tracking {o.marketplace_tracking_number}. Upload the PDF.</span>}
           </div>
         )}
         </section>
-        {head(o)}{item(o)}
-        <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : `SKU ${o.sku}`}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
-        {o.fulfillment === 'ship' && !isCanceled && <OrderStepper stage={stage} />}
         <OrderFacts label={labelText} labeled={labeled} order={o} />
+        {isNeeds && o.weight_verified_lb != null ? <p className="desk-weight-saved">Weight: {o.weight_verified_lb} lbs (saved)</p> : null}
+        <details className="desk-order-more">
+          <summary>Order details</summary>
+          {head(o)}{item(o)}
+          <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : `SKU ${o.sku}`}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
+          {o.fulfillment === 'ship' && !isCanceled && <OrderStepper stage={stage} />}
+        </details>
         {labelHit?.orderId === o.id && <LabelTrackingResult hit={labelHit} onDismiss={() => setLabelHit(null)} />}
         {trackingPick?.orderId === o.id && (
           <LabelTrackingPicker
@@ -1110,7 +1193,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             {o.refund_requested_at ? <p className="hint">Cancel & refund in progress…</p> : <div className="actions">
               <button type="button" className="primary" disabled={!!busy} onClick={() => void markDelivered(o)}>{busy === o.id + 'delivered' ? 'Saving…' : 'Mark delivered'}</button>
               <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>{busy === o.id + 'step-back' ? 'Saving…' : 'Move back one step'}</button>
-              {labeled && <button type="button" disabled={!!busy} onClick={() => void printOrderLabel(o)}>Print 4×6</button>}
+              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
               {(!o.channel || o.channel === 'website') && <button className="text-button danger" disabled={!!busy} onClick={() => void cancel(o)}>Cancel & refund</button>}
               <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
             </div>}
@@ -1392,7 +1475,6 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         <>
           <button type="button" className="desk-drawer-scrim" aria-label="Close order" onClick={() => setOpenId(null)} />
           <div className="desk-drawer" role="dialog" aria-modal="true" aria-label="Order details">
-            <button type="button" className="text-button" onClick={() => setOpenId(null)}>Close</button>
             {renderTicket(active.find((o) => o.id === openId)!)}
           </div>
         </>,
