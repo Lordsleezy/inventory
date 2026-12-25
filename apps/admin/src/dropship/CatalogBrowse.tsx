@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 type CategoryOpt = { name: string; count: number };
 
@@ -102,6 +103,12 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
   }, [category, search, onScreen]);
 
   const selectedIds = Object.keys(selected).filter((id) => selected[id]);
+
+  useEffect(() => {
+    const page = document.querySelector('.dropship-app');
+    page?.classList.toggle('has-catalog-bulk', selectedIds.length > 0);
+    return () => page?.classList.remove('has-catalog-bulk');
+  }, [selectedIds.length]);
 
   function submitSearch() {
     setSearch(q.trim());
@@ -220,30 +227,33 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
         </div>
       ) : null}
 
-      {showProducts && selectedIds.length > 0 ? (
-        <div className="ds-catalog-bulk">
-          <span>{selectedIds.length} selected</span>
-          <button
-            type="button"
-            className="dropship-btn"
-            disabled={!!busy || selectedIds.length === 0}
-            onClick={() =>
-              run('save products', async () => {
-                await call('stage_hub', {
-                  catalog_item_ids: selectedIds,
-                  channels: ['ebay', 'website'],
-                });
-                setSelected({});
-                setNote(`${selectedIds.length} added to saved products`);
-                onChanged();
-                await loadProducts();
-              })
-            }
-          >
-            Add to saved products
-          </button>
-        </div>
-      ) : null}
+      {showProducts && selectedIds.length > 0
+        ? createPortal(
+            <div className="ds-catalog-bulk">
+              <span>{selectedIds.length} selected</span>
+              <button
+                type="button"
+                className="dropship-btn"
+                disabled={!!busy || selectedIds.length === 0}
+                onClick={() =>
+                  run('save products', async () => {
+                    await call('stage_hub', {
+                      catalog_item_ids: selectedIds,
+                      channels: ['ebay', 'website'],
+                    });
+                    setSelected({});
+                    setNote(`${selectedIds.length} added to saved products`);
+                    onChanged();
+                    await loadProducts();
+                  })
+                }
+              >
+                Add to saved products
+              </button>
+            </div>,
+            document.querySelector('.app-mode-root') || document.body,
+          )
+        : null}
     </div>
   );
 }
