@@ -9,6 +9,9 @@
 .dropship-page.dropship-app.app-stack {
   padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
+.dropship-page.dropship-app.app-stack:has(.ds-catalog-bulk) {
+  padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+}
 
 .dropship-desktop {
   padding: 16px 20px 48px;
@@ -660,7 +663,7 @@
   gap: 8px;
 }
 .ds-catalog.has-bulk {
-  padding-bottom: 96px;
+  padding-bottom: 28px;
 }
 .ds-catalog-check.on {
   display: grid;
