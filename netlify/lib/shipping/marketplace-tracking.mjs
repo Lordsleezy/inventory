@@ -3,7 +3,7 @@
  * Skips when the label source already synced (Veeqo Amazon Buy Shipping, TikTok Create Packages).
  */
 
-import { ebayFetch, resolveEbayAccount, listEbayAccounts } from "../ebay.mjs";
+import { ebayFetch, resolveEbayAccount, listEbayAccounts, loadEbayAccount } from "../ebay.mjs";
 import { spapiFetch } from "../amazon.mjs";
 import { tiktokApiFetch } from "../tiktok-shop.mjs";
 
@@ -16,19 +16,54 @@ function carrierCode(carrier) {
   return String(carrier || "Other").slice(0, 60);
 }
 
-async function ebayLineItems(storeId, orderId, accountHint) {
-  const order = await ebayFetch(
+async function ebayOrder(storeId, orderId, accountHint) {
+  return ebayFetch(
     storeId,
     "GET",
     `/sell/fulfillment/v1/order/${encodeURIComponent(orderId)}`,
     undefined,
     accountHint,
   );
+}
+
+function lineItemsFromOrder(order) {
   const items = order?.lineItems || order?.lineitems || [];
   return items.map((li) => ({
     lineItemId: li.lineItemId || li.lineItemID,
     quantity: Number(li.quantity || 1),
   })).filter((li) => li.lineItemId);
+}
+
+/** eBay fulfillment hrefs are absolute. Only follow the fulfillment API path. */
+export function fulfillmentPathFromHref(href) {
+  const raw = String(href || "").trim();
+  if (raw.startsWith("/sell/fulfillment/")) return raw;
+  try {
+    const url = new URL(raw);
+    if (url.hostname === "api.ebay.com" && url.pathname.startsWith("/sell/fulfillment/")) {
+      return `${url.pathname}${url.search}`;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function ebayAlreadyHasTracking(storeId, order, trackingNumber, accountHint) {
+  if (String(order?.orderFulfillmentStatus || "") !== "FULFILLED") return false;
+  const want = String(trackingNumber || "").trim();
+  if (!want) return false;
+  for (const href of order.fulfillmentHrefs || []) {
+    const path = fulfillmentPathFromHref(href);
+    if (!path) continue;
+    try {
+      const fulfillment = await ebayFetch(storeId, "GET", path, undefined, accountHint);
+      if (String(fulfillment?.shipmentTrackingNumber || "").trim() === want) return true;
+    } catch {
+      // A missing fulfillment record is not proof the tracking is absent.
+    }
+  }
+  return false;
 }
 
 /**
@@ -52,10 +87,23 @@ export async function pushEbayTracking(storeId, order, { trackingNumber, carrier
   });
 
   let lastErr = null;
-  for (const account of accounts) {
+  for (const listed of accounts) {
+    let account = listed;
+    if (listed?.id && !listed.token_ciphertext) {
+      try {
+        account = await loadEbayAccount(storeId, { id: listed.id, requireConnected: true });
+      } catch (err) {
+        lastErr = err.message || String(err);
+        continue;
+      }
+    }
     const hint = { _account: account, accountId: account.id };
     try {
-      const lineItems = await ebayLineItems(storeId, orderId, hint);
+      const orderJson = await ebayOrder(storeId, orderId, hint);
+      if (await ebayAlreadyHasTracking(storeId, orderJson, trackingNumber, hint)) {
+        return { ok: true, accountId: account.id, username: account.username, already: true };
+      }
+      const lineItems = lineItemsFromOrder(orderJson);
       if (!lineItems.length) {
         lastErr = "ebay_order_no_line_items";
         continue;
@@ -74,6 +122,14 @@ export async function pushEbayTracking(storeId, order, { trackingNumber, carrier
       );
       return { ok: true, accountId: account.id, username: account.username };
     } catch (err) {
+      try {
+        const again = await ebayOrder(storeId, orderId, hint);
+        if (await ebayAlreadyHasTracking(storeId, again, trackingNumber, hint)) {
+          return { ok: true, accountId: account.id, username: account.username, already: true };
+        }
+      } catch {
+        // Keep the upload error. A failed re-read does not mean the tracking landed.
+      }
       lastErr = err.message || String(err);
       // try next account
     }

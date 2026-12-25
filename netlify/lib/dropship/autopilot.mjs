@@ -429,19 +429,30 @@ export async function pullTrackingAndUpload(storeId, orderId) {
 }
 
 async function ebayUploadTracking(storeId, order, track) {
-  const { ebayFetch } = await import("../ebay.mjs");
-  // Fulfillment API: createShippingFulfillment
-  await ebayFetch(
+  const { pushEbayTracking } = await import("../shipping/marketplace-tracking.mjs");
+  const result = await pushEbayTracking(
     storeId,
-    "POST",
-    `/sell/fulfillment/v1/order/${encodeURIComponent(order.channel_order_id)}/shipping_fulfillment`,
-    {
-      lineItems: [{ lineItemId: order.raw?.line_item_id || undefined, quantity: 1 }],
-      shippedDate: new Date().toISOString(),
-      shippingCarrierCode: track.carrier || "OTHER",
-      trackingNumber: track.trackingNumber,
-    },
+    { order_no: order.channel_order_id },
+    { trackingNumber: track.trackingNumber, carrier: track.carrier || "Other" },
   );
+  if (!result?.ok) throw new Error(result?.error || "ebay_fulfillment_failed");
+  const sb = serviceClient();
+  const trackingNumber = String(track.trackingNumber).slice(0, 80);
+  const carrier = String(track.carrier || "Other").slice(0, 80);
+  const now = new Date().toISOString();
+  // CJ ships the parcel. Mark the Floor order shipped so clerks are not asked to weigh or pack it.
+  await sb
+    .from("web_orders")
+    .update({
+      tracking_number: trackingNumber,
+      marketplace_tracking_number: trackingNumber,
+      carrier,
+      shipped_at: now,
+      updated_at: now,
+    })
+    .eq("store_id", storeId)
+    .eq("order_no", order.channel_order_id)
+    .is("shipped_at", null);
 }
 
 export async function recomputeHealth(storeId) {
