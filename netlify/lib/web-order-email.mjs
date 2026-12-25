@@ -101,7 +101,13 @@ export async function deliverOrderEmails(sb, orderId) {
   for (const row of rows || []) {
     try {
       const owner = row.kind === "owner" || row.kind === "owner_canceled";
-      const to = owner ? await ownerEmails(sb, row.payload.store_id) : [row.payload.buyer_email].filter(Boolean);
+      if (owner) {
+        const { error: skipError } = await sb.from("web_order_emails").update({ sent_at: new Date().toISOString(), last_error: null }).eq("id", row.id);
+        if (skipError) throw skipError;
+        results.push({ kind: row.kind, skipped: "owner_email_off" });
+        continue;
+      }
+      const to = [row.payload.buyer_email].filter(Boolean);
       if (!to.length) throw new Error(owner ? "missing_owner_emails" : "missing_buyer_email");
       const message = orderEmail(row.kind, row.payload, { hours: await storeHours(sb, row.payload.store_id, hours) });
       for (const [i, addr] of to.entries()) {

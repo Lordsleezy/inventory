@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { isDeliverableEmail, filterDeliverableEmails } from "./mail.mjs";
+import { isDeliverableEmail, filterDeliverableEmails, sendInternalAlert } from "./mail.mjs";
 
 assert.equal(isDeliverableEmail("obitracking@gmail.com"), true);
 assert.equal(isDeliverableEmail("pgg124@gmail.com"), true);
@@ -13,5 +13,8 @@ assert.deepEqual(
   filterDeliverableEmails(["pgg124@gmail.com", "local@employees.floor.local", "obitracking@gmail.com"]),
   ["pgg124@gmail.com", "obitracking@gmail.com"],
 );
+
+const alert = await sendInternalAlert({ to: "owner@example.com", subject: "sale", text: "sold" });
+assert.equal(alert.reason, "internal_email_off");
 
 console.log("mail.test.mjs ok");
