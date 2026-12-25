@@ -1287,17 +1287,17 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       <div className="section-head">
         <div>
           <div className="eyebrow">BREAKDOWN</div>
-          <h2>{VIEW_LABEL[view]} · {summary.totals.count} order{summary.totals.count === 1 ? '' : 's'} · {money(summary.totals.total)}</h2>
+          <h2>{VIEW_LABEL[view]} · {summary.totals.count} order{summary.totals.count === 1 ? '' : 's'}{packOnly ? '' : ` · ${money(summary.totals.total)}`}</h2>
         </div>
       </div>
-      {summary.totals.count > 0 && (
+      {!packOnly && summary.totals.count > 0 && (
         <p className="hint">{summary.channels.map((row) => `${channelLabel(row.channel)} ${row.count}`).join(' · ')} · {money(summary.totals.total)}</p>
       )}
 
       {activeShipments.length === 0
         ? <div className="empty">{view === 'all' ? 'No orders match this filter.' : view === 'verifyWeight' ? 'No orders are waiting on a weight check.' : view === 'needsLabel' ? 'No orders are waiting on a label.' : view === 'toShip' ? 'Nothing to ship.' : view === 'packaged' ? 'Nothing is waiting on a carrier scan.' : view === 'shipped' ? 'None in transit.' : view === 'delivered' ? 'No delivered orders yet.' : 'None.'}</div>
         : <table className="desk-table">
-            <thead><tr>{selectMode ? <th aria-label="Select" /> : null}<th>SKU</th><th>Item</th><th>Channel</th><th>Status</th><th>Total</th></tr></thead>
+            <thead><tr>{selectMode ? <th aria-label="Select" /> : null}<th>SKU</th><th>Item</th>{packOnly ? null : <th>Channel</th>}<th>Status</th>{packOnly ? null : <th>Total</th>}</tr></thead>
             <tbody>
               {activeShipments.map((ship) => {
                 const o = ship.lead;
@@ -1366,9 +1366,9 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                       })}
                     </div>
                   </td>
-                  <td>{channelLabel(o.channel)}</td>
+                  {packOnly ? null : <td>{channelLabel(o.channel)}</td>}
                   <td>{orderChip(o).text}</td>
-                  <td className="desk-num">{money(ship.items.reduce((n, row) => n + Number(row.total_cents || 0), 0))}</td>
+                  {packOnly ? null : <td className="desk-num">{money(ship.items.reduce((n, row) => n + Number(row.total_cents || 0), 0))}</td>}
                 </tr>;
               })}
             </tbody>
