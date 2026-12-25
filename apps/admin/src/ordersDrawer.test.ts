@@ -35,6 +35,9 @@ test('desktop order sheet is an opaque panel and upload is a real button', async
   assert.match(orders, /<th>SKU<\/th>/);
   assert.match(orders, /packOnly \? null : <th>Channel<\/th>/);
   assert.match(orders, /packOnly \? null : <th>Total<\/th>/);
+  assert.match(orders, /!packOnly \? <p>\{channelLabel\(o\.channel\)\}<\/p> : null/);
+  assert.match(orders, /showButton=\{false\}/);
+  assert.match(orders, /!packOnly \? <OrderFacts/);
   const paul = await readFile(path.join(root, 'paul-ui.css'), 'utf8');
   assert.match(paul, /html\.paul-ui\.desk .desk-drawer \{[\s\S]*background: #fff !important/);
   assert.doesNotMatch(orders, /<aside className="desk-drawer"/);

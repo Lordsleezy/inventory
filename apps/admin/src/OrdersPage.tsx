@@ -777,6 +777,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     const paidDay = paidAt ? new Date(paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
     const place = locations[o.sku]?.[0] || 'No location';
     const skuText = o.sku && o.sku !== 'UNMATCHED' ? o.sku : 'Needs match';
+    const priceText = Number.isFinite(Number(o.item_cents)) ? money(Number(o.item_cents)) : '';
     const sheetLines = bundleShip ? bundleShip.items : [o];
     const weighedCount = sheetLines.filter((row) => !!row.weight_verified_at).length;
     const openLineId = deskLineId && sheetLines.some((row) => row.id === deskLineId) ? deskLineId : (sheetLines.find((row) => !row.weight_verified_at)?.id || sheetLines[0]?.id);
@@ -864,8 +865,9 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <div className="desk-fact-grid">
               <div><span>SKU</span><strong>{skuText}</strong></div>
               <div><span>location</span><strong>{place}</strong></div>
-              <div><span>price</span><strong>{money(o.item_cents)}</strong></div>
-              <div><span>{isToShip ? 'buyer' : 'date'}</span><strong>{isToShip ? (orderBuyerLabel(o) || '—') : paidDay}</strong></div>
+              {!packOnly && priceText ? <div><span>price</span><strong>{priceText}</strong></div> : null}
+              {isToShip && !packOnly ? <div><span>buyer</span><strong>{orderBuyerLabel(o) || '—'}</strong></div> : null}
+              {!isToShip ? <div><span>date</span><strong>{paidDay}</strong></div> : null}
             </div>
             <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
           </>
@@ -880,9 +882,9 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             </div>
             <div className="desk-id-card">
               <p><span>SKU</span> {skuText}</p>
-              <p>{channelLabel(o.channel)}</p>
-              <p className="desk-id-price">{money(o.item_cents)}</p>
-              <p className="desk-id-buyer">buyer {orderBuyerLabel(o) || '—'}</p>
+              {!packOnly ? <p>{channelLabel(o.channel)}</p> : null}
+              {!packOnly && priceText ? <p className="desk-id-price">{priceText}</p> : null}
+              {!packOnly ? <p className="desk-id-buyer">buyer {orderBuyerLabel(o) || '—'}</p> : null}
             </div>
             <OrderFindRow picker="button" sku={o.sku} code={locations[o.sku]?.[0] || ''} options={locationOptions} disabled={!!busy || packOnly} onChange={(code) => void setPickLocation(o, code)} />
           </>
@@ -950,7 +952,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         {isToShip && (
           <>
             <h3 className="desk-task-title">Pack the order</h3>
-            <p className="desk-ship-to">{[o.buyer_name, o.ship_line1, o.ship_line2, [o.ship_city, o.ship_region, o.ship_postal].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
+            <p className="desk-ship-to">{[packOnly ? null : o.buyer_name, o.ship_line1, o.ship_line2, [o.ship_city, o.ship_region, o.ship_postal].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
             {o.weight_verified_lb != null ? <p className="hint">Weight {o.weight_verified_lb} lb{changed && o.weight_on_file_lb != null ? ` · was ${o.weight_on_file_lb} lb` : ''}</p> : null}
             {(o.channel || '').toLowerCase() === 'ebay' && o.ebay_weight_synced_at && o.ebay_weight_sync_ok === false ? <p className="hint">eBay weight was not updated.</p> : null}
             {o.refund_requested_at && !packOnly ? <p className="hint">Cancel & refund in progress…</p> : <>
@@ -1091,16 +1093,16 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
           </div>
         )}
         </section>
-        <OrderFacts label={labelText} labeled={labeled} order={o} />
+        {!packOnly ? <OrderFacts label={labelText} labeled={labeled} order={o} /> : null}
         {isNeeds && o.weight_verified_lb != null ? <p className="desk-weight-saved">Weight: {o.weight_verified_lb} lbs (saved)</p> : null}
-        <details className="desk-order-more">
+        {!packOnly ? <details className="desk-order-more">
           <summary>Order details</summary>
           {head(o)}{item(o)}
           <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : `SKU ${o.sku}`}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
           {o.fulfillment === 'ship' && !isCanceled && <OrderStepper stage={stage} />}
-        </details>
-        {labelHit?.orderId === o.id && <LabelTrackingResult hit={labelHit} onDismiss={() => setLabelHit(null)} />}
-        {trackingPick?.orderId === o.id && (
+        </details> : null}
+        {!packOnly && labelHit?.orderId === o.id && <LabelTrackingResult hit={labelHit} onDismiss={() => setLabelHit(null)} />}
+        {!packOnly && trackingPick?.orderId === o.id && (
           <LabelTrackingPicker
             candidates={trackingPick.candidates}
             busy={!!busy}
@@ -1117,7 +1119,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             onManual={() => setTrackingPick(null)}
           />
         )}
-        {(o.label_tracking_mismatch || o.tracking_exception || (o.tracking_needs_entry && !o.tracking_number)) && (
+        {!packOnly && (o.label_tracking_mismatch || o.tracking_exception || (o.tracking_needs_entry && !o.tracking_number)) && (
           <LabelTrackingProblem
             order={o}
             busy={!!busy}
@@ -1205,7 +1207,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
           </div>
         )}
-        <PackOrderPhotos client={client} storeId={storeId} order={o} refreshKey={photoTick[o.id] || 0} showButton={isToShip || isPackaged} />
+        <PackOrderPhotos client={client} storeId={storeId} order={o} refreshKey={photoTick[o.id] || 0} showButton={false} />
       </div>
     );
   };
