@@ -1,0 +1,84 @@
+{
+  "at": "2026-12-08T20:01:36.358Z",
+  "calcId": "267792814017",
+  "results": [
+    {
+      "sku": "11487",
+      "itemId": "820244277949",
+      "want": 19.99,
+      "before": "19.99",
+      "ok": 1,
+      "skipped": "already"
+    },
+    {
+      "sku": "11333",
+      "itemId": "820256277606",
+      "want": 6.99,
+      "before": "33.99",
+      "after": "6.99",
+      "ship": "267792814017",
+      "ok": 1,
+      "via": "offer_price_restore"
+    },
+    {
+      "sku": "11493",
+      "itemId": "820256281039",
+      "want": 10.99,
+      "before": "33.99",
+      "after": "10.99",
+      "ship": "267792814017",
+      "ok": 1,
+      "via": "offer_price_restore"
+    },
+    {
+      "sku": "12386",
+      "itemId": "820373935202",
+      "want": 15.99,
+      "before": "60.0",
+      "after": "15.99",
+      "ship": "267792814017",
+      "ok": 1,
+      "via": "offer_price_restore"
+    },
+    {
+      "sku": "11757",
+      "itemId": "820439327339",
+      "want": 7.99,
+      "before": "33.99",
+      "after": "7.99",
+      "ship": "267792814017",
+      "ok": 1,
+      "via": "offer_price_restore"
+    },
+    {
+      "sku": "99744",
+      "itemId": "820450141492",
+      "want": 7.99,
+      "before": "33.99",
+      "after": "7.99",
+      "ship": "267792814017",
+      "ok": 1,
+      "via": "offer_price_restore"
+    },
+    {
+      "sku": "99749",
+      "itemId": "820450146211",
+      "want": 7.99,
+      "before": "33.99",
+      "after": "7.99",
+      "ship": "267792814017",
+      "ok": 1,
+      "via": "offer_price_restore"
+    },
+    {
+      "sku": "99750",
+      "itemId": "820450147933",
+      "want": 7.99,
+      "before": "33.99",
+      "after": "7.99",
+      "ship": "267792814017",
+      "ok": 1,
+      "via": "offer_price_restore"
+    }
+  ]
+}
