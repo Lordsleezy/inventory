@@ -9,7 +9,7 @@
   directory = "netlify/functions"
 
 [functions."dispatch-alerts"]
-  schedule = "*/5 * * * *"
+  # Paused: not required to record orders. Restore schedule = "*/5 * * * *" when credits allow.
 
 # Internal alerts are sent through Gmail SMTP (GMAIL_SMTP_USER / GMAIL_SMTP_APP_PASSWORD); web_shipped buyer mail stays on Resend.
 
@@ -20,11 +20,11 @@
 
 # Amazon MFN returns report + TikTok returns → returns table / decision alerts.
 [functions."returns-sync"]
-  schedule = "*/30 * * * *"
+  # Paused: returns sync is not required to record orders.
   timeout = 60
 
 [functions."tiktok-returns-sync"]
-  schedule = "*/30 * * * *"
+  # Paused: returns sync is not required to record orders.
   timeout = 60
 
 [functions."tiktok-orders-sync"]
@@ -46,11 +46,11 @@
 
 # Dropship: light Netlify jobs only. Heavy CJ catalog import runs on GitHub Actions.
 [functions."dropship-autopilot"]
-  schedule = "*/15 * * * *"
+  # Paused: dropship tracking sync.
   timeout = 60
 
 [functions."dropship-hunter"]
-  schedule = "20 9 * * *"
+  # Paused: daily dropship hunter.
   timeout = 60
 
 [functions."dropship-admin"]
@@ -61,22 +61,22 @@
 
 
 [functions."loyalty-email"]
-  schedule = "*/5 * * * *"
+  # Paused: loyalty mail can wait.
 
 [functions."web-order-email"]
-  schedule = "*/5 * * * *"
+  # Paused: checkout and ship still send order mail directly.
 
 [functions."web-order-reconcile"]
   schedule = "*/5 * * * *"
 
 [functions."web-pickup-sweep"]
-  schedule = "*/10 * * * *"
+  # Paused: pickup sweep.
 
 [functions."listing-check"]
-  schedule = "0 14 * * *"
+  # Paused: daily listing check.
 
 [functions."category-sync"]
-  schedule = "0 10 * * *"
+  # Paused: daily category sync.
   timeout = 30
 
 [functions."category-sync-background"]
@@ -93,7 +93,7 @@
 
 # Sold-but-available and sold-but-still-listed. Emails the owner; ends eBay.
 [functions."inventory-reconcile"]
-  schedule = "*/15 * * * *"
+  # Paused: sold-but-listed reconcile.
   timeout = 60
 
 # Orders-only sync: pull eBay sales into Floor every few minutes. Never pushes listings.
@@ -103,7 +103,7 @@
 
 # Dispatch queued ebay_migration_request → ebay-migrate-background (agent/SQL can queue without secrets).
 [functions."ebay-migrate-dispatch"]
-  schedule = "* * * * *"
+  # Paused: only needed while a listing migration is queued.
   timeout = 20
 
 # Background migrate worker (Netlify *-background = up to 15 minutes).
@@ -179,17 +179,17 @@
   status = 200
 
 [functions."google-sync"]
-schedule = "* * * * *"
+# Paused: Google Merchant sync.
 
 [functions."google-reconcile"]
-schedule = "0 */6 * * *"
+# Paused: Google reconcile.
 
 [functions."marketplace-daily-report"]
-schedule = "0 16 * * *"
+# Paused: daily marketplace report.
 
 # Safety net: sale emails without an Orders row within 10 minutes → alert + backfill.
 [functions."marketplace-sale-watch"]
-schedule = "*/5 * * * *"
+# Paused: eBay, Amazon, and TikTok order sync still record sales.
 timeout = 30
 
 # Reconcile real eBay marketplace fees and Square processing fees onto sales. Hourly is sufficient for report freshness.
@@ -197,25 +197,25 @@ timeout = 30
   timeout = 60
 
 [functions."channel-fee-sync"]
-  schedule = "0 * * * *"
+  # Paused: hourly fee reconcile.
 timeout = 60
 
 [functions."census-seasonality-sync"]
-schedule = "0 8 1 * *"
+# Paused: monthly census sync.
 timeout = 30
 
 # Prior-month Money balances for Books (sync platforms, then books_capture_money_month_snapshots). 08:05 UTC ≈ 00:05 Pacific.
 [functions."books-month-snapshot"]
-  schedule = "5 8 1 * *"
+  # Paused: monthly books snapshot.
   timeout = 120
 
 # Channel checkbox queue (listing_queue). Does nothing unless store setting channel_autopush.enabled is true;
 # eBay additionally needs channel_autopush.ebay_enabled. Drips per_run listings per channel per run.
 [functions."channel-autopush"]
-  schedule = "* * * * *"
+  # Paused: listing queue and receive recovery.
   timeout = 60
 
 # Fills a missing eBay category (eBay's top suggestion for the title) and a missing description on in-stock units.
 [functions."auto-fill-sweep"]
-  schedule = "0 */6 * * *"
+  # Paused: category and description sweep.
   timeout = 60
