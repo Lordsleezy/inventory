@@ -437,14 +437,22 @@ async function ebayUploadTracking(storeId, order, track) {
   );
   if (!result?.ok) throw new Error(result?.error || "ebay_fulfillment_failed");
   const sb = serviceClient();
+  const trackingNumber = String(track.trackingNumber).slice(0, 80);
+  const carrier = String(track.carrier || "Other").slice(0, 80);
+  const now = new Date().toISOString();
+  // CJ ships the parcel. Mark the Floor order shipped so clerks are not asked to weigh or pack it.
   await sb
     .from("web_orders")
     .update({
-      tracking_number: String(track.trackingNumber).slice(0, 80),
-      carrier: String(track.carrier || "Other").slice(0, 80),
+      tracking_number: trackingNumber,
+      marketplace_tracking_number: trackingNumber,
+      carrier,
+      shipped_at: now,
+      updated_at: now,
     })
     .eq("store_id", storeId)
-    .eq("order_no", order.channel_order_id);
+    .eq("order_no", order.channel_order_id)
+    .is("shipped_at", null);
 }
 
 export async function recomputeHealth(storeId) {
