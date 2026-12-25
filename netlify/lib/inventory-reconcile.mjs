@@ -8,9 +8,19 @@ function isDropshipSku(sku) {
   return /^DS-\d+(?:-.+)?$/i.test(String(sku || "").trim());
 }
 
+/** An empty ActiveList is a failed pull, not proof that every listing ended. */
+export function activeListLooksComplete(activeCount, listedCount) {
+  const active = Number(activeCount) || 0;
+  const listed = Number(listedCount) || 0;
+  if (active <= 0) return false;
+  if (listed >= 20 && active < listed * 0.5) return false;
+  return true;
+}
+
 /** Floor says listed on eBay, but the item id is not in ActiveList (ended/sold out). */
 export function staleEbayListed({ listings = [], activeItemIds = [] } = {}) {
   const live = new Set((activeItemIds || []).map((id) => String(id)));
+  if (!live.size) return [];
   return (listings || [])
     .filter((row) => row?.channel === "ebay" && row?.status === "listed" && row?.listing_id)
     .filter((row) => !isDropshipSku(row.sku))
@@ -21,6 +31,41 @@ export function staleEbayListed({ listings = [], activeItemIds = [] } = {}) {
       channel: "ebay",
     }))
     .sort((a, b) => a.sku.localeCompare(b.sku));
+}
+
+/**
+ * Live eBay rows Floor should mark listed. Sold or zero-qty units stay out,
+ * because the reconcile job ends a sold unit that Floor still calls listed.
+ */
+export function liveEbayListingsToAdopt({ active = [], units = [], listings = [] } = {}) {
+  const unitBySku = new Map((units || []).map((unit) => [String(unit.sku), unit]));
+  const listingBySku = new Map(
+    (listings || [])
+      .filter((row) => row?.channel === "ebay" || !row?.channel)
+      .map((row) => [String(row.sku), row]),
+  );
+  const chosen = new Map();
+  for (const row of active || []) {
+    const sku = String(row?.sku || "").trim();
+    const listingId = String(row?.itemId || row?.listing_id || "").trim();
+    if (!sku || !listingId || isDropshipSku(sku)) continue;
+    const status = String(row?.listingStatus || "Active").toLowerCase();
+    if (status && status !== "active") continue;
+    const qty = Math.max(0, Number(row?.quantity || 0) - Number(row?.quantitySold || 0));
+    const prev = chosen.get(sku);
+    if (!prev || qty > prev.qty || (qty === prev.qty && listingId > prev.listing_id)) {
+      chosen.set(sku, { sku, listing_id: listingId, qty });
+    }
+  }
+  const adopt = [];
+  for (const row of chosen.values()) {
+    const unit = unitBySku.get(row.sku);
+    if (!unit || unit.state === "sold" || !(Number(unit.qty_on_hand) > 0)) continue;
+    const current = listingBySku.get(row.sku);
+    if (current?.status === "listed" && String(current.listing_id || "") === row.listing_id) continue;
+    adopt.push({ sku: row.sku, listing_id: row.listing_id });
+  }
+  return adopt.sort((a, b) => a.sku.localeCompare(b.sku));
 }
 
 export function reconcileFindings({ units = [], sales = [], orders = [], listings = [] } = {}) {

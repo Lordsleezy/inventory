@@ -1194,6 +1194,24 @@ export async function reconcileListedOffers(storeId) {
       results.push({ sku: row.sku, listed: true });
       continue;
     }
+    // Trading listings have no Inventory offer. A missing offer is not an ended listing.
+    if (row.listing_id) {
+      try {
+        const account = await resolveEbayAccount(storeId, { role: "selling" });
+        const token = await userTokenForAccount(account);
+        const item = await getTradingItem(token, row.listing_id);
+        if (String(item?.listingStatus || "").toLowerCase() === "active") {
+          results.push({ sku: row.sku, listed: true, via: "trading" });
+          continue;
+        }
+      } catch (err) {
+        results.push({ sku: row.sku, error: err instanceof Error ? err.message : String(err) });
+        continue;
+      }
+    } else {
+      results.push({ sku: row.sku, skipped: "no_offer_or_listing" });
+      continue;
+    }
     await sb.from("listings").upsert(
       {
         store_id: storeId,
