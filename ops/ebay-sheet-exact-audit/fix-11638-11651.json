@@ -1,0 +1,235 @@
+{
+  "at": "2026-12-09T04:29:49.453Z",
+  "method": "bulk_update_price_quantity",
+  "target": "89.50",
+  "bulkResults": [
+    {
+      "statusCode": 200,
+      "sku": "11638"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11638",
+      "offerId": "318078699011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11639"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11639",
+      "offerId": "318079004011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11640"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11640",
+      "offerId": "318079357011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11641"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11641",
+      "offerId": "318079740011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11642"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11642",
+      "offerId": "318080230011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11643"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11643",
+      "offerId": "318080662011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11644"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11644",
+      "offerId": "318081175011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11645"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11645",
+      "offerId": "318081447011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11646"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11646",
+      "offerId": "318081802011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11647"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11647",
+      "offerId": "318082161011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11648"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11648",
+      "offerId": "318082459011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11649"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11649",
+      "offerId": "318082830011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11650"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11650",
+      "offerId": "318083255011"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11651"
+    },
+    {
+      "statusCode": 200,
+      "sku": "11651",
+      "offerId": "318083613011"
+    }
+  ],
+  "verify": [
+    {
+      "sku": "11638",
+      "listingId": "820256287773",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11639",
+      "listingId": "820256288108",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11640",
+      "listingId": "820256288361",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11641",
+      "listingId": "820256289236",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11642",
+      "listingId": "820256289671",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11643",
+      "listingId": "820256290028",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11644",
+      "listingId": "820256290456",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11645",
+      "listingId": "820256290824",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11646",
+      "listingId": "820256291152",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11647",
+      "listingId": "820256292172",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11648",
+      "listingId": "820256293667",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11649",
+      "listingId": "820256295170",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11650",
+      "listingId": "820256296347",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    },
+    {
+      "sku": "11651",
+      "listingId": "820256296979",
+      "browse": "89.50",
+      "ok": 1,
+      "err": null
+    }
+  ],
+  "ok": 14,
+  "fail": 0
+}

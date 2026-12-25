@@ -1,0 +1,60 @@
+{
+  "applied_at": "2026-12-09T05:20:30Z",
+  "sheet_rows": 847,
+  "intents": {
+    "set_new": 451,
+    "keep_live": 388,
+    "remove": 8
+  },
+  "reread_notes": [
+    "Full 20-page re-OCR: 114 corrections vs prior vision (OK braces, price digits)",
+    "sheet-truth-v3 from reread_all_annotations + sheet columns",
+    "Holdouts 11168/11688/11711/12382/99790 resolved as keep_live at sheet live when New unreadable"
+  ],
+  "actions": {
+    "ended_conflicting_promos_earlier": [
+      "Floor 35 percent off",
+      "Floor 25 percent off",
+      "45% off"
+    ],
+    "inventory_price_sets_ok_v2": 21,
+    "inventory_price_sets_fail_v2": 0,
+    "fail_skus_shipping_package": [],
+    "remove_ebay_withdrawn": 8,
+    "bulk_update_price_quantity_ok": 14,
+    "no_offer_already_ok": 5,
+    "no_offer_still_blocked_trading": [],
+    "trading_era_migrated_and_priced": 4
+  },
+  "audit_v2": {
+    "audited": 805,
+    "matches": 770,
+    "mismatches_before_fix": 35,
+    "no_inventory_offer": 9
+  },
+  "blocked": {},
+  "follow_up": [
+    "All sheet SKUs priced; 11256/11275/11288/99094 migrated Trading\u2192Inventory then bulk-priced",
+    "Ended Sale event ending Dec 15 35pct markdown to unblock 11275 (also covered 3 non-sheet listing ids)"
+  ],
+  "sheet_truth": "sheet-truth-v3.json",
+  "ocr_price_corrections_applied": {
+    "11336": {
+      "new": 9999,
+      "buyer": 11699
+    },
+    "99704": {
+      "new": 6999,
+      "buyer": 8199
+    },
+    "12379": {
+      "new": 1999,
+      "buyer": 2399
+    },
+    "12392": {
+      "new": 2499,
+      "buyer": 2999
+    }
+  },
+  "99790": "cleared incorrect New 31.99; keep_live at sheet 31.99"
+}
