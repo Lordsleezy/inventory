@@ -216,8 +216,9 @@ export function AppModeShell({
   const moneyAccess = fullAccess || ownerAccess;
   const cashTab = safeCash && !moneyAccess;
   const showCommission = commissionTab && !moneyAccess;
+  const homeDesk = paulUi && (fullAccess || ownerAccess);
   const [tab, setTab] = useState<AppTab>(() => {
-    if (paulUi) return 'home';
+    if (homeDesk) return 'home';
     if (!fullAccess && !ownerAccess) return 'inventory';
     const page = parseNavFromLocation().page;
     if (fullAccess && page === 'returns') return 'returns';
@@ -256,7 +257,7 @@ export function AppModeShell({
   reportsOpenRef.current = onReportsOpen;
   useEffect(() => { if (morePage === 'reports' || morePage === 'payouts') reportsOpenRef.current?.(); }, [morePage]);
   useEffect(() => { if (morePage === 'settings') onNeedMoneyData?.(); }, [morePage, onNeedMoneyData]);
-  const [inventoryMounted, setInventoryMounted] = useState(() => !paulUi);
+  const [inventoryMounted, setInventoryMounted] = useState(() => !homeDesk);
   useEffect(() => {
     if (tab === 'inventory' || itemSku) setInventoryMounted(true);
   }, [tab, itemSku]);
@@ -378,8 +379,8 @@ export function AppModeShell({
   function switchTab(next: AppTab) {
     const allowed = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi });
     // Paul can still open Inventory from Home/More even though it is off the tab bar.
-    if (!allowed.includes(next) && !(paulUi && next === 'inventory')) {
-      next = paulUi ? 'home' : 'inventory';
+    if (!allowed.includes(next) && !(homeDesk && next === 'inventory')) {
+      next = homeDesk ? 'home' : 'inventory';
     }
     const panel = document.querySelector('.app-tab-panel:not([hidden])') as HTMLElement | null;
     if (panel && tab) scrollPos.current[tab] = panel.scrollTop;
@@ -411,7 +412,7 @@ export function AppModeShell({
     <div className="app-mode-root">
       <LiveBuildBanner />
       <div className="app-mode-main">
-        {paulUi && (
+        {homeDesk && (
           <div className="app-tab-panel" data-tab="home" hidden={tab !== 'home'}>
             {tab === 'home' && pulse && (
               <AppHome
@@ -502,7 +503,7 @@ export function AppModeShell({
           {tab === 'register' && (
             staffSession
               ? (
-                paulUi
+                paulUi && fullAccess
                   ? <RegisterPage staffSession={staffSession} variant="app" />
                   : (
                     <GuidedClerkPage guide={REGISTER_GUIDE}>

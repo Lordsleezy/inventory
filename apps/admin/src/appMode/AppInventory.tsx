@@ -401,7 +401,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
       )}
       <InventoryTotals client={client} variant="app" refreshKey={refreshKey} plain={staffMode || paulUi} onTotals={setCardTotals} selected={filter in INVENTORY_BUCKET_LABELS ? filter as InventoryBucket : undefined} onSelect={bucket => { setQuery(''); setFilterTab(bucket); setList(null); }} />
       <div className={`app-segment app-segment-scroll${paulUi ? ' paul-inv-pills' : ''}`} role="tablist" ref={tabRowRef}>
-        {((paulUi ? [
+        {((paulUi && !staffMode ? [
           ['in_stock', 'In stock', null],
           ['listed', 'Listed', cardTotals?.listed],
           ['not_ready', 'Not ready', cardTotals?.not_ready],

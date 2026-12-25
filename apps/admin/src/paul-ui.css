@@ -1,4 +1,4 @@
-/* Paul ops dashboard. Loaded last. Clerks / other staff never get html.paul-ui.
+/* Floor slate redesign. Loaded last. Every login gets html.paul-ui.
    No fonts.googleapis.com @import — that blocked the whole admin CSS bundle
    on phones that cannot reach Google (store Wi‑Fi / PWA), looking like a hang. */
 html.paul-ui {
@@ -51,6 +51,17 @@ html.paul-ui .checkout-bar {
   background: var(--paul-bg) !important;
   color: var(--paul-ink);
   font-family: var(--paul-font);
+}
+
+html.paul-ui .login .brand,
+html.paul-ui.dark .login .brand,
+html.paul-ui .auth .brand {
+  color: var(--paul-ink);
+}
+html.paul-ui .login .brand span,
+html.paul-ui.dark .login .brand span,
+html.paul-ui .auth .brand span {
+  color: var(--paul-muted);
 }
 
 html.paul-ui h1,
@@ -1845,4 +1856,142 @@ html.paul-ui .paul-more-hero-row-3 .paul-more-hero-status {
 }
 html.paul-ui .paul-more-hero-row-3 .paul-more-hero small {
   line-height: 1.2 !important;
+}
+
+/* Desktop order sheet: light panel, photo beside the title, next step first. */
+html.paul-ui.desk .desk-drawer > .text-button {
+  color: #1a2330 !important;
+  background: transparent !important;
+}
+html.paul-ui.desk .desk-drawer .receive-capture-btn,
+html.paul-ui.desk .desk-drawer .receive-capture-btn span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff !important;
+  color: #1a2330 !important;
+  border: 1px solid #d0d7df !important;
+  font-weight: 650;
+}
+html.paul-ui.desk .desk-drawer { 
+  width: min(560px, 100vw) !important;
+  background: #fff !important;
+  color: #1a2330 !important;
+  border-left: 1px solid #e2e7ec !important;
+  box-shadow: -16px 0 40px rgba(26, 35, 48, 0.12) !important;
+  padding: 20px 20px 40px !important;
+}
+html.paul-ui.desk .desk-drawer .ticket,
+html.paul-ui.desk .desk-drawer .ticket * {
+  color: #1a2330 !important;
+}
+html.paul-ui.desk .desk-drawer .desk-order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 8px 0 14px;
+}
+html.paul-ui.desk .desk-drawer .desk-order-kicker {
+  margin: 0 0 6px;
+  color: #5b6775 !important;
+  font-size: 13px;
+}
+html.paul-ui.desk .desk-drawer .desk-order-status {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef3f7 !important;
+  color: #3a5f7a !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+html.paul-ui.desk .desk-drawer .desk-order-hero {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+html.paul-ui.desk .desk-drawer .desk-order-hero .order-photos,
+html.paul-ui.desk .desk-drawer .desk-order-hero .order-photo-frame {
+  width: 148px;
+}
+html.paul-ui.desk .desk-drawer .desk-order-sku {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+html.paul-ui.desk .desk-drawer button.order-title,
+html.paul-ui.desk .desk-drawer .order-photo-slide,
+html.paul-ui.desk .desk-drawer .order-photo-arrow {
+  color: #1a2330 !important;
+  background: transparent !important;
+}
+html.paul-ui.desk .desk-drawer .order-find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+html.paul-ui.desk .desk-drawer .order-pick-block,
+html.paul-ui.desk .desk-drawer .order-sku-block,
+html.paul-ui.desk .desk-drawer .desk-order-task,
+html.paul-ui.desk .desk-drawer .order-facts {
+  background: #f7f9fb !important;
+  border: 1px solid #e2e7ec !important;
+  border-radius: 14px !important;
+  padding: 12px !important;
+}
+html.paul-ui.desk .desk-drawer .order-pick-block button,
+html.paul-ui.desk .desk-drawer .order-loc-list button {
+  background: #fff !important;
+  color: #1a2330 !important;
+  border: 1px solid #d0d7df !important;
+}
+html.paul-ui.desk .desk-drawer .desk-order-task {
+  margin: 12px 0;
+}
+html.paul-ui.desk .desk-drawer .desk-order-task .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+html.paul-ui.desk .desk-drawer .desk-order-task .actions > button:not(.text-button) {
+  min-height: 44px;
+  border-radius: 12px !important;
+  background: #fff !important;
+  color: #1a2330 !important;
+  border: 1px solid #d0d7df !important;
+}
+html.paul-ui.desk .desk-drawer .desk-order-task .actions > button.primary,
+html.paul-ui.desk .desk-drawer button.primary {
+  background: #3a5f7a !important;
+  color: #fff !important;
+  border-color: #3a5f7a !important;
+}
+html.paul-ui.desk .desk-drawer button:not(.primary):not(.text-button):not(.order-title):not(.order-photo-slide):not(.order-photo-arrow):not(.desk-drawer-scrim):not(.order-photo-thumbs button) {
+  background: #fff !important;
+  color: #1a2330 !important;
+  border: 1px solid #d0d7df !important;
+}
+html.paul-ui.desk .desk-drawer input,
+html.paul-ui.desk .desk-drawer select,
+html.paul-ui.desk .desk-drawer textarea {
+  background: #fff !important;
+  color: #1a2330 !important;
+  border: 1px solid #d0d7df !important;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+html.paul-ui.desk .desk-drawer .order-photo-thumbs button {
+  background: #fff !important;
+  border-color: #e2e7ec !important;
+}
+html.paul-ui.desk .desk-table .linkish {
+  font-weight: 700;
 }
