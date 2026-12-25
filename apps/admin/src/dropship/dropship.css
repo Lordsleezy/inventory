@@ -9,6 +9,9 @@
 .dropship-page.dropship-app.app-stack {
   padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
+.dropship-page.dropship-app.app-stack:has(.ds-catalog-bulk) {
+  padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+}
 
 .dropship-desktop {
   padding: 16px 20px 48px;
@@ -658,7 +661,9 @@
 .ds-catalog-products {
   display: grid;
   gap: 8px;
-  padding-bottom: 120px;
+}
+.ds-catalog.has-bulk {
+  padding-bottom: 28px;
 }
 .ds-catalog-check.on {
   display: grid;
@@ -721,7 +726,7 @@
   position: fixed;
   left: 12px;
   right: 12px;
-  z-index: 5;
+  z-index: 40;
   bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;

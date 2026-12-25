@@ -2252,3 +2252,6 @@ html.paul-ui.app-mode .app-mode-root .ds-catalog-bulk .dropship-btn {
   background-color: #1f4e79 !important;
   color: #fff !important;
 }
+html.paul-ui.app-mode .app-mode-root .dropship-page.app-stack.has-catalog-bulk {
+  padding-bottom: calc(168px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px))) !important;
+}
