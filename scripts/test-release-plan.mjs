@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assessChecks, classifyDeploy, migrationsFromPushOutput, prTitlesFromLog, REQUIRED_CHECK_NAMES } from "./release/plan.mjs";
@@ -50,6 +51,32 @@ test("ignore skips and path filters", () => {
   const both = sitesForFiles(["shared/foo.js", "package.json"]);
   assert.equal(both.length, 2);
   assert.equal(sitesForFiles(["AGENTS.md", ".github/workflows/daily-release.yml"]).length, 0);
+});
+
+function ignoreCommand(file) {
+  const text = readFileSync(path.join(root, file), "utf8");
+  const match = text.match(/ignore = '([^']+)'/);
+  assert.ok(match, `${file} ignore command`);
+  return match[1];
+}
+
+function runIgnore(command, cached, commit) {
+  const result = spawnSync("bash", ["-lc", command], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, CACHED_COMMIT_REF: cached, COMMIT_REF: commit },
+  });
+  return result.status;
+}
+
+test("Netlify ignore builds when the cache commit is missing or unchanged", () => {
+  const admin = ignoreCommand("apps/admin/netlify.toml");
+  const functions = ignoreCommand("netlify.toml");
+  const commit = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  assert.equal(runIgnore(admin, "", commit), 1);
+  assert.equal(runIgnore(admin, commit, commit), 1);
+  assert.equal(runIgnore(functions, "", commit), 1);
+  assert.equal(runIgnore(functions, commit, commit), 1);
 });
 
 test("migration names and PR titles", () => {
