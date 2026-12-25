@@ -10,11 +10,10 @@ test('paul-ui.css does not @import Google Fonts (blocks whole admin CSS on store
   assert.doesNotMatch(css, /@import\s+url\(['"]?https?:\/\/fonts\.googleapis/i);
 });
 
-test('paul tab bar is pinned flush to the screen bottom (no safe-area pad under icons)', () => {
+test('paul tab bar is pinned to the screen bottom and clears the home indicator', () => {
   assert.match(css, /\.app-mode-root \.app-tabbar \{[\s\S]*?bottom:\s*0\s*!important/i);
-  assert.match(css, /\.app-mode-root \.app-tabbar \{[\s\S]*?padding:\s*4px 6px 0\s*!important/i);
-  assert.doesNotMatch(
+  assert.match(
     css,
-    /\.app-mode-root \.app-tabbar \{[\s\S]*?padding:[^;]*safe-area-inset-bottom[^;]*!important/i,
+    /\.app-mode-root \.app-tabbar \{[\s\S]*?padding:\s*4px 6px var\(--floor-tab-safe,\s*env\(safe-area-inset-bottom,\s*0px\)\)\s*!important/i,
   );
 });
