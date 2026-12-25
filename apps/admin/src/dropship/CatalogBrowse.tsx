@@ -109,7 +109,7 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
   }
 
   return (
-    <div className="ds-catalog">
+    <div className={`ds-catalog${selectedIds.length ? ' has-bulk' : ''}`}>
       <form
         className="ds-catalog-search"
         onSubmit={(event) => {
@@ -220,7 +220,7 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
         </div>
       ) : null}
 
-      {showProducts ? (
+      {showProducts && selectedIds.length > 0 ? (
         <div className="ds-catalog-bulk">
           <span>{selectedIds.length} selected</span>
           <button

@@ -658,7 +658,9 @@
 .ds-catalog-products {
   display: grid;
   gap: 8px;
-  padding-bottom: 120px;
+}
+.ds-catalog.has-bulk {
+  padding-bottom: 96px;
 }
 .ds-catalog-check.on {
   display: grid;
