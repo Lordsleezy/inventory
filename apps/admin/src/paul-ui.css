@@ -1858,6 +1858,163 @@ html.paul-ui .paul-more-hero-row-3 .paul-more-hero small {
   line-height: 1.2 !important;
 }
 
+/* Desktop order sheet matches the order-panel mockups: header, photo, facts, then the next step. */
+html.paul-ui.desk .desk-drawer > .desk-order-sheet { margin-top: 0; }
+html.paul-ui.desk .desk-order-close {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px !important;
+  background: #fff !important;
+  color: #1a2330 !important;
+  border: 1px solid #d0d7df !important;
+  font-weight: 650;
+}
+html.paul-ui.desk .desk-order-count,
+html.paul-ui.desk .desk-order-stage {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a2330 !important;
+}
+html.paul-ui.desk .desk-order-stage { margin: 0 0 12px; }
+html.paul-ui.desk .desk-order-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+html.paul-ui.desk .desk-order-title-row .order-title {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 750;
+  text-align: left;
+}
+html.paul-ui.desk .desk-order-hero.is-stack {
+  display: block;
+}
+html.paul-ui.desk .desk-order-hero.is-stack .order-photos,
+html.paul-ui.desk .desk-order-hero.is-stack .order-photo-frame {
+  width: 100%;
+}
+html.paul-ui.desk .desk-order-hero.is-stack .order-photo-frame {
+  aspect-ratio: 1 / 1;
+  max-height: 280px;
+}
+html.paul-ui.desk .desk-id-card,
+html.paul-ui.desk .desk-fact-grid,
+html.paul-ui.desk .desk-bundle-line {
+  background: #fff !important;
+  border: 1px solid #e2e7ec !important;
+  border-radius: 16px !important;
+  padding: 14px !important;
+  margin-bottom: 12px;
+}
+html.paul-ui.desk .desk-id-card p { margin: 0 0 4px; color: #1a2330 !important; }
+html.paul-ui.desk .desk-id-card span { color: #5b6775 !important; margin-right: 6px; }
+html.paul-ui.desk .desk-id-price { font-size: 22px; font-weight: 750; }
+html.paul-ui.desk .desk-id-buyer { color: #5b6775 !important; }
+html.paul-ui.desk .desk-fact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+html.paul-ui.desk .desk-fact-grid span {
+  display: block;
+  color: #5b6775 !important;
+  font-size: 12px;
+}
+html.paul-ui.desk .desk-fact-grid strong { font-size: 16px; }
+html.paul-ui.desk .desk-order-sheet .order-sku-block { display: none; }
+html.paul-ui.desk .desk-order-sheet .order-find { grid-template-columns: minmax(0, 1fr); }
+html.paul-ui.desk .desk-task-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 750;
+}
+html.paul-ui.desk .desk-weight-field {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 12px;
+  color: #5b6775 !important;
+  font-size: 13px;
+}
+html.paul-ui.desk .desk-weight-field input { width: 100%; }
+html.paul-ui.desk .desk-order-task .desk-wide,
+html.paul-ui.desk .desk-label-actions > button.primary {
+  width: 100%;
+  min-height: 48px;
+  background: #2f6fed !important;
+  border-color: #2f6fed !important;
+  color: #fff !important;
+  font-weight: 700;
+}
+html.paul-ui.desk .desk-label-actions {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+html.paul-ui.desk .desk-label-actions .desk-task-title,
+html.paul-ui.desk .desk-label-actions .hint { grid-column: 1 / -1; }
+html.paul-ui.desk .desk-bundle-lines { display: grid; gap: 10px; }
+html.paul-ui.desk .desk-bundle-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  text-align: left;
+  color: #1a2330 !important;
+}
+html.paul-ui.desk .desk-bundle-copy { display: grid; gap: 2px; }
+html.paul-ui.desk .desk-bundle-copy small { color: #5b6775 !important; }
+html.paul-ui.desk .desk-loc-pill {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #2f6fed !important;
+  color: #fff !important;
+  font-size: 12px;
+}
+html.paul-ui.desk .desk-ready {
+  color: #5b6775 !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+html.paul-ui.desk .desk-ready.is-ready { color: #1a2330 !important; }
+html.paul-ui.desk .desk-bundle-body { margin-top: 12px; }
+html.paul-ui.desk .desk-bundle-save {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+html.paul-ui.desk .desk-bundle-save .primary {
+  background: #2f6fed !important;
+  border-color: #2f6fed !important;
+  color: #fff !important;
+  min-width: 140px;
+}
+html.paul-ui.desk .desk-order-more { margin-top: 12px; }
+html.paul-ui.desk .desk-order-more summary {
+  cursor: pointer;
+  color: #5b6775 !important;
+  font-weight: 650;
+}
+html.paul-ui.desk .desk-weight-saved { margin: 8px 0 0; color: #5b6775 !important; }
+html.paul-ui.desk .desk-drawer button.primary {
+  background: #2f6fed !important;
+  border-color: #2f6fed !important;
+  color: #fff !important;
+}
+
 /* Desktop order sheet: light panel, photo beside the title, next step first. */
 html.paul-ui.desk .desk-drawer > .text-button {
   color: #1a2330 !important;
@@ -1911,14 +2068,28 @@ html.paul-ui.desk .desk-drawer .desk-order-status {
 }
 html.paul-ui.desk .desk-drawer .desk-order-hero {
   display: grid;
-  grid-template-columns: 148px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
   margin-bottom: 14px;
 }
 html.paul-ui.desk .desk-drawer .desk-order-hero .order-photos,
 html.paul-ui.desk .desk-drawer .desk-order-hero .order-photo-frame {
-  width: 148px;
+  width: 168px;
+}
+html.paul-ui.desk .desk-drawer .desk-order-hero .order-photo-frame {
+  min-height: 168px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f3f5f7;
+}
+html.paul-ui.desk .desk-drawer .order-photo-empty {
+  min-height: 168px;
+  display: grid;
+  place-items: center;
+  color: #5b6775 !important;
+  background: #f3f5f7;
+  border-radius: 14px;
 }
 html.paul-ui.desk .desk-drawer .desk-order-sku {
   margin: 8px 0 0;
@@ -1969,9 +2140,9 @@ html.paul-ui.desk .desk-drawer .desk-order-task .actions > button:not(.text-butt
 }
 html.paul-ui.desk .desk-drawer .desk-order-task .actions > button.primary,
 html.paul-ui.desk .desk-drawer button.primary {
-  background: #3a5f7a !important;
+  background: #2f6fed !important;
   color: #fff !important;
-  border-color: #3a5f7a !important;
+  border-color: #2f6fed !important;
 }
 html.paul-ui.desk .desk-drawer button:not(.primary):not(.text-button):not(.order-title):not(.order-photo-slide):not(.order-photo-arrow):not(.desk-drawer-scrim):not(.order-photo-thumbs button) {
   background: #fff !important;
