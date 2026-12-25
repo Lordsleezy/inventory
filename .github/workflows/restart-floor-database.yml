@@ -1,0 +1,79 @@
+name: Restart Floor database
+
+# Manual recovery when the Floor project gateway is up and database calls time out.
+# repository → Actions → Restart Floor database → Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: floor-database-restart
+
+jobs:
+  restart:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Restart the Floor project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import json, os, time, urllib.error, urllib.request
+
+          ref = "zoukmsmbztcuyoslvikp"
+          api = f"https://api.supabase.com/v1/projects/{ref}"
+          token = os.environ["SUPABASE_ACCESS_TOKEN"]
+
+          def call(method, url):
+              req = urllib.request.Request(url, method=method, headers={"Authorization": f"Bearer {token}"})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as res:
+                      body = res.read().decode()
+                      return res.status, body
+              except urllib.error.HTTPError as err:
+                  return err.code, err.read().decode()
+
+          def health():
+              code, body = call("GET", api + "/health?services=auth,db,rest,storage")
+              print(f"health HTTP {code}")
+              if code != 200:
+                  print(body[:300])
+                  return []
+              rows = json.loads(body)
+              for row in rows:
+                  print(row.get("name"), row.get("status"), row.get("error") or "")
+              return rows
+
+          code, body = call("GET", api)
+          print(f"project HTTP {code}")
+          if code == 200:
+              project = json.loads(body)
+              print(project.get("status"), project.get("name"))
+          else:
+              print(body[:300])
+              raise SystemExit(1)
+
+          print("before restart")
+          health()
+
+          code, body = call("POST", api + "/restart")
+          print(f"restart HTTP {code}")
+          print(body[:300])
+          if code not in (200, 201):
+              raise SystemExit(1)
+
+          need = {"auth", "db", "rest"}
+          for i in range(1, 41):
+              time.sleep(15)
+              print(f"poll {i}")
+              rows = health()
+              got = {row.get("name"): row.get("status") for row in rows}
+              if all(got.get(name) == "ACTIVE_HEALTHY" for name in need):
+                  print("Database, auth, and rest are healthy.")
+                  raise SystemExit(0)
+          print("Restart finished without a healthy database.")
+          raise SystemExit(1)
+          PY
