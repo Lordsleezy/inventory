@@ -14,4 +14,4 @@ async function handle(event) {
 }
 
 export default netlifyHandler("enrich-models", handle);
-export const config = { schedule: "*/2 * * * *" };
+// Model enrich schedule is paused. It is not required to record orders.
