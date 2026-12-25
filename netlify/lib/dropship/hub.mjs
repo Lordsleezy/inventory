@@ -19,6 +19,8 @@ export async function browseCatalog(storeId, opts = {}) {
   const usOnly = opts.usOnly !== !!0;
   const pricedOnly = opts.pricedOnly !== !!0;
   const category = String(opts.category || "").trim();
+  const inStock = opts.inStock === true || opts.inStock === "true" || opts.inStock === 1;
+  const maxCost = opts.maxCostCents != null ? Number(opts.maxCostCents) : null;
   const maxLanded = opts.maxLandedCents != null ? Number(opts.maxLandedCents) : null;
   const maxShipDays = Math.min(
     14,
@@ -39,6 +41,8 @@ export async function browseCatalog(storeId, opts = {}) {
   if (usOnly) query = query.eq("ships_from_us", !!1);
   if (pricedOnly) query = query.gt("cost_cents", 0);
   if (category) query = query.eq("category", category);
+  if (inStock) query = query.gt("stock_qty", 0);
+  if (maxCost != null && Number.isFinite(maxCost)) query = query.lte("cost_cents", maxCost);
   if (maxLanded != null && Number.isFinite(maxLanded)) query = query.lte("landed_cents", maxLanded);
   if (q) query = query.ilike("title", `%${q.replace(/[%_]/g, "")}%`);
 
@@ -120,7 +124,7 @@ export async function browseCatalog(storeId, opts = {}) {
     limit,
     offset,
     hasMore: offset + items.length < (count ?? 0),
-    filters: { usOnly, pricedOnly, category: category || null, maxShipDays },
+    filters: { usOnly, pricedOnly, category: category || null, inStock, maxCostCents: maxCost, maxShipDays },
   };
 }
 
@@ -128,6 +132,8 @@ export async function browseCatalog(storeId, opts = {}) {
 export async function listCatalogCategories(storeId, opts = {}) {
   const sb = serviceClient();
   const usOnly = opts.usOnly !== !!0;
+  const inStock = opts.inStock === true || opts.inStock === "true" || opts.inStock === 1;
+  const maxCost = opts.maxCostCents != null ? Number(opts.maxCostCents) : null;
   let query = sb
     .from("supplier_catalog_items")
     .select("category")
@@ -136,6 +142,8 @@ export async function listCatalogCategories(storeId, opts = {}) {
     .gt("cost_cents", 0)
     .limit(8000);
   if (usOnly) query = query.eq("ships_from_us", !!1);
+  if (inStock) query = query.gt("stock_qty", 0);
+  if (maxCost != null && Number.isFinite(maxCost)) query = query.lte("cost_cents", maxCost);
   const { data, error } = await query;
   if (error) throw error;
   const counts = new Map();

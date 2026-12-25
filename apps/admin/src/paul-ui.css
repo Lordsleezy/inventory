@@ -2221,3 +2221,34 @@ html.paul-ui.desk .desk-drawer .desk-order-hero.is-stack .order-photo-slide img 
   height: 280px;
   width: 100%;
 }
+
+html.paul-ui.app-mode .app-mode-root .ds-catalog-line,
+html.paul-ui.app-mode .app-mode-root .ds-catalog-pick,
+html.paul-ui.app-mode .app-mode-root .ds-catalog-bulk {
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a2330 !important;
+  border: 1px solid #e2e7ec !important;
+}
+html.paul-ui.app-mode .app-mode-root .ds-catalog-filters button {
+  background: #e7edf3 !important;
+  background-color: #e7edf3 !important;
+  color: #1a2330 !important;
+  border: 0 !important;
+}
+html.paul-ui.app-mode .app-mode-root .ds-catalog-filters button.on {
+  background: #1f4e79 !important;
+  background-color: #1f4e79 !important;
+  color: #fff !important;
+}
+html.paul-ui.app-mode .app-mode-root .ds-catalog-check.on {
+  background: #1f4e79 !important;
+  background-color: #1f4e79 !important;
+  border-color: #1f4e79 !important;
+  color: #fff !important;
+}
+html.paul-ui.app-mode .app-mode-root .ds-catalog-bulk .dropship-btn {
+  background: #1f4e79 !important;
+  background-color: #1f4e79 !important;
+  color: #fff !important;
+}

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { floorFunctionUrl } from '../floorApi';
 import { BrowseHub } from './BrowseHub';
+import { CatalogBrowse } from './CatalogBrowse';
+import { readDropshipFallback } from './dropshipRead';
 import './dropship.css';
 
 type Desk = {
@@ -51,11 +53,20 @@ type Section =
   | 'settings'
   | null;
 
-export function DropshipPage({ session, money, onBack, backLabel = 'Other', embed = 'app' }: Props) {
+export function DropshipPage({ client, session, money, onBack, backLabel = 'Other', embed = 'app' }: Props) {
   const [desk, setDesk] = useState<Desk | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [open, setOpen] = useState<Section>(null);
+  const [catalogScreen, setCatalogScreen] = useState<{
+    title: string;
+    backLabel: string;
+    onBack: (() => void) | null;
+  }>({ title: 'Catalog', backLabel: '', onBack: null });
+  const onCatalogScreen = useCallback(
+    (screen: { title: string; backLabel: string; onBack: (() => void) | null }) => setCatalogScreen(screen),
+    [],
+  );
   const [picks, setPicks] = useState<Array<Record<string, unknown>>>([]);
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
@@ -71,21 +82,25 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
 
   const call = useCallback(
     async (action: string, body: Record<string, unknown> = {}) => {
-      const res = await fetch(floorFunctionUrl('dropship-admin'), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ action, ...body }),
-      });
-      const json = await res.json().catch(() => ({}));
-      // 202 = background enrich queued
-      if (!res.ok) throw new Error(json.error || json.message || `http_${res.status}`);
-      return json;
-    },
-    [session.access_token],
-  );
+      try {
+        const res = await fetch(floorFunctionUrl('dropship-admin'), {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ action, ...body }),
+        });
+        const json = await res.json().catch(() => ({}));
+        // 202 = background enrich queued
+        if (!res.ok) throw new Error(json.error || json.errorMessage || json.message || `http_${res.status}`);
+        return json;
+      } catch (err) {
+      const fallback = await readDropshipFallback(client, action, body).catch(() => null);
+      if (fallback) return fallback;
+      throw err;
+    }
+  }, [client, session.access_token]);
 
   const refresh = useCallback(async () => {
     try {
@@ -159,8 +174,13 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
     >
       {onBack ? (
         <div className="app-nav">
-          <button type="button" onClick={onBack}>‹ {backLabel}</button>
-          <div className="app-nav-title">Dropship</div>
+          <button
+            type="button"
+            onClick={() => (embed === 'app' && catalogScreen.onBack ? catalogScreen.onBack() : onBack())}
+          >
+            ‹ {embed === 'app' && catalogScreen.onBack ? catalogScreen.backLabel : backLabel}
+          </button>
+          <div className="app-nav-title">{embed === 'app' ? catalogScreen.title : 'Dropship'}</div>
           <button type="button" style={{ visibility: 'hidden' }}>·</button>
         </div>
       ) : (
@@ -177,23 +197,34 @@ export function DropshipPage({ session, money, onBack, backLabel = 'Other', embe
       {error ? <p className="dropship-error">{error}</p> : null}
       {busy ? <p className="dropship-muted">Working: {busy}…</p> : null}
 
-      <BrowseHub
-        call={call}
-        money={money}
-        busy={busy}
-        run={run}
-        catalogCount={desk?.catalog?.us ?? desk?.catalog?.total ?? 0}
-        stagedCount={desk?.hub?.staged ?? 0}
-        onChanged={() => void refresh()}
-        desk={desk}
-        onOpenSettings={() => {
-          setOpen('settings');
-          // Jump the setup panel into view after leaving the review step.
-          requestAnimationFrame(() => {
-            document.querySelector('.ds-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          });
-        }}
-      />
+      {embed === 'app' ? (
+        <CatalogBrowse
+          call={call}
+          money={money}
+          busy={busy}
+          run={run}
+          catalogCount={desk ? (desk.catalog?.us ?? desk.catalog?.total ?? 0) : -1}
+          onChanged={() => void refresh()}
+          onScreen={onCatalogScreen}
+        />
+      ) : (
+        <BrowseHub
+          call={call}
+          money={money}
+          busy={busy}
+          run={run}
+          catalogCount={desk?.catalog?.us ?? desk?.catalog?.total ?? 0}
+          stagedCount={desk?.hub?.staged ?? 0}
+          onChanged={() => void refresh()}
+          desk={desk}
+          onOpenSettings={() => {
+            setOpen('settings');
+            requestAnimationFrame(() => {
+              document.querySelector('.ds-setup')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+          }}
+        />
+      )}
 
       <p className="ds-setup-label">Setup</p>
       <div className="dropship-accord ds-setup">
