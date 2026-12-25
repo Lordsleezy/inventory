@@ -28,4 +28,6 @@ export function isNetlifyScheduleEvent(event) {
 export const SCHEDULED_JOBS = [
   { source: "ebay-sync", everyMin: 60, cron: "0 * * * *", label: "eBay orders + withdraw" },
   { source: "amazon-sync", everyMin: 60, cron: "15 * * * *", label: "Amazon orders + qty" },
+  { source: "inventory-reconcile", everyMin: 1440, cron: "20 14 * * *", label: "Sold-but-listed check (daily)" },
+  { source: "channel-fee-sync", everyMin: 1440, cron: "40 14 * * *", label: "eBay/Square fee reconcile (daily)" },
 ];

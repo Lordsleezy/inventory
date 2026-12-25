@@ -93,7 +93,7 @@
 
 # Sold-but-available and sold-but-still-listed. Emails the owner; ends eBay.
 [functions."inventory-reconcile"]
-  # Paused: sold-but-listed reconcile.
+  schedule = "20 14 * * *"
   timeout = 60
 
 # Orders-only sync: pull eBay sales into Floor every few minutes. Never pushes listings.
@@ -201,7 +201,7 @@ timeout = 30
   timeout = 60
 
 [functions."channel-fee-sync"]
-  # Paused: hourly fee reconcile.
+  schedule = "40 14 * * *"
 timeout = 60
 
 [functions."census-seasonality-sync"]

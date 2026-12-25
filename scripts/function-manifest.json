@@ -115,11 +115,15 @@
   ],
   "schedules": {
     "amazon-sync": "15 * * * *",
-    "ebay-sync": "0 * * * *"
+    "inventory-reconcile": "20 14 * * *",
+    "ebay-sync": "0 * * * *",
+    "channel-fee-sync": "40 14 * * *"
   },
   "critical": [
     "amazon-sync",
+    "channel-fee-sync",
     "ebay-sync",
+    "inventory-reconcile",
     "oauth-callback",
     "square-mobile-token",
     "web-checkout"
