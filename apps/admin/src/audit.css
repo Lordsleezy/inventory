@@ -12,9 +12,32 @@
 
 .audit-header {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.audit-header-top {
+  display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 1rem;
+  gap: 0.75rem;
+}
+
+.audit-manual-btn {
+  flex: 0 0 auto;
+  border: 1px solid #111;
+  background: #fff;
+  color: #111;
+  padding: 0.55rem 0.8rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.audit-manual-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .audit-header h1 {
@@ -279,6 +302,45 @@
   margin: 0;
 }
 
+.audit-manual-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.audit-manual-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid #ddd;
+  padding: 0.7rem 0.75rem;
+  background: #fff;
+}
+
+.audit-manual-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.audit-manual-row small {
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.audit-manual-row.found {
+  border-color: #111;
+}
+
+.audit-manual-row.wrong,
+.audit-manual-row.missing {
+  border-style: dashed;
+}
+
 @media (max-width: 720px) {
   .audit-card-grid {
     grid-template-columns: 1fr;
@@ -324,6 +386,15 @@ html.app-mode .audit-phone .audit-recent h2,
   color: #fff;
 }
 
+html.app-mode .audit-phone .audit-manual-btn,
+.audit-phone .audit-manual-btn {
+  background: transparent;
+  color: #fff;
+  border-color: #fff;
+  border-radius: 12px;
+  min-height: 40px;
+}
+
 html.app-mode .audit-phone .audit-text-btn,
 .audit-phone .audit-text-btn {
   color: #fff;
@@ -337,6 +408,7 @@ html.app-mode .audit-phone .audit-type-card,
 html.app-mode .audit-phone .audit-recent-row,
 html.app-mode .audit-phone .audit-loc-row,
 html.app-mode .audit-phone .audit-expected-row,
+html.app-mode .audit-phone .audit-manual-row,
 html.app-mode .audit-phone .audit-extra-list li,
 html.app-mode .audit-phone .audit-extras-empty,
 html.app-mode .audit-phone .audit-modal-card,
@@ -344,6 +416,7 @@ html.app-mode .audit-phone .audit-modal-card,
 .audit-phone .audit-recent-row,
 .audit-phone .audit-loc-row,
 .audit-phone .audit-expected-row,
+.audit-phone .audit-manual-row,
 .audit-phone .audit-extra-list li,
 .audit-phone .audit-extras-empty,
 .audit-phone .audit-modal-card {
@@ -364,21 +437,25 @@ html.app-mode .audit-phone .audit-recent-row small,
 html.app-mode .audit-phone .audit-loc-row small,
 html.app-mode .audit-phone .audit-expected-row small,
 html.app-mode .audit-phone .audit-extra-list small,
+html.app-mode .audit-phone .audit-manual-row small,
 .audit-phone .audit-type-card span,
 .audit-phone .audit-recent-row small,
 .audit-phone .audit-loc-row small,
 .audit-phone .audit-expected-row small,
-.audit-phone .audit-extra-list small {
+.audit-phone .audit-extra-list small,
+.audit-phone .audit-manual-row small {
   color: #8e8e93;
 }
 
 html.app-mode .audit-phone .audit-expected-row strong,
 html.app-mode .audit-phone .audit-extra-list strong,
+html.app-mode .audit-phone .audit-manual-row strong,
 html.app-mode .audit-phone .audit-type-card strong,
 html.app-mode .audit-phone .audit-recent-row strong,
 html.app-mode .audit-phone .audit-loc-row span:first-child,
 .audit-phone .audit-expected-row strong,
 .audit-phone .audit-extra-list strong,
+.audit-phone .audit-manual-row strong,
 .audit-phone .audit-type-card strong,
 .audit-phone .audit-recent-row strong,
 .audit-phone .audit-loc-row span:first-child {
@@ -387,13 +464,19 @@ html.app-mode .audit-phone .audit-loc-row span:first-child,
 
 html.app-mode .audit-phone .audit-loc-row.done,
 html.app-mode .audit-phone .audit-expected-row.mark-found,
+html.app-mode .audit-phone .audit-manual-row.found,
 .audit-phone .audit-loc-row.done,
-.audit-phone .audit-expected-row.mark-found {
+.audit-phone .audit-expected-row.mark-found,
+.audit-phone .audit-manual-row.found {
   border-color: #fff;
 }
 
 html.app-mode .audit-phone .audit-expected-row.mark-missing,
-.audit-phone .audit-expected-row.mark-missing {
+html.app-mode .audit-phone .audit-manual-row.wrong,
+html.app-mode .audit-phone .audit-manual-row.missing,
+.audit-phone .audit-expected-row.mark-missing,
+.audit-phone .audit-manual-row.wrong,
+.audit-phone .audit-manual-row.missing {
   border-style: dashed;
   border-color: #8e8e93;
 }
@@ -560,10 +643,12 @@ html.app-mode .audit-phone .audit-recent-swipe,
 html.app-mode .audit-phone .audit-recent-list,
 html.app-mode .audit-phone .audit-loc-list,
 html.app-mode .audit-phone .audit-expected-list,
+html.app-mode .audit-phone .audit-manual-list,
 html.app-mode .audit-phone .audit-extra-list,
 .audit-phone .audit-recent-list,
 .audit-phone .audit-loc-list,
 .audit-phone .audit-expected-list,
+.audit-phone .audit-manual-list,
 .audit-phone .audit-extra-list {
   gap: 0;
   border-radius: 12px;
@@ -575,10 +660,12 @@ html.app-mode .audit-phone .audit-recent-row,
 html.app-mode .audit-phone .audit-loc-row,
 html.app-mode .audit-phone .audit-expected-row,
 html.app-mode .audit-phone .audit-extra-list li,
+html.app-mode .audit-phone .audit-manual-row,
 .audit-phone .audit-recent-row,
 .audit-phone .audit-loc-row,
 .audit-phone .audit-expected-row,
-.audit-phone .audit-extra-list li {
+.audit-phone .audit-extra-list li,
+.audit-phone .audit-manual-row {
   border-radius: 0;
   border-left: 0;
   border-right: 0;
@@ -590,9 +677,11 @@ html.app-mode .audit-phone .audit-recent-list > li:last-child .audit-recent-row,
 html.app-mode .audit-phone .audit-loc-list > li:last-child .audit-loc-row,
 html.app-mode .audit-phone .audit-expected-list > .audit-expected-row:last-child,
 html.app-mode .audit-phone .audit-extra-list > li:last-child,
+html.app-mode .audit-phone .audit-manual-list > .audit-manual-row:last-child,
 .audit-phone .audit-recent-list > li:last-child .audit-recent-row,
 .audit-phone .audit-loc-list > li:last-child .audit-loc-row,
 .audit-phone .audit-expected-list > .audit-expected-row:last-child,
-.audit-phone .audit-extra-list > li:last-child {
+.audit-phone .audit-extra-list > li:last-child,
+.audit-phone .audit-manual-list > .audit-manual-row:last-child {
   border-bottom: 0;
 }
