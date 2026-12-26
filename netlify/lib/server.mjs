@@ -1,8 +1,20 @@
 import { createClient } from "@supabase/supabase-js";
 import { createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto";
 
+export function readEnv(name) {
+  const direct = process.env[name];
+  if (direct) return direct;
+  try {
+    const fromNetlify = globalThis.Netlify?.env?.get?.(name);
+    if (fromNetlify) return fromNetlify;
+  } catch {
+    /* Netlify.env is absent outside the hosted runtime. */
+  }
+  return "";
+}
+
 export function requireEnv(name) {
-  const v = process.env[name];
+  const v = readEnv(name);
   if (!v) throw new Error(`Missing env ${name}`);
   return v;
 }

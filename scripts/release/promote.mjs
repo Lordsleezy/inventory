@@ -7,12 +7,16 @@
  *   RELEASE_REASON=manual   node scripts/release/promote.mjs
  */
 import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { git, gitOut } from "./git.mjs";
 import { sendReleaseMail } from "./mail.mjs";
 import { assessChecks, classifyDeploy, migrationsFromPushOutput, prTitlesFromLog, redact, REQUIRED_CHECK_NAMES } from "./plan.mjs";
 import { verifyAdminLive } from "./verify-live.mjs";
 import { isReleaseWindow } from "./schedule.mjs";
 import { MASTER_BRANCH, PREVIOUS_TAG, PROJECT_REF, RELEASE_BRANCH, SITES, sitesForFiles } from "./sites.mjs";
+import { FUNCTIONS_SITE_ID, envRowsFromApi, probeFunctionsEnv, summarizeEnvKeys } from "./function-health.mjs";
+import { loadManifest } from "../lib/deploy-guard.mjs";
 
 const reason = process.env.RELEASE_REASON || "manual";
 const repo = process.env.GITHUB_REPOSITORY || "Lordsleezy/inventory";
@@ -116,13 +120,13 @@ async function netlifyDeploys(siteId) {
   return res.json();
 }
 
-async function triggerNetlifyBuild(siteId) {
+async function triggerNetlifyBuild(siteId, { clearCache = true } = {}) {
   const token = process.env.NETLIFY_AUTH_TOKEN;
   if (!token) throw new Error("NETLIFY_AUTH_TOKEN is not set");
   const res = await fetch(`https://api.netlify.com/api/v1/sites/${siteId}/builds`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ clear_cache: true }),
+    body: JSON.stringify({ clear_cache: clearCache }),
   });
   if (!res.ok) {
     const body = await res.text();
@@ -132,6 +136,60 @@ async function triggerNetlifyBuild(siteId) {
 }
 
 /** Admin must always publish master after release — Netlify may skip when apps/admin did not change. */
+async function netlifyJson(apiPath) {
+  const token = process.env.NETLIFY_AUTH_TOKEN;
+  if (!token) throw new Error("NETLIFY_AUTH_TOKEN is not set");
+  const res = await fetch(`https://api.netlify.com/api/v1${apiPath}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error(`netlify ${apiPath} ${res.status}`);
+  return res.json();
+}
+
+async function describeFunctionsEnv() {
+  try {
+    const site = await netlifyJson(`/sites/${FUNCTIONS_SITE_ID}`);
+    const account = site.account_slug || site.account_name;
+    if (!account) return "env_list_unavailable";
+    const payload = await netlifyJson(`/accounts/${encodeURIComponent(account)}/env?site_id=${FUNCTIONS_SITE_ID}`);
+    const manifest = loadManifest(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."));
+    const summary = summarizeEnvKeys(envRowsFromApi(payload), manifest.required_env || []);
+    const bits = [];
+    if (summary.missing.length) bits.push(`missing ${summary.missing.join(",")}`);
+    if (summary.wrongScope.length) bits.push(`not_in_functions_scope ${summary.wrongScope.join(",")}`);
+    if (summary.empty.length) bits.push(`empty ${summary.empty.join(",")}`);
+    if (!bits.length) bits.push(`required env keys present (${summary.present})`);
+    return bits.join("; ");
+  } catch (err) {
+    return `env_list_failed:${String(err?.message || err).slice(0, 160)}`;
+  }
+}
+
+async function ensureFunctionsEnv(sha) {
+  let probe = await probeFunctionsEnv();
+  if (probe.ok) {
+    console.log("functions env verified");
+    return probe;
+  }
+  const envNote = await describeFunctionsEnv();
+  console.log(`functions cannot read env (${probe.detail}); ${envNote}`);
+  console.log("triggering Netlify rebuild for functions (inventoryobi)");
+  const startedMs = Date.now();
+  await triggerNetlifyBuild(FUNCTIONS_SITE_ID, { clearCache: true });
+  const site = SITES.find((row) => row.id === FUNCTIONS_SITE_ID);
+  const siteResults = await waitForSites(sha, site ? [site] : [], startedMs);
+  const state = site ? siteResults[site.name]?.state : "pending";
+  if (state !== "deployed" && state !== "skipped") {
+    throw new Error(`functions rebuild did not publish (${state || "unknown"})`);
+  }
+  probe = await probeFunctionsEnv();
+  if (!probe.ok) {
+    throw new Error(`functions still cannot read env after rebuild (${probe.detail}; ${envNote})`);
+  }
+  console.log("functions env verified after rebuild");
+  return probe;
+}
+
 async function ensureAdminLive(sha, startedMs) {
   const adminSite = SITES.find((site) => site.name === "openbox-floor-admin");
   if (!adminSite) throw new Error("openbox-floor-admin is not configured");
@@ -213,10 +271,14 @@ async function main() {
   if (masterSha === releaseSha) {
     try {
       const live = await verifyAdminLive(masterSha);
-      console.log(`master and release are the same commit. Admin is already live at ${live.sha.slice(0, 7)}.`);
-      return;
+      const functions = await probeFunctionsEnv();
+      if (functions.ok) {
+        console.log(`master and release are the same commit. Admin is already live at ${live.sha.slice(0, 7)}.`);
+        return;
+      }
+      console.log(`admin is live at ${live.sha.slice(0, 7)}, but functions cannot read env (${functions.detail}).`);
     } catch (err) {
-      console.log(`release already points at ${masterSha.slice(0, 7)}, but admin is behind: ${redact(err?.message || err)}`);
+      console.log(`release already points at ${masterSha.slice(0, 7)}, but live check failed: ${redact(err?.message || err)}`);
     }
     const startedMs = Date.now();
     for (const site of SITES) {
@@ -233,6 +295,18 @@ async function main() {
     }
     const live = await ensureAdminLive(masterSha, startedMs);
     console.log(`admin live verified: ${live.sha.slice(0, 7)} (${live.builtAt || "no date"})`);
+    try {
+      await ensureFunctionsEnv(masterSha);
+    } catch (err) {
+      await fail(
+        "[Floor] Release failed: functions cannot read their environment",
+        [
+          `release is already ${masterSha}.`,
+          redact(err?.message || err),
+          "Label upload and the other Floor functions stay down until this check passes.",
+        ].join("\n"),
+      );
+    }
     return;
   }
 
@@ -352,6 +426,20 @@ async function main() {
         "release moved but admin.openboxindustries.com is not on this commit.",
         "Phones can still show an older bundle until the PWA updates — Restart app in Settings after admin matches.",
         "Roll back release if needed.",
+      ].join("\n"),
+    );
+  }
+
+  try {
+    await ensureFunctionsEnv(masterSha);
+  } catch (err) {
+    await fail(
+      "[Floor] Release failed: functions cannot read their environment",
+      [
+        summary,
+        "",
+        redact(err?.message || err),
+        "Label upload and the other Floor functions stay down until this check passes.",
       ].join("\n"),
     );
   }
