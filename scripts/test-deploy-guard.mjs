@@ -166,6 +166,22 @@ test("a legacy runtime in the build manifest fails", () => {
   assert.equal(empty.ok, false);
 });
 
+test("requireEnv reads Netlify.env when process.env is empty", async () => {
+  const { requireEnv } = await import("../netlify/lib/server.mjs");
+  const previous = process.env.FLOOR_ENV_PROBE;
+  const previousNetlify = globalThis.Netlify;
+  delete process.env.FLOOR_ENV_PROBE;
+  globalThis.Netlify = { env: { get: (name) => (name === "FLOOR_ENV_PROBE" ? "from-netlify" : "") } };
+  try {
+    assert.equal(requireEnv("FLOOR_ENV_PROBE"), "from-netlify");
+  } finally {
+    if (previous == null) delete process.env.FLOOR_ENV_PROBE;
+    else process.env.FLOOR_ENV_PROBE = previous;
+    if (previousNetlify === undefined) delete globalThis.Netlify;
+    else globalThis.Netlify = previousNetlify;
+  }
+});
+
 test("health check fails on a missing function", () => {
   const failed = healthFailures([
     { name: "ebay-sync", status: 200 },

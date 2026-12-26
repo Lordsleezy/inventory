@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { assessChecks, classifyDeploy, migrationsFromPushOutput, prTitlesFromLog, REQUIRED_CHECK_NAMES } from "./release/plan.mjs";
 import { RELEASE_CRON, RELEASE_HOUR, isReleaseWindow } from "./release/schedule.mjs";
 import { sitesForFiles } from "./release/sites.mjs";
+import { envProbeHealthy, envRowsFromApi, summarizeEnvKeys } from "./release/function-health.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -77,6 +78,24 @@ test("Netlify ignore builds when the cache commit is missing or unchanged", () =
   assert.equal(runIgnore(admin, commit, commit), 1);
   assert.equal(runIgnore(functions, "", commit), 1);
   assert.equal(runIgnore(functions, commit, commit), 1);
+});
+
+test("function env probe treats a missing setting as down", () => {
+  assert.equal(envProbeHealthy(500, '{"error":"Missing env SUPABASE_URL"}'), false);
+  assert.equal(envProbeHealthy(400, '{"error":"identifier_required"}'), true);
+  assert.equal(envProbeHealthy(200, '{"ok":true}'), false);
+});
+
+test("function env summary names missing keys and never needs a secret value", () => {
+  const rows = envRowsFromApi([
+    { key: "SUPABASE_URL", scopes: ["builds"], values: [{ context: "production", value: "https://example.supabase.co" }] },
+    { key: "CONNECTIONS_KEY", scopes: ["functions"], values: [{ context: "production", value: "" }] },
+  ]);
+  const summary = summarizeEnvKeys(rows, ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE", "CONNECTIONS_KEY"]);
+  assert.deepEqual(summary.missing, ["SUPABASE_SERVICE_ROLE"]);
+  assert.deepEqual(summary.wrongScope, ["SUPABASE_URL"]);
+  assert.deepEqual(summary.empty, ["CONNECTIONS_KEY"]);
+  assert.equal(JSON.stringify(summary).includes("https://example.supabase.co"), false);
 });
 
 test("migration names and PR titles", () => {
