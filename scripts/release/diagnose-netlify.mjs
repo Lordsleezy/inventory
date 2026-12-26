@@ -67,7 +67,10 @@ for (const site of SITES) {
     account: info.body?.account_slug || null,
   }));
 
-  const env = await netlify(`/sites/${site.id}/env`);
+  const account = info.body?.account_slug || info.body?.account_id;
+  const env = account
+    ? await netlify(`/accounts/${encodeURIComponent(account)}/env?site_id=${site.id}`)
+    : { status: 0, body: { error: "missing_account" } };
   console.log(JSON.stringify({
     site: site.name,
     env_status: env.status,
@@ -86,13 +89,17 @@ for (const site of SITES) {
       error_message: deploy.error_message || null,
       summary: deploy.summary?.status || null,
     }));
-    if (deploy.state === "error" && deploy.build_id) {
-      const build = await netlify(`/builds/${deploy.build_id}`);
+    if (deploy.state === "error") {
+      const builds = await netlify(`/sites/${site.id}/builds?per_page=5`);
+      const match = Array.isArray(builds.body)
+        ? builds.body.find((row) => row.deploy_id === deploy.id) || builds.body[0]
+        : null;
       console.log(JSON.stringify({
         site: site.name,
-        build_status: build.status,
-        build_error: typeof build.body === "object" ? (build.body?.error || null) : build.body,
-        build_done: typeof build.body === "object" ? build.body?.done ?? null : null,
+        builds_status: builds.status,
+        build_error: match?.error || null,
+        build_done: match?.done ?? null,
+        build_sha: match?.sha ? String(match.sha).slice(0, 8) : null,
       }));
     }
   }
