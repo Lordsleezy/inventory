@@ -102,6 +102,11 @@
   schedule = "0 * * * *"
   timeout = 60
 
+# Compare saved real photos with stock photos. A mismatch stays out of Ready to list.
+[functions."photo-match-check"]
+  schedule = "25 * * * *"
+  timeout = 60
+
 # Admin-only Orders resync. Starts the eBay background sync and runs Amazon orders.
 [functions."orders-resync"]
   timeout = 60

@@ -57,7 +57,12 @@ export async function drainReceiveJobs({ sb = serviceClient(), storeId = null, l
     };
     results.push(await executeReceiveJob(job, { save, step: async name => {
       await archiveBeforeStep(sb, job, name);
-      if (name === 'photos') return processPhotos(sb, job);
+      if (name === 'photos') {
+        await processPhotos(sb, job);
+        const { checkUnitPhotoMatch } = await import('./photo-match-check.mjs');
+        await checkUnitPhotoMatch(sb, job.store_id, job.sku).catch(() => null);
+        return;
+      }
       if (name === 'autofill') {
         const aspectFields = async id => {
           let row = must(await sb.from('channel_taxonomy').select('aspect_fields,required_fields').eq('channel', 'ebay').eq('category_id', id).maybeSingle());

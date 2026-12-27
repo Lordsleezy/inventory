@@ -104,18 +104,33 @@ export async function judgeStockPhoto(url, identity) {
   return row;
 }
 
-/** Compare the photo the clerk just took with the stock photo. */
-export async function sameProductPhotos(stockUrl, userBase64, mime, identity) {
-  const stock = await imagePart(stockUrl);
-  if (!stock || !userBase64) return { same: !!0, shot: "other" }; // pragma: allowlist secret
+function comparePrompt(identity) {
   const modelCode = String(identity?.item_number || "").trim();
   const modelRule = modelCode
     ? `\nManufacturer model on the carton is ${modelCode}. Answer same as no for a sibling SKU of the same brand with a different model, body shape, or faceplate — even if both are outdoor wall sconces / lanterns.`
     : "";
+  return `Two photos. The first is a catalog/stock photo. The second is the clerk's photo of the sealed carton or item in hand.\nConfirmed product:\n${productBrief(identity)}\nDecide if they are the SAME physical product — same design AND same finish/color.\nMatch silhouette, proportions, and distinctive features — including printed line art on a carton (traditional lantern with finial vs modern square box lantern, cone vs spiral topiary, etc.).\nFinish/color is a hard reject: white / powder-coat vs oil-rubbed bronze / dark brown / black metal is NOT the same, even when the lantern shape matches.\nSame brand or model name with a different body shape, pack count, finish, color, or year is NOT the same.${modelRule}\nAlso classify the catalog/stock photo shot type.\n${HERO_SHOT_RULES}\nAnswer same as no when they are different products. Prefer no when unsure.`;
+}
+
+/** Compare the photo the clerk just took with the stock photo. */
+export async function sameProductPhotos(stockUrl, userBase64, mime, identity) {
+  const stock = await imagePart(stockUrl);
+  if (!stock || !userBase64) return { same: !!0, shot: "other" }; // pragma: allowlist secret
   const row = await gemini([
-    { text: `Two photos. The first is a catalog/stock photo. The second is the clerk's photo of the sealed carton or item in hand.\nConfirmed product:\n${productBrief(identity)}\nDecide if they are the SAME physical product — same design AND same finish/color.\nMatch silhouette, proportions, and distinctive features — including printed line art on a carton (traditional lantern with finial vs modern square box lantern, cone vs spiral topiary, etc.).\nFinish/color is a hard reject: white / powder-coat vs oil-rubbed bronze / dark brown / black metal is NOT the same, even when the lantern shape matches.\nSame brand or model name with a different body shape, pack count, finish, color, or year is NOT the same.${modelRule}\nAlso classify the catalog/stock photo shot type.\n${HERO_SHOT_RULES}\nAnswer same as no when they are different products. Prefer no when unsure.` },
+    { text: comparePrompt(identity) },
     stock,
     { inlineData: { mimeType: mime || "image/jpeg", data: userBase64 } },
+  ], cartonCompareSchema);
+  return row;
+}
+
+/** Compare a saved stock photo with a saved real photo. */
+export async function sameProductPhotoBytes(stockBytes, stockMime, userBytes, userMime, identity) {
+  if (!stockBytes?.length || !userBytes?.length) return { same: false, shot: "other", reason: "unreadable" };
+  const row = await gemini([
+    { text: comparePrompt(identity) },
+    { inlineData: { mimeType: stockMime || "image/jpeg", data: Buffer.from(stockBytes).toString("base64") } },
+    { inlineData: { mimeType: userMime || "image/jpeg", data: Buffer.from(userBytes).toString("base64") } },
   ], cartonCompareSchema);
   return row;
 }
