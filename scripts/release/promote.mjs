@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { git, gitOut } from "./git.mjs";
 import { sendReleaseMail } from "./mail.mjs";
 import { assessChecks, classifyDeploy, migrationsFromPushOutput, prTitlesFromLog, redact, REQUIRED_CHECK_NAMES } from "./plan.mjs";
-import { verifyAdminLive } from "./verify-live.mjs";
+import { readAdminBuild, verifyAdminLive } from "./verify-live.mjs";
 import { isReleaseWindow } from "./schedule.mjs";
 import { MASTER_BRANCH, PREVIOUS_TAG, PROJECT_REF, RELEASE_BRANCH, SITES, sitesForFiles } from "./sites.mjs";
 import { FUNCTIONS_SITE_ID, envRowsFromApi, probeFunctionsEnv, summarizeEnvKeys } from "./function-health.mjs";
@@ -190,12 +190,26 @@ async function ensureFunctionsEnv(sha) {
   return probe;
 }
 
+function adminPathsChanged(fromSha, toSha) {
+  if (!fromSha || !toSha) return true;
+  try {
+    return sitesForFiles(changedFiles(fromSha, toSha)).some((site) => site.name === "openbox-floor-admin");
+  } catch {
+    return true;
+  }
+}
+
 async function ensureAdminLive(sha, startedMs) {
   const adminSite = SITES.find((site) => site.name === "openbox-floor-admin");
   if (!adminSite) throw new Error("openbox-floor-admin is not configured");
   try {
     return await verifyAdminLive(sha);
   } catch (first) {
+    const live = await readAdminBuild().catch(() => null);
+    if (live?.sha && !adminPathsChanged(live.sha, sha)) {
+      console.log(`admin paths unchanged since ${live.sha.slice(0, 7)}; keeping that admin build for release ${sha.slice(0, 7)}`);
+      return live;
+    }
     console.log(`admin build.json does not match ${sha.slice(0, 7)}; triggering Netlify rebuild`);
     await triggerNetlifyBuild(adminSite.id);
     const deadline = Date.now() + NETLIFY_WAIT_MS;
@@ -235,11 +249,14 @@ async function waitForSites(sha, expected, startedMs) {
       const deploys = await netlifyDeploys(site.id);
       const deploy = matchingDeploy(deploys, sha, startedMs);
       const wanted = expected.some((item) => item.name === site.name);
-      const kind = classifyDeploy(deploy);
+      let kind = classifyDeploy(deploy);
       if (!wanted && !deploy) {
         results[site.name] = { site, state: "skipped", deploy: null };
         continue;
       }
+      // Netlify records a custom ignore skip as state error, and this token cannot read the build log.
+      // If this release did not touch the site, keep the deploy that is already published.
+      if (!wanted && kind === "failed") kind = "skipped";
       results[site.name] = { site, state: kind, deploy, wanted };
       if (kind === "pending") waiting = true;
     }
@@ -270,13 +287,15 @@ async function main() {
 
   if (masterSha === releaseSha) {
     try {
-      const live = await verifyAdminLive(masterSha);
+      const live = await ensureAdminLive(masterSha, Date.now());
       const functions = await probeFunctionsEnv();
-      if (functions.ok) {
-        console.log(`master and release are the same commit. Admin is already live at ${live.sha.slice(0, 7)}.`);
+      const published = await netlifyJson(`/sites/${FUNCTIONS_SITE_ID}`);
+      const functionsSha = String(published?.published_deploy?.commit_ref || "");
+      if (functions.ok && functionsSha.startsWith(masterSha.slice(0, 7))) {
+        console.log(`master and release are the same commit. Admin is live at ${live.sha.slice(0, 7)}. Functions are live at ${functionsSha.slice(0, 7)}.`);
         return;
       }
-      console.log(`admin is live at ${live.sha.slice(0, 7)}, but functions cannot read env (${functions.detail}).`);
+      console.log(`admin is live at ${live.sha.slice(0, 7)}, functions commit ${functionsSha.slice(0, 7) || "unknown"}, env ${functions.detail}.`);
     } catch (err) {
       console.log(`release already points at ${masterSha.slice(0, 7)}, but live check failed: ${redact(err?.message || err)}`);
     }
