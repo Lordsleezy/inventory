@@ -142,6 +142,8 @@ for (const site of SITES) {
         updated_at: body.updated_at || null,
         plugin_state: body.plugin_state || null,
         build_id: body.build_id || deploy.build_id || null,
+        deploy_url: body.deploy_url || body.url || null,
+        admin_url: body.admin_url || null,
       }));
       const buildId = body.build_id || deploy.build_id;
       if (buildId) {
