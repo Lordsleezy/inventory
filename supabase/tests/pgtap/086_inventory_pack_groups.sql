@@ -41,7 +41,8 @@ select is((public.inventory_totals()->>'listed')::int, 1, 'listed count stays th
 select is((public.inventory_totals()->>'listed_pieces')::int, 12, 'listed pieces stay the parent quantity');
 select is((public.inventory_totals()->>'not_listed')::int, 9, 'ready pieces are parent and single stock only');
 select is((public.inventory_totals()->>'not_listed_skus')::int, 4, 'ready SKUs exclude pack rows');
-select is((public.inventory_totals()->>'not_listed_groups')::int, 3, 'ready groups collapse the receive pair and skip packs');
+select is((public.inventory_totals()->>'not_listed_groups')::int, 4, 'ready count is each ready SKU, including both units in a receive pair');
+select is((public.inventory_totals()->>'defective_skus')::int, 0, 'pack fixture has no defective SKUs');
 select is((public.inventory_totals()->>'not_listed_packs')::int, 1, 'ready packs count the unlisted parent pack');
 select is((public.inventory_totals()->>'total_skus')::int, 7, 'total SKUs count stock rows and pack rows');
 select is(public.inventory_totals()->>'listed_pieces','12','balance still uses listed pieces');
@@ -57,7 +58,7 @@ select ok(
 select is(public.receive_inventory_list('','inventory_not_listed',false,'sku',0,100,'all')->'totals'->>'piece_count',
   public.inventory_totals()->>'not_listed', 'ready list pieces match the card');
 select is(public.receive_inventory_list('','inventory_not_listed',false,'sku',0,100,'all')->'totals'->>'row_count',
-  public.inventory_totals()->>'not_listed_groups', 'ready list rows match the group count');
+  public.inventory_totals()->>'not_listed_skus', 'ready list rows match the ready SKU count');
 select ok(not exists(
   select 1 from jsonb_array_elements(public.receive_inventory_list('','inventory_not_listed',false,'sku',0,100,'all')->'items') i
   where i->>'sku' in ('96002','96004')
@@ -73,7 +74,8 @@ select is(public.portal_inventory_list('','inventory_not_listed',false,'sku',0,1
 insert into public.listings(store_id,sku,channel,status,listing_id)
 select store_id,'96004','ebay','listed','pack-child-live' from public.units where sku='96004';
 select is((select public.unit_inventory_bucket(u) from public.units u where sku='96003'),'listed','parent is listed when its pack SKU is live on eBay');
-select is((public.inventory_totals()->>'not_listed_groups')::int, 2, 'listing the pack removes that parent group from ready');
+select is((public.inventory_totals()->>'not_listed_groups')::int, 3, 'listing the pack removes that parent SKU from ready');
+select is((public.inventory_totals()->>'not_listed_skus')::int, 3, 'listing the pack leaves the other ready SKUs');
 select is((public.inventory_totals()->>'not_listed_packs')::int, 0, 'listing the pack removes that pack from ready');
 select * from finish();
 rollback;

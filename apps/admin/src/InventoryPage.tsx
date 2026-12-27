@@ -271,7 +271,7 @@ export function InventoryPage({
     <section className="panel inventory-panel">
       {loading && <p className="hint">Loading inventory…</p>}
       {!loading && list?.items.length === 0 && <div className="empty">{query.trim() ? 'No units match that search.' : staffTabs && listTab === 'in-stock' ? 'No in-stock units match.' : listTab === 'in-stock' ? 'No for-sale units match. Not-for-sale and defective units are under Defective.' : 'No units match this filter.'}</div>}
-      {list?.items.map((u, idx) => { if(u.group_id && (u.group_total || 0) > 1) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={canDelete} money={money} onOpen={(sku,missing)=>{setSelected(sku);setSelectedMissing(missing||[])}} searchQuery={query} onChanged={()=>{setRefresh(n=>n+1);onCostChanged()}} />;
+      {list?.items.map((u, idx) => { if(listTab !== 'not-listed' && u.group_id && (u.group_total || 0) > 1) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={canDelete} money={money} onOpen={(sku,missing)=>{setSelected(sku);setSelectedMissing(missing||[])}} searchQuery={query} onChanged={()=>{setRefresh(n=>n+1);onCostChanged()}} />;
       const showAsSold = listTab === 'sold' || inventoryUnitSold(u);
       const soldMark = inventorySoldLabel(u);
       return <button type="button" className="inventory-row" key={u.sku} onClick={() => { setSelected(u.sku); setSelectedMissing(u.missing||[]); }}>
