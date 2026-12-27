@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readyToListCount, totalsBalance, inventoryBucketStatus } from './totalsMath.ts';
+import { defectiveSkuLabel, readyToListCount, totalsBalance, inventoryBucketStatus } from './totalsMath.ts';
 
 test('listed eBay SKUs can differ from listed pieces while physical stock still balances', () => {
   assert.equal(totalsBalance({
@@ -43,13 +43,19 @@ test('ready and not-ready cards stay separate and point to their matching server
   assert.equal(inventoryBucketStatus('defective'), 'defective');
 });
 
-test('ready to list prefers the item and group count over pieces', () => {
+test('ready to list counts each ready SKU', () => {
   assert.equal(readyToListCount({
     total: 5351, listed: 706, listed_pieces: 3808, not_listed: 438, not_listed_skus: 99, not_listed_groups: 98, defective: 540,
-  }), 98);
+  }), 99);
   assert.equal(readyToListCount({
     total: 21, listed: 1, listed_pieces: 3, not_listed: 3, not_listed_skus: 2, defective: 6,
   }), 2);
+});
+
+test('defective SKU label sits beside the SKU count', () => {
+  assert.equal(defectiveSkuLabel(12), '12 are defective');
+  assert.equal(defectiveSkuLabel(1), '1 is defective');
+  assert.equal(defectiveSkuLabel(0), '0 are defective');
 });
 
 test('DNS is a separate physical stock bucket', () => {

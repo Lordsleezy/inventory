@@ -1,7 +1,8 @@
 // Inventory totals (inventory_totals()). Total / not-ready / DNS / defective are
-// physical pieces (qty_on_hand). not_listed is ready pieces. not_listed_groups is the
-// item/group count shown on Ready to list. Pack SKUs are the same stock as their parent
-// and are left out of those counts. total_skus is the in-stock stock SKU count. Listed is
+// physical pieces (qty_on_hand). not_listed is ready pieces. Ready to list is the ready
+// SKU count, because each SKU is listed on its own. Pack SKUs are the same stock as their parent
+// and are left out of those counts. total_skus is the in-stock SKU count, including pack rows.
+// defective_skus uses that same SKU set. Listed is
 // one per in-stock stock SKU whose family is live on eBay. listed_pieces is the qty behind
 // those listings for balance math.
 export type InventoryTotalsData = {
@@ -15,6 +16,7 @@ export type InventoryTotalsData = {
   not_listed_groups?: number;
   not_listed_packs?: number;
   defective: number;
+  defective_skus?: number;
   dns?: number;
   not_ready?: number;
   never_list?: number;
@@ -28,9 +30,16 @@ export function inventoryBucketStatus(bucket: InventoryBucket): string {
   return bucket === 'dns' || bucket === 'defective' ? bucket : `inventory_${bucket}`;
 }
 
-/** Ready to list is the item/group count. Pieces stay on not_listed for the stock balance. */
+/** Ready to list is the ready SKU count. Pieces stay on not_listed for the stock balance. */
 export function readyToListCount(t: InventoryTotalsData): number {
-  return t.not_listed_groups ?? t.not_listed_skus ?? t.not_listed;
+  return t.not_listed_skus ?? t.not_listed_groups ?? t.not_listed;
+}
+
+/** Defective SKUs sit next to the SKU total and use the same in-stock SKU set. */
+export function defectiveSkuLabel(count: number | undefined): string {
+  if (count == null) return '… are defective';
+  const n = count.toLocaleString('en-US');
+  return count === 1 ? '1 is defective' : `${n} are defective`;
 }
 
 /** Physical pieces behind every bucket must equal Total inventory. */

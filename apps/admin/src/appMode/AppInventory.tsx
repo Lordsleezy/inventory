@@ -502,7 +502,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
 
       {filter !== 'missing_cost' && filter !== 'ebay_fix' && <div className="app-group">
         {(list?.items || []).map((u, idx, arr) => {
-          if(u.group_id && (u.group_total || 0) > 1 && !staffMode) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={fullAccess} money={money} onOpen={onOpen} searchQuery={query} onChanged={()=>{setList(null);setQueueRefresh(n=>n+1)}} />;
+          if(filter !== 'not_listed' && u.group_id && (u.group_total || 0) > 1 && !staffMode) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={fullAccess} money={money} onOpen={onOpen} searchQuery={query} onChanged={()=>{setList(null);setQueueRefresh(n=>n+1)}} />;
           const warn = filter === 'dns' ? null : needs(u);
           const missing = filter === 'not_ready' ? inventoryMissingText(u.missing || []).replace(/^Missing: /, 'Missing ').replace(/, /g, ' · Missing ') : null;
           const rawLocation = (u as Row & { locations?: string }).locations || '';
