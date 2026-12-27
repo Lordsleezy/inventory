@@ -167,6 +167,91 @@ test("mapProductDetail prefers storageId for warehouseId", () => {
   assert.equal(item.supplierVariantId, "v9");
 });
 
+test("tip freight rows keep a real postage and drop a zero supplier quote", () => {
+  const rows = __test.parseTipFreightRows([
+    { option: { enName: "Fedex US to US #9" }, postage: 0 },
+    { option: { enName: "GOFO+", arrivalTime: "3-8" }, postage: 12.41 },
+    { logisticName: "USPS+", logisticAging: "2-5", postage: 24.59 },
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].method, "GOFO+");
+  assert.equal(rows[0].cents, 1241);
+  assert.equal(rows[1].cents, 2459);
+});
+
+test("shipping estimate falls back to the CJ trial quote when the simple quote is all zero", async () => {
+  const ctx = createCjContext({
+    apiKey: "x",
+    accessToken: "tok",
+    row: { token_expires_at: new Date(Date.now() + 3600_000).toISOString() },
+    pointsRemaining: 10000,
+    async saveTokens() {},
+  });
+  const origFetch = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url, init) => {
+    const href = String(url);
+    urls.push(href);
+    if (href.includes("/logistic/freightCalculateTip")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          code: 200,
+          data: [
+            { option: { enName: "GOFO+", arrivalTime: "3-8" }, postage: 12.41 },
+            { option: { enName: "USPS+", arrivalTime: "2-5" }, postage: 24.59 },
+          ],
+        }),
+      };
+    }
+    if (href.includes("/logistic/freightCalculate")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          code: 200,
+          data: [{ logisticName: "Fedex US to US #9", logisticPrice: 0, logisticAging: "3-5" }],
+        }),
+      };
+    }
+    if (href.includes("/product/query")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          code: 200,
+          data: {
+            productSku: "CJCJ1",
+            packingWeight: "1501",
+            productProEnSet: ["COMMON"],
+            variants: [{ vid: "vid-1", variantSku: "CJCJ1", variantWeight: 1501, variantVolume: 12000 }],
+          },
+        }),
+      };
+    }
+    return { ok: false, status: 404, json: async () => ({ success: false, message: href }) };
+  };
+  try {
+    const est = await cjAdapter.shippingEstimate(ctx, {
+      supplierVariantId: "vid-1",
+      supplierProductId: "pid-1",
+      quantity: 1,
+      address: { country: "US", postal: "90210" },
+      startCountryCode: "US",
+    });
+    assert.equal(est.shippingCents, 1241);
+    assert.equal(est.method, "GOFO+");
+    assert.equal(est.shipMaxCents, 2459);
+    assert.equal(urls.some((href) => href.includes("freightCalculateTip")), true);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 test("cj adapter exposes queryVidStock and liveStock US summary", () => {
   assert.equal(typeof cjAdapter.queryVidStock, "function");
   assert.equal(typeof cjAdapter.liveStock, "function");

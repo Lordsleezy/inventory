@@ -1,5 +1,6 @@
 import { serviceClient } from "../server.mjs";
 import { enrichCatalogQuotes, fetchEbayActiveComps, compQueryFromTitle } from "./enrich-quotes.mjs";
+import { pickCredibleLogistic } from "./cj-stock.mjs";
 
 export const MIN_COMPARABLE_LISTINGS = 3;
 export const MIN_MARGIN_BPS = 4000;
@@ -81,7 +82,15 @@ export function decideMedianListPrice({ catalogTitle, samples, landedCents, fees
 
 export function landedCostCents(cat) {
   const cost = Number(cat?.cost_cents) || 0;
-  const ship = Number(cat?.ship_max_cents) || Number(cat?.shipping_cents) || Number(cat?.ship_min_cents) || 0;
+  const options = cat?.raw?._floor?.freight_options;
+  const credible = pickCredibleLogistic(Array.isArray(options) ? options : []);
+  // Price the method order placement will buy, not the most expensive quote.
+  const ship =
+    Number(credible?.cents) ||
+    Number(cat?.shipping_cents) ||
+    Number(cat?.ship_min_cents) ||
+    Number(cat?.ship_max_cents) ||
+    0;
   return cost + ship;
 }
 

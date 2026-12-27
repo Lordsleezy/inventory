@@ -192,6 +192,8 @@ export const cjAdapter = {
             const res = await ctx.queue.withBackoff(() =>
               cjFetch(ctx, "POST", "/logistic/freightCalculate", body, token),
             );
+            // Supplier-shipped products often come back from this simple quote
+            // with every method priced at $0. That is not a free shipment.
             if (res && res.success === !!0 && res.code && res.code !== 200) {
               lastError = String(res.message || res.code).slice(0, 160);
               continue;
@@ -241,12 +243,22 @@ export const cjAdapter = {
             lastError = String(err?.message || err).slice(0, 160);
           }
       }
+      const tip = await tipFreightFallback(ctx, token, {
+        vid,
+        sku: input?.sku || null,
+        productId: input?.supplierProductId || input?.productId || null,
+        starts: input?.startCountryCode ? [input.startCountryCode] : ["US", "CN"],
+        endCountry,
+        zip,
+        qty,
+      });
+      if (tip?.shippingCents > 0) return tip;
       return {
         shippingCents: Number(input?.fallbackShippingCents) || 0,
         daysMin: null,
         daysMax: null,
         method: null,
-        error: lastError || "cj_freight_empty",
+        error: tip?.error || lastError || "cj_freight_empty",
       };
     } catch (err) {
       return {
@@ -619,10 +631,126 @@ function numOrNull(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+function gramsOf(value) {
+  const n = Number(String(value ?? "").split(/[-–]/)[0]);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+/** Tip quotes use postage, and the method name lives on option.enName. */
+export function parseTipFreightRows(data) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.list) ? data.list : [];
+  return list
+    .map((row) => {
+      const agingRaw = row?.logisticAging ?? row?.arrivalTime ?? row?.option?.arrivalTime;
+      return {
+        cents: dollarsToCents(row?.postage ?? row?.wrapPostage ?? row?.logisticPrice ?? row?.totalPostageFee ?? 0),
+        days: numOrNull(agingRaw) ?? parseDeliveryDays(agingRaw),
+        method: row?.option?.enName || row?.logisticName || row?.channel?.enName || row?.name || null,
+      };
+    })
+    .filter((row) => row.cents > 0 && row.method)
+    .sort((a, b) => a.cents - b.cents);
+}
+
+function freightQuoteFromRows(priced, start) {
+  const best = priced[0] || null;
+  const worst = priced[priced.length - 1] || null;
+  if (!best) return null;
+  const dayVals = priced.map((p) => p.days).filter((d) => Number(d) > 0);
+  return {
+    shippingCents: best.cents,
+    shipMinCents: best.cents,
+    shipMaxCents: worst?.cents || best.cents,
+    daysMin: dayVals.length ? Math.min(...dayVals) : best.days,
+    daysMax: dayVals.length ? Math.max(...dayVals) : best.days,
+    method: best.method,
+    methodMax: worst?.method || best.method,
+    options: priced,
+    startCountryCode: start,
+  };
+}
+
+/**
+ * freightCalculate quotes supplier-shipped goods from the supplier template.
+ * When that template returns $0, the CJ trial quote is the price we can actually buy.
+ */
+async function tipFreightFallback(ctx, token, input) {
+  if (!input?.productId || !input?.vid) return { error: "cj_freight_empty" };
+  let detail;
+  try {
+    detail = await ctx.queue.withBackoff(() =>
+      cjFetch(ctx, "GET", "/product/query", { pid: input.productId }, token),
+    );
+  } catch (err) {
+    return { error: String(err?.message || err).slice(0, 160) };
+  }
+  const data = detail?.data || {};
+  const variants = Array.isArray(data.variants) ? data.variants : [];
+  const variant = variants.find((row) => String(row?.vid) === String(input.vid)) || variants[0] || {};
+  const sku = String(input.sku || variant.variantSku || data.productSku || "").trim();
+  const weight = gramsOf(variant.variantWeight || data.packingWeight || data.productWeight);
+  const volume =
+    Number(variant.variantVolume) ||
+    (Number(variant.variantLength) || 0) * (Number(variant.variantWidth) || 0) * (Number(variant.variantHeight) || 0) ||
+    1;
+  const props = Array.isArray(data.productProEnSet) && data.productProEnSet.length ? data.productProEnSet : ["COMMON"];
+  if (!sku || !(weight > 0)) return { error: "cj_freight_empty" };
+
+  let lastError = "cj_freight_empty";
+  for (const start of input.starts || ["US"]) {
+    try {
+      const res = await ctx.queue.withBackoff(() =>
+        cjFetch(
+          ctx,
+          "POST",
+          "/logistic/freightCalculateTip",
+          {
+            reqDTOS: [
+              {
+                trialCalculationType: "0",
+                srcAreaCode: start,
+                destAreaCode: input.endCountry || "US",
+                zip: input.zip,
+                weight,
+                wrapWeight: weight,
+                volume,
+                productProp: props,
+                skuList: [sku],
+                freightTrialSkuList: [
+                  {
+                    sku,
+                    vid: input.vid,
+                    skuQuantity: input.qty || 1,
+                    skuWeight: weight,
+                    skuVolume: volume,
+                    productPropList: props,
+                  },
+                ],
+              },
+            ],
+          },
+          token,
+        ),
+      );
+      if (res && res.success === false && res.code && res.code !== 200) {
+        lastError = String(res.message || res.code).slice(0, 160);
+        continue;
+      }
+      const quote = freightQuoteFromRows(parseTipFreightRows(res?.data), start);
+      if (quote) return quote;
+      lastError = "cj_freight_empty";
+    } catch (err) {
+      lastError = String(err?.message || err).slice(0, 160);
+    }
+  }
+  return { error: lastError };
+}
+
 export const __test = {
   flattenListV2,
   mapListRow,
   mapProductDetail,
   parseDeliveryDays,
+  parseTipFreightRows,
   normalizeTitle,
 };
