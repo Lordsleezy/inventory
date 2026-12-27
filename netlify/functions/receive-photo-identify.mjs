@@ -123,6 +123,8 @@ async function downloadStockImage(url) {
 
 /** Download catalog or retailer stock photos onto a received SKU. Stock images stay ahead of the clerk's photo. */
 async function storeCollectedStockPhotos(ctx, sku, urls) {
+  const { stockUrlsMatchingRealPhoto } = await import('../lib/stock-photo-store.mjs');
+  urls = await stockUrlsMatchingRealPhoto(ctx.sb, ctx.storeId, sku, urls);
   const { data: existing } = await ctx.sb.from('photos').select('id,path,source,source_url,sort_order,is_primary')
     .eq('store_id', ctx.storeId).eq('sku', sku).order('sort_order').order('id');
   const stockRows = (existing || []).filter(row => row.source === 'stock');

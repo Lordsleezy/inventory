@@ -4,6 +4,37 @@
  * reorder stock-first afterward.
  */
 import { randomUUID } from "node:crypto";
+import { isSameProductCompare, keepStockJudgment, sameProductPhotos } from "./stock-photo-verify.mjs";
+
+/** Keep a stock URL only when it shows the same product as the saved real photo. */
+export async function stockUrlsMatchingRealPhoto(sb, storeId, sku, urls, { compare = sameProductPhotos } = {}) {
+  const [{ data: unit }, { data: photos }] = await Promise.all([
+    sb.from("units").select("title,brand,model,upc").eq("store_id", storeId).eq("sku", sku).maybeSingle(),
+    sb.from("photos").select("path,original_path,source,is_primary,sort_order").eq("store_id", storeId).eq("sku", sku),
+  ]);
+  const real = (photos || [])
+    .filter((photo) => photo.source !== "stock")
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || (a.sort_order || 0) - (b.sort_order || 0))[0];
+  if (!real) return [];
+  const path = real.original_path || real.path;
+  const downloaded = await sb.storage.from("unit-photos").download(path);
+  if (downloaded.error || !downloaded.data) return [];
+  const bytes = Buffer.from(await downloaded.data.arrayBuffer());
+  const mime = downloaded.data.type || "image/jpeg";
+  const identity = { expanded_title: unit?.title, brand: unit?.brand, item_number: unit?.model, upc: unit?.upc };
+  const kept = [];
+  for (const url of urls || []) {
+    try {
+      const compared = await compare(url, bytes.toString("base64"), mime, identity);
+      if (!isSameProductCompare(compared)) continue;
+      if (!keepStockJudgment({ ...compared, same_product: true, low_quality: false })) continue;
+      kept.push(url);
+    } catch {
+      /* an unchecked stock photo is not attached */
+    }
+  }
+  return kept;
+}
 
 const STOCK_IMAGE_HOSTS = [
   "media-amazon.com",
@@ -228,7 +259,8 @@ export async function copySiblingStockPhotos(sb, storeId, sku, siblingRows, { ma
  * Insert stock rows for `urls` onto `sku`. Never deletes camera/receive photos.
  * @returns {{ added: number, errors: string[] }}
  */
-export async function storeStockPhotoUrls(sb, storeId, sku, urls, { maxStock = 6 } = {}) {
+export async function storeStockPhotoUrls(sb, storeId, sku, urls, { maxStock = 6, compare } = {}) {
+  urls = await stockUrlsMatchingRealPhoto(sb, storeId, sku, urls, compare ? { compare } : {});
   const { data: existing, error } = await sb
     .from("photos")
     .select("id,path,source,source_url,sort_order,is_primary")
