@@ -43,14 +43,6 @@ export async function runDropshipLiveSync(opts = {}) {
       }
     }
     results.push(row);
-      continue;
-    }
-    try {
-      row.stock = await refreshListedDropshipStock(storeId, { limit: opts.stockLimit || 20 });
-    } catch (err) {
-      row.stockError = String(err?.message || err).slice(0, 240);
-    }
-    results.push(row);
   }
   return { ok: true, results };
 }
