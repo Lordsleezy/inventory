@@ -79,6 +79,23 @@ for (const site of SITES) {
     stop_builds: siteBody.build_settings?.stop_builds ?? siteBody.stop_builds ?? null,
     published_commit: String(siteBody.published_deploy?.commit_ref || "").slice(0, 8) || null,
     published_state: siteBody.published_deploy?.state || null,
+    site_keys: Object.keys(siteBody).sort(),
+    build_settings_keys: siteBody.build_settings && typeof siteBody.build_settings === "object" ? Object.keys(siteBody.build_settings).sort() : [],
+  }));
+  const builds = await netlify(`/sites/${site.id}/builds?per_page=5`);
+  const buildRows = Array.isArray(builds.body) ? builds.body : [];
+  console.log(JSON.stringify({
+    site: site.name,
+    builds_status: builds.status,
+    builds: buildRows.slice(0, 5).map((row) => ({
+      id: row.id || null,
+      deploy: row.deploy_id || null,
+      done: row.done ?? null,
+      error: row.error || null,
+      sha: String(row.sha || "").slice(0, 8) || null,
+      created_at: row.created_at || null,
+    })),
+    builds_error: builds.status === 200 ? null : builds.body,
   }));
 
   const env = await netlify(`/sites/${site.id}/env`);
@@ -134,6 +151,17 @@ for (const site of SITES) {
           build_status: build.status,
           build_error: typeof build.body === "object" ? (build.body?.error || null) : String(build.body || "").slice(0, 240),
           build_done: typeof build.body === "object" ? build.body?.done ?? null : null,
+        }));
+      }
+      for (const path of [`/deploys/${deploy.id}/log`, `/builds/${buildId}/log`]) {
+        if (path.includes("null") || path.includes("undefined")) continue;
+        const log = await netlify(path);
+        const text = typeof log.body === "string" ? log.body : JSON.stringify(log.body);
+        console.log(JSON.stringify({
+          site: site.name,
+          log_path: path.replace(deploy.id, "deploy").replace(String(buildId), "build"),
+          log_status: log.status,
+          log_head: String(text || "").replace(/\s+/g, " ").slice(0, 300),
         }));
       }
     }
