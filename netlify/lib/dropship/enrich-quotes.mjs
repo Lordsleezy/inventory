@@ -59,7 +59,7 @@ export async function fetchEbayActiveComps(storeId, title, { limit = 12 } = {}) 
   return {
     count: sample.length,
     median_cents: median(sample.map((s) => s.price_cents)),
-    sample: sample.slice(0, 8),
+    sample: sample.slice(0, 20),
     query: q,
   };
 }

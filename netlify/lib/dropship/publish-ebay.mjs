@@ -209,6 +209,15 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     .maybeSingle();
   if (!product) throw fail("product_not_found");
   if (!isDropshipSku(product.sku)) throw fail("not_ds_sku");
+  if (mode === "active") {
+    const { listingsHeldForOrders } = await import("./order-cap.mjs");
+    if (await listingsHeldForOrders(storeId)) throw fail("listings_held_for_orders");
+    const { priceCatalogItemForEbay } = await import("./list-price.mjs");
+    const priced = await priceCatalogItemForEbay(storeId, product.catalog_item_id, rules);
+    if (!priced.ok) throw fail(`list_price:${priced.reason}`);
+    product.price_cents = priced.priceCents;
+    await sb.from("dropship_products").update({ price_cents: priced.priceCents, updated_at: new Date().toISOString() }).eq("id", product.id);
+  }
   if (
     mode === "active" &&
     settings.sample_gate_required !== false &&
