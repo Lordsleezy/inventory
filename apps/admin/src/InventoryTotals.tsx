@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { totalsBalance, type InventoryBucket, type InventoryTotalsData } from './totalsMath';
+import { readyToListCount, totalsBalance, type InventoryBucket, type InventoryTotalsData } from './totalsMath';
 
 /** Unit counts above the Inventory subtabs. Counts only (no money), so clerks see them too. */
 export function InventoryTotals({ client, variant, refreshKey = 0, selected, onSelect, onTotals, totalOnly = false, plain = false }: { client: SupabaseClient; variant: 'desktop' | 'app'; refreshKey?: number; selected?: InventoryBucket; onSelect: (bucket: InventoryBucket) => void; onTotals?: (t: InventoryTotalsData) => void; totalOnly?: boolean; plain?: boolean }) {
@@ -28,7 +28,8 @@ export function InventoryTotals({ client, variant, refreshKey = 0, selected, onS
     </div>
     {!totalOnly && <div>
       <span>Ready to list</span>
-      <strong>{n(totals?.not_listed)}</strong>
+      <strong>{n(totals ? readyToListCount(totals) : undefined)}</strong>
+      <small>{n(totals?.not_listed)} pieces</small>
       {!plain && <small className="inv-pair-alert">{n(totals?.not_ready)} not ready</small>}
     </div>}
   </div>;
