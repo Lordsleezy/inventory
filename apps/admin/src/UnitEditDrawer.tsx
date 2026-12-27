@@ -219,7 +219,7 @@ export function UnitEditDrawer({
     const target = gap === 'spec' ? 'unit-package-size' : document.querySelector(`[data-gap-target="${gap}"]`)?.id;
     if (target) document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
-  const gapLabel: Record<string,string> = { photo:'photos', price:'price', brand:'brand', condition:'condition', category:'eBay category', category_review:'eBay category review', specifics:'eBay item specifics', spec:'package size for shipping', upc:'UPC', model:'model', title:'title', description:'description' };
+  const gapLabel: Record<string,string> = { photo:'photos', photo_match:'stock photo match', price:'price', brand:'brand', condition:'condition', category:'eBay category', category_review:'eBay category review', specifics:'eBay item specifics', spec:'package size for shipping', upc:'UPC', model:'model', title:'title', description:'description' };
   const baselineQty = String(Math.max(1, Number(unit.qty_on_hand ?? 1) || 1));
   const hasChanges = JSON.stringify(form) !== JSON.stringify(fromUnit(unit))
     || latestDescription.current != null

@@ -316,6 +316,18 @@ test("Ninestars can carton does not take bag retention ring stock photos", () =>
   assert.deepEqual(images, ["https://m.media-amazon.com/images/I/can.jpg"]);
 });
 
+test("a striped pillow does not take a flower-shaped pillow photo", () => {
+  const images = chooseCatalogStockPhotos({
+    brand: "Petco",
+    title: "Petco Striped Flower Decorative Accent Pillow, Yellow",
+    catalogs: [
+      { brand: "Petco", title: "Yellow Flower Pillow Daisy Shaped Decorative Pillow", images: ["https://m.media-amazon.com/images/I/flower.jpg"] },
+      { brand: "Petco", title: "Petco Striped Flower Decorative Accent Pillow Yellow", images: ["https://m.media-amazon.com/images/I/striped.jpg"] },
+    ],
+  });
+  assert.deepEqual(images, ["https://m.media-amazon.com/images/I/striped.jpg"]);
+});
+
 test("a different color is not used as the stock photo", () => {
   const images = chooseCatalogStockPhotos({
     brand: "Jolie",

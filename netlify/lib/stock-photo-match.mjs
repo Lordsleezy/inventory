@@ -63,9 +63,18 @@ function minTitleScore(brand) {
   return realBrand(brand) ? 0.55 : 0.75;
 }
 
+function patternConflict(title, candidate) {
+  const unit = String(title || "").toLowerCase();
+  const hit = String(candidate || "").toLowerCase();
+  // "Striped Flower" is a striped pillow. A flower-shaped pillow is a different product.
+  if (/\bstriped\b|\bstripe\b/.test(unit) && !/\bstriped\b|\bstripe\b/.test(hit)) return true;
+  return false;
+}
+
 function sameProduct(brand, title, color, candidate) {
   if (accessoryMismatch(candidate, title)) return !!0;
   if (colorConflict(color, candidate)) return !!0;
+  if (patternConflict(title, candidate)) return !!0;
   const hasBrand = Boolean(realBrand(brand));
   // "Artificial Topiary Tree, Green" only leaves one distinctive token after
   // stopwords — too vague to auto-attach Home Depot lookalikes.

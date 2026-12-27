@@ -74,6 +74,7 @@
     "oauth-go",
     "oauth-start",
     "orders-resync",
+    "photo-match-check",
     "portal-logs",
     "portal-match-action",
     "receive-finish",
@@ -121,6 +122,7 @@
     "dropship-live-sync": "35 * * * *",
     "inventory-reconcile": "20 14 * * *",
     "ebay-sync": "0 * * * *",
+    "photo-match-check": "25 * * * *",
     "channel-fee-sync": "40 14 * * *"
   },
   "critical": [
@@ -131,6 +133,7 @@
     "ebay-sync",
     "inventory-reconcile",
     "oauth-callback",
+    "photo-match-check",
     "square-mobile-token",
     "web-checkout"
   ],
