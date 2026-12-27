@@ -962,11 +962,14 @@ html.app-mode .app-order-photo-grid-thumb.is-loading {
   background: rgba(142, 142, 147, 0.2);
 }
 html.app-mode .app-order-photo-lightbox {
-  z-index: 80;
+  z-index: 200;
 }
-html.app-mode .app-order-photo-lightbox img {
-  max-width: 96vw;
-  max-height: 85vh;
+html.app-mode .app-order-photo-lightbox img,
+html.app-mode .app-order-photo-lightbox video {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
   object-fit: contain;
 }
 html.app-mode .app-empty-row {
