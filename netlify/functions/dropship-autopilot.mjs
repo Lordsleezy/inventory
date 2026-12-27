@@ -51,6 +51,12 @@ async function handle(event) {
       results.push({ storeId, stockError: err.message });
     }
     try {
+      const { syncOrderCap } = await import("../lib/dropship/order-cap.mjs");
+      results.push({ storeId, orderCap: await syncOrderCap(storeId) });
+    } catch (err) {
+      results.push({ storeId, orderCapError: err.message });
+    }
+    try {
       await recomputeHealth(storeId);
       await checkKeepAlive(storeId, settings);
     } catch (err) {

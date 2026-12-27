@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { comparableSamples, decideMedianListPrice, ebayProfit } from "./list-price.mjs";
+
+const fees = { pct: 13.25, flat_cents: 30, promoted_pct: 0 };
+
+test("comparable samples must share the catalog title words", () => {
+  const matched = comparableSamples("Bottle brush set kitchen", [
+    { title: "Bottle brush set for kitchen sink", price_cents: 1999 },
+    { title: "Garden hose nozzle", price_cents: 899 },
+  ]);
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].price_cents, 1999);
+});
+
+test("no comparable median means the item does not list", () => {
+  const decision = decideMedianListPrice({
+    catalogTitle: "Sewing positioning clip plastic",
+    samples: [{ title: "Unrelated garden hose", price_cents: 2500 }],
+    landedCents: 400,
+    fees,
+  });
+  assert.equal(decision.ok, false);
+  assert.equal(decision.reason, "no_comparable_price");
+});
+
+test("median must clear 40 percent after CJ cost, shipping, and eBay fees", () => {
+  const samples = [
+    { title: "Bottle brush set kitchen sink", price_cents: 1800 },
+    { title: "Kitchen bottle brush set long", price_cents: 2000 },
+    { title: "Bottle brush set holder kitchen", price_cents: 2200 },
+  ];
+  const low = decideMedianListPrice({
+    catalogTitle: "Bottle brush set kitchen",
+    samples,
+    landedCents: 1500,
+    fees,
+  });
+  assert.equal(low.ok, false);
+  assert.equal(low.reason, "below_40_percent");
+
+  const ok = decideMedianListPrice({
+    catalogTitle: "Bottle brush set kitchen",
+    samples,
+    landedCents: 400,
+    fees,
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.priceCents, 2000);
+  assert.equal(ok.marginBps > 4000, true);
+});
+
+test("eBay profit subtracts percent fee, flat fee, and landed cost", () => {
+  const profit = ebayProfit({ priceCents: 2000, landedCents: 400, feePct: 13.25, flatCents: 30 });
+  assert.equal(profit.feeCents, 295);
+  assert.equal(profit.profitCents, 1305);
+});

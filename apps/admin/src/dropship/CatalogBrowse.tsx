@@ -260,6 +260,31 @@ export function CatalogBrowse({ call, money, busy, run, catalogCount, onChanged,
               >
                 Add to saved products
               </button>
+              <button
+                type="button"
+                className="dropship-btn"
+                disabled={!!busy || selectedIds.length === 0}
+                onClick={() =>
+                  run('list on eBay', async () => {
+                    const batch = selectedIds.slice(0, 3);
+                    const result = await call('list_catalog', { catalog_item_ids: batch });
+                    const failed = Array.isArray(result.results)
+                      ? result.results.filter((row: { ok?: boolean; error?: string }) => !row.ok)
+                      : [];
+                    const listed = Number(result.pushed) || 0;
+                    setNote(
+                      failed.length
+                        ? `Listed ${listed}. Declined ${failed.length}: ${failed.slice(0, 3).map((row: { error?: string }) => row.error || 'declined').join('; ')}`
+                        : `Listed ${listed} on eBay`,
+                    );
+                    setSelected({});
+                    onChanged();
+                    await loadProducts();
+                  })
+                }
+              >
+                List on eBay
+              </button>
             </div>,
             document.querySelector('.app-mode-root') || document.body,
           )

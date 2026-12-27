@@ -198,6 +198,24 @@ async function dropshipAdmin(event) {
     }
   }
 
+  if (action === "list_catalog") {
+    try {
+      const ids = Array.isArray(body.catalog_item_ids) ? body.catalog_item_ids.map(String) : [];
+      if (!ids.length) return json(400, { error: "catalog_item_ids_required" });
+      const { stageHubSelections } = await import("../lib/dropship/hub.mjs");
+      const staged = await stageHubSelections(storeId, {
+        catalog_item_ids: ids.slice(0, 8),
+        channels: ["ebay"],
+        note: "phone list",
+      }, user.id);
+      const selectionIds = (staged.selections || []).map((row) => row.id);
+      const result = await pushHubSelections(storeId, { selection_ids: selectionIds, ebay_mode: "active" }, user.id);
+      return json(200, result);
+    } catch (err) {
+      return json(400, { error: err.message, code: err.code });
+    }
+  }
+
   if (action === "push_hub") {
     try {
       const result = await pushHubSelections(storeId, body, user.id);

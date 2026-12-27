@@ -78,6 +78,16 @@ export async function syncDropshipSale(storeId, sale) {
     order_id: order.id,
   });
 
+  try {
+    const { syncOrderCap } = await import("./order-cap.mjs");
+    await syncOrderCap(storeId);
+  } catch (err) {
+    await enqueueDropshipAlert(storeId, sku, `Order cap check failed: ${String(err?.message || err).slice(0, 140)}`, {
+      kind_detail: "order_cap_failed",
+      order_id: order.id,
+    });
+  }
+
   if ((settings.manual_place_remaining ?? 0) <= 0 && !settings.settings?.force_manual_place) {
     return placeSupplierOrder(storeId, order.id, { autopilot: true });
   }
@@ -402,6 +412,12 @@ export async function pullTrackingAndUpload(storeId, orderId) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", order.id);
+  try {
+    const { syncOrderCap } = await import("./order-cap.mjs");
+    await syncOrderCap(storeId);
+  } catch {
+    /* tracking already saved */
+  }
 
   if (order.channel === "ebay" && order.channel_order_id && !order.tracking_uploaded_at) {
     try {

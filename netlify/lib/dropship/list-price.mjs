@@ -1,0 +1,127 @@
+import { serviceClient } from "../server.mjs";
+import { enrichCatalogQuotes, fetchEbayActiveComps, compQueryFromTitle } from "./enrich-quotes.mjs";
+
+export const MIN_COMPARABLE_LISTINGS = 3;
+export const MIN_MARGIN_BPS = 4000;
+
+export function significantTokens(title) {
+  return compQueryFromTitle(title)
+    .toLowerCase()
+    .split(" ")
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 3);
+}
+
+/** Keep eBay hits that share the catalog title's main words. */
+export function comparableSamples(catalogTitle, samples) {
+  const tokens = significantTokens(catalogTitle);
+  if (tokens.length < 2) return [];
+  const need = Math.min(3, tokens.length);
+  return (Array.isArray(samples) ? samples : []).filter((sample) => {
+    const hay = String(sample?.title || "").toLowerCase();
+    const hits = tokens.filter((token) => hay.includes(token)).length;
+    return hits >= need && Number(sample?.price_cents) > 0;
+  });
+}
+
+export function medianCents(values) {
+  const nums = (values || []).map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!nums.length) return null;
+  return nums[Math.floor(nums.length / 2)];
+}
+
+/** Drop prices far from the middle so one bad match cannot set the ask. */
+export function withoutPriceOutliers(samples) {
+  const list = Array.isArray(samples) ? samples : [];
+  const mid = medianCents(list.map((sample) => sample.price_cents));
+  if (!mid) return [];
+  return list.filter((sample) => {
+    const price = Number(sample.price_cents) || 0;
+    return price >= mid * 0.45 && price <= mid * 2.2;
+  });
+}
+
+export function ebayProfit({ priceCents, landedCents, feePct = 13.25, flatCents = 30, promotedPct = 0 } = {}) {
+  const price = Math.max(0, Math.round(Number(priceCents) || 0));
+  const landed = Math.max(0, Math.round(Number(landedCents) || 0));
+  const fee = Math.round(price * ((Number(feePct) || 0) + (Number(promotedPct) || 0)) / 100) + (Number(flatCents) || 0);
+  const profit = price - fee - landed;
+  const marginBps = price > 0 ? Math.round((profit / price) * 10000) : 0;
+  return { priceCents: price, landedCents: landed, feeCents: fee, profitCents: profit, marginBps };
+}
+
+export function decideMedianListPrice({ catalogTitle, samples, landedCents, fees } = {}) {
+  const matched = withoutPriceOutliers(comparableSamples(catalogTitle, samples));
+  if (matched.length < MIN_COMPARABLE_LISTINGS) {
+    return {
+      ok: false,
+      reason: "no_comparable_price",
+      compCount: matched.length,
+      priceCents: null,
+    };
+  }
+  const priceCents = medianCents(matched.map((sample) => sample.price_cents));
+  const profit = ebayProfit({
+    priceCents,
+    landedCents,
+    feePct: fees?.pct ?? 13.25,
+    flatCents: fees?.flat_cents ?? 30,
+    promotedPct: fees?.promoted_pct ?? 0,
+  });
+  if (!(profit.marginBps > MIN_MARGIN_BPS)) {
+    return {
+      ok: false,
+      reason: "below_40_percent",
+      compCount: matched.length,
+      ...profit,
+    };
+  }
+  return { ok: true, reason: "median_clears_40", compCount: matched.length, ...profit };
+}
+
+export function landedCostCents(cat) {
+  const cost = Number(cat?.cost_cents) || 0;
+  const ship = Number(cat?.ship_max_cents) || Number(cat?.shipping_cents) || Number(cat?.ship_min_cents) || 0;
+  return cost + ship;
+}
+
+/** Price one catalog row from a live CJ freight quote and eBay comparable median. */
+export async function priceCatalogItemForEbay(storeId, catalogItemId, settings = {}) {
+  const sb = serviceClient();
+  await enrichCatalogQuotes(storeId, {
+    ids: [catalogItemId],
+    limit: 1,
+    force: true,
+    includeComps: false,
+  });
+  const { data: cat, error } = await sb
+    .from("supplier_catalog_items")
+    .select("id, title, cost_cents, shipping_cents, ship_min_cents, ship_max_cents, raw")
+    .eq("id", catalogItemId)
+    .eq("store_id", storeId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!cat) return { ok: false, reason: "catalog_missing" };
+  const landed = landedCostCents(cat);
+  if (!(Number(cat.cost_cents) > 0) || !(landed > Number(cat.cost_cents))) {
+    return { ok: false, reason: "shipping_quote_missing", landedCents: landed };
+  }
+  const comps = await fetchEbayActiveComps(storeId, cat.title, { limit: 20 });
+  const fees = settings?.channel_fees?.ebay || {};
+  const decision = decideMedianListPrice({
+    catalogTitle: cat.title,
+    samples: comps.sample || [],
+    landedCents: landed,
+    fees,
+  });
+  const raw = cat.raw && typeof cat.raw === "object" ? { ...cat.raw } : {};
+  const floor = raw._floor && typeof raw._floor === "object" ? { ...raw._floor } : {};
+  floor.comp_median_cents = decision.priceCents;
+  floor.comp_count = decision.compCount;
+  floor.comp_query = comps.query;
+  floor.comp_at = new Date().toISOString();
+  floor.list_price_reason = decision.reason;
+  raw._floor = floor;
+  await sb.from("supplier_catalog_items").update({ raw, updated_at: new Date().toISOString() }).eq("id", cat.id);
+  return { ...decision, landedCents: landed, query: comps.query, title: cat.title };
+}

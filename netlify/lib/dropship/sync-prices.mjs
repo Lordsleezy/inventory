@@ -335,7 +335,19 @@ export function ebayQuantityTargets(product, listingMeta) {
  * Updates quantity only. Does not republish an ended offer.
  */
 export async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
-  const targets = ebayQuantityTargets(product, listingMeta);
+  const { listingsHeldForOrders } = await import("./order-cap.mjs");
+  const held = await listingsHeldForOrders(storeId);
+  const sourceMeta = held
+    ? {
+        ...(listingMeta || {}),
+        variants: (Array.isArray(listingMeta?.variants) ? listingMeta.variants : []).map((variant) => ({
+          ...variant,
+          stockQty: 0,
+        })),
+        aggregateStock: 0,
+      }
+    : listingMeta;
+  const targets = ebayQuantityTargets(product, sourceMeta);
   if (!targets.length) return { updated: 0 };
   let updated = 0;
   const errors = [];
