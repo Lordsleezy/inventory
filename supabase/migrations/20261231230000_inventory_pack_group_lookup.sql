@@ -90,6 +90,74 @@ as $$
     from family;
 $$;
 
+create or replace function public.inventory_totals()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_store uuid := coalesce(public.portal_store_id(), public.current_store_id());
+  result jsonb;
+begin
+  if v_store is null or not (
+    public.portal_is_admin()
+    or exists (
+      select 1 from public.staff s
+      where s.user_id = auth.uid() and s.store_id = v_store and s.deactivated_at is null
+    )
+  ) then
+    raise exception 'inventory_access_denied' using errcode = '42501';
+  end if;
+
+  with counts as materialized (
+    select u.sku,
+           greatest(coalesce(u.qty_on_hand, 1), 0) qty,
+           public.unit_inventory_bucket(u) bucket,
+           public.unit_is_pack_sku(u.store_id, u.sku) pack_sku,
+           public.unit_pack_parent_sku(u.store_id, u.sku) parent_sku
+      from public.units u
+     where u.store_id = v_store
+       and u.state in ('available', 'reserved', 'repair')
+  ), stock as (
+    select * from counts where not pack_sku
+  )
+  select jsonb_build_object(
+    'total', coalesce(sum(qty), 0)::int,
+    'total_skus', coalesce(count(*), 0)::int,
+    'listed', coalesce(count(*) filter (where bucket = 'listed'), 0)::int,
+    'listed_pieces', coalesce(sum(qty) filter (where bucket = 'listed'), 0)::int,
+    'not_listed', coalesce(sum(qty) filter (where bucket = 'not_listed'), 0)::int,
+    'not_listed_skus', coalesce(count(*) filter (where bucket = 'not_listed'), 0)::int,
+    'not_listed_pieces', coalesce(sum(qty) filter (where bucket = 'not_listed'), 0)::int,
+    'not_listed_groups', coalesce((
+      select count(*)::int from (
+        select distinct coalesce(m.group_id::text, s.sku)
+          from stock s
+          left join public.receive_group_members m
+            on m.store_id = v_store and m.sku = s.sku and m.detached_at is null
+         where s.bucket = 'not_listed'
+      ) ready_groups
+    ), 0),
+    'not_listed_packs', coalesce((
+      select count(*)::int
+        from counts p
+        join stock s on s.sku = p.parent_sku
+       where p.pack_sku
+         and s.bucket = 'not_listed'
+    ), 0),
+    'not_ready', coalesce(sum(qty) filter (where bucket = 'not_ready'), 0)::int,
+    'dns', coalesce(sum(qty) filter (where bucket = 'dns'), 0)::int,
+    'never_list', coalesce(sum(qty) filter (where bucket = 'never_list'), 0)::int,
+    'defective', coalesce(sum(qty) filter (where bucket = 'defective'), 0)::int
+  ) into result
+  from stock;
+
+  return result;
+end;
+$$;
+
 create or replace function public.unit_inventory_bucket(u public.units)
 returns text
 language sql
