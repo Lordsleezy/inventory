@@ -58,13 +58,27 @@ function summarizeEnv(rows) {
   };
 }
 
+const account = await netlify("/accounts/paulggreen15");
+const accountBody = account.body && typeof account.body === "object" ? account.body : {};
+console.log(JSON.stringify({
+  account_status: account.status,
+  account_keys: accountBody && typeof accountBody === "object" ? Object.keys(accountBody).sort() : [],
+  type: accountBody.type_name || accountBody.type || null,
+  capabilities_keys: accountBody.capabilities && typeof accountBody.capabilities === "object" ? Object.keys(accountBody.capabilities).sort() : [],
+}));
+
 for (const site of SITES) {
   const info = await netlify(`/sites/${site.id}`);
+  const siteBody = info.body && typeof info.body === "object" ? info.body : {};
   console.log(JSON.stringify({
     site: site.name,
     site_status: info.status,
-    site_name: info.body?.name || null,
-    account: info.body?.account_slug || null,
+    site_name: siteBody.name || null,
+    account: siteBody.account_slug || null,
+    site_state: siteBody.state || null,
+    stop_builds: siteBody.build_settings?.stop_builds ?? siteBody.stop_builds ?? null,
+    published_commit: String(siteBody.published_deploy?.commit_ref || "").slice(0, 8) || null,
+    published_state: siteBody.published_deploy?.state || null,
   }));
 
   const env = await netlify(`/sites/${site.id}/env`);
@@ -106,6 +120,10 @@ for (const site of SITES) {
         branch: body.branch || null,
         context: body.context || null,
         skipped: body.skipped ?? null,
+        deploy_time: body.deploy_time ?? null,
+        created_at: body.created_at || null,
+        updated_at: body.updated_at || null,
+        plugin_state: body.plugin_state || null,
         build_id: body.build_id || deploy.build_id || null,
       }));
       const buildId = body.build_id || deploy.build_id;
