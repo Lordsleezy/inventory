@@ -24,12 +24,12 @@ export function InventoryTotals({ client, variant, refreshKey = 0, selected, onS
     <div>
       <span>Total inventory</span>
       <strong>{n(totals?.total)}</strong>
-      {!plain && <small>{n(totals?.total_skus)} SKUs · {n(totals?.listed)} listed on eBay</small>}
+      <small>{n(totals?.total_skus)} SKUs{plain ? '' : ` · ${n(totals?.listed)} listed on eBay`}</small>
     </div>
     {!totalOnly && <div>
       <span>Ready to list</span>
       <strong>{n(totals ? readyToListCount(totals) : undefined)}</strong>
-      <small>{n(totals?.not_listed)} pieces</small>
+      <small>{n(totals ? readyToListCount(totals) : undefined)} items · {n(totals?.not_listed_skus)} SKUs · {n(totals?.not_listed_packs)} packs</small>
       {!plain && <small className="inv-pair-alert">{n(totals?.not_ready)} not ready</small>}
     </div>}
   </div>;

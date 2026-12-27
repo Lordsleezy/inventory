@@ -13,6 +13,7 @@ export type InventoryTotalsData = {
   not_listed_skus?: number;
   not_listed_pieces?: number;
   not_listed_groups?: number;
+  not_listed_packs?: number;
   defective: number;
   dns?: number;
   not_ready?: number;
