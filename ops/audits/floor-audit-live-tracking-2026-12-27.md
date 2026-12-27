@@ -22,7 +22,8 @@ Source: December 26, 2026 location audit with ChatGPT (`Floor_Audit_v3.csv`) and
 
 | # | Bin | Recorded SKU | Flag or gap | Checked | Result | Checked at |
 |---:|---|---|---|---|---|---|
-| 1 | Bay 1, row 1, bin 1 | — | Bin was not included in the December 26 audit. Count everything in it or confirm it is empty. | No | | |
+| 1 | Bay 1, row 1, bin 1 | — | Bin was not included in the December 26 audit. Count everything in it or confirm it is empty. | Yes | Empty; nothing in the bin. | 2026-12-27 12:07 PM PST |
+| 90 | Bay 1, row 1, bin 2 | — | Additional bin reported during the live audit; not on the starting checklist. | Yes | Empty; nothing in the bin. | 2026-12-27 12:07 PM PST |
 | 2 | Bay 1, row 2, bin 1 | — | Bin was not included in the December 26 audit. Count everything in it or confirm it is empty. | No | | |
 | 3 | Bay 1, row 3, bin 1 | 999226 | Unrecognized SKU; suggested correction 99922 (unconfirmed). | No | | |
 | 4 | Bay 1, row 3, bin 1 | 999225 | Unrecognized SKU; suggested correction 99922 (unconfirmed). | No | | |
