@@ -72,6 +72,41 @@ export const cjAdapter = {
     return mapProductDetail(data, variantId);
   },
 
+  /** One request returns stock for every variant of a CJ product. */
+  async queryProductStock(ctx, productId) {
+    if (!productId || !ctx.queue.canSpend(CJ_POINTS.QUERY)) return null;
+    const token = await ensureAccessToken(ctx);
+    const res = await ctx.queue.withBackoff(() =>
+      cjFetch(ctx, "GET", "/product/stock/getInventoryByPid", { pid: String(productId) }, token),
+    );
+    ctx.queue.recordSpend(CJ_POINTS.QUERY);
+    const variants = res?.data?.variantInventories;
+    if (!Array.isArray(variants)) return null;
+    const byVid = new Map();
+    for (const variant of variants) {
+      if (!variant?.vid || !Array.isArray(variant.inventory) || !variant.inventory.length) continue;
+      const rows = [];
+      let valid = true;
+      for (const inv of variant.inventory) {
+        const cj = Number(inv?.cjInventory);
+        if (inv?.cjInventory == null || !Number.isFinite(cj)) { valid = false; break; }
+        const warehouse = (res.data.inventories || []).find((w) => String(w.countryCode) === String(inv.countryCode));
+        rows.push({
+          vid: String(variant.vid),
+          countryCode: inv.countryCode,
+          areaId: warehouse?.areaId ?? null,
+          areaEn: warehouse?.areaEn ?? null,
+          cjInventoryNum: Math.max(0, Math.trunc(cj)),
+          totalInventoryNum: Number(inv.totalInventory ?? cj),
+          factoryInventoryNum: Number(inv.factoryInventory) || 0,
+          stock: Array.isArray(inv.stock) ? inv.stock : [],
+        });
+      }
+      if (valid) byVid.set(String(variant.vid), rows);
+    }
+    return byVid;
+  },
+
   /** Per-vid warehouse stock (US sellable vs China factory). */
   async queryVidStock(ctx, variantId) {
     if (!variantId) return [];

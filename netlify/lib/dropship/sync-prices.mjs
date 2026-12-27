@@ -366,6 +366,23 @@ export async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
     const qty = Math.max(0, Math.trunc(Number(target.stockQty) || 0));
     try {
       const inv = await ebayFetch(storeId, "GET", `/sell/inventory/v1/inventory_item/${encodeURIComponent(ebaySku)}`);
+      const currentInv = inv?.availability?.shipToLocationAvailability;
+      const distributionsMatch = !Array.isArray(currentInv?.availabilityDistributions) ||
+        currentInv.availabilityDistributions.every((d) => Number(d.quantity) === qty);
+      if (target.offerId && currentInv?.quantity === qty && distributionsMatch) {
+        const currentOffer = await ebayFetch(storeId, "GET", `/sell/inventory/v1/offer/${target.offerId}`);
+        if (String(currentOffer?.status || "").toUpperCase() === "PUBLISHED" && currentOffer?.availableQuantity === qty) {
+          updated += 1;
+          quantities.push({
+            ebaySku,
+            qty,
+            offerQty: currentOffer.availableQuantity,
+            listingStatus: currentOffer?.listing?.listingStatus || currentOffer?.status || null,
+            offerId: target.offerId,
+          });
+          continue;
+        }
+      }
       await ebayFetch(
         storeId,
         "PUT",

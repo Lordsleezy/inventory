@@ -11,7 +11,7 @@ async function handle(event) {
   if (!isNetlifyScheduleEvent(event) && event.httpMethod && event.httpMethod !== "POST") {
     return json(405, { error: "method" });
   }
-  const result = await runDropshipLiveSync({ maxPages: 6, stockLimit: 20 });
+  const result = await runDropshipLiveSync({ maxPages: 1, stockLimit: 100, timeBudgetMs: 80000 });
   return json(200, result);
 }
 
