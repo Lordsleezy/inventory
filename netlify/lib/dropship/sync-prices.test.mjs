@@ -15,7 +15,7 @@ test("single dropship listing pushes the parent eBay SKU, not CJ variant SKUs", 
       ],
     },
   );
-  assert.deepEqual(targets, [{ ebaySku: "DS-00003", offerId: "offer-1", stockQty: 6 }]);
+  assert.deepEqual(targets, [{ ebaySku: "DS-00003", offerId: "offer-1", stockQty: 5 }]);
 });
 
 test("variation dropship listing pushes each published variant SKU", () => {
@@ -43,4 +43,24 @@ test("parent DS sku fulfills from an in-stock CJ variant", () => {
     ],
   };
   assert.equal(resolveCjVariantFromEbaySku("DS-00003", meta).cjVid, "vid-stock");
+});
+
+test("eBay dropship quantities follow CJ stock up to five units per SKU", () => {
+  const targets = ebayQuantityTargets(
+    { sku: "DS-00005" },
+    {
+      isVariation: true,
+      variants: [
+        { ebaySku: "A", stockQty: 0 },
+        { ebaySku: "B", stockQty: 3 },
+        { ebaySku: "C", stockQty: 1998 },
+      ],
+    },
+  );
+  assert.deepEqual(targets.map((t) => t.stockQty), [0, 3, 5]);
+  const empty = ebayQuantityTargets(
+    { sku: "DS-00006" },
+    { variants: [{ ebaySku: "DS-00006", stockQty: 0 }] },
+  );
+  assert.equal(empty[0].stockQty, 0);
 });

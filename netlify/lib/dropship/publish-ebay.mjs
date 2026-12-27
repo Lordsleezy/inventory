@@ -5,6 +5,7 @@ import { isDropshipSku } from "./types.mjs";
 import { openAdapter } from "./adapters/index.mjs";
 import { buildCjVariationPlan, collectCjGallery } from "./cj-variants.mjs";
 import { summarizeCjVidStock } from "./cj-stock.mjs";
+import { capDropshipEbayQuantity } from "./listing-quantity.mjs";
 
 /**
  * CJ list/import rarely includes city/state/zip. eBay inventory locations need them.
@@ -408,8 +409,8 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     for (const v of plan.variants) {
       const qty =
         mode === "active"
-          ? Math.max(0, Number(v.stockQty) || 0)
-          : Math.max(1, Number(v.stockQty) || fallbackQty);
+          ? capDropshipEbayQuantity(v.stockQty)
+          : capDropshipEbayQuantity(Math.max(1, Number(v.stockQty) || fallbackQty));
       const itemAspects = { ...aspects.values };
       if (v.color && varyNames.has("Color")) itemAspects.Color = [v.color];
       if (v.size && varyNames.has(sizeAspectName)) itemAspects[sizeAspectName] = [String(v.size)];
@@ -468,8 +469,8 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     for (const v of plan.variants) {
       const qty =
         mode === "active"
-          ? Math.max(0, Number(v.stockQty) || 0)
-          : Math.max(1, Number(v.stockQty) || fallbackQty);
+          ? capDropshipEbayQuantity(v.stockQty)
+          : capDropshipEbayQuantity(Math.max(1, Number(v.stockQty) || fallbackQty));
       const variantOfferBody = {
         sku: v.ebaySku,
         marketplaceId: "EBAY_US",
@@ -539,10 +540,11 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     }
   } else {
     // Single-SKU path (no multi-option CJ variants).
-    const qty =
+    const qty = capDropshipEbayQuantity(
       mode === "active"
         ? Math.max(0, usSellableQty || Number(cat.stock_qty) || 0)
-        : Math.max(1, usSellableQty || Number(cat.stock_qty) || 1);
+        : Math.max(1, usSellableQty || Number(cat.stock_qty) || 1),
+    );
     await ebayFetch(storeId, "PUT", `/sell/inventory/v1/inventory_item/${encodeURIComponent(product.sku)}`, {
       availability: {
         shipToLocationAvailability: {
