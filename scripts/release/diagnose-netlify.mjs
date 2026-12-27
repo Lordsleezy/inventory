@@ -86,14 +86,38 @@ for (const site of SITES) {
       error_message: deploy.error_message || null,
       summary: deploy.summary?.status || null,
     }));
-    if (deploy.state === "error" && deploy.build_id) {
-      const build = await netlify(`/builds/${deploy.build_id}`);
+    if (deploy.state === "error") {
+      const detail = await netlify(`/deploys/${deploy.id}`);
+      const body = detail.body && typeof detail.body === "object" ? detail.body : {};
       console.log(JSON.stringify({
         site: site.name,
-        build_status: build.status,
-        build_error: typeof build.body === "object" ? (build.body?.error || null) : build.body,
-        build_done: typeof build.body === "object" ? build.body?.done ?? null : null,
+        deploy_detail_status: detail.status,
+        deploy_keys: body && typeof body === "object" ? Object.keys(body).sort() : [],
+        error_message: body.error_message || null,
+        summary_status: body.summary?.status || null,
+        summary_messages: Array.isArray(body.summary?.messages)
+          ? body.summary.messages.slice(0, 8).map((row) => ({
+              type: row.type || null,
+              title: row.title || null,
+              description: String(row.description || "").slice(0, 240),
+            }))
+          : null,
+        title: body.title || null,
+        branch: body.branch || null,
+        context: body.context || null,
+        skipped: body.skipped ?? null,
+        build_id: body.build_id || deploy.build_id || null,
       }));
+      const buildId = body.build_id || deploy.build_id;
+      if (buildId) {
+        const build = await netlify(`/builds/${buildId}`);
+        console.log(JSON.stringify({
+          site: site.name,
+          build_status: build.status,
+          build_error: typeof build.body === "object" ? (build.body?.error || null) : String(build.body || "").slice(0, 240),
+          build_done: typeof build.body === "object" ? build.body?.done ?? null : null,
+        }));
+      }
     }
   }
 }
