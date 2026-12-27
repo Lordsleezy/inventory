@@ -34,6 +34,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
           CONNECTIONS_KEY: ${{ secrets.CONNECTIONS_KEY }}
           DROPSHIP_STORE_ID: ${{ secrets.DROPSHIP_STORE_ID }}
           MAX_PAGES: ${{ github.event.inputs.max_pages || '20' }}

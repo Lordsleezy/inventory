@@ -145,7 +145,7 @@ export async function endAllDropshipTikTokListings(storeId) {
         .eq("id", row.id);
       await sb
         .from("listings")
-        .update({ status: "ended", delisted_at: new Date().toISOString() })
+        .update({ status: "delisted", delisted_at: new Date().toISOString() })
         .eq("store_id", storeId)
         .eq("sku", row.sku)
         .eq("channel", "tiktok");

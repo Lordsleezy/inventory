@@ -6,10 +6,11 @@
 import { createClient } from "@supabase/supabase-js";
 
 // Ensure server helpers see env before import of catalog-import (which pulls serviceClient).
-if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-  console.log(JSON.stringify({ ok: false, skipped: "missing_supabase_env" }));
-  process.exit(0);
+if (!process.env.SUPABASE_URL || !(process.env.SUPABASE_SERVICE_ROLE || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  console.error(JSON.stringify({ ok: false, error: "missing_supabase_env" }));
+  process.exit(1);
 }
+process.env.SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const storeId = process.env.DROPSHIP_STORE_ID;
 if (!storeId) {

@@ -22,6 +22,7 @@
     "dropship-enrich-quotes-background",
     "dropship-everyday-deals",
     "dropship-hunter",
+    "dropship-live-sync",
     "ebay-account-deletion",
     "ebay-aspects",
     "ebay-connection",
@@ -117,6 +118,7 @@
   "schedules": {
     "amazon-sync": "15 * * * *",
     "dropship-autopilot": "0 16,0 * * *",
+    "dropship-live-sync": "35 * * * *",
     "inventory-reconcile": "20 14 * * *",
     "ebay-sync": "0 * * * *",
     "channel-fee-sync": "40 14 * * *"
@@ -125,6 +127,7 @@
     "amazon-sync",
     "channel-fee-sync",
     "dropship-autopilot",
+    "dropship-live-sync",
     "ebay-sync",
     "inventory-reconcile",
     "oauth-callback",

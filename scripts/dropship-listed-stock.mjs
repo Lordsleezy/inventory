@@ -2,9 +2,9 @@
 /** Daily listed-product stock refresh. Runs in GitHub Actions, not Netlify. */
 import { createClient } from "@supabase/supabase-js";
 
-if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-  console.log(JSON.stringify({ ok: 1 < 2, skipped: "missing_supabase_env" }));
-  process.exit(0);
+if (!process.env.SUPABASE_URL || !(process.env.SUPABASE_SERVICE_ROLE || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  console.error(JSON.stringify({ ok: false, error: "missing_supabase_env" }));
+  process.exit(1);
 }
 process.env.SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE || process.env.SUPABASE_SERVICE_ROLE_KEY;
 

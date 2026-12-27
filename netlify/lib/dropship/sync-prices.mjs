@@ -142,20 +142,20 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         isVariation: plan.isVariation || !!prevMeta.isVariation,
         inventoryItemGroupKey: prevMeta.inventoryItemGroupKey || (plan.isVariation ? plan.inventoryItemGroupKey : null),
         variesBy: plan.isVariation ? plan.variesBy : prevMeta.variesBy || [],
-        variants: (plan.variants.length ? plan.variants : prevMeta.variants || []).map((v) => {
-          const prior = (prevMeta.variants || []).find((p) => p.cjVid === v.cjVid || p.ebaySku === v.ebaySku);
-          const known = v.stockKnown === true;
+        variants: ((prevMeta.variants || []).length ? prevMeta.variants : plan.variants).map((v) => {
+          const live = plan.variants.find((p) => String(p.cjVid || "") === String(v.cjVid || ""));
+          const known = live ? live.stockKnown === true : v.stockKnown === true;
           return {
-            ebaySku: v.ebaySku || prior?.ebaySku,
-            cjVid: v.cjVid || prior?.cjVid,
-            cjVariantSku: v.cjVariantSku || prior?.cjVariantSku || null,
-            color: v.color ?? prior?.color ?? null,
-            size: v.size ?? prior?.size ?? null,
-            key: v.key || prior?.key || null,
-            costCents: Number(v.costCents) || Number(prior?.costCents) || 0,
-            stockQty: known ? Number(v.stockQty) || 0 : Number(prior?.stockQty) || 0,
+            ebaySku: v.ebaySku || live?.ebaySku,
+            cjVid: v.cjVid || live?.cjVid,
+            cjVariantSku: v.cjVariantSku || live?.cjVariantSku || null,
+            color: v.color ?? live?.color ?? null,
+            size: v.size ?? live?.size ?? null,
+            key: v.key || live?.key || null,
+            costCents: Number(live?.costCents) || Number(v.costCents) || 0,
+            stockQty: known ? Number(live?.stockQty ?? v.stockQty) || 0 : Number(v.stockQty) || 0,
             stockKnown: known,
-            image: v.image || prior?.image || null,
+            image: v.image || live?.image || null,
             synced_at: now,
           };
         }),
@@ -307,6 +307,9 @@ async function reviseChannelPrice(storeId, product, priceCents) {
  */
 export async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
   const variants = Array.isArray(listingMeta?.variants) ? listingMeta.variants : [];
+  if (!variants.length && product?.sku) {
+    variants.push({ ebaySku: product.sku, stockQty: listingMeta?.aggregateStock ?? product.listing_meta?.aggregateStock ?? 0 });
+  }
   if (!variants.length) return { updated: 0 };
   let updated = 0;
   const errors = [];

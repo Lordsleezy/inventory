@@ -185,7 +185,7 @@ export async function endDropshipProductAllChannels(storeId, productId) {
     .eq("id", product.id);
   await sb
     .from("listings")
-    .update({ status: "ended", delisted_at: new Date().toISOString() })
+    .update({ status: "delisted", delisted_at: new Date().toISOString() })
     .eq("store_id", storeId)
     .eq("sku", product.sku);
 

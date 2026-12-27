@@ -658,7 +658,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       throw err;
     }
     floorStatus = "draft";
-    listingStatus = "ended";
+    listingStatus = "delisted";
     delistedAt = new Date().toISOString();
   }
 
@@ -708,7 +708,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     /* non-fatal */
   }
 
-  await sb.from("listings").upsert(
+  const listingWrite = await sb.from("listings").upsert(
     {
       store_id: storeId,
       sku: product.sku,
@@ -721,6 +721,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     },
     { onConflict: "store_id,sku,channel" },
   );
+  if (listingWrite.error) throw listingWrite.error;
 
   return {
     sku: product.sku,
@@ -797,7 +798,7 @@ export async function endAllDropshipEbayListings(storeId) {
         .eq("id", row.id);
       await sb
         .from("listings")
-        .update({ status: "ended", delisted_at: new Date().toISOString() })
+        .update({ status: "delisted", delisted_at: new Date().toISOString() })
         .eq("store_id", storeId)
         .eq("sku", row.sku)
         .eq("channel", "ebay");

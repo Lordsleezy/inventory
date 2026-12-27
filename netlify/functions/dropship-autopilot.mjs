@@ -1,6 +1,6 @@
 /**
  * Twice-daily autopilot: tracking pulls + health.
- * Catalog import runs via GitHub Actions (not Netlify) to spare function minutes.
+ * Catalog import and hourly stock refresh run on Netlify dropship-live-sync.
  * Ships no-op when DROPSHIP master switch is off.
  */
 import { serviceClient, json } from "../lib/server.mjs";
@@ -9,6 +9,7 @@ import { isNetlifyScheduleEvent } from "../lib/schedule.mjs";
 import { pullTrackingAndUpload, recomputeHealth } from "../lib/dropship/autopilot.mjs";
 import { checkKeepAlive } from "../lib/dropship/alerts.mjs";
 import { syncDropshipPrices } from "../lib/dropship/sync-prices.mjs";
+import { refreshListedDropshipStock } from "../lib/dropship/listed-stock.mjs";
 
 async function handle(event) {
   if (!isNetlifyScheduleEvent(event) && event.httpMethod && event.httpMethod !== "POST") {
@@ -42,6 +43,12 @@ async function handle(event) {
       results.push({ storeId, priceSync: { synced: priceSync.synced, results: priceSync.results?.slice(0, 8) } });
     } catch (err) {
       results.push({ storeId, priceSyncError: err.message });
+    }
+    try {
+      const stock = await refreshListedDropshipStock(storeId, { limit: 20 });
+      results.push({ storeId, stock: { ok: stock.ok, subscriptions: stock.subscriptions } });
+    } catch (err) {
+      results.push({ storeId, stockError: err.message });
     }
     try {
       await recomputeHealth(storeId);
