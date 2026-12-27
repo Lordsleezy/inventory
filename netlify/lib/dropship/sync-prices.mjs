@@ -99,6 +99,7 @@ export async function syncDropshipPrices(storeId, opts = {}) {
 
       const est = await adapter.shippingEstimate(ctx, {
         supplierVariantId: primaryVid || detail.supplierVariantId || cat.supplier_variant_id,
+        supplierProductId: cat.supplier_product_id,
         warehouseId: detail.warehouseId || cat.warehouse_id,
         quantity: 1,
         address: { country: "US", postal: zipClean },

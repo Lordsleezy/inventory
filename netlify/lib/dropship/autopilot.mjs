@@ -190,6 +190,7 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
     }
     const est = await adapter.shippingEstimate(ctx, {
       supplierVariantId,
+      supplierProductId: cat.supplier_product_id,
       sku: supplierVariantSku,
       warehouseId: fulfillFrom === "US" ? placeWarehouseId : null,
       quantity: 1,

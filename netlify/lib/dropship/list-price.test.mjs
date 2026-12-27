@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comparableSamples, decideMedianListPrice, ebayProfit } from "./list-price.mjs";
+import { comparableSamples, decideMedianListPrice, ebayProfit, landedCostCents } from "./list-price.mjs";
 
 const fees = { pct: 13.25, flat_cents: 30, promoted_pct: 0 };
 
@@ -48,6 +48,25 @@ test("median must clear 40 percent after CJ cost, shipping, and eBay fees", () =
   assert.equal(ok.ok, true);
   assert.equal(ok.priceCents, 2000);
   assert.equal(ok.marginBps > 4000, true);
+});
+
+test("landed cost uses the shipping method we will buy, not the highest quote", () => {
+  const landed = landedCostCents({
+    cost_cents: 1128,
+    shipping_cents: 1459,
+    ship_min_cents: 1459,
+    ship_max_cents: 3248,
+    raw: {
+      _floor: {
+        freight_options: [
+          { method: "GOFO+", cents: 1459 },
+          { method: "USPS+VIP", cents: 2800 },
+          { method: "FedEx Ground+", cents: 3248 },
+        ],
+      },
+    },
+  });
+  assert.equal(landed, 1128 + 1459);
 });
 
 test("eBay profit subtracts percent fee, flat fee, and landed cost", () => {

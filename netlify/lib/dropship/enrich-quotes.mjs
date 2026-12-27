@@ -161,6 +161,7 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
       if (needFreight && vid) {
         const est = await adapter.shippingEstimate(ctx, {
           supplierVariantId: vid,
+          supplierProductId: row.supplier_product_id,
           sku,
           warehouseId,
           quantity: 1,
@@ -188,7 +189,7 @@ export async function enrichCatalogQuotes(storeId, opts = {}) {
           floor.freight_zip = zip;
           floor.freight_at = new Date().toISOString();
           floor.freight_options = Array.isArray(est?.options)
-            ? est.options.slice(0, 8).map((o) => ({
+            ? est.options.slice(0, 20).map((o) => ({
                 cents: o.cents,
                 days: o.days,
                 method: o.method,
