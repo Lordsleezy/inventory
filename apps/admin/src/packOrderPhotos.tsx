@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from './OrdersPage';
 import { CaptureFileButton } from './ReceivePanel';
@@ -13,6 +14,86 @@ import { PACK_WORKING_VIDEO_MAX_SECONDS, startPackWorkingVideo } from './packWor
 import { signPhotoUrls } from './unitPhotos';
 
 export type PackOrderPhoto = { id: number; path: string; kind?: 'photo' | 'video' | null };
+
+function OrderMediaViewer({
+  photos, urls, index, sku, onIndex, onClose,
+}: {
+  photos: PackOrderPhoto[];
+  urls: Record<string, string>;
+  index: number;
+  sku: string;
+  onIndex: (index: number) => void;
+  onClose: () => void;
+}) {
+  const photo = photos[index];
+  const src = photo ? urls[photo.path] || '' : '';
+  const kind = photo ? mediaKind(photo.path, photo.kind) : 'photo';
+  const touchX = useRef<number | null>(null);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight' && index < photos.length - 1) onIndex(index + 1);
+      if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1);
+    }
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [index, onClose, onIndex, photos.length]);
+
+  if (!photo) return null;
+  return createPortal(
+    <div
+      className="unit-photo-lightbox app-order-photo-lightbox"
+      role="dialog"
+      aria-modal={!!1 /* pragma: allowlist secret */}
+      aria-label={`${kind === 'video' ? 'Order video' : 'Order photo'} ${index + 1} of ${photos.length}`}
+      onClick={onClose}
+    >
+      <div className="app-order-photo-lightbox-bar">
+        <button type="button" className="unit-photo-lightbox-close" onClick={(e) => { e.stopPropagation(); onClose(); }}>
+          Close
+        </button>
+        <strong>{index + 1} / {photos.length}</strong>
+        <span />
+      </div>
+      <div
+        className="app-order-photo-lightbox-stage"
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => { touchX.current = e.changedTouches[0]?.clientX ?? null; }}
+        onTouchEnd={(e) => {
+          const start = touchX.current;
+          touchX.current = null;
+          if (start == null) return;
+          const dx = (e.changedTouches[0]?.clientX ?? start) - start;
+          if (dx <= -48 && index < photos.length - 1) onIndex(index + 1);
+          else if (dx >= 48 && index > 0) onIndex(index - 1);
+        }}
+      >
+        {!src ? <span>Loading…</span> : kind === 'video' ? (
+          <video key={photo.id} src={src} controls playsInline autoPlay />
+        ) : (
+          <img src={src} alt={`Order photo for SKU ${sku}`} />
+        )}
+      </div>
+      {photos.length > 1 && (
+        <div className="app-order-photo-lightbox-nav">
+          <button type="button" disabled={index <= 0} onClick={(e) => { e.stopPropagation(); onIndex(index - 1); }}>
+            Previous
+          </button>
+          <button type="button" disabled={index >= photos.length - 1} onClick={(e) => { e.stopPropagation(); onIndex(index + 1); }}>
+            Next
+          </button>
+        </div>
+      )}
+    </div>,
+    document.body,
+  );
+}
 export { durableOrderPhotoFiles, orderPhotoFiles, orderPhotoSku, orderVideoFiles, durableOrderVideoFiles } from './packOrderPhotoFiles';
 
 function photoExt(file: File) {
@@ -118,7 +199,7 @@ export function PackOrderPhotos({
   const [savedNote, setSavedNote] = useState('');
   const [recording, setRecording] = useState(!!0 /* pragma: allowlist secret */);
   const [recordSeconds, setRecordSeconds] = useState(0);
-  const [viewPhoto, setViewPhoto] = useState<PackOrderPhoto | null>(null);
+  const [viewIndex, setViewIndex] = useState<number | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -334,49 +415,35 @@ export function PackOrderPhotos({
               ? <video key={row.key} src={row.url} className="app-order-photo-grid-thumb" muted playsInline />
               : <img key={row.key} src={row.url} alt="" className="app-order-photo-grid-thumb" />
           ))}
-          {photos.map((photo) => {
+          {photos.map((photo, index) => {
             const src = urls[photo.path] || '';
             const kind = mediaKind(photo.path, photo.kind);
             if (!src) return <span key={photo.id} className="app-order-photo-grid-thumb is-loading" aria-hidden />;
-            if (kind === 'video') {
-              return <video key={photo.id} src={src} className="app-order-photo-grid-thumb" controls playsInline preload="metadata" />;
-            }
             return (
               <button
                 key={photo.id}
                 type="button"
                 className="app-order-photo-open"
-                aria-label="Enlarge photo"
-                onClick={() => setViewPhoto(photo)}
+                aria-label={kind === 'video' ? 'Open video' : 'Enlarge photo'}
+                onClick={() => setViewIndex(index)}
               >
-                <img src={src} alt="" className="app-order-photo-grid-thumb" />
+                {kind === 'video'
+                  ? <video src={src} className="app-order-photo-grid-thumb" muted playsInline preload="metadata" />
+                  : <img src={src} alt="" className="app-order-photo-grid-thumb" />}
               </button>
             );
           })}
         </div>
       )}
-      {viewPhoto && urls[viewPhoto.path] && (
-        <div
-          className="unit-photo-lightbox app-order-photo-lightbox"
-          role="dialog"
-          aria-modal={!!1 /* pragma: allowlist secret */}
-          aria-label="Order photo"
-          onClick={() => setViewPhoto(null)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setViewPhoto(null); }}
-        >
-          <button
-            type="button"
-            className="unit-photo-lightbox-close"
-            onClick={(e) => { e.stopPropagation(); setViewPhoto(null); }}
-          >
-            Close
-          </button>
-          <img
-            src={urls[viewPhoto.path]}
-            alt={`Order photo for SKU ${order.sku}`}
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
+      {viewIndex != null && photos[viewIndex] && (
+        <OrderMediaViewer
+          photos={photos}
+          urls={urls}
+          index={viewIndex}
+          sku={order.sku}
+          onIndex={setViewIndex}
+          onClose={() => setViewIndex(null)}
+        />
       )}
     </section>
   );

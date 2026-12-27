@@ -68,9 +68,12 @@ await (async () => {
 
 {
   const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'packOrderPhotos.tsx'), 'utf8');
-  assert.match(src, /setViewPhoto\(photo\)/);
+  assert.match(src, /setViewIndex\(index\)/);
+  assert.match(src, /createPortal/);
   assert.match(src, /app-order-photo-lightbox/);
-  assert.match(src, /aria-label="Enlarge photo"/);
+  assert.match(src, /aria-label=\{kind === 'video' \? 'Open video' : 'Enlarge photo'\}/);
+  assert.match(src, />\s*Next\s*</);
+  assert.match(src, />\s*Previous\s*</);
 }
 
 console.log('packOrderPhotos.test.ts: ok');
