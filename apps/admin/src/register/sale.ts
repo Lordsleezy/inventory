@@ -88,17 +88,21 @@ async function callFunction(path: string, init: RequestInit = {}): Promise<Respo
   });
 }
 
-export async function withdrawListingsAfterSale(skus: string[]): Promise<void> {
+export async function withdrawListingsAfterSale(skus: string[]): Promise<string[]> {
+  const failed: string[] = [];
   for (const sku of skus) {
     try {
-      await callFunction('ebay-withdraw', {
+      const res = await callFunction('ebay-withdraw', {
         method: 'POST',
         body: JSON.stringify({ afterSale: true, sku }),
       });
+      if (!res.ok) failed.push(sku);
     } catch {
-      // marketplace sync picks it up later
+      // The hourly eBay sync ends any listing this call did not.
+      failed.push(sku);
     }
   }
+  return failed;
 }
 
 export type ReceiptMeta = {

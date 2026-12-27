@@ -30,8 +30,10 @@ async function handle(event) {
       } catch (err) {
         tempFlat = { skipped: true, error: err instanceof Error ? err.message : String(err) };
       }
-      // Orders first. The offer scan and open delist tasks used to burn the whole
-      // timeout, so the run was killed and the next fire only logged "already running".
+      // End sold-elsewhere listings before the order poll. The poll can use the
+      // whole 60s timeout; a killed run then leaves the lock held and the next
+      // fire only logs "already running", so open eBay delist tasks never ran.
+      const withdrawn = await withdrawOpenEbayTasks();
       const orders = await pollAllStores();
       const polled = (orders || []).some((store) => (store.accounts || []).some((account) => !account.error));
       if (polled) {
@@ -50,7 +52,6 @@ async function handle(event) {
       } catch (err) {
         pickupListDispatch = [{ ok: false, error: err instanceof Error ? err.message : String(err) }];
       }
-      const withdrawn = await withdrawOpenEbayTasks();
       return { withdrawn, orders, migrationDispatch, pickupListDispatch, completed: polled, tempFlat };
     }, sb);
     if (result?.skipped || result?.completed === false) await emailIfSyncStalled(sb);
