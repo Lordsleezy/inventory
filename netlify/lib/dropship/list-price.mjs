@@ -21,10 +21,11 @@ export function comparableSamples(catalogTitle, samples) {
   const tokens = significantTokens(catalogTitle);
   if (tokens.length < 2) return [];
   const need = Math.min(3, tokens.length);
+  const minRatio = tokens.length >= 5 ? 0.5 : 0;
   return (Array.isArray(samples) ? samples : []).filter((sample) => {
     const hay = String(sample?.title || "").toLowerCase();
     const hits = tokens.filter((token) => hay.includes(token)).length;
-    return hits >= need && Number(sample?.price_cents) > 0;
+    return hits >= need && hits / tokens.length >= minRatio && Number(sample?.price_cents) > 0;
   });
 }
 

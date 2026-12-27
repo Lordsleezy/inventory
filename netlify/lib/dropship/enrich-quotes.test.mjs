@@ -16,3 +16,9 @@ test("compQueryFromTitle handles empty", () => {
   assert.equal(compQueryFromTitle(""), "");
   assert.equal(compQueryFromTitle(null), "");
 });
+
+test("compQueryFromTitle drops the CJ seller prefix", () => {
+  const q = compQueryFromTitle('CIFbuy 2D Flat Last Supper Wall Decor, "" Wall Decor');
+  assert.match(q, /Last Supper/i);
+  assert.doesNotMatch(q, /CIFbuy/i);
+});

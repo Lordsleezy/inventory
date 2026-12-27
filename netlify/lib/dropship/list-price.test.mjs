@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { comparableSamples, decideMedianListPrice, ebayProfit, landedCostCents, maxSellableVariantCost } from "./list-price.mjs";
+import { decodeCatalogCursor, encodeCatalogCursor } from "./catalog-import.mjs";
 
 const fees = { pct: 13.25, flat_cents: 30, promoted_pct: 0 };
 
@@ -11,6 +12,16 @@ test("comparable samples must share the catalog title words", () => {
   ]);
   assert.equal(matched.length, 1);
   assert.equal(matched[0].price_cents, 1999);
+});
+
+test("a loose decor match cannot set the Last Supper price", () => {
+  const matched = comparableSamples("CIFbuy 2D Flat Last Supper Wall Decor Exquisitely Carved Jesus", [
+    { title: "The Last Supper 3D Wood Carving Style Canvas Wall Art", price_cents: 10900 },
+    { title: "2D Flat Last Supper Wall Decor Metal Jesus 12 Apostles", price_cents: 1399 },
+    { title: "Garden hose nozzle", price_cents: 899 },
+  ]);
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].price_cents, 1399);
 });
 
 test("no comparable median means the item does not list", () => {
@@ -79,6 +90,12 @@ test("listing cost uses the most expensive in-stock variant, not the range low e
   });
   assert.equal(picked.costCents, 1095);
   assert.equal(picked.vid, "dear");
+});
+
+test("an old catalog page cursor restarts at the first category", () => {
+  assert.deepEqual(decodeCatalogCursor(42, 10), { categoryIndex: 0, page: 1 });
+  assert.equal(encodeCatalogCursor(2, 3), 20003);
+  assert.deepEqual(decodeCatalogCursor(20003, 10), { categoryIndex: 2, page: 3 });
 });
 
 test("eBay profit subtracts percent fee, flat fee, and landed cost", () => {
