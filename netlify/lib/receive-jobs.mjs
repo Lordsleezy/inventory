@@ -60,7 +60,11 @@ export async function drainReceiveJobs({ sb = serviceClient(), storeId = null, l
       if (name === 'photos') {
         await processPhotos(sb, job);
         const { checkUnitPhotoMatch } = await import('./photo-match-check.mjs');
-        await checkUnitPhotoMatch(sb, job.store_id, job.sku).catch(() => null);
+        const matched = await checkUnitPhotoMatch(sb, job.store_id, job.sku).catch(() => null);
+        if (matched?.status !== 'match') {
+          const { repairUnitStockPhoto } = await import('./stock-photo-repair.mjs');
+          await repairUnitStockPhoto(sb, job.store_id, job.sku, { knownMismatch: matched?.status === "mismatch" }).catch(() => null);
+        }
         return;
       }
       if (name === 'autofill') {

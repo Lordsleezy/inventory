@@ -665,6 +665,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
   const finishVariantsFetched = useRef(!!0); // pragma: allowlist secret
   const [stockPhotoBusy, setStockPhotoBusy] = useState(false);
   const [stockPhotoError, setStockPhotoError] = useState('');
+  const [stockPhotoCheck, setStockPhotoCheck] = useState<'idle' | 'checking' | 'match' | 'mismatch'>('idle');
   const [stockPhotoBroken, setStockPhotoBroken] = useState(false);
   const [manual, setManual] = useState(!!initialManual);
   const [draft, setDraft] = useState('');
@@ -1130,6 +1131,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setForm({ ...blank, ...keepProduct });
     setFiles([]);
     setStockPhotoPath('');
+    setStockPhotoCheck('idle');
     setStockPhotoError('');
     const oldPhotoPaths = stagedPhotoPaths.slice();
     setStagedPhotoPaths([]);
@@ -1341,6 +1343,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
     setStagedPhotoPaths([]);
     setStockPhotoPath('');
     setStockPhotoSourceUrl('');
+    setStockPhotoCheck('idle');
     setStockPhotoBroken(false);
     setStockPhotoUrls((r?.stock_photos || m?.images?.map(url => ({ url: String(url), source: 'catalog' })) || []).slice(0, 6));
     finishVariantsFetched.current = !!0; // pragma: allowlist secret
@@ -1596,14 +1599,16 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setError('Enter a descriptive product title with the item type and visible size, color, or material before saving.'); return;
     }
     if (!manual && current?.status === 'loading') { setError('Lookup still running…'); return; }
+    if (!titleOnlyReceive && stockPhotoCheck === 'checking') { setError('Wait for the stock photo check to finish.'); return; }
     const quantity = Number(form.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) { setError('Quantity must be 1–9999.'); return; }
-    let acceptedStockPhotoPath = titleOnlyReceive ? '' : stockPhotoPath;
-    let acceptedStockPhotoUrl = titleOnlyReceive ? '' : stockPhotoSourceUrl;
+    const stockAccepted = stockPhotoCheck === 'match';
+    let acceptedStockPhotoPath = titleOnlyReceive || !stockAccepted ? '' : stockPhotoPath;
+    let acceptedStockPhotoUrl = titleOnlyReceive || !stockAccepted ? '' : stockPhotoSourceUrl;
     const stockUrl = String(stockPhotoUrls[0]?.url || '');
     const stockCode = String(current?.upc || result?.receive?.item_number || '');
     // Cleaned clerk frames are data: URLs — keep them for confirm display only; unit photos are the save path.
-    if (!titleOnlyReceive && !acceptedStockPhotoPath && !manual && stockUrl && stockCode && /^https:\/\//i.test(stockUrl)) {
+    if (!titleOnlyReceive && stockAccepted && !acceptedStockPhotoPath && !manual && stockUrl && stockCode && /^https:\/\//i.test(stockUrl)) {
       acceptedStockPhotoUrl = stockUrl;
       acceptedStockPhotoPath = await stageStockPhoto(stockUrl, current?.upc || '', current?.id || '') || '';
     }
@@ -1640,6 +1645,11 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       const quantity = Number(form.quantity);
       if (!titleOnlyReceive && !files.length && !stagedPhotoPaths.length) throw new Error('Add a photo you took or chose before saving. A stock photo does not count.');
       if (!titleOnlyReceive && files.length && !stagedPhotoPaths.length) throw new Error('The unit photo did not finish uploading. Retry the photo.');
+      // Dialog saves call receive() without the finish() gate. An unchecked or mismatched stock photo stays off.
+      if (titleOnlyReceive || stockPhotoCheck !== 'match') {
+        acceptedStockPhotoPath = '';
+        acceptedStockPhotoUrl = '';
+      }
       const unitPhotoPaths = titleOnlyReceive ? [] : [...(acceptedStockPhotoPath ? [acceptedStockPhotoPath] : []), ...stagedPhotoPaths];
       const holdLabel = hold ? (HOLD_REASONS.find(([k]) => k === hold.reason)?.[1] || hold.reason) : '';
       const notes = [
@@ -1716,7 +1726,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         void attachStockPhotoSources(skus, String(form.upc || current?.upc || ''), acceptedStockPhotoPath,
           acceptedStockPhotoUrl, stockPhotoUrls.filter(photo => photo.url !== acceptedStockPhotoUrl).slice(0, 5));
       }
-      if (!titleOnlyReceive && skus.length) {
+      if (!titleOnlyReceive && skus.length && stockPhotoCheck === 'match') {
         void fetch(floorFunctionUrl('receive-photo-identify'), {
           method: 'POST',
           headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
@@ -1978,6 +1988,63 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
       setPhotoBusy(false);
     }
   }
+
+  async function checkStockPhotoAgainstReal(file: File) {
+    const stock = stockPhotoUrls[0]?.url || stockPhotoSourceUrl;
+    if (!stock || !file) {
+      setStockPhotoCheck('idle');
+      return;
+    }
+    setStockPhotoCheck('checking');
+    const image = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const data = String(reader.result || '');
+        resolve(data.slice(data.indexOf(',') + 1));
+      };
+      reader.onerror = () => reject(reader.error || new Error('photo_unreadable'));
+      reader.readAsDataURL(file);
+    }).catch(() => '');
+    if (!image) {
+      setStockPhotoCheck('idle');
+      return;
+    }
+    try {
+      const response = await fetch(floorFunctionUrl('receive-photo-identify'), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'compare_stock', store_id: storeId, stock_url: stock, image_base64: image,
+          mime_type: file.type || 'image/jpeg', item_number: result?.receive?.item_number || current?.result?.receive?.item_number || '',
+          upc: current?.upc || form.upc || '', title: text(result?.merged?.title) || form.title, brand: text(result?.merged?.brand) || form.brand,
+        }),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (json.replacement) {
+        // The replacement was already compared with this same photo.
+        stockCheckKey.current = `${json.replacement}:${file.name}:${file.size}:${file.lastModified}`;
+        setStockPhotoUrls([{ url: json.replacement, source: 'catalog' }]);
+        setStockPhotoCheck('match');
+        return;
+      }
+      if (json.same === true) setStockPhotoCheck('match');
+      else if (json.same === false) setStockPhotoCheck('mismatch');
+      else setStockPhotoCheck('idle');
+    } catch {
+      setStockPhotoCheck('idle');
+    }
+  }
+
+  const stockCheckKey = useRef('');
+  useEffect(() => {
+    const stock = stockPhotoUrls[0]?.url || stockPhotoSourceUrl;
+    const file = files[0];
+    if (!stock || !file) return;
+    const key = `${stock}:${file.name}:${file.size}:${file.lastModified}`;
+    if (stockCheckKey.current === key) return;
+    stockCheckKey.current = key;
+    void checkStockPhotoAgainstReal(file);
+  }, [stockPhotoUrls, stockPhotoSourceUrl, files]);
 
   async function findPhotoPrices(identity: Record<string, unknown>) {
     const request = ++priceRequest.current;
@@ -2453,6 +2520,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
         entry={initialManual ? 'manual' : initialEntry === 'identify' ? 'identify' : initialEntry === 'defective' ? 'defective' : 'scan'}
         holdForLookup={Boolean(initialUpc) && initialEntry !== 'identify' && initialEntry !== 'defective'}
         stockUrl={stockPhotoUrls[0]?.url || ''}
+        stockPhotoCheck={stockPhotoCheck}
         onWrongPhoto={() => {
           void (async () => {
             const current = stockPhotoUrls[0];
@@ -2535,27 +2603,6 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           const list = new DataTransfer();
           list.items.add(file);
           void ingestFiles(list.files);
-          const stock = stockPhotoUrls[0]?.url;
-          const item = result?.receive?.item_number;
-          if (!stock || !item) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            const data = String(reader.result || '');
-            const image = data.slice(data.indexOf(',') + 1);
-            void fetch(floorFunctionUrl('receive-photo-identify'), {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-              body: JSON.stringify({
-                action: 'compare_stock', store_id: storeId, stock_url: stock, image_base64: image,
-                mime_type: file.type || 'image/jpeg', item_number: item, upc: current?.upc || '',
-                title: text(result?.merged?.title), brand: text(result?.merged?.brand),
-              }),
-            }).then(async response => {
-              const json = await response.json().catch(() => ({}));
-              if (json.same === false && json.replacement) setStockPhotoUrls([{ url: json.replacement, source: 'catalog' }]);
-            }).catch(() => undefined);
-          };
-          reader.readAsDataURL(file);
         }}
         onIdentify={(files, note) => identifyMissPhoto(files, !!0, note || '')}
         identifying={photoIdBusy}
@@ -2754,6 +2801,11 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
           </>}
         </div>
         {stockPhotoError && <small className="receive-confirm-note" role="status">{stockPhotoError}</small>}
+        {stockPhotoCheck === 'checking' && <small className="receive-confirm-note" role="status">Checking the stock photo against the real photo…</small>}
+        {stockPhotoCheck === 'match' && <small className="receive-confirm-note" role="status">Stock photo matches the real photo.</small>}
+        {stockPhotoCheck === 'mismatch' && <small className="receive-confirm-note" role="status">Stock photo does not match the real photo. A correct stock photo will be made after save.</small>}
+        {files.length > 0 && !stockPhotoUrls[0]?.url && !stockPhotoSourceUrl && stockPhotoCheck !== 'checking' && <small className="receive-confirm-note" role="status">No stock photo yet. A stock photo will be made after save.</small>}
+        {files.length > 0 && (stockPhotoUrls[0]?.url || stockPhotoSourceUrl) && stockPhotoCheck === 'idle' && <small className="receive-confirm-note" role="status">Stock photo was not confirmed. It stays off until a matching stock photo is made.</small>}
         <label className="receive-title-field">Item title
           <textarea ref={titleField} rows={2} value={form.title} onChange={e => update('title', e.target.value)} />
         </label>

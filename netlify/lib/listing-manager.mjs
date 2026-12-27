@@ -18,7 +18,7 @@ import {
 } from "./amazon.mjs";
 import { createAmazonCatalogListing } from "./amazon-create.mjs";
 import { amazonImageLocatorPatches, tiktokMainImagePayload } from "./listing-image-payloads.mjs";
-import { cameraFirstRows } from "./ebay-listing-identity.mjs";
+import { listingPhotoRows, listingStockMatch } from "./listing-image-payloads.mjs";
 import { ebayFetch, listEbayAccounts, loadEbayAccount, listSku, withdrawSku, photoUrls } from "./ebay.mjs";
 import { resolveEbayAccount, userTokenForAccount } from "./ebay-accounts.mjs";
 import { getMyEbaySellingActive, getSellerListActive, reviseTradingFixedPrice } from "./ebay-trading.mjs";
@@ -90,12 +90,12 @@ function underFloorWarn(unit, listCents) {
 
 async function unitPhotos(storeId, sku) {
   const sb = serviceClient();
-  const { data } = await sb
-    .from("photos")
-    .select("path, source, sort_order, is_primary")
-    .eq("store_id", storeId)
-    .eq("sku", sku);
-  const paths = cameraFirstRows(data)
+  const [{ data }, { data: unit }] = await Promise.all([
+    sb.from("photos").select("path, source, source_url, sort_order, is_primary").eq("store_id", storeId).eq("sku", sku),
+    sb.from("units").select("listing_specs").eq("store_id", storeId).eq("sku", sku).maybeSingle(),
+  ]);
+  const ordered = listingPhotoRows(data, listingStockMatch(unit?.listing_specs?.photo_match?.status));
+  const paths = ordered
     .map((r) => r.path)
     .filter((p) => p && !String(p).includes("/official-") && !/ai[-_]?gen/i.test(String(p)));
   if (!paths.length) {

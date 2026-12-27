@@ -31,6 +31,7 @@ import {
   saveFloorProduct,
 } from "../lib/floor-products.mjs";
 import {
+  isUsableStockCompare,
   judgeStockPhoto,
   keepStockJudgment,
   sameProductPhotos,
@@ -658,29 +659,34 @@ export async function invoke(event) {
   if (body.action === 'compare_stock') {
     const stockUrl = String(body.stock_url || "");
     const image = String(body.image_base64 || "");
-    if (!stockUrl || !image) return json(200, { ok: true, same: true });
+    if (!stockUrl || !image) return json(200, { ok: true, same: null });
     try {
-      const compared = await sameProductPhotos(stockUrl, image, body.mime_type || "image/jpeg", {
+      const identity = {
         description: body.title, brand: body.brand, item_number: body.item_number, upc: body.upc,
         expanded_title: body.title,
-      });
+      };
+      const compared = await sameProductPhotos(stockUrl, image, body.mime_type || "image/jpeg", identity);
       let replacement = "";
-      if (compared.same === false && body.item_number) {
-        const identity = { description: body.title, brand: body.brand, item_number: body.item_number, upc: body.upc, expanded_title: compared.visible_text || body.title };
+      if (!isUsableStockCompare(compared) && body.item_number) {
+        const searchIdentity = { ...identity, expanded_title: compared.visible_text || body.title };
         try {
           let costco = await costcoByItemNumber(body.item_number);
           if (!costco.images?.length) costco = await costcoByItemSearch(body.item_number);
           for (const candidate of (costco.images || []).slice(0, 4)) {
             if (candidate === stockUrl) continue;
-            const judgment = await judgeStockPhoto(candidate, identity);
-            if (keepStockJudgment(judgment)) { replacement = candidate; break; }
+            const next = await sameProductPhotos(candidate, image, body.mime_type || "image/jpeg", searchIdentity);
+            if (isUsableStockCompare(next) && keepStockJudgment({ ...next, same_product: true })) {
+              replacement = candidate;
+              break;
+            }
           }
         } catch { /* a failed search leaves the stock photo off */ }
         await rejectManifestStockPhoto(ctx.sb, ctx.storeId, { itemNumber: body.item_number, url: stockUrl, replacement }).catch(() => undefined);
       }
-      return json(200, { ok: true, same: compared.same !== false, replacement, reason: compared.reason || "" });
+      const same = isUsableStockCompare(compared) || Boolean(replacement);
+      return json(200, { ok: true, same, replacement, generate: !same, reason: compared.reason || "" });
     } catch {
-      return json(200, { ok: true, same: true });
+      return json(200, { ok: true, same: null });
     }
   }
   if (body.action === 'stage_stock_photo') {

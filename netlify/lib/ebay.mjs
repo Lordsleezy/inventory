@@ -17,7 +17,7 @@ import {
 } from "./ebay-env.mjs";
 import { formatEbayError, locationKey } from "./ebay-errors.mjs";
 import { publicPhotoUrl } from "./ebay-photos.mjs";
-import { cameraFirstRows } from "./ebay-listing-identity.mjs";
+import { listingPhotoRows, listingStockMatch } from "./listing-image-payloads.mjs";
 import { composeChannelDescription, parseListingSpecs } from "./listing-copy.mjs";
 import { ebayDescription, ebayIdentifiers } from "./ebay-product.mjs";
 import { appendClearanceFooter } from "./ebay-listing-standards.mjs";
@@ -634,13 +634,13 @@ async function strictCatalogPhoto(storeId, unit, aspects, imageUrls, hint) {
 
 export async function photoUrls(storeId, sku) {
   const sb = serviceClient();
-  const { data } = await sb
-    .from("photos")
-    .select("path, source, sort_order, is_primary")
-    .eq("store_id", storeId)
-    .eq("sku", sku);
-  // Camera/receive first so buyers see the real unit, not a mismatched catalog shot.
-  const keys = cameraFirstRows(data)
+  const [{ data }, { data: unit }] = await Promise.all([
+    sb.from("photos").select("path, source, source_url, sort_order, is_primary").eq("store_id", storeId).eq("sku", sku),
+    sb.from("units").select("listing_specs").eq("store_id", storeId).eq("sku", sku).maybeSingle(),
+  ]);
+  // A checked stock photo is the listing main. Until it matches, keep the real photo first.
+  const ordered = listingPhotoRows(data, listingStockMatch(unit?.listing_specs?.photo_match?.status));
+  const keys = ordered
     .map((row) => row.path)
     .filter((path) => path && !String(path).includes("/official-"));
   if (!keys.length) {

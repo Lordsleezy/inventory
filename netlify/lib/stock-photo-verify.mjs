@@ -143,6 +143,13 @@ export function isSameProductCompare(row) {
   return row?.same === !!1; // pragma: allowlist secret
 }
 
+/** Same product, and a usable main photo: clean product shot or box front. */
+export function isUsableStockCompare(row) {
+  if (!isSameProductCompare(row)) return !!0; // pragma: allowlist secret
+  const shot = String(row?.shot || "");
+  return shot === "product" || shot === "box_front";
+}
+
 /**
  * Drop catalog stock photos that do not match the carton / in-hand photo.
  * Prefer a clean MAIN product hero over lifestyle / marketing graphics of the same SKU.

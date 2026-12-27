@@ -27,7 +27,7 @@ export function ReceiveWizard({
   staffMode,
   lookupId, lookupStatus, miss, title, brand, details, source, stockUrl, onWrongPhoto, retailCents, retailKind = null, manifestReference,
   form, update, doNotList, setDoNotList, doNotShip, setDoNotShip, dnsRequired = false,
-  hasPhoto, photoPreviews = [], onPhoto, onIdentify, identifying = !!0, identifyingStatus = '',
+  hasPhoto, photoPreviews = [], onPhoto, stockPhotoCheck = 'idle', onIdentify, identifying = !!0, identifyingStatus = '',
   noteStorageKey = 'floor-receive-identify-note',
   locations, location, setLocation,
   stockMatches, onAddToStock, addingToStock,
@@ -58,6 +58,7 @@ export function ReceiveWizard({
   hasPhoto: boolean;
   photoPreviews?: string[];
   onPhoto: (file: File) => void;
+  stockPhotoCheck?: 'idle' | 'checking' | 'match' | 'mismatch';
   onIdentify: (files: File[], note?: string) => boolean | void | Promise<boolean | void>;
   identifying?: boolean;
   identifyingStatus?: string;
@@ -385,7 +386,12 @@ export function ReceiveWizard({
                 <button type="button" onClick={onWrongPhoto}>Wrong photo</button>
               </figure>
             )}
-            {stockUrl && <p>Stock photo. It saves with the photo you take.</p>}
+            {stockUrl && stockPhotoCheck === 'match' && <p>Stock photo. It saves with the photo you take.</p>}
+            {stockPhotoCheck === 'checking' && <p role="status">Checking the stock photo against the real photo…</p>}
+            {stockPhotoCheck === 'match' && <p role="status">Stock photo matches the real photo.</p>}
+            {stockPhotoCheck === 'mismatch' && <p role="status">Stock photo does not match the real photo. A correct stock photo will be made after save.</p>}
+            {stockUrl && photoPreviews.length > 0 && stockPhotoCheck === 'idle' && <p role="status">Stock photo was not confirmed. It stays off until a matching stock photo is made.</p>}
+            {!stockUrl && photoPreviews.length > 0 && <p role="status">No stock photo yet. A stock photo will be made after save.</p>}
             {photoPreviews.map(url => <img key={url} className="receive-stock" src={url} alt="Your photo" />)}
             <label className="receive-photo-take">
               <input type="file" accept="image/*" capture="environment" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) onPhoto(file); }} />

@@ -1,4 +1,4 @@
-import { sameProductPhotoBytes, isSameProductCompare } from "./stock-photo-verify.mjs";
+import { sameProductPhotoBytes, isUsableStockCompare } from "./stock-photo-verify.mjs";
 
 const STOCK = "stock";
 
@@ -50,7 +50,7 @@ export async function checkUnitPhotoMatch(sb, storeId, sku, { compare = sameProd
     }
     return { sku, status: "not_applicable" };
   }
-  if (specs.photo_match?.fingerprint === fingerprint && (specs.photo_match.status === "match" || specs.photo_match.status === "mismatch")) {
+  if (specs.photo_match?.fingerprint === fingerprint && specs.photo_match.rule === "usable-v1" && (specs.photo_match.status === "match" || specs.photo_match.status === "mismatch")) {
     return { sku, status: specs.photo_match.status, cached: true };
   }
 
@@ -66,16 +66,21 @@ export async function checkUnitPhotoMatch(sb, storeId, sku, { compare = sameProd
       brand: unit.brand,
       item_number: unit.model,
     });
-    if (isSameProductCompare(compared)) {
+    if (isUsableStockCompare(compared)) {
       matched = compared;
       break;
     }
-    if (compared?.reason) reason = String(compared.reason).slice(0, 240);
+    if (compared?.same && compared?.shot && compared.shot !== "product" && compared.shot !== "box_front") {
+      reason = "Stock photo is the right product but not a usable main photo";
+    } else if (compared?.reason) {
+      reason = String(compared.reason).slice(0, 240);
+    }
   }
   const status = matched ? "match" : "mismatch";
   const photo_match = {
     status,
     fingerprint,
+    rule: "usable-v1",
     reason: matched ? String(matched.reason || "Real photo matches the stock photo").slice(0, 240) : reason,
     checked_at: new Date().toISOString(),
   };
@@ -102,9 +107,9 @@ export async function checkPendingPhotoMatches(sb, { limit = 12, compare } = {})
       for (const unit of units) {
         if (results.length >= limit) return results;
         const status = unit.listing_specs?.photo_match?.status;
-        if (status === "match" || status === "mismatch") continue;
-        const { data: photos } = await sb.from("photos").select("id,source").eq("store_id", store.id).eq("sku", unit.sku);
+        const { data: photos } = await sb.from("photos").select("id,source,path").eq("store_id", store.id).eq("sku", unit.sku);
         if (!needsPhotoMatch(photos || [])) continue;
+        if ((status === "match" || status === "mismatch") && unit.listing_specs?.photo_match?.rule === "usable-v1" && unit.listing_specs.photo_match.fingerprint === photoMatchFingerprint(photos || [])) continue;
         results.push(await checkUnitPhotoMatch(sb, store.id, unit.sku, { compare }));
       }
       if (units.length < 100) break;

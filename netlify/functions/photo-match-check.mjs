@@ -3,6 +3,7 @@ import { wrapHandler, asNetlifyFunction } from "../lib/floor-log.mjs";
 import { withLock } from "../lib/bg-guard.mjs";
 import { isNetlifyScheduleEvent } from "../lib/schedule.mjs";
 import { checkPendingPhotoMatches } from "../lib/photo-match-check.mjs";
+import { repairPendingStockPhotos } from "../lib/stock-photo-repair.mjs";
 
 async function handle(event) {
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers: corsHeaders(), body: "" };
@@ -13,8 +14,12 @@ async function handle(event) {
   }
   try {
     const sb = serviceClient();
-    const result = await withLock("photo-match-check", 240, () => checkPendingPhotoMatches(sb, { limit: 20 }), sb);
-    return json(200, { checked: result.length, results: result });
+    const result = await withLock("photo-match-check", 240, async () => {
+      const checked = await checkPendingPhotoMatches(sb, { limit: 12 });
+      const repaired = await repairPendingStockPhotos(sb, { limit: 1 });
+      return { checked, repaired };
+    }, sb);
+    return json(200, { checked: result.checked.length, repaired: result.repaired.length, results: result.checked, repairs: result.repaired });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return json(500, { error: message.slice(0, 300) });

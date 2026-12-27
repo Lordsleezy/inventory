@@ -1,0 +1,17 @@
+---
+description: Listing and receive stock photos must match the real item
+alwaysApply: true
+---
+
+# Stock photos
+
+Paul wants a high quality stock photo as the main listing photo. The stock photo must be the correct product. A real warehouse photo is the reference, not the main photo.
+
+When you list, receive follow-up, or audit store items:
+
+1. Look at the real photo and the stock photo yourself. Do not trust the title or a similar catalog name. Do not spend a vision API call on a pair you can see. The receive checker is for the clerk camera flow, when no listing agent is looking.
+2. Same product means the same design, color, pattern, pack, and finish. A flower-shaped pillow is not a striped flower pillow. A sibling shade or year is a mismatch.
+3. If they match and the stock photo is a clean product shot or the front of the box, leave it as the main photo. A back label, lifestyle scene, or marketing graphic is not a usable main photo.
+4. If the stock photo is missing, wrong, or not a usable main photo, make a studio stock photo from the real photo: white background, same item, no invented details. Check the new photo against the real photo before saving it as the main stock photo.
+5. Keep the real photos on the item. Do not replace them with the generated photo.
+6. An item with a stock photo that does not match the real photo is not ready to list.

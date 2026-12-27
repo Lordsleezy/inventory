@@ -253,6 +253,13 @@ test('clerks keep the identified manifest, and stock photos are saved on the SKU
   assert.doesNotMatch(panel, /!staffMode && r\?\.receive\?\.manifest_id/);
   assert.match(panel, /manifest: titleOnlyReceive \? null : manifestId/);
   assert.match(panel, /save_received_stock_photos/);
+  assert.match(panel, /checkStockPhotoAgainstReal/);
+  assert.match(panel, /stockPhotoCheck !== 'match'/);
+  assert.match(panel, /Stock photo does not match the real photo/);
+  const wizardCheck = await readFile(new URL('./ReceiveWizard.tsx', import.meta.url), 'utf8');
+  assert.match(wizardCheck, /stockPhotoCheck === 'mismatch'/);
+  assert.match(wizardCheck, /stockPhotoCheck === 'match'/);
+  assert.match(wizardCheck, /Stock photo was not confirmed/);
   assert.doesNotMatch(panel, /!r\?\.receive\?\.internal && stockUrl/);
 });
 
