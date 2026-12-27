@@ -66,6 +66,36 @@ type BinDetail = {
   extras: ExtraItem[];
   finished: boolean;
 };
+type SkuHome = {
+  code: string;
+  bay_no?: number | null;
+  bay_name?: string | null;
+  row_no?: number | null;
+  bin_no?: number | null;
+  quantity?: number;
+};
+type ManualScan = {
+  sku: string;
+  title: string;
+  status: 'found' | 'extra' | string;
+  extra_action: string | null;
+  note: string | null;
+  homes: SkuHome[];
+};
+type ManualMissing = { sku: string; title: string; homes: SkuHome[] };
+type ManualState = {
+  id: string;
+  kind: string;
+  status: string;
+  scope_bay_no: number | null;
+  bay_name?: string | null;
+  title?: string | null;
+  scanned: ManualScan[];
+  missing: ManualMissing[];
+  found_count: number;
+  missing_count: number;
+  extra_count: number;
+};
 
 type Props = {
   client: SupabaseClient;
@@ -79,10 +109,13 @@ type Props = {
 function friendly(err: unknown) {
   const raw = errText(err);
   if (raw.includes('bay_not_found')) return 'That bay is not set up.';
+  if (raw.includes('bay_required')) return 'Pick the bay you are auditing.';
+  if (raw.includes('bay_locked')) return 'That bay is locked after the first SKU.';
   if (raw.includes('audit_not_found')) return 'That audit was not found.';
   if (raw.includes('audit_not_open')) return 'That audit is already finished.';
   if (raw.includes('sku_not_found')) return 'No unit with that SKU.';
   if (raw.includes('sku_not_expected')) return 'That SKU is not expected here.';
+  if (raw.includes('sku_already_entered')) return 'That SKU is already on this list.';
   if (raw.includes('location_not_found')) return 'That bin is not set up.';
   if (raw.includes('sku_required')) return 'Enter a SKU.';
   if (raw.includes('title_too_long')) return 'Name is too long (80 characters max).';
@@ -91,7 +124,28 @@ function friendly(err: unknown) {
 
 function auditKindLabel(row: { kind?: string }) {
   if (row.kind === 'no_location') return 'No location';
+  if (row.kind === 'manual') return 'Manual audit';
   return 'Location walk';
+}
+
+function homePhrase(home: SkuHome) {
+  if (home.bay_no != null && home.row_no != null) {
+    return slotPhrase(home.bay_no, home.bay_name, home.row_no, home.bin_no ?? null);
+  }
+  return home.bay_name || home.code;
+}
+
+function homesPhrase(homes: SkuHome[] | undefined, note?: string | null) {
+  if (note === 'not_in_floor') return 'Not in Floor';
+  if (note === 'not_on_floor') return 'Not on the floor in Floor';
+  if (!homes || homes.length === 0) return 'No location in Floor';
+  return homes.map(homePhrase).join(', ');
+}
+
+function scanResultLabel(item: ManualScan) {
+  if (item.status === 'found') return 'Belongs in this bay';
+  if (item.extra_action === 'not_in_floor' || item.note === 'not_in_floor') return 'Not in Floor';
+  return `Wrong place · Floor has it at ${homesPhrase(item.homes, item.note)}`;
 }
 
 function auditStatusLabel(row: AuditRow) {
@@ -154,6 +208,7 @@ function scopeLabel(
   bayName: (n: number) => string,
 ) {
   if (row.kind === 'no_location') return 'No location';
+  if (row.kind === 'manual' && row.scope_bay_no != null) return bayName(row.scope_bay_no);
   if (row.scope_bay_no != null) return bayName(row.scope_bay_no);
   if (row.scope_group === 'current') return 'Current bays';
   if (row.scope_group === 'old') return 'Old bays';
@@ -178,7 +233,7 @@ export function AuditPage({
   onPullReady,
 }: Props) {
   const phone = variant === 'app';
-  const [screen, setScreen] = useState<'hub' | 'start' | 'walk' | 'bin'>('hub');
+  const [screen, setScreen] = useState<'hub' | 'start' | 'walk' | 'bin' | 'manual'>('hub');
   const [recent, setRecent] = useState<AuditRow[]>([]);
   const [bays, setBays] = useState<Bay[]>([]);
   const [scope, setScope] = useState<ScopeChoice>('all');
@@ -194,6 +249,10 @@ export function AuditPage({
   const touchOrigin = useRef<{ id: string; x: number } | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [manual, setManual] = useState<ManualState | null>(null);
+  const [manualBay, setManualBay] = useState<number | ''>('');
+  const [manualSku, setManualSku] = useState('');
+  const manualSkuRef = useRef<HTMLInputElement | null>(null);
 
   const loadRecent = useCallback(async () => {
     const { data, error: e } = await client.rpc('portal_audit_list', { p_limit: 40 });
@@ -218,6 +277,15 @@ export function AuditPage({
     const { data, error: e } = await client.rpc('portal_audit_bin', { p_audit: id, p_code: code });
     if (e) throw e;
     setBin(data as BinDetail);
+  }, [client]);
+
+  const loadManual = useCallback(async (id: string) => {
+    const { data, error: e } = await client.rpc('portal_audit_manual_state', { p_audit: id });
+    if (e) throw e;
+    const next = data as ManualState;
+    setManual(next);
+    setManualBay(next.scope_bay_no ?? '');
+    return next;
   }, [client]);
 
   useEffect(() => {
@@ -325,6 +393,16 @@ export function AuditPage({
     setBusy('open');
     setError('');
     try {
+      if (row.kind === 'manual') {
+        setAudit(null);
+        setBin(null);
+        setBinCode(null);
+        setManualSku('');
+        await loadManual(row.id);
+        setScreen('manual');
+        return;
+      }
+      setManual(null);
       await loadAudit(row.id);
       if (row.kind === 'no_location' && row.status === 'open') {
         setBinCode('__none__');
@@ -333,6 +411,111 @@ export function AuditPage({
       } else {
         setScreen('walk');
       }
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  function openManual() {
+    setError('');
+    setAudit(null);
+    setBin(null);
+    setBinCode(null);
+    setManual(null);
+    setManualBay('');
+    setManualSku('');
+    setScreen('manual');
+  }
+
+  async function chooseManualBay(bayNo: number) {
+    setBusy('manual-bay');
+    setError('');
+    try {
+      if (!manual) {
+        const { data, error: e } = await client.rpc('portal_audit_start', {
+          p_scope_bay_no: bayNo,
+          p_scope_group: null,
+          p_kind: 'manual',
+        });
+        if (e) throw e;
+        const id = (data as { id: string }).id;
+        await loadManual(id);
+        await loadRecent();
+      } else if (manual.scope_bay_no !== bayNo) {
+        const { error: e } = await client.rpc('portal_audit_manual_set_bay', {
+          p_audit: manual.id,
+          p_bay_no: bayNo,
+        });
+        if (e) throw e;
+        await loadManual(manual.id);
+      } else {
+        setManualBay(bayNo);
+      }
+      queueMicrotask(() => manualSkuRef.current?.focus());
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function submitManualSku() {
+    const sku = manualSku.trim();
+    if (!sku) return;
+    if (!manual || manualBay === '') {
+      setError('Pick the bay you are auditing.');
+      return;
+    }
+    setBusy('manual-sku');
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_manual_scan', {
+        p_audit: manual.id,
+        p_sku: sku,
+      });
+      if (e) throw e;
+      setManualSku('');
+      await loadManual(manual.id);
+      await loadRecent();
+      queueMicrotask(() => manualSkuRef.current?.focus());
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function undoManualSku(sku: string) {
+    if (!manual) return;
+    setBusy(`manual-undo:${sku}`);
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_manual_undo', {
+        p_audit: manual.id,
+        p_sku: sku,
+      });
+      if (e) throw e;
+      await loadManual(manual.id);
+      await loadRecent();
+      queueMicrotask(() => manualSkuRef.current?.focus());
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function finishManual() {
+    if (!manual) return;
+    setBusy('manual-finish');
+    setError('');
+    try {
+      const { error: e } = await client.rpc('portal_audit_manual_finish', { p_audit: manual.id });
+      if (e) throw e;
+      await loadManual(manual.id);
+      await loadRecent();
     } catch (e) {
       setError(friendly(e));
     } finally {
@@ -456,10 +639,13 @@ export function AuditPage({
     try {
       const { error: e } = await client.rpc('portal_audit_delete', { p_audit: id });
       if (e) throw e;
-      if (audit?.id === id) {
+      if (audit?.id === id || manual?.id === id) {
         setAudit(null);
         setBin(null);
         setBinCode(null);
+        setManual(null);
+        setManualBay('');
+        setManualSku('');
         setScreen('hub');
       }
       if (renameId === id) {
@@ -514,14 +700,24 @@ export function AuditPage({
       {screen === 'hub' && (
         <>
           <header className="audit-header">
-            <div>
-              {phone && onBack && (
-                <button type="button" className="audit-text-btn" onClick={onBack}>{backLabel}</button>
-              )}
-              <div className="eyebrow">STOCK</div>
-              <h1>Audit</h1>
-              <p>Find every piece — current bays, Old bays, odd codes, and no location — then put them where they belong.</p>
+            <div className="audit-header-top">
+              <div>
+                {phone && onBack && (
+                  <button type="button" className="audit-text-btn" onClick={onBack}>{backLabel}</button>
+                )}
+                <div className="eyebrow">STOCK</div>
+                <h1>Audit</h1>
+              </div>
+              <button
+                type="button"
+                className="audit-manual-btn"
+                disabled={!!busy}
+                onClick={openManual}
+              >
+                Manual audit
+              </button>
             </div>
+            <p>Find every piece — current bays, Old bays, odd codes, and no location — then put them where they belong.</p>
             <button
               type="button"
               className="audit-primary"
@@ -742,6 +938,157 @@ export function AuditPage({
             )}
           </section>
         </>
+      )}
+
+      {screen === 'manual' && (
+        <section className="audit-panel">
+          <header className="audit-subheader">
+            <button
+              type="button"
+              className="audit-text-btn"
+              onClick={() => {
+                setScreen('hub');
+                setManual(null);
+                setManualBay('');
+                setManualSku('');
+              }}
+            >
+              Back
+            </button>
+            <h2>{manual?.status === 'done' ? 'Manual audit results' : 'Manual audit'}</h2>
+            <span />
+          </header>
+
+          {manual?.status !== 'done' && (
+            <>
+              <label className="audit-field">
+                SKU
+                <input
+                  ref={manualSkuRef}
+                  autoFocus
+                  inputMode="numeric"
+                  value={manualSku}
+                  placeholder="Type SKU, then Enter"
+                  disabled={!!busy}
+                  onChange={(e) => setManualSku(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void submitManualSku();
+                    }
+                  }}
+                />
+              </label>
+              <label className="audit-field">
+                Bay I'm auditing
+                <select
+                  value={manualBay === '' ? '' : String(manualBay)}
+                  disabled={!!busy || (manual?.scanned.length || 0) > 0}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (!v) {
+                      setManualBay('');
+                      return;
+                    }
+                    void chooseManualBay(Number(v));
+                  }}
+                >
+                  <option value="">Pick a bay</option>
+                  {sortedBays.map((b) => (
+                    <option key={b.bay_no} value={String(b.bay_no)}>{bayTitle(b.bay_no, b.name)}</option>
+                  ))}
+                </select>
+              </label>
+              <p className="audit-hint">
+                Type each SKU you find in this bay, one at a time. Floor will flag pieces that belong somewhere else, then list anything Floor expected here that you did not enter.
+              </p>
+              <button
+                type="button"
+                className="audit-primary"
+                disabled={!!busy || !manualSku.trim() || manualBay === ''}
+                onClick={() => void submitManualSku()}
+              >
+                {busy === 'manual-sku' ? 'Checking…' : 'Add SKU'}
+              </button>
+            </>
+          )}
+
+          {manual && (
+            <>
+              <p className="audit-progress">
+                {manual.found_count} belong here · {manual.extra_count} wrong place · {manual.missing_count} missing
+                {manual.scope_bay_no != null ? ` · ${bayTitle(manual.scope_bay_no, manual.bay_name)}` : ''}
+              </p>
+
+              <h3 className="audit-section-title">Entered SKUs</h3>
+              {manual.scanned.length === 0 ? (
+                <p className="audit-empty">No SKUs entered yet.</p>
+              ) : (
+                <ul className="audit-manual-list">
+                  {manual.scanned.map((item) => (
+                    <li key={item.sku} className={`audit-manual-row ${item.status === 'found' ? 'found' : 'wrong'}`}>
+                      <div>
+                        <strong>{item.title}</strong>
+                        <small>
+                          SKU {item.sku}
+                          {' · '}
+                          {scanResultLabel(item)}
+                        </small>
+                      </div>
+                      {manual.status === 'open' && (
+                        <button
+                          type="button"
+                          className="audit-text-btn"
+                          disabled={!!busy}
+                          onClick={() => void undoManualSku(item.sku)}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {manual.status === 'done' && (
+                <>
+                  <h3 className="audit-section-title">Missing from this bay</h3>
+                  {manual.missing.length === 0 ? (
+                    <p className="audit-empty">Nothing Floor expected here was missing.</p>
+                  ) : (
+                    <ul className="audit-manual-list">
+                      {manual.missing.map((item) => (
+                        <li key={item.sku} className="audit-manual-row missing">
+                          <div>
+                            <strong>{item.title}</strong>
+                            <small>
+                              SKU {item.sku}
+                              {' · '}
+                              Floor has it at {homesPhrase(item.homes)}
+                            </small>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+
+              {manual.status === 'open' && (
+                <div className="audit-bin-footer">
+                  <button
+                    type="button"
+                    className="audit-primary"
+                    disabled={!!busy || manual.scope_bay_no == null}
+                    onClick={() => void finishManual()}
+                  >
+                    {busy === 'manual-finish' ? 'Saving…' : 'Done with this bay'}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
       )}
 
       {screen === 'start' && (
