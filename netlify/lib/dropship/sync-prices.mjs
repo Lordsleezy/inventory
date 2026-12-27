@@ -7,6 +7,7 @@ import { enqueueDropshipAlert } from "./alerts.mjs";
 import { decideEbayVariantStockPush, effectiveCatalogStock } from "./types.mjs";
 import { buildCjVariationPlan } from "./cj-variants.mjs";
 import { summarizeCjVidStock } from "./cj-stock.mjs";
+import { capDropshipEbayQuantity } from "./listing-quantity.mjs";
 
 /**
  * Pull live CJ item + freight band for listed/draft DS products.
@@ -308,6 +309,13 @@ async function reviseChannelPrice(storeId, product, priceCents) {
  * A single listing is published as the parent DS SKU, even when CJ has several variants.
  */
 export function ebayQuantityTargets(product, listingMeta) {
+  return uncappedEbayQuantityTargets(product, listingMeta).map((target) => ({
+    ...target,
+    stockQty: capDropshipEbayQuantity(target.stockQty),
+  }));
+}
+
+function uncappedEbayQuantityTargets(product, listingMeta) {
   const meta = listingMeta && typeof listingMeta === "object" ? listingMeta : {};
   const variants = Array.isArray(meta.variants) ? meta.variants : [];
   const variation = Boolean(meta.isVariation || meta.inventoryItemGroupKey);
