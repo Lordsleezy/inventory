@@ -4,6 +4,7 @@ import { displayProductTitle } from '@floor/store';
 import { errText } from './errText';
 import { parseDollars } from './dispositions';
 import { dollarsText, mercariFeeDefault, mercariPayoutDefault, type MercariEntry } from './mercariMath';
+import { withdrawListingsAfterSale } from './register/sale';
 
 type Money = (n: number) => string;
 type UnitHit = { sold_no_sale?: boolean; sku: string; brand: string; model: string; title: string; ask_cents: number | null; acquisition_cost_cents: number | null; state: string; condition: string | null };
@@ -108,9 +109,11 @@ export function MercariSalePanel({ client, money, variant, initialSku, initialSa
         });
         if (e) throw e;
         const r = data as { cost_missing: boolean };
+        const delistFailed = await withdrawListingsAfterSale([unit.sku]);
+        const delistNote = delistFailed.length ? ' The eBay listing did not end yet. The hourly eBay check will try again.' : '';
         setNotice(r.cost_missing
-          ? `Saved. SKU ${unit.sku} is recorded, but it has no cost yet, so Paul's payout waits until you enter one.`
-          : `Saved. The Mercari sale for SKU ${unit.sku} is recorded.`);
+          ? `Saved. SKU ${unit.sku} is recorded, but it has no cost yet, so Paul's payout waits until you enter one.${delistNote}`
+          : `Saved. The Mercari sale for SKU ${unit.sku} is recorded.${delistNote}`);
       }
       reset();
       await loadEntries();

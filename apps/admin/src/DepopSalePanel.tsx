@@ -5,6 +5,7 @@ import { errText } from './errText';
 import { parseDollars } from './dispositions';
 import { dollarsText, payoutDefault, type DepopEntry } from './depopMath';
 import { fileToBase64, orderAdmin, sessionToken } from './orderLabel';
+import { withdrawListingsAfterSale } from './register/sale';
 
 type Money = (n: number) => string;
 type UnitHit = { sold_no_sale?: boolean; sku: string; brand: string; model: string; title: string; ask_cents: number | null; acquisition_cost_cents: number | null; state: string; condition: string | null };
@@ -94,6 +95,7 @@ export function DepopSalePanel({ client, money, variant, initialSku, initialSale
         const { data, error: e } = await client.rpc('portal_depop_record_sale', { p_sku: unit.sku, p_sale_cents: saleCents, p_fee_cents: feeCents, p_payout_cents: payoutCents, p_sold_on: day, p_note: null });
         if (e) throw e;
         const r = data as { cost_missing: boolean; order_id?: string };
+        const delistFailed = await withdrawListingsAfterSale([unit.sku]);
         let labelNote = ' It is in Orders → To ship.';
         if (labelFile && r.order_id) {
           try {
@@ -118,9 +120,10 @@ export function DepopSalePanel({ client, money, variant, initialSku, initialSale
         } else {
           labelNote = ' It is in Orders → To ship with Add label.';
         }
+        const delistNote = delistFailed.length ? ' The eBay listing did not end yet. The hourly eBay check will try again.' : '';
         setNotice(r.cost_missing
-          ? `Saved. SKU ${unit.sku} is recorded, but it has no cost yet, so Paul's payout waits until you enter one.${labelNote}`
-          : `Saved. The Depop sale for SKU ${unit.sku} is recorded.${labelNote}`);
+          ? `Saved. SKU ${unit.sku} is recorded, but it has no cost yet, so Paul's payout waits until you enter one.${labelNote}${delistNote}`
+          : `Saved. The Depop sale for SKU ${unit.sku} is recorded.${labelNote}${delistNote}`);
       }
       reset();
       await loadEntries();
