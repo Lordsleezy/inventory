@@ -43,7 +43,7 @@ select is((public.inventory_totals()->>'not_listed')::int, 9, 'ready pieces are 
 select is((public.inventory_totals()->>'not_listed_skus')::int, 4, 'ready SKUs exclude pack rows');
 select is((public.inventory_totals()->>'not_listed_groups')::int, 3, 'ready groups collapse the receive pair and skip packs');
 select is((public.inventory_totals()->>'not_listed_packs')::int, 1, 'ready packs count the unlisted parent pack');
-select is((public.inventory_totals()->>'total_skus')::int, 5, 'total SKUs count stock rows and leave pack rows out');
+select is((public.inventory_totals()->>'total_skus')::int, 7, 'total SKUs count stock rows and pack rows');
 select is(public.inventory_totals()->>'listed_pieces','12','balance still uses listed pieces');
 select ok(
   (public.inventory_totals()->>'listed_pieces')::int

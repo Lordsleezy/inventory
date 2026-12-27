@@ -125,7 +125,7 @@ begin
   )
   select jsonb_build_object(
     'total', coalesce(sum(qty), 0)::int,
-    'total_skus', coalesce(count(*), 0)::int,
+    'total_skus', (select count(*)::int from counts),
     'listed', coalesce(count(*) filter (where bucket = 'listed'), 0)::int,
     'listed_pieces', coalesce(sum(qty) filter (where bucket = 'listed'), 0)::int,
     'not_listed', coalesce(sum(qty) filter (where bucket = 'not_listed'), 0)::int,
