@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comparableSamples, decideMedianListPrice, ebayProfit, landedCostCents } from "./list-price.mjs";
+import { comparableSamples, decideMedianListPrice, ebayProfit, landedCostCents, maxSellableVariantCost } from "./list-price.mjs";
 
 const fees = { pct: 13.25, flat_cents: 30, promoted_pct: 0 };
 
@@ -67,6 +67,18 @@ test("landed cost uses the shipping method we will buy, not the highest quote", 
     },
   });
   assert.equal(landed, 1128 + 1459);
+});
+
+test("listing cost uses the most expensive in-stock variant, not the range low end", () => {
+  const picked = maxSellableVariantCost({
+    variants: [
+      { vid: "cheap", variantSellPrice: 0.18, warehouseInventoryNum: 4 },
+      { vid: "dear", variantSellPrice: 10.95, warehouseInventoryNum: 2 },
+      { vid: "gone", variantSellPrice: 27, warehouseInventoryNum: 0 },
+    ],
+  });
+  assert.equal(picked.costCents, 1095);
+  assert.equal(picked.vid, "dear");
 });
 
 test("eBay profit subtracts percent fee, flat fee, and landed cost", () => {

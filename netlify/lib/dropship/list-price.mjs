@@ -1,6 +1,9 @@
 import { serviceClient } from "../server.mjs";
 import { enrichCatalogQuotes, fetchEbayActiveComps, compQueryFromTitle } from "./enrich-quotes.mjs";
 import { pickCredibleLogistic } from "./cj-stock.mjs";
+import { openAdapter } from "./adapters/index.mjs";
+import { parseMoneyToCents } from "./types.mjs";
+import { readCjVariantStock } from "./cj-variants.mjs";
 
 export const MIN_COMPARABLE_LISTINGS = 3;
 export const MIN_MARGIN_BPS = 4000;
@@ -94,6 +97,22 @@ export function landedCostCents(cat) {
   return cost + ship;
 }
 
+/** Highest CJ variant cost we might actually ship. Range prices store only the low end. */
+export function maxSellableVariantCost(product) {
+  const variants = Array.isArray(product?.variants) ? product.variants : [];
+  let best = null;
+  for (const variant of variants) {
+    const cost = parseMoneyToCents(variant?.variantSellPrice ?? variant?.nowPrice ?? variant?.sellPrice ?? 0);
+    if (!(cost > 0)) continue;
+    const stock = readCjVariantStock(variant, product);
+    if (stock.known && !(stock.qty > 0)) continue;
+    if (!best || cost > best.costCents) {
+      best = { costCents: cost, vid: variant?.vid ? String(variant.vid) : null };
+    }
+  }
+  return best;
+}
+
 /** Price one catalog row from a live CJ freight quote and eBay comparable median. */
 export async function priceCatalogItemForEbay(storeId, catalogItemId, settings = {}) {
   const sb = serviceClient();
@@ -105,12 +124,39 @@ export async function priceCatalogItemForEbay(storeId, catalogItemId, settings =
   });
   const { data: cat, error } = await sb
     .from("supplier_catalog_items")
-    .select("id, title, cost_cents, shipping_cents, ship_min_cents, ship_max_cents, raw")
+    .select("id, title, cost_cents, shipping_cents, ship_min_cents, ship_max_cents, supplier_product_id, supplier_variant_id, raw")
     .eq("id", catalogItemId)
     .eq("store_id", storeId)
     .maybeSingle();
   if (error) throw error;
   if (!cat) return { ok: false, reason: "catalog_missing" };
+  if (cat.supplier_product_id) {
+    const { adapter, ctx } = await openAdapter(storeId, "cj");
+    const detail = await adapter.getProduct(ctx, cat.supplier_product_id, cat.supplier_variant_id);
+    const product = detail?.raw?.product;
+    if (!product) return { ok: false, reason: "cj_product_unavailable" };
+    const expensive = maxSellableVariantCost(product);
+    if (expensive?.costCents > 0) cat.cost_cents = expensive.costCents;
+    if (expensive?.vid) {
+      const est = await adapter.shippingEstimate(ctx, {
+        supplierVariantId: expensive.vid,
+        supplierProductId: cat.supplier_product_id,
+        quantity: 1,
+        address: { country: "US", postal: "90210" },
+      });
+      const credible = pickCredibleLogistic(est?.options || []);
+      const ship = Number(credible?.cents) || Number(est?.shippingCents) || 0;
+      if (!(ship > 0)) return { ok: false, reason: "shipping_quote_missing", landedCents: Number(cat.cost_cents) || 0 };
+      cat.shipping_cents = ship;
+      cat.ship_min_cents = ship;
+      cat.ship_max_cents = Number(est?.shipMaxCents) || ship;
+      const rawShip = cat.raw && typeof cat.raw === "object" ? { ...cat.raw } : {};
+      const floorShip = rawShip._floor && typeof rawShip._floor === "object" ? { ...rawShip._floor } : {};
+      floorShip.freight_options = Array.isArray(est?.options) ? est.options : [];
+      rawShip._floor = floorShip;
+      cat.raw = rawShip;
+    }
+  }
   const landed = landedCostCents(cat);
   if (!(Number(cat.cost_cents) > 0) || !(landed > Number(cat.cost_cents))) {
     return { ok: false, reason: "shipping_quote_missing", landedCents: landed };
