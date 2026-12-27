@@ -189,8 +189,8 @@ async function quietGet(storeId, path) {
  * opts.mode: "draft" | "active" (default active)
  *   Inventory API "unpublished" offers do NOT appear in mobile Selling Drafts/Inactive.
  *   draft = publish then immediately withdraw → ENDED listing under Selling → Inactive
- *           (skips packing-slip + sample gates)
- *   active = publish and leave live under Selling → Active (requires packing-slip + sample)
+ *           (skips the sample gate)
+ *   active = publish and leave live under Selling → Active (requires the sample gate)
  */
 export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   const mode = String(opts.mode || opts.ebay_mode || "active").toLowerCase() === "draft" ? "draft" : "active";
@@ -201,12 +201,6 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
   if (!settings.ebay_channel_on && !opts.forceChannel) throw fail("ebay_channel_off");
 
   const rules = settings.settings || {};
-  if (mode === "active" && rules.cj_blind_shipping_verified !== true && rules.cj_blind_shipping_verified !== 1) {
-    throw fail(
-      "blind_shipping_unverified: CJ packing slip / Open Box Industries branding not confirmed. No live eBay publish until packing slip is verified. Use mode=draft to stage inventory.",
-    );
-  }
-
   const { data: product } = await sb
     .from("dropship_products")
     .select("*, catalog:supplier_catalog_items(*)")

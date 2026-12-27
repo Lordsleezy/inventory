@@ -102,9 +102,6 @@ export async function placeSupplierOrder(storeId, orderId, opts = {}) {
   }
 
   const rules = settings.settings || {};
-  if (rules.cj_blind_shipping_verified !== true) {
-    return pauseOrder(order, "blind_shipping_unverified");
-  }
 
   const addr = order.ship_address || {};
   if (!addr.line1 || !addr.city || !addr.region || !addr.postal || !addr.name) {
