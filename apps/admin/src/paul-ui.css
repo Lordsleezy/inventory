@@ -2222,6 +2222,85 @@ html.paul-ui.desk .desk-drawer .desk-order-hero.is-stack .order-photo-slide img 
   width: 100%;
 }
 
+/* Replacement and giveaway dialogs sit above the phone page. The blanket wipe
+   made the card transparent, so the item photo and sale list painted on top of each other. */
+html.paul-ui.app-mode .app-mode-root .mboard-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 90 !important;
+  display: grid !important;
+  place-items: stretch !important;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  background: rgba(26, 35, 48, 0.55) !important;
+  background-color: rgba(26, 35, 48, 0.55) !important;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card {
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  width: 100%;
+  max-width: 640px;
+  max-height: 100%;
+  overflow: auto;
+  align-self: stretch;
+  justify-self: center;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 12px 40px rgba(26, 35, 48, 0.18);
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card h2,
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card p,
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card label,
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card legend {
+  color: var(--paul-ink) !important;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card .hint,
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card small {
+  color: var(--paul-muted) !important;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card select,
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card textarea {
+  background: var(--paul-surface) !important;
+  background-color: var(--paul-surface) !important;
+  color: var(--paul-ink) !important;
+  border: 1px solid var(--paul-line-strong) !important;
+  min-height: 44px;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card .ticket-list {
+  display: grid;
+  gap: 8px;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card .ticket {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  text-align: left;
+  background: var(--paul-bg) !important;
+  background-color: var(--paul-bg) !important;
+  color: var(--paul-ink) !important;
+  border: 1px solid var(--paul-line) !important;
+  border-radius: 12px;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card .ticket-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card .ticket-top strong,
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card .ticket-top span {
+  color: var(--paul-ink) !important;
+}
+html.paul-ui.app-mode .app-mode-root .mboard-modal-card .ticket small {
+  display: block;
+  color: var(--paul-muted) !important;
+  line-height: 1.35;
+  white-space: normal;
+}
+
 html.paul-ui.app-mode .app-mode-root .ds-catalog-line,
 html.paul-ui.app-mode .app-mode-root .ds-catalog-pick,
 html.paul-ui.app-mode .app-mode-root .ds-catalog-bulk {

@@ -10,6 +10,12 @@ test('paul-ui.css does not @import Google Fonts (blocks whole admin CSS on store
   assert.doesNotMatch(css, /@import\s+url\(['"]?https?:\/\/fonts\.googleapis/i);
 });
 
+test('replacement dialog stays opaque above the phone page', () => {
+  assert.match(css, /\.app-mode-root \.mboard-modal \{[\s\S]*?z-index:\s*90\s*!important/i);
+  assert.match(css, /\.app-mode-root \.mboard-modal-card \{[\s\S]*?background-color:\s*var\(--paul-surface\)\s*!important/i);
+  assert.match(css, /\.mboard-modal-card \.ticket \{[\s\S]*?background-color:\s*var\(--paul-bg\)\s*!important/i);
+});
+
 test('paul tab bar is pinned to the screen bottom and clears the home indicator', () => {
   assert.match(css, /\.app-mode-root \.app-tabbar \{[\s\S]*?bottom:\s*0\s*!important/i);
   assert.match(
