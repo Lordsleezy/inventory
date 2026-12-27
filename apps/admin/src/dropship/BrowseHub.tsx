@@ -91,11 +91,7 @@ function channelChip(
   id: string,
   desk?: DeskBits | null,
 ): { label: string; tone: 'ok' | 'stage' | 'lock' } {
-  const settings = desk?.settings || {};
-  const verified = settings.cj_blind_shipping_verified === !!1;
   if (id === 'ebay') {
-    // Active live eBay needs packing-slip verify. Draft push is available now — never say "Locked".
-    if (!verified) return { label: 'Draft OK', tone: 'ok' };
     if (!desk?.ebay_channel_on) return { label: 'On at push', tone: 'stage' };
     return { label: 'Ready', tone: 'ok' };
   }
@@ -466,7 +462,6 @@ export function BrowseHub({
       ? drafts[focus.id] || draftFromItem(focus, String(returnPolicyDefault))
       : null;
     const settings = desk?.settings || {};
-    const verified = settings.cj_blind_shipping_verified === !!1;
     const focusDays = focus ? shipDaysLabel(focus) : null;
     const quotedShip = focus
       ? Number(focus.quoted_ship_cents ?? focus.shipping_cents) || 0
@@ -681,20 +676,13 @@ export function BrowseHub({
             ) : (
               <p className="dropship-muted">Select an item to edit.</p>
             )}
-            <div className={`ds-banner ${verified ? 'ok' : 'info'}`}>
+            <div className="ds-banner ok">
               <div>
-                <strong>{verified ? 'Packing slip verified' : 'Ready to push eBay draft + website'}</strong>
+                <strong>Ready to push</strong>
                 <p className="dropship-muted">
-                  {verified
-                    ? 'Blind shipping confirmed for Open Box Industries.'
-                    : 'Tap Continue below. Next screen publishes. Live eBay (public listing) waits on packing-slip verify — draft does not.'}
+                  Tap Continue below. Next screen publishes. CJ ships its own packing slip.
                 </p>
               </div>
-              {!verified && onOpenSettings ? (
-                <button type="button" className="dropship-btn outline" onClick={onOpenSettings}>
-                  Live eBay checklist
-                </button>
-              ) : null}
             </div>
           </section>
 
@@ -787,13 +775,12 @@ export function BrowseHub({
   }
 
   if (step === 'done') {
-    const packingOk = desk?.settings?.cj_blind_shipping_verified === !!1;
     return (
       <div className="ds-shop ds-done">
         <h2 className="ds-shop-title">Queued {lastPushed || 'items'} to the hub</h2>
         <p className="dropship-muted">
           Staged — nothing placed with CJ yet. Check <strong>Website</strong> below to list on
-          openboxindustries.com. eBay draft works without packing-slip verify; active eBay needs the sample.
+          openboxindustries.com. Active eBay needs the sample marked verified.
         </p>
         <HubPushPanel
           call={call}
@@ -801,7 +788,6 @@ export function BrowseHub({
           busy={busy}
           loadHub={loadHub}
           onChanged={onChanged}
-          verified={packingOk}
         />
         <div className="dropship-actions">
           <button type="button" className="dropship-btn" onClick={() => setStep('browse')}>
@@ -1075,7 +1061,6 @@ export function BrowseHub({
             busy={busy}
             loadHub={loadHub}
             onChanged={onChanged}
-            verified={Boolean(desk?.settings?.cj_blind_shipping_verified)}
             selectionIds={hub.map((h) => h.id)}
           />
         </div>
@@ -1103,7 +1088,6 @@ function HubPushPanel({
   busy,
   loadHub,
   onChanged,
-  verified,
   selectionIds,
 }: {
   call: (action: string, body?: Record<string, unknown>) => Promise<any>;
@@ -1111,7 +1095,6 @@ function HubPushPanel({
   busy: string;
   loadHub: () => Promise<void>;
   onChanged: () => void;
-  verified: boolean;
   selectionIds?: string[];
 }) {
   const [ebayMode, setEbayMode] = useState<'none' | 'draft' | 'active'>('draft');
@@ -1172,8 +1155,8 @@ function HubPushPanel({
           >
             <option value="none">Don’t push eBay</option>
             <option value="draft">eBay Inactive (publish then end — visible on mobile)</option>
-            <option value="active" disabled={!verified}>
-              eBay Active live listing{!verified ? ' (needs packing slip verified)' : ''}
+            <option value="active">
+              eBay Active live listing
             </option>
           </select>
         </label>

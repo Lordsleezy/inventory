@@ -166,8 +166,6 @@ export function DropshipPage({ client, session, money, onBack, backLabel = 'Othe
   const cj = desk?.suppliers?.find((s) => s.supplier === 'cj');
   const eprolo = desk?.suppliers?.find((s) => s.supplier === 'eprolo');
   const settings = (desk?.settings || {}) as Record<string, any>;
-  const verified = settings.cj_blind_shipping_verified === true;
-
   return (
     <div
       className={`dropship-page ${embed === 'app' ? 'dropship-app app-stack' : 'dropship-desktop'}`}
@@ -191,7 +189,6 @@ export function DropshipPage({ client, session, money, onBack, backLabel = 'Othe
 
       <p className="dropship-status-line">
         Dropship is <b>{desk?.enabled ? (desk.paused ? 'PAUSED' : 'ON') : 'OFF'}</b>
-        {!verified ? ' · eBay draft OK (live listing waits on packing slip)' : ''}
       </p>
 
       {error ? <p className="dropship-error">{error}</p> : null}
@@ -432,20 +429,7 @@ export function DropshipPage({ client, session, money, onBack, backLabel = 'Othe
               }
             />
           </label>
-          <label className="dropship-check">
-            <input
-              type="checkbox"
-              checked={verified}
-              onChange={(e) =>
-                void run('blind ship flag', () =>
-                  call('save_settings', {
-                    settings: { ...settings, cj_blind_shipping_verified: e.target.checked },
-                  }).then(() => undefined),
-                )
-              }
-            />
-            I confirm CJ packing slips show Open Box Industries (blind shipping verified)
-          </label>
+          <p className="dropship-muted">CJ ships its own packing slip. Custom Open Box slips are not required.</p>
         </AccRow>
 
         <AccRow

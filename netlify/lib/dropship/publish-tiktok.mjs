@@ -21,9 +21,6 @@ export async function publishDropshipToTikTok(storeId, productId) {
       "tiktok_plain_packaging_unverified: CJ plain/unbranded packing + Open Box slip not confirmed. No TikTok publish until Paul verifies.",
     );
   }
-  if (rules.cj_blind_shipping_verified !== true) {
-    throw fail("blind_shipping_unverified");
-  }
 
   const { data: product } = await sb
     .from("dropship_products")
@@ -145,7 +142,7 @@ export async function endAllDropshipTikTokListings(storeId) {
         .eq("id", row.id);
       await sb
         .from("listings")
-        .update({ status: "ended", delisted_at: new Date().toISOString() })
+        .update({ status: "delisted", delisted_at: new Date().toISOString() })
         .eq("store_id", storeId)
         .eq("sku", row.sku)
         .eq("channel", "tiktok");

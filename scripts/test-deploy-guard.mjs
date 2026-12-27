@@ -41,6 +41,8 @@ test("manifest matches the function files and schedules", () => {
   assert.equal(saved.schedules["amazon-sync"], "15 * * * *");
   assert.equal(saved.schedules["inventory-reconcile"], "20 14 * * *");
   assert.equal(saved.schedules["channel-fee-sync"], "40 14 * * *");
+  assert.equal(saved.schedules["dropship-live-sync"], "35 * * * *");
+  assert.equal(saved.schedules["dropship-autopilot"], "0 16,0 * * *");
   assert.equal(saved.schedules["web-order-reconcile"], undefined);
   assert.equal(saved.schedules["tiktok-orders-sync"], undefined);
   assert.equal(saved.schedules["google-sync"], undefined);

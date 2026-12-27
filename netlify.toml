@@ -50,6 +50,11 @@
   schedule = "0 16,0 * * *"
   timeout = 60
 
+[functions."dropship-live-sync"]
+  # Hourly CJ catalog chunk, US stock refresh, webhook renewal, and eBay qty.
+  schedule = "35 * * * *"
+  timeout = 120
+
 [functions."dropship-hunter"]
   # Paused: daily dropship hunter.
   timeout = 60

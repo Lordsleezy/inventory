@@ -142,20 +142,20 @@ export async function syncDropshipPrices(storeId, opts = {}) {
         isVariation: plan.isVariation || !!prevMeta.isVariation,
         inventoryItemGroupKey: prevMeta.inventoryItemGroupKey || (plan.isVariation ? plan.inventoryItemGroupKey : null),
         variesBy: plan.isVariation ? plan.variesBy : prevMeta.variesBy || [],
-        variants: (plan.variants.length ? plan.variants : prevMeta.variants || []).map((v) => {
-          const prior = (prevMeta.variants || []).find((p) => p.cjVid === v.cjVid || p.ebaySku === v.ebaySku);
-          const known = v.stockKnown === true;
+        variants: ((prevMeta.variants || []).length ? prevMeta.variants : plan.variants).map((v) => {
+          const live = plan.variants.find((p) => String(p.cjVid || "") === String(v.cjVid || ""));
+          const known = live ? live.stockKnown === true : v.stockKnown === true;
           return {
-            ebaySku: v.ebaySku || prior?.ebaySku,
-            cjVid: v.cjVid || prior?.cjVid,
-            cjVariantSku: v.cjVariantSku || prior?.cjVariantSku || null,
-            color: v.color ?? prior?.color ?? null,
-            size: v.size ?? prior?.size ?? null,
-            key: v.key || prior?.key || null,
-            costCents: Number(v.costCents) || Number(prior?.costCents) || 0,
-            stockQty: known ? Number(v.stockQty) || 0 : Number(prior?.stockQty) || 0,
+            ebaySku: v.ebaySku || live?.ebaySku,
+            cjVid: v.cjVid || live?.cjVid,
+            cjVariantSku: v.cjVariantSku || live?.cjVariantSku || null,
+            color: v.color ?? live?.color ?? null,
+            size: v.size ?? live?.size ?? null,
+            key: v.key || live?.key || null,
+            costCents: Number(live?.costCents) || Number(v.costCents) || 0,
+            stockQty: known ? Number(live?.stockQty ?? v.stockQty) || 0 : Number(v.stockQty) || 0,
             stockKnown: known,
-            image: v.image || prior?.image || null,
+            image: v.image || live?.image || null,
             synced_at: now,
           };
         }),
@@ -302,18 +302,47 @@ async function reviseChannelPrice(storeId, product, priceCents) {
 }
 
 /**
- * Push per-variant CJ stock onto eBay inventory items (group or single SKU).
- * Exported so place/autopilot can zero a SKU when CJ warehouse is OOS.
+ * eBay quantity targets for a dropship product.
+ * Variation listings keep one inventory SKU per CJ variant.
+ * A single listing is published as the parent DS SKU, even when CJ has several variants.
+ */
+export function ebayQuantityTargets(product, listingMeta) {
+  const meta = listingMeta && typeof listingMeta === "object" ? listingMeta : {};
+  const variants = Array.isArray(meta.variants) ? meta.variants : [];
+  const variation = Boolean(meta.isVariation || meta.inventoryItemGroupKey);
+  if (variation) {
+    return variants
+      .filter((v) => v?.ebaySku)
+      .map((v) => ({
+        ebaySku: String(v.ebaySku),
+        offerId: v.offerId || null,
+        stockQty: Math.max(0, Math.trunc(Number(v.stockQty) || 0)),
+      }));
+  }
+  const aggregate = variants.length
+    ? variants.reduce((sum, v) => sum + (Math.max(0, Math.trunc(Number(v.stockQty) || 0))), 0)
+    : Math.max(0, Math.trunc(Number(meta.aggregateStock) || 0));
+  if (!product?.sku) return [];
+  return [{
+    ebaySku: String(product.sku),
+    offerId: product.ebay_offer_id || null,
+    stockQty: aggregate,
+  }];
+}
+
+/**
+ * Push CJ stock onto the eBay inventory items and offers that are actually published.
+ * Updates quantity only. Does not republish an ended offer.
  */
 export async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
-  const variants = Array.isArray(listingMeta?.variants) ? listingMeta.variants : [];
-  if (!variants.length) return { updated: 0 };
+  const targets = ebayQuantityTargets(product, listingMeta);
+  if (!targets.length) return { updated: 0 };
   let updated = 0;
   const errors = [];
-  for (const v of variants) {
-    const ebaySku = v.ebaySku || (variants.length === 1 ? product.sku : null);
-    if (!ebaySku) continue;
-    const qty = Math.max(0, Number(v.stockQty) || 0);
+  const quantities = [];
+  for (const target of targets) {
+    const ebaySku = target.ebaySku;
+    const qty = Math.max(0, Math.trunc(Number(target.stockQty) || 0));
     try {
       const inv = await ebayFetch(storeId, "GET", `/sell/inventory/v1/inventory_item/${encodeURIComponent(ebaySku)}`);
       await ebayFetch(
@@ -322,9 +351,44 @@ export async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
         `/sell/inventory/v1/inventory_item/${encodeURIComponent(ebaySku)}`,
         ebayInventoryQuantityBody(inv, qty),
       );
+      let offerId = target.offerId;
+      if (!offerId) {
+        const found = await ebayFetch(
+          storeId,
+          "GET",
+          `/sell/inventory/v1/offer?sku=${encodeURIComponent(ebaySku)}&marketplace_id=EBAY_US`,
+        ).catch(() => null);
+        offerId = found?.offers?.[0]?.offerId || null;
+      }
+      let offerQty = null;
+      let listingStatus = null;
+      if (offerId) {
+        const offer = await ebayFetch(storeId, "GET", `/sell/inventory/v1/offer/${offerId}`);
+        listingStatus = offer?.listing?.listingStatus || offer?.status || null;
+        if (String(offer?.status || "").toUpperCase() === "PUBLISHED") {
+          // Variation offers omit inventoryItemGroupKey on GET. A full offer PUT
+          // then fails with missing variation specifics. Quantity-only bulk update
+          // leaves the live variation listing intact.
+          await ebayFetch(storeId, "POST", "/sell/inventory/v1/bulk_update_price_quantity", {
+            requests: [{
+              sku: ebaySku,
+              shipToLocationAvailability: { quantity: qty },
+              offers: [{ offerId, availableQuantity: qty }],
+            }],
+          });
+          const fresh = await ebayFetch(storeId, "GET", `/sell/inventory/v1/offer/${offerId}`);
+          offerQty = fresh?.availableQuantity ?? null;
+          listingStatus = fresh?.listing?.listingStatus || fresh?.status || listingStatus;
+        } else {
+          throw new Error(`offer_not_published:${offer?.status || "unknown"}`);
+        }
+      } else {
+        throw new Error("no_ebay_offer");
+      }
       updated += 1;
+      quantities.push({ ebaySku, qty, offerQty, listingStatus, offerId });
     } catch (err) {
-      errors.push({ ebaySku, error: String(err?.message || err).slice(0, 120) });
+      errors.push({ ebaySku, error: String(err?.message || err).slice(0, 160) });
     }
   }
   if (errors.length) {
@@ -335,21 +399,20 @@ export async function reviseVariantStockOnEbay(storeId, product, listingMeta) {
       { kind_detail: "variant_stock_sync", errors: errors.slice(0, 8) },
     );
   }
-  return { updated, errors: errors.length };
+  return { updated, errors: errors.length, errorDetails: errors.slice(0, 8), quantities };
 }
 
 /** Force one (or all) variant qty to 0 on eBay after CJ warehouse OOS. */
 export async function zeroDropshipEbayStock(storeId, product, { ebaySku = null } = {}) {
   const prev = product?.listing_meta && typeof product.listing_meta === "object" ? product.listing_meta : {};
   const variants = Array.isArray(prev.variants) ? prev.variants : [];
+  const variation = Boolean(prev.isVariation || prev.inventoryItemGroupKey);
   const nextVariants = variants.length
     ? variants.map((v) => {
-        if (ebaySku && v.ebaySku !== ebaySku) return v;
+        if (variation && ebaySku && v.ebaySku !== ebaySku) return v;
         return { ...v, stockQty: 0, stockKnown: true };
       })
-    : ebaySku
-      ? [{ ebaySku, stockQty: 0, stockKnown: true }]
-      : [{ ebaySku: product.sku, stockQty: 0, stockKnown: true }];
+    : [{ ebaySku: ebaySku || product.sku, stockQty: 0, stockKnown: true }];
   const listingMeta = { ...prev, variants: nextVariants, stock_synced_at: new Date().toISOString() };
   const pushed = await reviseVariantStockOnEbay(storeId, product, listingMeta);
   const sb = serviceClient();
