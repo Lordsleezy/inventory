@@ -581,14 +581,14 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
       inventoryItemGroupKey: null,
       isVariation: false,
       variesBy: [],
-      variants: plan.variants.slice(0, 1).map((v) => ({
+      variants: (plan.variants.length ? plan.variants : [{ cjVid: cat.supplier_variant_id, stockQty: usSellableQty }]).map((v) => ({
         ebaySku: product.sku,
         cjVid: v.cjVid || cat.supplier_variant_id,
-        cjVariantSku: v.cjVariantSku,
-        color: v.color,
-        size: v.size,
-        key: v.key,
-        costCents: v.costCents,
+        cjVariantSku: v.cjVariantSku || null,
+        color: v.color || null,
+        size: v.size || null,
+        key: v.key || null,
+        costCents: v.costCents || 0,
         stockQty: v.stockQty,
         image: v.image || images[0],
       })),
@@ -708,20 +708,25 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     /* non-fatal */
   }
 
-  const listingWrite = await sb.from("listings").upsert(
-    {
-      store_id: storeId,
-      sku: product.sku,
-      channel: "ebay",
-      status: listingStatus,
-      listing_id: listingId,
-      offer_id: offerId,
-      listed_at: mode === "active" ? listedAt : null,
-      delisted_at: delistedAt,
-    },
-    { onConflict: "store_id,sku,channel" },
-  );
-  if (listingWrite.error) throw listingWrite.error;
+  // DS- SKUs are not numeric, and live sku_ledger only accepts numeric SKUs.
+  // Floor tracks these listings on dropship_products. A listings upsert raises
+  // unknown_sku after eBay has already published, which made a live listing look failed.
+  if (!isDropshipSku(product.sku)) {
+    const listingWrite = await sb.from("listings").upsert(
+      {
+        store_id: storeId,
+        sku: product.sku,
+        channel: "ebay",
+        status: listingStatus,
+        listing_id: listingId,
+        offer_id: offerId,
+        listed_at: mode === "active" ? listedAt : null,
+        delisted_at: delistedAt,
+      },
+      { onConflict: "store_id,sku,channel" },
+    );
+    if (listingWrite.error) throw listingWrite.error;
+  }
 
   return {
     sku: product.sku,
@@ -780,14 +785,20 @@ export async function endAllDropshipEbayListings(storeId) {
   const sb = serviceClient();
   const { data: rows } = await sb
     .from("dropship_products")
-    .select("id, sku, ebay_offer_id")
+    .select("id, sku, ebay_offer_id, listing_meta")
     .eq("store_id", storeId)
     .eq("channel", "ebay")
     .eq("status", "listed");
   const results = [];
   for (const row of rows || []) {
     try {
-      if (row.ebay_offer_id) {
+      const groupKey = row.listing_meta?.inventoryItemGroupKey;
+      if (row.listing_meta?.isVariation && groupKey) {
+        await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer/withdraw_by_inventory_item_group", {
+          inventoryItemGroupKey: groupKey,
+          marketplaceId: "EBAY_US",
+        });
+      } else if (row.ebay_offer_id) {
         await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${row.ebay_offer_id}/withdraw`, {
           listingId: undefined,
         });

@@ -160,7 +160,13 @@ export async function endDropshipProductAllChannels(storeId, productId) {
   if (product.ebay_offer_id || product.channel === "ebay") {
     try {
       const { ebayFetch } = await import("../ebay.mjs");
-      if (product.ebay_offer_id) {
+      const groupKey = product.listing_meta?.inventoryItemGroupKey;
+      if (product.listing_meta?.isVariation && groupKey) {
+        await ebayFetch(storeId, "POST", "/sell/inventory/v1/offer/withdraw_by_inventory_item_group", {
+          inventoryItemGroupKey: groupKey,
+          marketplaceId: "EBAY_US",
+        });
+      } else if (product.ebay_offer_id) {
         await ebayFetch(storeId, "POST", `/sell/inventory/v1/offer/${product.ebay_offer_id}/withdraw`, {});
       }
       results.ebay = { ok: true };

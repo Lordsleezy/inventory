@@ -237,9 +237,12 @@ function sanitizeSkuPart(s) {
 export function resolveCjVariantFromEbaySku(lineSku, listingMeta) {
   const sku = String(lineSku || "").trim();
   const variants = Array.isArray(listingMeta?.variants) ? listingMeta.variants : [];
-  const hit = variants.find((v) => String(v.ebaySku) === sku);
-  if (hit) return hit;
-  // Parent DS-00001 with no suffix — first / primary variant
-  if (/^DS-\d+$/i.test(sku) && variants[0]) return variants[0];
+  const hits = variants.filter((v) => String(v.ebaySku) === sku);
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) return hits.find((v) => Number(v.stockQty) > 0) || hits[0];
+  // Parent DS-00001 with no suffix — prefer a variant that still has stock
+  if (/^DS-\d+$/i.test(sku) && variants.length) {
+    return variants.find((v) => Number(v.stockQty) > 0) || variants[0];
+  }
   return null;
 }
