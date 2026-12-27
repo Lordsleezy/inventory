@@ -8,6 +8,8 @@ Source: December 26, 2026 location audit with ChatGPT (`Floor_Audit_v3.csv`) and
 
 ## How to record checks
 
+- Keep a rapid in-chat note of each bin or SKU result as Alisha calls it out. Do not write to this file after every check. Merge all recorded results into this file in one batch when Alisha says stop or finish. Prioritize speed during the live audit.
+
 - Read the checklist one entry at a time, in order.
 - Change `Checked` from `No` to `Yes` only after Alisha confirms the physical check.
 - Record what she confirms in `Result`, including the actual SKU, quantity, or that the item is missing or the bin is empty. Record the time in `Checked at`.
@@ -16,6 +18,12 @@ Source: December 26, 2026 location audit with ChatGPT (`Floor_Audit_v3.csv`) and
 - Start the large-item location audit after the first checklist is complete.
 - This file records audit findings. Updating it does not change inventory locations or stock counts in Floor.
 
+## Current bay layout
+
+- Correction from December 27, 2026: Bay 1 has only two bins, row 1 bin 1 and row 2 bin 1. Both are empty.
+- Bay 1 and Bay 9 are the single-bin bays.
+- The December 26 audit also recorded entries for Bay 1, rows 3 and 4, and listed row 5 as unchecked. Those entries remain below pending clarification.
+
 ## 1. Unchecked bins and unrecognized SKUs
 
 12 bins were not included in the December 26 audit. Another 81 audit lines contained unrecognized SKU codes. Repeated occurrences of the same unrecognized code in the same bin are grouped, with the number of occurrences shown.
@@ -23,8 +31,7 @@ Source: December 26, 2026 location audit with ChatGPT (`Floor_Audit_v3.csv`) and
 | # | Bin | Recorded SKU | Flag or gap | Checked | Result | Checked at |
 |---:|---|---|---|---|---|---|
 | 1 | Bay 1, row 1, bin 1 | — | Bin was not included in the December 26 audit. Count everything in it or confirm it is empty. | Yes | Empty; nothing in the bin. | 2026-12-27 12:07 PM PST |
-| 90 | Bay 1, row 1, bin 2 | — | Additional bin reported during the live audit; not on the starting checklist. | Yes | Empty; nothing in the bin. | 2026-12-27 12:07 PM PST |
-| 2 | Bay 1, row 2, bin 1 | — | Bin was not included in the December 26 audit. Count everything in it or confirm it is empty. | No | | |
+| 2 | Bay 1, row 2, bin 1 | — | Bin was not included in the December 26 audit. Count everything in it or confirm it is empty. | Yes | Empty; nothing in the bin. | 2026-12-27 12:08 PM PST |
 | 3 | Bay 1, row 3, bin 1 | 999226 | Unrecognized SKU; suggested correction 99922 (unconfirmed). | No | | |
 | 4 | Bay 1, row 3, bin 1 | 999225 | Unrecognized SKU; suggested correction 99922 (unconfirmed). | No | | |
 | 5 | Bay 1, row 3, bin 1 | 999922 | Unrecognized SKU; ambiguous, could be 99992 or 99922 (unconfirmed). | No | | |
