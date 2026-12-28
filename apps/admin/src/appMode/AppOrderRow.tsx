@@ -106,7 +106,7 @@ export function AppOrderRow({
             <span className="app-order-title">{title}</span>
             <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku || '—'}</strong></span>
             <span className="app-order-meta">{meta}</span>
-            <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'NO LOCATION'}</span>
+            <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'IN STORE'}</span>
             {suggestHint && <span className="app-order-suggest">{suggestHint}</span>}
             {problem && (
               <span className="app-order-problem">{problemText}</span>

@@ -98,7 +98,7 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   const filterEnd = inventory.indexOf(']) as [Filter', adminStart);
   const staffFilters = inventory.slice(staffStart, adminStart);
   const adminFilters = inventory.slice(adminStart, filterEnd);
-  for (const label of ['Listed', 'Not ready', 'Sold', 'Needs check', 'No location', 'Never list']) {
+  for (const label of ['Listed', 'Not ready', 'Sold', 'Needs check', 'In store', 'Never list']) {
     assert.match(adminFilters, new RegExp(label));
     assert.doesNotMatch(staffFilters, new RegExp(label === 'Sold' ? 'Listed' : label));
   }

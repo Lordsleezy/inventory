@@ -234,7 +234,7 @@ export function ReceiveWizard({
     setLocation('');
   }
   const stockBayReady = stockBayChosen && (noLocation || Boolean(location));
-  const bayLabel = noLocation ? 'No location' : location ? locationMenuLabel(locations.find(item => item.code === location) || { code: location }) : 'Pick a bay';
+  const bayLabel = noLocation ? 'In store' : location ? locationMenuLabel(locations.find(item => item.code === location) || { code: location }) : 'Pick a bay';
 
   const retail = manifestRetailCents != null
     ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(manifestRetailCents / 100)
@@ -481,7 +481,7 @@ export function ReceiveWizard({
           <div className="receive-step-main">
             <p className="receive-step-label">Bay for these items</p>
             <div className="receive-step-picks">
-              <button type="button" className={stockBayChosen && noLocation ? 'is-on' : ''} onClick={pickNoLocation}>No location</button>
+              <button type="button" className={stockBayChosen && noLocation ? 'is-on' : ''} onClick={pickNoLocation}>In store</button>
               {bays.map(item => (
                 <button type="button" key={item.bay_no} className={stockBayChosen && !noLocation && bay === item.bay_no ? 'is-on' : ''} onClick={() => pickBay(item)}>{item.bay_name || `Bay ${item.bay_no}`}</button>
               ))}
@@ -521,7 +521,7 @@ export function ReceiveWizard({
               {paulUi && savedPlace.current && (
                 <button type="button" className={!noLocation && location === savedPlace.current ? 'is-on' : ''} onClick={applySavedPlace}>Same as last</button>
               )}
-              <button type="button" className={noLocation ? 'is-on' : ''} onClick={pickNoLocation}>No location</button>
+              <button type="button" className={noLocation ? 'is-on' : ''} onClick={pickNoLocation}>In store</button>
               {bays.map(item => (
                 <button type="button" key={item.bay_no} className={!noLocation && bay === item.bay_no ? 'is-on' : ''} onClick={() => pickBay(item)}>{item.bay_name || `Bay ${item.bay_no}`}</button>
               ))}
@@ -568,7 +568,7 @@ export function ReceiveWizard({
               ['Quantity', doNotList ? '' : (form.quantity || '1'), 'price'],
               ['Size', doNotList ? '' : ([form.length, form.width, form.height].every(value => Number(value) > 0) ? `${form.length} × ${form.width} × ${form.height} in` : '—'), 'dims'],
               ['Weight', doNotList ? '' : (Number(form.weight) > 0 ? `${form.weight} lb` : '—'), 'dims'],
-              ['Location', noLocation || !location ? 'No location' : locationMenuLabel(locations.find(item => item.code === location) || { code: location }), 'location'],
+              ['Location', noLocation || !location ? 'In store' : locationMenuLabel(locations.find(item => item.code === location) || { code: location }), 'location'],
               ['Photos', hasPhoto ? String(photoPreviews.length || 1) : '—', 'photo'],
             ] as [string, string, ReceiveStepId][]).filter(([, value]) => value).map(([label, value, target]) => (
               <button type="button" key={label} className="receive-review-row" onClick={() => edit(target)}>

@@ -128,7 +128,7 @@ export function AppShipmentCard({
             </span>
           )}
           {shipment.itemCount < 2 && (
-            <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'NO LOCATION'}</span>
+            <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'IN STORE'}</span>
           )}
           {needsWeight && <span className="app-order-problem">Verify weight</span>}
           {!needsWeight && needsLabel && <span className="app-order-problem">Needs label</span>}
@@ -170,7 +170,7 @@ export function AppShipmentCard({
                   <span className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}</span>
                   <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></span>
                   <span className={`app-order-loc${lineLocLine ? '' : ' missing'}`}>
-                    {lineLocLine || 'NO LOCATION'}
+                    {lineLocLine || 'IN STORE'}
                   </span>
                 </span>
               </button>

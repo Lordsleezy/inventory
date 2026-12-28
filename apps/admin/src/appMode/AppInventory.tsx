@@ -418,7 +418,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           ['not_ready', 'Not ready', cardTotals?.not_ready],
           ['sold', 'Sold', null],
           ['needs_check', 'Needs check', null],
-          ['no_location', 'No location', noLocationCount],
+          ['no_location', 'In store', noLocationCount],
           ['dns', 'DNS', cardTotals?.dns],
           ['defective', 'Defective', cardTotals?.defective],
           ['never_list', 'Never list', cardTotals?.never_list],

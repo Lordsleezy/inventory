@@ -90,7 +90,7 @@ function friendly(err: unknown) {
 }
 
 function auditKindLabel(row: { kind?: string }) {
-  if (row.kind === 'no_location') return 'No location';
+  if (row.kind === 'no_location') return 'In store';
   return 'Location walk';
 }
 
@@ -125,7 +125,7 @@ function locLabel(loc: {
   bin_no?: number | null;
   bay_name?: string | null;
 }) {
-  if (loc.code === '__none__') return 'No location';
+  if (loc.code === '__none__') return 'In store';
   if (loc.code === '__defective__') return 'Defective';
   if (loc.bay_no != null && loc.row_no != null) {
     return slotPhrase(loc.bay_no, loc.bay_name, loc.row_no, loc.bin_no ?? null);
@@ -142,7 +142,7 @@ function locSection(loc: LocProgress): 'none' | 'defective' | 'named' | 'old' | 
 }
 
 function sectionTitle(section: ReturnType<typeof locSection>) {
-  if (section === 'none') return 'No location';
+  if (section === 'none') return 'In store';
   if (section === 'defective') return 'Defective';
   if (section === 'named') return 'Named bays (rugs, large items, trailers, …)';
   if (section === 'old') return 'Old bays';
@@ -153,7 +153,7 @@ function scopeLabel(
   row: { kind?: string; scope_bay_no?: number | null; scope_group?: string | null },
   bayName: (n: number) => string,
 ) {
-  if (row.kind === 'no_location') return 'No location';
+  if (row.kind === 'no_location') return 'In store';
   if (row.scope_bay_no != null) return bayName(row.scope_bay_no);
   if (row.scope_group === 'current') return 'Current bays';
   if (row.scope_group === 'old') return 'Old bays';
@@ -770,7 +770,7 @@ export function AuditPage({
             </select>
           </label>
           <p className="audit-hint">
-            Full store lists every bin that still has stock — Old bays, named spots, odd codes — then No location.
+            Full store lists every bin that still has stock — Old bays, named spots, odd codes — then In store.
             Use Add extra → Belongs here to move a piece onto a real bay.
           </p>
           <button type="button" className="audit-primary" disabled={!!busy} onClick={() => void startWalk('location_walk')}>
