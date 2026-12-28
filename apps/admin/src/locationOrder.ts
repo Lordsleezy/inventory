@@ -38,12 +38,21 @@ export function orderLocationCompare(a: string, b: string, choices: LocationChoi
   return locationCompare(a, b);
 }
 
-/** Pick location first when that unit is still stocked there. Otherwise Bay 1–15 before Old bays. */
+function isInStoreCode(code: string, choices: LocationChoice[]): boolean {
+  return String(choiceForCode(code, choices).bay_name || '').trim().toLowerCase() === 'in store';
+}
+
+/** Warehouse locations first, then In Store. Within those, prefer the saved pick location. */
 export function orderPickCodes(codes: string[], choices: LocationChoice[] = [], pick?: string | null): string[] {
   const unique = [...new Set(codes.filter(Boolean))];
   unique.sort((a, b) => orderLocationCompare(a, b, choices));
-  if (pick && unique.includes(pick)) return [pick, ...unique.filter((code) => code !== pick)];
-  return unique;
+  const ordered = pick && unique.includes(pick)
+    ? [pick, ...unique.filter((code) => code !== pick)]
+    : unique;
+  return [
+    ...ordered.filter((code) => !isInStoreCode(code, choices)),
+    ...ordered.filter((code) => isInStoreCode(code, choices)),
+  ];
 }
 
 export function locationParts(code?: string | null) {
@@ -137,6 +146,17 @@ export async function loadOrderLocations(client: SupabaseClient, storeId: string
     for (const row of rows) if (!result[row.sku]?.length) result[row.sku] = [row.to_location];
   }
   const choices = await loadLocationChoices(client, storeId);
-  for (const sku of Object.keys(result)) result[sku] = orderPickCodes(result[sku], choices, pickBy[sku]);
+  for (const sku of Object.keys(result)) {
+    const pick = pickBy[sku];
+    // A sale can take the last unit out of a bin while other units remain In Store.
+    // Keep sending that order to the bin the sold unit came from.
+    if (pick && !isInStoreCode(pick, choices)
+        && result[sku].length > 0
+        && result[sku].every((code) => isInStoreCode(code, choices))
+        && choices.some((choice) => choice.code === pick)) {
+      result[sku] = [pick, ...result[sku]];
+    }
+    result[sku] = orderPickCodes(result[sku], choices, pick);
+  }
   return result;
 }
