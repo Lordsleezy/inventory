@@ -17,6 +17,8 @@ test("publish-ebay supports draft vs active modes in source", () => {
   assert.doesNotMatch(src, /blind_shipping_unverified/);
   assert.match(src, /resolveEbayAccount/);
   assert.match(src, /packageWeightAndSize/);
+  assert.match(src, /bestOfferTerms: \{ bestOfferEnabled: true \}/);
+  assert.match(src, /ebayReadyImages/);
   assert.match(src, /inventory_item_group/);
   assert.match(src, /publish_by_inventory_item_group/);
   assert.match(src, /withdraw_by_inventory_item_group/);
