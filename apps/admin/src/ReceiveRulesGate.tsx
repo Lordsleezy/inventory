@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useHideClerkGuides } from './clerkGuideVisibility';
 import { checklistReachedEnd } from './checklistScroll';
 import './receive-rules-gate.css';
 
@@ -93,7 +94,9 @@ type Props = {
 
 /** Blocking Receive training sheet, then Barcode / Video / Manual chooser. */
 export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
-  const [step, setStep] = useState<'rules' | 'choose'>(startAt);
+  const hideGuides = useHideClerkGuides();
+  const [selectedStep, setStep] = useState<'rules' | 'choose'>(startAt);
+  const step = hideGuides ? 'choose' : selectedStep;
   const [readAll, setReadAll] = useState(false);
   const [skipToday, setSkipToday] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -144,7 +147,7 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
               <span aria-hidden="true">›</span>
             </button>
           </div>
-          {!isReceiveRulesSkippedToday() ? (
+          {!hideGuides && !isReceiveRulesSkippedToday() ? (
             <button type="button" className="receive-rules-back" onClick={() => setStep('rules')}>
               Back to checklist
             </button>

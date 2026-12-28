@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useHideClerkGuides } from './clerkGuideVisibility';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errText } from './errText';
 import { ClerkGuideGate } from './ClerkGuideGate';
@@ -141,6 +142,7 @@ export function TicketsPage({
   const phone = variant === 'app';
   const clerkView = !canManageQueue;
   const filters = canManageQueue ? ADMIN_FILTERS : CLERK_FILTERS;
+  const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => requireGuide && !isClerkGuideSkippedToday('tickets'));
   const [filter, setFilter] = useState<DeskTicketFilter>(canManageQueue ? 'active' : 'all');
   const [rows, setRows] = useState<DeskTicket[]>([]);
@@ -180,7 +182,7 @@ export function TicketsPage({
     void load();
   }, [load, refreshKey]);
 
-  if (showGuide) {
+  if (showGuide && !hideGuides) {
     return (
       <ClerkGuideGate
         guide={TICKETS_GUIDE}

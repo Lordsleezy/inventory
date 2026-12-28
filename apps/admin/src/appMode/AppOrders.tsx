@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHideClerkGuides } from '../clerkGuideVisibility';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { type WebOrder } from '../OrdersPage';
 import { hydratePhotoUrlCache, listThumbOriginalPaths, listThumbPhoto, loadUnitPhotos, persistPhotoUrlCache, signListThumbs, signPhotoUrls, type UnitPhoto } from '../unitPhotos';
@@ -71,6 +72,7 @@ type TrackEvent = { status?: string; status_detail?: string | null; location?: s
 
 export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0 }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
+  const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
   const [shipTarget, setShipTarget] = useState<WebOrder | null>(null);
@@ -958,7 +960,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     />
   ) : null;
 
-  if (showGuide) {
+  if (showGuide && !hideGuides) {
     return (
       <>
         <ClerkGuideGate guide={ORDERS_GUIDE} onContinue={() => setShowGuide(false)} />
@@ -969,7 +971,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
 
   if (openShipment) {
     const shipStage = shipmentListStage(openShipment.items);
-    if (!labelCostAsk && shipStage === 'toShip' && !packPrepReady) {
+    if (!labelCostAsk && shipStage === 'toShip' && !packPrepReady && !hideGuides) {
       return (
         <>
         <OrderPackPrepGate
@@ -1034,7 +1036,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }
 
   if (open) {
-    if (!labelCostAsk && orderStage(open) === 'toShip' && !packPrepReady) {
+    if (!labelCostAsk && orderStage(open) === 'toShip' && !packPrepReady && !hideGuides) {
       return (
         <>
         <OrderPackPrepGate
