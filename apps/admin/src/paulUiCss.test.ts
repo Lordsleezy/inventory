@@ -23,3 +23,9 @@ test('paul tab bar is pinned to the screen bottom and clears the home indicator'
     /\.app-mode-root \.app-tabbar \{[\s\S]*?padding:\s*4px 6px var\(--floor-tab-safe,\s*env\(safe-area-inset-bottom,\s*0px\)\)\s*!important/i,
   );
 });
+
+test('phone dock uses text labels from the inventory board', async () => {
+  const board = await import('node:fs/promises').then((fs) => fs.readFile(new URL('./inventory-board.css', import.meta.url), 'utf8'));
+  assert.match(board, /\.app-tabbar svg \{ display: none; \}/);
+  assert.match(board, /font-weight: 700 !important/);
+});

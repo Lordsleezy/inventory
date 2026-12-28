@@ -12,20 +12,20 @@ function labelsIn(src: string): string[] {
 }
 
 test('phone tab bar: admin, owner, and staff floor tabs', () => {
-  assert.deepEqual(phoneTabIds('admin'), ['inventory', 'receive', 'register', 'orders', 'locations', 'more']);
-  assert.deepEqual(phoneTabIds('owner'), ['inventory', 'receive', 'register', 'orders', 'locations', 'more']);
-  assert.deepEqual(phoneTabIds('staff'), ['inventory', 'receive', 'register', 'orders', 'locations', 'more']);
+  assert.deepEqual(phoneTabIds('admin'), ['home', 'receive', 'register', 'orders', 'locations', 'more']);
+  assert.deepEqual(phoneTabIds('owner'), ['home', 'receive', 'register', 'orders', 'locations', 'more']);
+  assert.deepEqual(phoneTabIds('staff'), ['home', 'receive', 'register', 'orders', 'locations', 'more']);
   assert.deepEqual(
     phoneTabIds('staff', { safeCash: !!1 }),
-    ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
+    ['home', 'receive', 'register', 'orders', 'locations', 'more'],
   );
   assert.deepEqual(
     phoneTabIds('staff', { commission: !!1 }),
-    ['inventory', 'receive', 'register', 'orders', 'locations', 'commission', 'more'],
+    ['home', 'receive', 'register', 'orders', 'locations', 'commission', 'more'],
   );
   assert.deepEqual(
     phoneTabIds('staff', { safeCash: !!1, commission: !!1 }),
-    ['inventory', 'receive', 'register', 'orders', 'locations', 'commission', 'more'],
+    ['home', 'receive', 'register', 'orders', 'locations', 'commission', 'more'],
   );
   assert.deepEqual(
     phoneTabIds('admin', { paulUi: !!1 }),
@@ -37,7 +37,7 @@ test('phone tab bar: admin, owner, and staff floor tabs', () => {
   );
   assert.deepEqual(
     phoneTabIds('staff', { paulUi: !!1 }),
-    ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
+    ['home', 'receive', 'register', 'orders', 'locations', 'more'],
   );
   assert.ok(!phoneTabIds('admin').includes('audit'));
   assert.ok(!phoneTabIds('admin').includes('tickets'));
@@ -93,20 +93,11 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   }
 
   const inventory = await readFile(path.join(root, 'appMode', 'AppInventory.tsx'), 'utf8');
-  const staffStart = inventory.indexOf('] : staffMode ? [');
-  const adminStart = inventory.indexOf("] : [\n          ['in_stock', 'In stock'", staffStart);
-  const filterEnd = inventory.indexOf(']) as [Filter', adminStart);
-  const staffFilters = inventory.slice(staffStart, adminStart);
-  const adminFilters = inventory.slice(adminStart, filterEnd);
-  for (const label of ['Listed', 'Not ready', 'Sold', 'Needs check', 'In store', 'Never list']) {
-    assert.match(adminFilters, new RegExp(label));
-    assert.doesNotMatch(staffFilters, new RegExp(label === 'Sold' ? 'Listed' : label));
-  }
-  assert.match(staffFilters, /In stock/);
-  assert.match(staffFilters, /Sold/);
-  assert.match(inventory, /fullAccess && <span className="app-row-price">\{u\.sold_price_cents/);
-  assert.match(inventory, /staffMode && filter === 'sold'/);
-  assert.match(inventory, /paulUi && !staffMode \? \[/);
+  assert.match(inventory, /\['in-stock', 'In stock'\]/);
+  assert.match(inventory, /\['sold', 'Sold'\]/);
+  assert.match(inventory, /\['defective', 'Defective'\]/);
+  assert.match(inventory, /staffMode\s*\n\s*\? <span className="price">Sold/);
+  assert.match(inventory, /fullAccess && \(/);
 
   const orders = await readFile(path.join(root, 'appMode', 'AppOrders.tsx'), 'utf8');
   // Paul uses the same stage tabs as admin (guide + Packaged/Shipped/Delivered restored).

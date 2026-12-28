@@ -19,14 +19,21 @@ import {
   DEFAULT_INVENTORY_FILTERS,
   INVENTORY_PRICE_FILTERS,
   INVENTORY_RECEIVED_FILTERS,
-  INVENTORY_SORTS,
   inventoryFiltersActive,
   inventoryListRpcExtras,
   type InventoryListFilters,
 } from '../inventoryFilters';
+import {
+  INVENTORY_READINESS,
+  inventoryBoardQuery,
+  inventoryListingState,
+  inventoryReadinessLabel,
+  type InventoryListId,
+  type InventoryReadiness,
+} from '../inventoryBoard';
 
-/** Same stock subtabs as desktop Inventory. */
-type Filter = 'in_stock' | 'sold' | 'unfinished' | 'needs_check' | 'no_location' | 'missing_cost' | 'ebay_fix' | 'defective' | 'dns' | 'never_list' | InventoryBucket;
+/** Phone lists match desktop: In stock, Sold, Defective. Readiness lives in Filter. */
+type Filter = InventoryListId | 'unfinished' | 'needs_check' | 'no_location' | 'missing_cost' | 'ebay_fix' | 'dns' | 'never_list' | 'listed' | 'not_ready' | InventoryBucket;
 
 type EbayFix = { count: number; items: { sku: string; title: string; issue: string }[] };
 
@@ -73,13 +80,13 @@ type Props = {
 const CACHE_PREFIX = 'floor_inv_cache_v7_';
 const PAGE = 40;
 
-function cacheKey(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters) {
-  return `${CACHE_PREFIX}${scope}:${filter}:${query.trim().toLowerCase()}:${offset}:${listFilters.received}:${listFilters.price}:${listFilters.sort}`;
+function cacheKey(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters, readiness: InventoryReadiness = 'any') {
+  return `${CACHE_PREFIX}${scope}:${filter}:${readiness}:${query.trim().toLowerCase()}:${offset}:${listFilters.received}:${listFilters.price}:${listFilters.sort}`;
 }
 
-function readCache(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters): List | null {
+function readCache(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters, readiness: InventoryReadiness = 'any'): List | null {
   try {
-    const raw = sessionStorage.getItem(cacheKey(scope, filter, query, offset, listFilters));
+    const raw = sessionStorage.getItem(cacheKey(scope, filter, query, offset, listFilters, readiness));
     if (!raw) return null;
     return JSON.parse(raw) as List;
   } catch {
@@ -87,9 +94,9 @@ function readCache(scope: string, filter: Filter, query: string, offset: number,
   }
 }
 
-function writeCache(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters, list: List) {
+function writeCache(scope: string, filter: Filter, query: string, offset: number, listFilters: InventoryListFilters, list: List, readiness: InventoryReadiness = 'any') {
   try {
-    sessionStorage.setItem(cacheKey(scope, filter, query, offset, listFilters), JSON.stringify(list));
+    sessionStorage.setItem(cacheKey(scope, filter, query, offset, listFilters, readiness), JSON.stringify(list));
   } catch { /* quota */ }
 }
 
@@ -123,12 +130,13 @@ function needs(u: Row): string | null {
 export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, money, stamp, onOpen, scrollRef, refreshKey = 0, onPullReady, attentionSection = null , paulUi = !!0 }: Props) {
   const cacheScope = `${storeId}:${staffMode ? 'staff' : 'admin'}`;
   const openMissing = attentionSection === 'missing-cost';
-  const [filter, setFilter] = useState<Filter>(() => (openMissing ? 'unfinished' : 'in_stock'));
+  const [filter, setFilter] = useState<Filter>(() => (openMissing ? 'in-stock' : 'in-stock'));
+  const [readiness, setReadiness] = useState<InventoryReadiness>(() => (openMissing ? 'missing_cost' : 'any'));
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
   const [listFilters, setListFilters] = useState<InventoryListFilters>(DEFAULT_INVENTORY_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [list, setList] = useState<List | null>(() => readCache(cacheScope, openMissing ? 'unfinished' : 'in_stock', '', 0, DEFAULT_INVENTORY_FILTERS));
+  const [list, setList] = useState<List | null>(() => readCache(cacheScope, 'in-stock', '', 0, DEFAULT_INVENTORY_FILTERS, openMissing ? 'missing_cost' : 'any'));
   const [urls, setUrls] = useState<Record<string, string>>(() => {
     hydratePhotoUrlCache(cacheScope);
     return {};
@@ -139,7 +147,8 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
   const [queueRefresh, setQueueRefresh] = useState(0);
   useEffect(() => {
     if (attentionSection === 'missing-cost') {
-      setFilter('unfinished');
+      setFilter('in-stock');
+      setReadiness('missing_cost');
       setQueue('missing-cost');
       setOffset(0);
     }
@@ -251,7 +260,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
       setLoading(false);
       return;
     }
-    const cached = readCache(cacheScope, filter, query, offset, listFilters);
+    const cached = readCache(cacheScope, filter, query, offset, listFilters, readiness);
     if (cached) {
       setList(cached);
       // Warm cache: start signing immediately — don't wait on the revalidate RPC.
@@ -264,23 +273,25 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
       setError('');
       void (async () => {
         try {
-          const tabStatus = filter === 'unfinished' ? 'all' : filter === 'no_location' ? 'in_stock' : filter === 'never_list' ? 'inventory_never_list' : filter in INVENTORY_BUCKET_LABELS ? inventoryBucketStatus(filter as InventoryBucket) : filter;
+          const listId: InventoryListId = filter === 'sold' ? 'sold' : filter === 'defective' ? 'defective' : 'in-stock';
+          const board = inventoryBoardQuery(listId, filter === 'in-stock' || filter === 'sold' || filter === 'defective' ? readiness : 'any');
+          const tabStatus = filter === 'unfinished' ? 'all' : filter === 'no_location' ? 'in_stock' : filter === 'never_list' ? 'inventory_never_list' : filter === 'listed' || filter === 'not_ready' || filter in INVENTORY_BUCKET_LABELS ? inventoryBucketStatus((filter === 'listed' ? 'listed' : filter === 'not_ready' ? 'not_ready' : filter) as InventoryBucket) : (filter === 'in-stock' || filter === 'sold' || filter === 'defective' ? board.status : filter === 'needs_check' || filter === 'dns' ? filter : 'in_stock');
           // Typed search looks across every state so sold SKUs still resolve without switching tabs.
           const status = inventoryListStatus(tabStatus, query);
-          const unfinished = filter === 'unfinished';
+          const unfinished = filter === 'unfinished' || (filter === 'in-stock' && readiness === 'missing_cost');
           const filterArgs = inventoryListRpcExtras(listFilters);
           const { data, error: e } = await client.rpc('receive_inventory_list', {
             p_query: query, p_status: status, p_unfinished: query.trim() ? false : unfinished,
             p_sort: filterArgs.p_sort ?? (staffMode && filter === 'sold' ? 'date' : 'sku'),
             ...(filterArgs.p_received ? { p_received: filterArgs.p_received, p_price: filterArgs.p_price } : {}),
-            p_offset:offset,p_limit:PAGE,p_location:filter==='no_location' && !query.trim()?'unassigned':'all',
+            p_offset:offset,p_limit:PAGE,p_location:(filter==='no_location' || (filter === 'in-stock' && readiness === 'in_store')) && !query.trim()?'unassigned':'all',
           });
           if (e) throw e;
           const next = data as List;
           if (!alive) return;
           if (filter === 'no_location') next.items.sort((a, b) => missingCostRank(a) - missingCostRank(b) || Number(b.state === 'reserved') - Number(a.state === 'reserved') || Number(b.state === 'sold') - Number(a.state === 'sold') || Number(b.sku) - Number(a.sku));
           setList(next);
-          writeCache(cacheScope, filter, query, offset, listFilters, next);
+          writeCache(cacheScope, filter, query, offset, listFilters, next, readiness);
           setLoading(false);
           await signItemPhotos(next.items, apply);
         } catch (err) {
@@ -300,7 +311,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
       alive = false;
       clearTimeout(t);
     };
-  }, [client, filter, query, offset, staffMode, cacheScope, refreshKey, queueRefresh, listFilters]);
+  }, [client, filter, readiness, query, offset, staffMode, cacheScope, refreshKey, queueRefresh, listFilters]);
 
   useEffect(() => {
     let alive = true;
@@ -325,17 +336,19 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
     if (filter === 'missing_cost') return `${missingCostCount ?? 0} units missing a cost`;
     if (filter === 'ebay_fix') return `${ebayFix?.count ?? 0} need eBay fixes`;
     if (filter === 'sold') return `${pieces} units sold${rowsNote}`;
-    if (filter === 'in_stock' && query.trim()) return `${pieces} ${pieces === 1 ? 'match' : 'matches'}${rowsNote}`;
+    if (filter === 'in-stock' && query.trim()) return `${pieces} ${pieces === 1 ? 'match' : 'matches'}${rowsNote}`;
     if (filter === 'dns') return `${pieces} units DNS / Do not ship${rowsNote}`;
     if (filter === 'defective') return `${pieces} units defective / not for sale${rowsNote}`;
+    if (filter === 'in-stock' && readiness !== 'any') return `${pieces} units · ${inventoryReadinessLabel(readiness)}${rowsNote}`;
     return `${pieces} units in stock${rowsNote}`;
   }, [filter, total, pieces, rowsNote, missingCostCount, ebayFix?.count, query]);
 
   function setFilterTab(next: Filter) {
     setFilter(next);
+    if (next === 'in-stock' || next === 'sold' || next === 'defective') setReadiness('any');
     setQueue(null);
     setOffset(0);
-    const hit = readCache(cacheScope, next, query, 0, listFilters);
+    const hit = readCache(cacheScope, next, query, 0, listFilters, next === 'in-stock' || next === 'sold' || next === 'defective' ? 'any' : readiness);
     setList(hit);
   }
 
@@ -355,137 +368,94 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
   }
 
 
+  const phoneLists: [InventoryListId, string][] = [['in-stock', 'In stock'], ['sold', 'Sold'], ['defective', 'Defective']];
+  const showMissingCost = fullAccess && filter === 'in-stock' && readiness === 'missing_cost';
+  void paulUi;
+  void tabRowRef;
+  void ATTENTION_SECTIONS;
+  void NeedsAttentionPanel;
+  void counts;
+  void inventoryMissingText;
+  void needs;
+  void Fragment;
+
   return (
-    <div ref={scrollRef as React.RefObject<HTMLDivElement>}>
-      <div className={`app-large-title app-title-row${paulUi ? ' paul-inv-title' : ''}`}><h1>Inventory</h1><button type="button" className="app-title-link" onClick={() => searchRef.current?.focus()}>Scan</button></div>
-      <label className="app-search">
-        <span aria-hidden>⌕</span>
-        <input
-          ref={searchRef}
-          type="search"
-          placeholder="Search SKU, title, UPC"
-          value={query}
-          enterKeyHint="search"
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOffset(0);
-          }}
-        />
-      </label>
-      <div className="app-inv-filter-bar">
-        <button type="button" className={inventoryFiltersActive(listFilters) ? 'active' : ''} onClick={() => setFilterOpen((open) => !open)}>
-          Filter{inventoryFiltersActive(listFilters) ? ' · On' : ''}
-        </button>
-      </div>
-      {filterOpen && (
-        <div className="app-inv-filters">
-          <label>Received
-            <select value={listFilters.received} onChange={(e) => { setListFilters((prev) => ({ ...prev, received: e.target.value as InventoryListFilters['received'] })); setOffset(0); }}>
-              {INVENTORY_RECEIVED_FILTERS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>
-          <label>Price
-            <select value={listFilters.price} onChange={(e) => { setListFilters((prev) => ({ ...prev, price: e.target.value as InventoryListFilters['price'] })); setOffset(0); }}>
-              {INVENTORY_PRICE_FILTERS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>
-          <label>Sort
-            <select value={listFilters.sort} onChange={(e) => { setListFilters((prev) => ({ ...prev, sort: e.target.value as InventoryListFilters['sort'] })); setOffset(0); }}>
-              {INVENTORY_SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </label>
-          {inventoryFiltersActive(listFilters) && (
-            <button type="button" className="secondary" onClick={() => { setListFilters(DEFAULT_INVENTORY_FILTERS); setOffset(0); }}>Clear filters</button>
-          )}
+    <div className="inv-phone" ref={scrollRef as React.RefObject<HTMLDivElement>}>
+      <div className="inv-phone-head">
+        <div>
+          <p className="eyebrow">FLOOR INVENTORY</p>
+          <h1>Inventory</h1>
         </div>
-      )}
-      <InventoryTotals client={client} variant="app" refreshKey={refreshKey} plain={staffMode || paulUi} onTotals={setCardTotals} selected={filter in INVENTORY_BUCKET_LABELS ? filter as InventoryBucket : undefined} onSelect={bucket => { setQuery(''); setFilterTab(bucket); setList(null); }} />
-      <div className={`app-segment app-segment-scroll${paulUi ? ' paul-inv-pills' : ''}`} role="tablist" ref={tabRowRef}>
-        {((paulUi && !staffMode ? [
-          ['in_stock', 'In stock', null],
-          ['listed', 'Listed', cardTotals?.listed],
-          ['not_ready', 'Not ready', cardTotals?.not_ready],
-          ['sold', 'Sold', null],
-          ['unfinished', 'Unfinished', null],
-          ...(fullAccess ? [['missing_cost', 'Missing cost', missingCostCount] as const] : []),
-        ] : staffMode ? [
-          ['in_stock', 'In stock', null],
-          ['sold', 'Sold', null],
-          ['ebay_fix', 'Needs eBay fixes', ebayFix?.count],
-        ] : [
-          ['in_stock', 'In stock', null],
-          ['listed', 'Listed', cardTotals?.listed],
-          ['not_ready', 'Not ready', cardTotals?.not_ready],
-          ['sold', 'Sold', null],
-          ['needs_check', 'Needs check', null],
-          ['no_location', 'In store', noLocationCount],
-          ['dns', 'DNS', cardTotals?.dns],
-          ['defective', 'Defective', cardTotals?.defective],
-          ['never_list', 'Never list', cardTotals?.never_list],
-          ['ebay_fix', 'Needs eBay fixes', ebayFix?.count],
-          ...(fullAccess ? [['missing_cost', 'Missing cost', missingCostCount] as const] : []),
-        ]) as [Filter, string, number | null | undefined][]).map(([id, label, count]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            className={filter === id ? 'active' : ''}
-            aria-selected={filter === id}
-            ref={el => { if (filter === id && el) el.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }}
-            onClick={() => setFilterTab(id)}
-          >
-            {label}{count != null ? <> <strong className={id === 'not_ready' ? 'inv-tab-alert' : undefined}>{count}</strong></> : null}
+        <button type="button" className="inv-btn primary" onClick={() => searchRef.current?.focus()}>Scan</button>
+      </div>
+      <div className="inv-seg" role="tablist">
+        {phoneLists.map(([id, label]) => (
+          <button key={id} type="button" role="tab" className={filter === id ? 'on' : ''} aria-selected={filter === id} onClick={() => setFilterTab(id)}>
+            {label}
           </button>
         ))}
       </div>
-
-      {filter === 'no_location' && (
-        <div className="app-actions" style={{ marginBottom: 8 }}>
-          <button type="button" className="secondary" onClick={() => { setNoLocSelecting((v) => !v); setNoLocSelected(new Set()); }}>
-            {noLocSelecting ? 'Cancel select' : 'Select items'}
+      <div className="inv-phone-tools">
+        <div className="inv-phone-searchrow">
+          <input
+            ref={searchRef}
+            className="inv-search"
+            type="search"
+            placeholder="Search SKU, title, or UPC"
+            value={query}
+            enterKeyHint="search"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOffset(0);
+            }}
+          />
+          <button type="button" className={`inv-btn${inventoryFiltersActive(listFilters) || readiness !== 'any' ? ' primary' : ''}`} onClick={() => setFilterOpen((open) => !open)}>
+            Filter{inventoryFiltersActive(listFilters) || readiness !== 'any' ? ' · On' : ''}
           </button>
         </div>
-      )}
-
-      {filter in INVENTORY_BUCKET_LABELS && <p className="app-section-label">{INVENTORY_BUCKET_LABELS[filter as InventoryBucket]}</p>}
-      {fullAccess && filter === 'unfinished' && (
-        <>
-          <p className="app-section-label">Fix by field</p>
-          <div className="app-group">
-            {ATTENTION_SECTIONS.map(([id, label]) => (
-              <button key={id} type="button" className="app-more-link" onClick={() => setQueue(id)}>
-                <span className="app-more-left">{label}</span>
-                <span className="app-more-right">
-                  <span className="warn">{counts[id] ?? '…'}</span>
-                  <span className="app-chevron">›</span>
-                </span>
-              </button>
-            ))}
+      </div>
+      {filterOpen && (
+        <div className="inv-filterpanel">
+          <div>
+            <h3>READINESS</h3>
+            <div className="inv-chips">
+              {INVENTORY_READINESS.map(([id, label]) => (
+                <button type="button" key={id} className={`inv-chip${readiness === id ? ' on' : ''}`} onClick={() => { setFilter('in-stock'); setReadiness(readiness === id ? 'any' : id); setOffset(0); setList(null); }}>{label}</button>
+              ))}
+            </div>
           </div>
-          <p className="app-section-label">Unfinished items</p>
-        </>
-      )}
-
-      {filter === 'ebay_fix' && error && <p className="app-inline-error">{error}</p>}
-      {filter === 'ebay_fix' && (
-        <div className="app-group">
-          {(ebayFix?.items || []).filter((row) => {
-            const q = query.trim().toLowerCase();
-            return !q || row.title.toLowerCase().includes(q) || row.sku.toLowerCase().includes(q) || row.issue.toLowerCase().includes(q);
-          }).map((row) => (
-            <button key={row.sku} type="button" className="app-row" onClick={() => onOpen(row.sku)}>
-              <span className="app-row-text">
-                <strong className="app-row-title">{row.title}</strong>
-                <small className="app-sku-line"><span className="lbl">SKU</span> <strong>{row.sku}</strong></small>
-                <small className="warn">{row.issue}</small>
-              </span>
-            </button>
-          ))}
-          {ebayFix && ebayFix.items.length === 0 && <div className="app-empty-row">Nothing needs an eBay fix.</div>}
+          <div>
+            <h3>RECEIVED</h3>
+            <div className="inv-chips">
+              {INVENTORY_RECEIVED_FILTERS.filter(([id]) => id !== 'older90').map(([id, label]) => (
+                <button type="button" key={id} className={`inv-chip${listFilters.received === id ? ' on' : ''}`} onClick={() => { setListFilters((prev) => ({ ...prev, received: id })); setOffset(0); }}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h3>PRICE</h3>
+            <div className="inv-chips">
+              {INVENTORY_PRICE_FILTERS.map(([id, label]) => (
+                <button type="button" key={id} className={`inv-chip${listFilters.price === id ? ' on' : ''}`} onClick={() => { setListFilters((prev) => ({ ...prev, price: id })); setOffset(0); }}>{label}</button>
+              ))}
+            </div>
+          </div>
+          {fullAccess && (
+            <div>
+              <h3>COST</h3>
+              <div className="inv-chips">
+                <button type="button" className={`inv-chip${readiness === 'missing_cost' ? ' on' : ''}`} onClick={() => { setFilter('in-stock'); setReadiness(readiness === 'missing_cost' ? 'any' : 'missing_cost'); setQueue(null); setOffset(0); }}>Missing cost</button>
+                <button type="button" className={`inv-chip${readiness !== 'missing_cost' ? ' on' : ''}`} onClick={() => { setReadiness('any'); setQueue(null); setOffset(0); }}>Any cost</button>
+              </div>
+            </div>
+          )}
+          {(inventoryFiltersActive(listFilters) || readiness !== 'any') && (
+            <button type="button" className="inv-chip" onClick={() => { setListFilters(DEFAULT_INVENTORY_FILTERS); setReadiness('any'); setQueue(null); setOffset(0); }}>Clear</button>
+          )}
         </div>
       )}
 
-      {filter === 'missing_cost' && fullAccess && (
+      {showMissingCost && (
         <MissingCostList
           client={client}
           query={query}
@@ -496,41 +466,22 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
         />
       )}
 
-      {filter !== 'missing_cost' && filter !== 'ebay_fix' && error && <p className="app-inline-error">{error}</p>}
-      {filter !== 'missing_cost' && filter !== 'ebay_fix' && loading && !list && <p className="app-footer-count">Loading…</p>}
-      {filter !== 'missing_cost' && filter !== 'ebay_fix' && loading && list ? <p className="app-footer-count">Updating…</p> : null}
+      {!showMissingCost && error && <p className="app-inline-error">{error}</p>}
+      {!showMissingCost && loading && !list && <p className="app-footer-count">Loading…</p>}
+      {!showMissingCost && loading && list ? <p className="app-footer-count">Updating…</p> : null}
 
-      {filter !== 'missing_cost' && filter !== 'ebay_fix' && <div className="app-group">
-        {(list?.items || []).map((u, idx, arr) => {
-          if(!query.trim() && filter !== 'not_listed' && u.group_id && (u.group_total || 0) > 1 && !staffMode) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={fullAccess} money={money} onOpen={onOpen} searchQuery={query} onChanged={()=>{setList(null);setQueueRefresh(n=>n+1)}} />;
-          const warn = filter === 'dns' ? null : needs(u);
-          const missing = filter === 'not_ready' ? inventoryMissingText(u.missing || []).replace(/^Missing: /, 'Missing ').replace(/, /g, ' · Missing ') : null;
+      {!showMissingCost && <div className="inv-cards">
+        {(list?.items || []).map((u, idx) => {
           const rawLocation = (u as Row & { locations?: string }).locations || '';
           const bay = [...noLocBins].sort((a, b) => b.code.length - a.code.length)
             .reduce((text, location) => text.split(location.code).join(locationMenuLabel(location)), rawLocation)
-            .split(',')[0]?.trim();
-          const bulkPick = filter === 'no_location' && noLocSelecting;
-          const checked = noLocSelected.has(u.sku);
+            .split(',')[0]?.trim().replace(/\s*[×x]\s*\d+/g, '');
           const showAsSold = filter === 'sold' || inventoryUnitSold(u);
           const soldMark = inventorySoldLabel(u);
-          const soldDay = u.sold_at ? new Date(u.sold_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
-          const prevDay = arr[idx - 1]?.sold_at ? new Date(arr[idx - 1].sold_at as string).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+          const listing = inventoryListingState(u);
+          const soldDay = u.sold_at ? stamp(u.sold_at) : '';
           return (
-            <Fragment key={u.sku}>
-            {staffMode && filter === 'sold' && soldDay !== prevDay && <p className="app-day-head">{soldDay || 'Unknown day'}</p>}
-            <button type="button" className={`app-row${bulkPick && checked ? ' is-selected' : ''}`} onClick={() => {
-              if (bulkPick) {
-                setNoLocSelected((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(u.sku)) next.delete(u.sku);
-                  else next.add(u.sku);
-                  return next;
-                });
-                return;
-              }
-              onOpen(u.sku, filter === 'not_ready' ? u.missing : undefined);
-            }}>
-              {bulkPick && <span className="app-row-check" aria-hidden>{checked ? '☑' : '☐'}</span>}
+            <button key={u.sku} type="button" className="inv-card" onClick={() => onOpen(u.sku, readiness === 'not_ready' ? u.missing : undefined)}>
               <span className="app-thumb">
                 <UnitListThumb
                   client={client}
@@ -538,37 +489,24 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
                   urls={urls}
                   onUrl={(p, url) => mergeUrls({ [p]: url })}
                   eager={idx < 12}
-                  placeholder="+"
+                  placeholder="No photo"
                 />
               </span>
-              <span className="app-row-text">
-                <strong className={staffMode ? 'app-row-title' : undefined}>{name(u)}</strong>
-                {soldMark ? <small className="inv-sold-mark">{soldMark}</small> : null}
-                {staffMode ? (
-                  <>
-                    <small className="app-sku-line"><span className="lbl">SKU</span> <strong>{u.sku}</strong></small>
-                    {!showAsSold && <small className="app-row-cond">{u.not_for_sale ? 'Not for sale' : u.condition || 'No grade'}{bay ? ` · ${bay}` : ''}</small>}
-                    {showAsSold && u.sold_at ? <small className="app-row-cond">Sold {stamp(u.sold_at)}</small> : null}
-                  </>
-                ) : (
-                  <small>
-                    {u.sku} · {u.not_for_sale ? 'Not for sale' : u.condition || 'No grade'}{bay ? ` · ${bay}` : ''}
-                    {showAsSold && u.sold_at ? <> · Sold {stamp(u.sold_at)}</> : null}
-                    {(u.is_stocked || (u.qty_on_hand ?? 1) > 1) && <b className="stock-quantity-badge">×{showAsSold ? (u.sold_qty ?? 0) : u.qty_on_hand}</b>}
-                    {fullAccess && u.acquisition_cost_cents === null ? <> · <span className="warn">Cost missing</span></> : null}
-                    {filter !== 'not_ready' && warn ? <> · <span className="warn">{warn}</span></> : null}
-                  </small>
-                )}
-                {missing && !staffMode && <small className="inventory-missing inv-missing-line">{missing}</small>}
+              <span>
+                <b>{name(u)}</b>
+                <small>
+                  {u.sku}
+                  {showAsSold && soldDay ? ` · Sold ${soldDay}` : ` · ${u.not_for_sale ? 'Not for sale' : u.condition || 'No grade'}`}
+                  {bay ? ` · ${bay}` : showAsSold ? ' · Unassigned' : ''}
+                </small>
+                {soldMark && filter !== 'sold' ? <small className="inv-sold-mark">{soldMark}</small> : null}
               </span>
-              {staffMode && showAsSold && u.sold_at
-                ? <span className="app-row-when">{new Date(u.sold_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-                : showAsSold
-                ? fullAccess && <span className="app-row-price">{u.sold_price_cents == null ? '—' : money(u.sold_price_cents)}</span>
-                : <span className="app-row-price">{u.ask_cents == null ? '—' : money(u.ask_cents)}</span>}
-              {!staffMode && <span className="app-chevron" aria-hidden>›</span>}
+              {showAsSold
+                ? (staffMode
+                  ? <span className="price">Sold<small>{u.condition || 'No grade'}</small></span>
+                  : <span className="price">{u.sold_price_cents == null ? 'Sold' : money(u.sold_price_cents)}<small>{u.condition || 'No grade'}</small></span>)
+                : <span className="price">{u.ask_cents == null ? '—' : money(u.ask_cents)}<small>{filter === 'defective' ? (u.not_for_sale ? 'Not for sale' : 'Defective') : listing === 'Ready' ? 'Listed' : listing}</small></span>}
             </button>
-            </Fragment>
           );
         })}
         {!loading && list && list.items.length === 0 && (
@@ -578,22 +516,8 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
         )}
       </div>}
 
-      {filter !== 'missing_cost' && filter !== 'ebay_fix' && noLocSelecting && noLocSelected.size > 0 && (
-        <div className="app-bulk-bar">
-          <select value={noLocBin} onChange={(e) => setNoLocBin(e.target.value)} aria-label="Assign location">
-            <option value="">Choose location…</option>
-            {noLocBins.map((location) => <option key={location.code} value={location.code}>{locationMenuLabel(location)}</option>)}
-          </select>
-          <button type="button" disabled={noLocBulkBusy || !noLocBin.trim()} onClick={() => void bulkAssignNoLocation()}>
-            {noLocBulkBusy ? 'Assigning…' : 'Assign location'}
-          </button>
-          <span>{noLocSelected.size} selected</span>
-        </div>
-      )}
-
-      {filter !== 'missing_cost' && filter !== 'ebay_fix' && <div className="app-footer-count">{footer}</div>}
-      {filter === 'ebay_fix' && <div className="app-footer-count">{footer}</div>}
-      {filter !== 'missing_cost' && filter !== 'ebay_fix' && pageRows > PAGE && (
+      {!showMissingCost && <div className="app-footer-count">{footer}</div>}
+      {!showMissingCost && pageRows > PAGE && (
         <div className="app-actions" style={{ gridTemplateColumns: '1fr 1fr' }}>
           <button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</button>
           <button type="button" disabled={offset + PAGE >= pageRows || loading} onClick={() => setOffset(offset + PAGE)}>Next</button>

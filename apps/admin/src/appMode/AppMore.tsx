@@ -84,7 +84,7 @@ function addDays(date: string, amount: number) {
 }
 
 function OwnerMoreHome({
-  client, session, storeId, staffSession, money, setPage,
+  client, session, storeId, staffSession, money, setPage, onOpenInventory,
 }: {
   client: SupabaseClient;
   session: Session;
@@ -92,6 +92,7 @@ function OwnerMoreHome({
   staffSession: StaffSession | null;
   money: (n: number) => string;
   setPage: (p: MoreId) => void;
+  onOpenInventory?: () => void;
 }) {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof loadOwnerHome>> | null>(null);
   const name = firstName(staffSession?.displayName, session.user.email);
@@ -128,6 +129,12 @@ function OwnerMoreHome({
         <div><span>In the safe</span><strong>{summary?.safeCents == null ? '…' : money(summary.safeCents)}</strong></div>
       </div>
       <div className="app-group">
+        {onOpenInventory ? (
+          <button type="button" className="app-more-link" onClick={onOpenInventory}>
+            <span className="app-more-left"><Icon tone="#30d158" />Inventory</span>
+            <span className="app-chevron">›</span>
+          </button>
+        ) : null}
         {links.map((link) => (
           <button key={link.id} type="button" className="app-more-link" onClick={() => setPage(link.id)}>
             <span className="app-more-left"><Icon tone="#fff" />{link.label}</span>
@@ -260,9 +267,16 @@ export function AppMoreHome({
           staffSession={staffSession}
           money={money}
           setPage={setPage}
+          onOpenInventory={onOpenInventory}
         />
       ) : staffSession ? (
         <div className="app-group">
+          {onOpenInventory ? (
+            <button type="button" className="app-more-link" onClick={onOpenInventory}>
+              <span className="app-more-left"><Icon tone="#30d158" />Inventory</span>
+              <span className="app-chevron">›</span>
+            </button>
+          ) : null}
           <button type="button" className="app-more-link" onClick={() => setPage('audit')}>
             <span className="app-more-left"><Icon tone="#ffd60a" />Audit</span>
             <span className="app-chevron">›</span>
