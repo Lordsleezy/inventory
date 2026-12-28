@@ -165,18 +165,17 @@ const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
   staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
 };
 
-/** Paul phone: Home ops desk; Inventory lives under More. */
-const PAUL_PHONE_TABS = ['home', 'receive', 'register', 'orders', 'locations', 'more'] as const;
+/** Phone dock: Home, Receive, Register, Orders, Locations, More. Inventory lives under More. */
+const PHONE_DOCK_TABS = ['home', 'receive', 'register', 'orders', 'locations', 'more'] as const;
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean }): string[] {
-  if (opts?.paulUi && (access === 'admin' || access === 'owner')) {
-    return [...PAUL_PHONE_TABS];
-  }
-  const allowed = new Set<string>(PHONE_TAB_MEMBERSHIP[access]);
+  void opts?.paulUi;
+  const tabs: string[] = [...PHONE_DOCK_TABS];
   // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
-  if (access === 'staff' && opts?.commission) allowed.add('commission');
+  if (access === 'staff' && opts?.commission) tabs.splice(tabs.length - 1, 0, 'commission');
   void opts?.safeCash; // Safe/Receipts stay under More for cash staff
-  return PHONE_TAB_ORDER.filter((id) => allowed.has(id));
+  void PHONE_TAB_MEMBERSHIP;
+  return tabs;
 }
 
 /**

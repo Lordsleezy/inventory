@@ -23,3 +23,4 @@ import './reports.css';
 import './design/desk.css';
 import './appMode/phoneEditType.css';
 import './paul-ui.css';
+import './inventory-board.css';

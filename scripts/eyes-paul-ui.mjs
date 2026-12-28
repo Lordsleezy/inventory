@@ -271,7 +271,24 @@ async function walkPhoneShell(page, dir, shots, prefix) {
   shots.push(await shot(page, dir, `${prefix}-after-guide`));
   for (const label of ['Home', 'Inventory', 'Receive', 'Register', 'Orders', 'Locations', 'More']) {
     const tab = page.locator('nav[aria-label="App"] button', { hasText: label });
-    if (!(await tab.count())) continue;
+    if (!(await tab.count())) {
+      if (label !== 'Inventory') continue;
+      await openTab(page, 'More');
+      const inventory = page.getByRole('button', { name: /Inventory/ }).first();
+      if (!(await inventory.count())) continue;
+      await inventory.click({ timeout: 15000 });
+      await page.waitForTimeout(900);
+      shots.push(await shot(page, dir, `${prefix}-inventory`));
+      const row = page.locator('.inv-card, .app-row, .inventory-row').first();
+      if (await row.count()) {
+        await row.click({ timeout: 8000 }).catch(() => {});
+        await page.waitForTimeout(700);
+        shots.push(await shot(page, dir, `${prefix}-item`));
+        const back = page.getByRole('button', { name: /Back|Inventory/i }).first();
+        if (await back.count()) await back.click({ timeout: 5000 }).catch(() => {});
+      }
+      continue;
+    }
     const keepGuide = label === 'Receive' || label === 'Orders';
     await openTab(page, label, { keepGuide });
     if (label === 'Home') shots.push(await shot(page, dir, `${prefix}-home`));
@@ -296,7 +313,7 @@ async function walkPhoneShell(page, dir, shots, prefix) {
     }
     if (label === 'Inventory') {
       shots.push(await shot(page, dir, `${prefix}-inventory`));
-      const row = page.locator('.app-row, .inventory-row').first();
+      const row = page.locator('.inv-card, .app-row, .inventory-row').first();
       if (await row.count()) {
         await row.click({ timeout: 8000 }).catch(() => {});
         await page.waitForTimeout(700);

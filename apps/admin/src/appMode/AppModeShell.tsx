@@ -216,7 +216,8 @@ export function AppModeShell({
   const moneyAccess = fullAccess || ownerAccess;
   const cashTab = safeCash && !moneyAccess;
   const showCommission = commissionTab && !moneyAccess;
-  const homeDesk = paulUi && (fullAccess || ownerAccess);
+  const homeDesk = true;
+  const opsHome = paulUi && (fullAccess || ownerAccess);
   const [tab, setTab] = useState<AppTab>(() => {
     if (homeDesk) return 'home';
     if (!fullAccess && !ownerAccess) return 'inventory';
@@ -439,7 +440,7 @@ export function AppModeShell({
       <div className="app-mode-main">
         {homeDesk && (
           <div className="app-tab-panel" data-tab="home" hidden={tab !== 'home'}>
-            {tab === 'home' && pulse && (
+            {tab === 'home' && opsHome && pulse && (
               <AppHome
                 client={client}
                 accessToken={session.access_token}
@@ -456,6 +457,16 @@ export function AppModeShell({
                 }}
                 onOpenLiveSales={() => openMorePage('sales')}
               />
+            )}
+            {tab === 'home' && !opsHome && (
+              <div className="app-clerk-home">
+                <p className="eyebrow">FLOOR</p>
+                <h1>Home</h1>
+                <p>Find a unit, receive stock, or open an order.</p>
+                <button type="button" onClick={() => switchTab('inventory')}><strong>Inventory</strong><small>In stock, sold, and defective</small></button>
+                <button type="button" onClick={() => switchTab('receive')}><strong>Receive</strong><small>Add a unit</small></button>
+                <button type="button" onClick={() => switchTab('orders')}><strong>Orders</strong><small>Ship and track</small></button>
+              </div>
             )}
           </div>
         )}
@@ -577,7 +588,7 @@ export function AppModeShell({
               money={money}
               safeCash={cashTab}
               paulUi={paulUi}
-              onOpenInventory={paulUi ? () => switchTab('inventory') : undefined}
+              onOpenInventory={() => switchTab('inventory')}
               setPage={(p) => {
                 history.pushState({ floorApp: 1, more: p }, '');
                 setMoreReturnTo(null);
@@ -818,10 +829,9 @@ export function AppModeShell({
           <button
             key={t.id}
             type="button"
-            className={tab === t.id ? 'active' : ''}
+            className={tab === t.id || (t.id === 'more' && tab === 'inventory') ? 'active' : ''}
             onClick={() => switchTab(t.id)}
           >
-            {t.icon}
             {t.label}
           </button>
         ))}

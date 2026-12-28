@@ -72,9 +72,20 @@ async function openTab(page, label) {
   await page.waitForTimeout(1200);
 }
 
+async function openInventory(page) {
+  const tab = page.locator('nav[aria-label="App"] button', { hasText: 'Inventory' });
+  if (await tab.count()) {
+    await tab.first().click({ timeout: 20000 });
+  } else {
+    await openTab(page, 'More');
+    await page.getByRole('button', { name: /Inventory/ }).first().click({ timeout: 15000 });
+  }
+  await page.waitForTimeout(1200);
+}
+
 async function openPath(page, name, sku) {
   if (name === 'item') {
-    await openTab(page, 'Inventory');
+    await openInventory(page);
     if (sku) {
       const hit = page.getByText(sku, { exact: false }).first();
       if (await hit.count()) await hit.click({ timeout: 8000 }).catch(() => {});
@@ -86,6 +97,10 @@ async function openPath(page, name, sku) {
     await openTab(page, 'More');
     await page.getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 15000 });
     await page.waitForTimeout(600);
+    return;
+  }
+  if (name === 'inventory') {
+    await openInventory(page);
     return;
   }
   const label = TABS[name];
