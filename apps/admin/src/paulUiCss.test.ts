@@ -28,4 +28,5 @@ test('phone dock uses text labels from the inventory board', async () => {
   const board = await import('node:fs/promises').then((fs) => fs.readFile(new URL('./inventory-board.css', import.meta.url), 'utf8'));
   assert.match(board, /\.app-tabbar svg \{ display: none; \}/);
   assert.match(board, /font-weight: 700 !important/);
+  assert.match(board, /html\.app-mode \.inv-card \.app-thumb \{[\s\S]*?font-size: 10px;/);
 });

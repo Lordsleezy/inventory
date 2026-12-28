@@ -32,6 +32,10 @@ import {
   type InventoryReadiness,
 } from '../inventoryBoard';
 
+function soldDayLabel(iso: string) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric' }).format(new Date(iso));
+}
+
 /** Phone lists match desktop: In stock, Sold, Defective. Readiness lives in Filter. */
 type Filter = InventoryListId | 'unfinished' | 'needs_check' | 'no_location' | 'missing_cost' | 'ebay_fix' | 'dns' | 'never_list' | 'listed' | 'not_ready' | InventoryBucket;
 
@@ -479,7 +483,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           const showAsSold = filter === 'sold' || inventoryUnitSold(u);
           const soldMark = inventorySoldLabel(u);
           const listing = inventoryListingState(u);
-          const soldDay = u.sold_at ? stamp(u.sold_at) : '';
+          const soldDay = u.sold_at ? soldDayLabel(u.sold_at) : '';
           return (
             <button key={u.sku} type="button" className="inv-card" onClick={() => onOpen(u.sku, readiness === 'not_ready' ? u.missing : undefined)}>
               <span className="app-thumb">
