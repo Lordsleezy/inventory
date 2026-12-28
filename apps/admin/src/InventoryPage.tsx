@@ -127,10 +127,10 @@ export function InventoryPage({
   const tabStatus = staffTabs && listTab === 'in-stock' ? 'in_stock' : listTab === 'never-list' ? 'inventory_never_list' : cardBucket ? inventoryBucketStatus(cardBucket) : listTab === 'no-location' ? 'in_stock' : listTab === 'sold' ? 'sold' : listTab === 'defective' ? 'defective' : listTab === 'dns' ? 'dns' : listTab === 'unfinished' ? 'all' : listTab === 'needs-check' ? 'needs_check' : status;
   // Typed search looks across every state so a sold SKU still resolves without switching tabs.
   const pStatus = inventoryListStatus(tabStatus, query);
-  const pUnfinished = listTab === 'unfinished';
+  const pUnfinished = listTab === 'unfinished' && !query.trim();
   // Associates still open sold units; the server withholds sold prices / cost.
   const hideMoney = associateBrowseOnly && listTab === 'sold';
-  const effectiveLocation = listTab === 'no-location' ? 'unassigned' : location;
+  const effectiveLocation = listTab === 'no-location' ? (query.trim() ? 'all' : 'unassigned') : location;
 
   useEffect(() => {
     if (staffTabs && tab !== 'in-stock' && tab !== 'sold' && tab !== 'receive') onTab('in-stock');
@@ -271,7 +271,7 @@ export function InventoryPage({
     <section className="panel inventory-panel">
       {loading && <p className="hint">Loading inventory…</p>}
       {!loading && list?.items.length === 0 && <div className="empty">{query.trim() ? 'No units match that search.' : staffTabs && listTab === 'in-stock' ? 'No in-stock units match.' : listTab === 'in-stock' ? 'No for-sale units match. Not-for-sale and defective units are under Defective.' : 'No units match this filter.'}</div>}
-      {list?.items.map((u, idx) => { if(listTab !== 'not-listed' && u.group_id && (u.group_total || 0) > 1) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={canDelete} money={money} onOpen={(sku,missing)=>{setSelected(sku);setSelectedMissing(missing||[])}} searchQuery={query} onChanged={()=>{setRefresh(n=>n+1);onCostChanged()}} />;
+      {list?.items.map((u, idx) => { if(!query.trim() && listTab !== 'not-listed' && u.group_id && (u.group_total || 0) > 1) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={canDelete} money={money} onOpen={(sku,missing)=>{setSelected(sku);setSelectedMissing(missing||[])}} searchQuery={query} onChanged={()=>{setRefresh(n=>n+1);onCostChanged()}} />;
       const showAsSold = listTab === 'sold' || inventoryUnitSold(u);
       const soldMark = inventorySoldLabel(u);
       return <button type="button" className="inventory-row" key={u.sku} onClick={() => { setSelected(u.sku); setSelectedMissing(u.missing||[]); }}>
