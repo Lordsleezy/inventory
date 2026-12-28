@@ -155,9 +155,9 @@ export function defaultNavState(page: MainPage = 'home'): NavState {
   };
 }
 
-export function parseNavFromLocation(): NavState {
-  const q = new URLSearchParams(window.location.search);
-  const hashRaw = window.location.hash.replace(/^#/, '').trim();
+export function parseNavFromLocation(location: Pick<Location, 'search' | 'hash'> = window.location): NavState {
+  const q = new URLSearchParams(location.search);
+  const hashRaw = location.hash.replace(/^#/, '').trim();
   const hashQ = hashRaw.includes('=') ? new URLSearchParams(hashRaw.replace(/^\?/, '')) : null;
   const hashPage = hashRaw && !hashRaw.includes('=') ? hashRaw.split('/')[0] : '';
   const raw = (q.get('page') || hashQ?.get('page') || hashPage || 'home').toLowerCase();
