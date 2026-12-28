@@ -19,8 +19,9 @@ export function significantTokens(title) {
 /** Keep eBay hits that share the catalog title's main words. */
 export function comparableSamples(catalogTitle, samples) {
   const tokens = significantTokens(catalogTitle);
-  if (tokens.length < 2) return [];
-  const need = Math.min(3, tokens.length);
+  // Two shared words let a vague title such as "Hot Stamping Pattern" match stamp tools.
+  if (tokens.length < 3) return [];
+  const need = 3;
   const minRatio = tokens.length >= 5 ? 0.5 : 0;
   return (Array.isArray(samples) ? samples : []).filter((sample) => {
     const hay = String(sample?.title || "").toLowerCase();

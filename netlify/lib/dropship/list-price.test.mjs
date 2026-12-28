@@ -14,6 +14,15 @@ test("comparable samples must share the catalog title words", () => {
   assert.equal(matched[0].price_cents, 1999);
 });
 
+test("a two-word title cannot borrow a different product's price", () => {
+  const matched = comparableSamples("Hot Stamping Pattern", [
+    { title: "Leather Stamp Tool Set 12Pcs Zinc Alloy Stamping Punch Embossing Pattern", price_cents: 2460 },
+    { title: "71-Piece Leather Stamping Tool Kit Pattern Stamps", price_cents: 3076 },
+    { title: "Mandala Series Metal Stamping Pack Pattern", price_cents: 2800 },
+  ]);
+  assert.equal(matched.length, 0);
+});
+
 test("a loose decor match cannot set the Last Supper price", () => {
   const matched = comparableSamples("CIFbuy 2D Flat Last Supper Wall Decor Exquisitely Carved Jesus", [
     { title: "The Last Supper 3D Wood Carving Style Canvas Wall Art", price_cents: 10900 },
