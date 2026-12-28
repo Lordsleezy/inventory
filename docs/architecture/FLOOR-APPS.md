@@ -405,7 +405,7 @@ Add hosting rules in this order:
 4. Serve the matching app's `index.html` for that app's paths.
 5. Keep the existing root fallback for old Floor links.
 
-Add no-cache headers for every app's HTML and manifest. Unknown paths within an app should show that app's not-found screen.
+Add no-cache headers for every app's HTML and manifest. Unknown paths within an app should show that app's not-found screen. Return an actual 404 response for missing JavaScript, CSS, and manifest files so a failed asset request does not return an HTML page.
 
 ### Switching users over
 
@@ -526,6 +526,8 @@ The design also keeps future multi-store work possible by retaining `store_id` t
 | thredUP | Processes secondhand goods through receiving, inspection, identification, photography, putaway, picking, and packing, using the same item identifier throughout. | Keep the Floor SKU as the permanent identifier from receiving through sale and return. |
 | Vendoo | Maintains one inventory record and publishes it to multiple resale marketplaces, then delists other channels when an item sells. | Make Listings a separate app while retaining one central inventory and delisting process. |
 
+Shopify and Square also illustrate the value of individual employee sign-in on shared checkout devices. Keep Floor's individual clerk logins so every sale and correction remains attributable to a person. Home summaries must apply the same financial permissions as Numbers.
+
 The common pattern is to separate the screens people use for different jobs while keeping the underlying product, stock, and sales records connected. Walmart is also a useful warning against requiring staff to install and learn many unrelated apps.
 
 Sources:
@@ -534,6 +536,7 @@ Sources:
 - [Shopify: Enforcing modularity with Packwerk](https://shopify.engineering/enforcing-modularity-rails-apps-packwerk)
 - [Shopify: Making point of sale reliable](https://shopify.engineering/making-shopify-point-of-sale-reliable)
 - [Odoo: integrated business apps](https://www.odoo.com/ca_ES/blog/business-hacks-1/can-odoo-scale-with-your-growing-business-2586)
+- [Shopify POS PINs](https://help.shopify.com/en/manual/sell-in-person/shopify-pos/manage-your-shopify-pos-pin)
 - [Square: team permissions](https://squareup.com/help/us/en/article/5822-employee-permissions)
 - [Square: inventory management](https://squareup.com/help/us/en/article/6110-manage-inventory-with-the-retail-pos-app)
 - [Walmart: Me@Walmart announcement](https://corporate.walmart.com/news/2021/06/03/walmart-unveils-all-in-one-associate-app-me-walmart-and-gives-740-000-associates-a-new-samsung-smartphone)
@@ -557,6 +560,7 @@ Sources:
 | [Saleor](https://github.com/saleor/saleor) | BSD-3-Clause | Commerce platform with a separate dashboard. Could inform the public store, but does not replace Floor's internal workflows. |
 | [Vendure](https://github.com/vendurehq/vendure) | GPL-3.0 community edition or commercial license | Another modular commerce reference. No need to introduce it. |
 | [OpenBoxes](https://github.com/openboxes/openboxes) | EPL-1.0 | Warehouse-oriented reference for receiving, locations, and stock movements. Borrow workflow ideas only. |
+| [Open Source Point of Sale](https://github.com/opensourcepos/opensourcepos) | MIT | Reference for Register features such as receipts, customers, and checkout. Keep Floor's existing Register and Square integration. |
 | [Metabase](https://github.com/metabase/metabase) | AGPL open-source edition; commercial enterprise edition | Floor already has a Metabase configuration in `infra/metabase/`. It can optionally provide extra internal analysis through the read-only reporting role. Keep daily financial work in Numbers. |
 | [Apache Superset](https://github.com/apache/superset) | Apache-2.0 | Alternative analytics tool. Adds another service to operate, so defer unless reporting needs exceed Floor's built-in reports. |
 
