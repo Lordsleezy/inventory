@@ -16,6 +16,24 @@ export function significantTokens(title) {
     .filter((token) => token.length >= 3);
 }
 
+const COMP_BRANDS = ["kendra scott", "laurel burch", "pandora", "tiffany", "swarovski", "alex and ani"];
+
+const PRODUCT_TYPES = [
+  ["anklet", /\banklets?\b/i],
+  ["necklace", /\bnecklaces?\b/i],
+  ["earring", /\bearrings?\b|\bear\s+clips?\b/i],
+  ["bracelet", /\bbracelets?\b|\bbangles?\b/i],
+  ["ring", /\brings?\b/i],
+  ["keychain", /\bkey\s*chains?\b|\bkeychains?\b/i],
+];
+
+/** Product type named in a title, when the title says what the item is. */
+export function titleProductType(title) {
+  const text = String(title || "");
+  const hits = PRODUCT_TYPES.filter(([, re]) => re.test(text)).map(([name]) => name);
+  return hits.length === 1 ? hits[0] : null;
+}
+
 /** Pack size named in a title, such as "50 Pcs" or "20PCS". Null when the title is one item. */
 export function titlePackCount(title) {
   const text = String(title || "");
@@ -33,10 +51,17 @@ export function comparableSamples(catalogTitle, samples) {
   const need = 3;
   const minRatio = tokens.length >= 5 ? 0.5 : 0;
   const catalogPack = titlePackCount(catalogTitle);
+  const catalogType = titleProductType(catalogTitle);
   return (Array.isArray(samples) ? samples : []).filter((sample) => {
     const hay = String(sample?.title || "").toLowerCase();
     const hits = tokens.filter((token) => hay.includes(token)).length;
     if (!(hits >= need && hits / tokens.length >= minRatio && Number(sample?.price_cents) > 0)) return false;
+    const sampleType = titleProductType(sample?.title);
+    // An anklet cannot take a necklace price just because the rest of the title matches.
+    if (catalogType && sampleType && sampleType !== catalogType) return false;
+    const catalogHay = String(catalogTitle || "").toLowerCase();
+    const sampleHay = String(sample?.title || "").toLowerCase();
+    if (COMP_BRANDS.some((brand) => sampleHay.includes(brand) && !catalogHay.includes(brand))) return false;
     const samplePack = titlePackCount(sample?.title);
     // A single CJ item cannot take a multipack price.
     if (!catalogPack && samplePack) return false;

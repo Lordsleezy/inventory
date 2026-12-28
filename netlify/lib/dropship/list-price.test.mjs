@@ -14,6 +14,26 @@ test("comparable samples must share the catalog title words", () => {
   assert.equal(matched[0].price_cents, 1999);
 });
 
+test("a generic item cannot take a designer brand comparable price", () => {
+  const matched = comparableSamples("Silver Geometric Metal Turquoise Earrings", [
+    { title: "Kendra Scott Silver Turquoise Geometric Drop Earrings", price_cents: 3800 },
+    { title: "Silver Geometric Metal Turquoise Earrings", price_cents: 1599 },
+    { title: "Geometric Silver Turquoise Earrings Boho", price_cents: 1524 },
+  ]);
+  assert.equal(matched.length, 2);
+  assert.equal(matched.some((sample) => /kendra/i.test(sample.title)), false);
+});
+
+test("an anklet cannot take a necklace comparable price", () => {
+  const matched = comparableSamples("Five-pointed Star Heart Shape Rhinestone Bead Anklet", [
+    { title: "Five-pointed Star Heart Shape Rhinestone Bead Necklace", price_cents: 1955 },
+    { title: "Five-pointed Star Heart Shape Rhinestone Bead Anklet", price_cents: 1491 },
+    { title: "Star Heart Rhinestone Bead Anklet Fashion", price_cents: 1600 },
+  ]);
+  assert.equal(matched.length, 2);
+  assert.equal(matched.every((sample) => /anklet/i.test(sample.title)), true);
+});
+
 test("a single item cannot take a multipack comparable price", () => {
   const matched = comparableSamples("Blank Wooden Keychain Engraving", [
     { title: "50 Pcs Wooden Keychain Blanks Laser Engraving", price_cents: 2899 },
