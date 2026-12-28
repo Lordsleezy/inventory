@@ -99,3 +99,15 @@ test('Locations tab has no clerk guide popup', async () => {
   assert.match(shell, /tab === 'locations'/);
 });
 
+
+test('clerk guides are hidden for admins and remain visible to clerks', async () => {
+  const read = (file: string) => readFile(path.join(root, file), 'utf8');
+  const app = await read('App.tsx');
+  assert.equal((app.match(/<HideClerkGuidesContext\.Provider value=\{deskAccess !== 'staff'\}>/g) || []).length, 2);
+  assert.match(await read('GuidedClerkPage.tsx'), /if \(!ready && !hideGuides\)/);
+  assert.match(await read('TicketsPage.tsx'), /if \(showGuide && !hideGuides\)/);
+  const orders = await read('appMode/AppOrders.tsx');
+  assert.match(orders, /if \(showGuide && !hideGuides\)/);
+  assert.equal((orders.match(/!packPrepReady && !hideGuides/g) || []).length, 2);
+  assert.match(await read('ReceiveRulesGate.tsx'), /const step = hideGuides \? 'choose' : selectedStep/);
+});

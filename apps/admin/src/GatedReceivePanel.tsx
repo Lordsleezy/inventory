@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useHideClerkGuides } from './clerkGuideVisibility';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ReceivePanel } from './ReceivePanel';
 import { ReceiveRulesGate, isReceiveRulesSkippedToday, type ReceiveEntryMethod } from './ReceiveRulesGate';
@@ -14,6 +15,7 @@ type Props = {
 
 /** Desk Receive: rules → method chooser → ReceivePanel. */
 export function GatedReceivePanel({ client, storeId, accessToken, staffMode = false, onSaved, paulUi = false }: Props) {
+  const hideGuides = useHideClerkGuides();
   const [gate, setGate] = useState<'rules' | 'choose' | null>(() => (isReceiveRulesSkippedToday() ? 'choose' : 'rules'));
   const [method, setMethod] = useState<ReceiveEntryMethod | null>(null);
   const [runId, setRunId] = useState(0);
@@ -28,7 +30,7 @@ export function GatedReceivePanel({ client, storeId, accessToken, staffMode = fa
     return (
       <div className="receive-home" style={{ minHeight: '60vh', position: 'relative' }}>
         <h1>Receive</h1>
-        <p>Read the checklist, then pick how to start.</p>
+        <p>{hideGuides ? 'Pick how to start.' : 'Read the checklist, then pick how to start.'}</p>
         <ReceiveRulesGate key={gate} startAt={gate} onPick={pick} />
       </div>
     );

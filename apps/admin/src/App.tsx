@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { HideClerkGuidesContext } from './clerkGuideVisibility';
 import type { Session } from '@supabase/supabase-js';
 import { floorCloud, isNetworkAuthFailure, loadStaffSession, reportFailedLogin, staffSignInAttempts, type StaffSession } from '@floor/cloud';
 import { InventoryPage } from './InventoryPage';
@@ -806,7 +807,7 @@ export function App() {
   const registerOnly = !fullAccess;
 
   if (phoneAppShell) {
-    return <>
+    return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff'}>
       <ClientErrorReporter token={session.access_token} />
       <AppModeShell
         client={sb}
@@ -851,7 +852,7 @@ export function App() {
         reportsAction={nav.reportTab === 'expenses' ? 'add' : nav.reportTab === 'daily' || nav.reportTab === 'sales-tax' ? 'download' : undefined}
         onReportsAction={() => { if (nav.reportTab === 'daily') { if (reports.length) void downloadReports(reports, true); } else window.dispatchEvent(new Event('floor:reports-action')); }}
       />
-    </>;
+    </HideClerkGuidesContext.Provider>;
   }
 
   const pageLabel = (registerOnly && page === 'inventory' && nav.inventoryTab === 'receive' ? 'Receive' : ({
@@ -883,7 +884,7 @@ export function App() {
     logs: 'Logs',
     settings: 'Settings',
   } as const)[page]);
-  return <div className={`app${menuOpen ? ' menu-open' : ''}${page === 'register' ? ' register-mode' : ''} dark`}><ClientErrorReporter token={session.access_token} />
+  return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff'}><div className={`app${menuOpen ? ' menu-open' : ''}${page === 'register' ? ' register-mode' : ''} dark`}><ClientErrorReporter token={session.access_token} />
   <header className="mobile-top">
     <button type="button" className="hamburger" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(o => !o)}>
       <span /><span /><span />
@@ -1057,7 +1058,7 @@ export function App() {
   {fullAccess && page === 'settings' && <SettingsPage accessToken={session.access_token} busy={busy} run={run} staff={staff} rules={rules} saveRule={setRule} reloadPeople={loadCommon} client={sb} />}
   {registerOnly && page === 'settings' && <AssociateSettings client={sb} displayName={staffSession?.displayName || (deskAccess === 'owner' ? 'Owner' : 'Associate')} />}
   {moneyAccess && page === 'cameras' && <><header><div><h1>Cameras</h1><p>Store camera feeds.</p></div></header><section className="desk-empty"><h2>No cameras yet</h2><p>Feeds are not connected. Add camera will show up here when a feed is available.</p></section></>}
-  </main></div>;
+  </main></div></HideClerkGuidesContext.Provider>;
 }
 function Stat({ name, value, hint }: { name: string; value: string; hint?: string }) {
   return <div className="stat"><span>{name}{hint ? <small className="stat-hint"> ({hint})</small> : null}</span><strong>{value}</strong></div>;
