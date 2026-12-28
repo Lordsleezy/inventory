@@ -2820,7 +2820,7 @@ export function ReceivePanel({ client, storeId, accessToken, onSaved, appChrome,
             {!staffMode && <label>Cost<input inputMode="decimal" placeholder="Leave blank if unknown" value={form.cost} onChange={e => update('cost',e.target.value)} /></label>}
           </div>
           <div className={`receive-location-card${showSaveValidation && !selectedLocation.trim() && !doNotList ? ' receive-v2-invalid' : ''}`}><label>Location{!doNotList ? ' *' : ''}<select value={selectedLocation} onChange={e => setSelectedLocation(e.target.value)}>
-            <option value="">No location yet</option>{receiveLocations.map(location => <option key={location.code} value={location.code}>{locationMenuLabel(location)}{location.code === selectedLocation ? ' · same as last item' : ''}</option>)}
+            <option value="">In store</option>{receiveLocations.map(location => <option key={location.code} value={location.code}>{locationMenuLabel(location)}{location.code === selectedLocation ? ' · same as last item' : ''}</option>)}
           </select></label>{showSaveValidation && !selectedLocation.trim() && !doNotList && <span className="receive-v2-msg">{receiveFieldMessage('location')}</span>}{(!storePhoneMode || locationEditOpen) && <label className="receive-location-scan">Scan bin label<input inputMode={scannerInputMode()} value={locationScan} placeholder="Bay 12 · R2-B3" onChange={e => setLocationScan(e.target.value)} onKeyDown={e => {
             if (e.key !== 'Enter') return; e.preventDefault();
             const parts = locationScan.trim().match(/(?:bay\s*)?(\d+)\s*[·\s-]+\s*r?(\d+)(?:\s*-\s*b?\s*(\d+))?/i);

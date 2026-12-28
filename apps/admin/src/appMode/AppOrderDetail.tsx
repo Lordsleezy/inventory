@@ -317,7 +317,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                 <div className="app-order-step-body">
                   <span className="app-order-step-label">Pick from</span>
                   <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
-                    <strong>{orderLocationLine(locationCode, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'No location')}</strong>
+                    <strong>{orderLocationLine(locationCode, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'In store')}</strong>
                     <select
                       aria-label={`Set pick location for SKU ${order.sku}`}
                       value={locationCode}

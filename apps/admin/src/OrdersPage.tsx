@@ -775,7 +775,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         : orderNeedsLabel(o) ? 'Needed' : buy ? 'Buy label' : '—';
     const paidAt = o.paid_at || o.created_at;
     const paidDay = paidAt ? new Date(paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
-    const place = locations[o.sku]?.[0] || 'No location';
+    const place = locations[o.sku]?.[0] || 'In store';
     const skuText = o.sku && o.sku !== 'UNMATCHED' ? o.sku : 'Needs match';
     const priceText = Number.isFinite(Number(o.item_cents)) ? money(Number(o.item_cents)) : '';
     const sheetLines = bundleShip ? bundleShip.items : [o];
@@ -797,7 +797,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             <div className="desk-bundle-lines">
             {sheetLines.map((row) => {
               const rowPhoto = listThumbPhoto(photoMap[row.sku] || []);
-              const where = locations[row.sku]?.[0] || 'No location';
+              const where = locations[row.sku]?.[0] || 'In store';
               const expanded = row.id === openLineId;
               const rowOnFile = onFileWeightLb(row);
               const rowWeight = weightDrafts[row.id] ?? (rowOnFile != null ? String(rowOnFile) : '');
@@ -1343,7 +1343,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                     <div className="desk-order-lines">
                       {ship.items.map((row) => {
                         const linePhoto = listThumbPhoto(photoMap[row.sku] || []);
-                        const lineWhere = locations[row.sku]?.[0] || 'No location';
+                        const lineWhere = locations[row.sku]?.[0] || 'In store';
                         const lineTitle = ship.bundled
                           ? (row.title || row.marketplace_title || 'Item')
                           : title;

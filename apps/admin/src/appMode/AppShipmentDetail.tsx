@@ -252,7 +252,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                     <p className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></p>
                     {stage === 'toShip' && paid && ship ? (
                       <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
-                        <strong>{orderLocationLine(code, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'No location')}</strong>
+                        <strong>{orderLocationLine(code, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'In store')}</strong>
                         <select
                           aria-label={`Set pick location for SKU ${order.sku}`}
                           value={code}
@@ -267,7 +267,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                       </label>
                     ) : (
                       <p className={`app-order-loc${parts ? '' : ' missing'}`}>
-                        {orderLocationLine(code, locationOptions) || (parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : 'NO LOCATION')}
+                        {orderLocationLine(code, locationOptions) || (parts ? `${parts.display} · ${parts.slot}`.toUpperCase() : 'IN STORE')}
                       </p>
                     )}
                   </div>

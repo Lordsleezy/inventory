@@ -63,7 +63,7 @@ type Props = {
 };
 
 /** Unit-list subtabs, in this order. Everything after them is an admin tool. */
-const LIST_TABS: [InventoryTab, string][] = [['in-stock', 'In stock'], ['listed', 'Listed'], ['not-ready', 'Not ready'], ['sold', 'Sold'], ['needs-check', 'Needs check'], ['no-location', 'No location'], ['dns', 'DNS'], ['defective', 'Defective'], ['never-list', 'Never list']];
+const LIST_TABS: [InventoryTab, string][] = [['in-stock', 'In stock'], ['listed', 'Listed'], ['not-ready', 'Not ready'], ['sold', 'Sold'], ['needs-check', 'Needs check'], ['no-location', 'In store'], ['dns', 'DNS'], ['defective', 'Defective'], ['never-list', 'Never list']];
 /** Associates: browse stock + sold; search still finds any SKU via inventoryListStatus. */
 const STAFF_LIST_TABS: [InventoryTab, string][] = [['in-stock', 'In stock'], ['sold', 'Sold']];
 const CARD_TABS: Partial<Record<InventoryTab, InventoryBucket>> = { total: 'total', listed: 'listed', 'not-listed': 'not_listed', 'not-ready': 'not_ready', dns: 'dns', defective: 'defective' };

@@ -318,7 +318,7 @@ export function ScanOutPanel({ client, stamp = (s) => s, appMode, mode = 'ship',
                 <span>
                   <strong>{o.title || o.order_no || 'Order'}</strong>
                   <span className="scan-out-sku">SKU <b>{o.sku || '—'}</b></span>
-                  <span className="scan-out-meta">{[o.channel || 'Order', o.location_code || 'No location'].join(' · ')}</span>
+                  <span className="scan-out-meta">{[o.channel || 'Order', o.location_code || 'In store'].join(' · ')}</span>
                 </span>
               </li>
             ))}

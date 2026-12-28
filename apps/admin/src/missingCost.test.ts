@@ -82,7 +82,7 @@ test('merged in-stock and sold rows stay unique and sold-first', () => {
 
 test('Missing cost is the last phone chip and can show a count', () => {
   const hidden = inventoryChipLabels({ noLocation: 810, missingCost: null, showMissingCost: false });
-  assert.deepEqual(hidden.map(([, label]) => label), ['In stock', 'Sold', 'Needs check', 'No location 810']);
+  assert.deepEqual(hidden.map(([, label]) => label), ['In stock', 'Sold', 'Needs check', 'In store 810']);
   const shown = inventoryChipLabels({ noLocation: 810, missingCost: 42, showMissingCost: true });
   assert.equal(shown.at(-1)?.[0], 'missing_cost');
   assert.equal(shown.at(-1)?.[1], 'Missing cost 42');

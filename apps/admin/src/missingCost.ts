@@ -100,7 +100,7 @@ export function inventoryChipLabels(args: { noLocation: number; missingCost: num
     ['in_stock', 'In stock'],
     ['sold', 'Sold'],
     ['needs_check', 'Needs check'],
-    ['no_location', `No location ${args.noLocation}`],
+    ['no_location', `In store ${args.noLocation}`],
   ];
   if (args.showMissingCost) {
     chips.push(['missing_cost', args.missingCost == null ? 'Missing cost' : `Missing cost ${args.missingCost}`]);
