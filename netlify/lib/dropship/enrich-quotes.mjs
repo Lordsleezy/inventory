@@ -39,14 +39,15 @@ export function compQueryFromTitle(title) {
     .join(" ");
 }
 
-export async function fetchEbayActiveComps(storeId, title, { limit = 40 } = {}) {
+export async function fetchEbayActiveComps(storeId, title, { limit = 40, sort = "" } = {}) {
   const q = compQueryFromTitle(title);
   if (q.length < 4) return { count: 0, median_cents: null, sample: [] };
   const filter = encodeURIComponent("buyingOptions:{FIXED_PRICE},conditions:{NEW}");
+  const sortQ = sort ? `&sort=${encodeURIComponent(sort)}` : "";
   const json = await ebayFetch(
     storeId,
     "GET",
-    `/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&limit=${Math.min(40, Math.max(1, limit))}&filter=${filter}`,
+    `/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&limit=${Math.min(50, Math.max(1, limit))}&filter=${filter}${sortQ}`,
   );
   const items = json?.itemSummaries || [];
   const sample = items
@@ -68,7 +69,7 @@ export async function fetchEbayActiveComps(storeId, title, { limit = 40 } = {}) 
   return {
     count: sample.length,
     median_cents: median(sample.map((s) => s.price_cents)),
-    sample: sample.slice(0, 40),
+    sample: sample.slice(0, 50),
     query: q,
   };
 }

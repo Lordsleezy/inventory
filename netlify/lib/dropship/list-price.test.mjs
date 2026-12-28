@@ -34,6 +34,31 @@ test("an anklet cannot take a necklace comparable price", () => {
   assert.equal(matched.every((sample) => /anklet/i.test(sample.title)), true);
 });
 
+test("a gold item cannot take a silver comparable price", () => {
+  const matched = comparableSamples("Women's Gold Small Round Beads Transfer Bead Necklace", [
+    { title: "Women's Gold Small Round Beads Transfer Bead Necklace - SILVER A", price_cents: 1499 },
+    { title: "Women's Gold Small Round Beads Transfer Bead Necklace", price_cents: 1659 },
+    { title: "Gold Small Round Beads Transfer Bead Necklace Women", price_cents: 1599 },
+  ]);
+  assert.equal(matched.length, 2);
+  assert.equal(matched.some((sample) => /silver/i.test(sample.title)), false);
+});
+
+test("an even comparable set uses the average of the two middle prices", () => {
+  const decision = decideMedianListPrice({
+    catalogTitle: "Bottle brush set kitchen",
+    samples: [
+      { title: "Bottle brush set kitchen sink", price_cents: 1600 },
+      { title: "Kitchen bottle brush set long", price_cents: 1800 },
+      { title: "Bottle brush set holder kitchen", price_cents: 2000 },
+      { title: "Bottle brush set kitchen rack", price_cents: 2200 },
+    ],
+    landedCents: 400,
+    fees,
+  });
+  assert.equal(decision.priceCents, 1900);
+});
+
 test("a single item cannot take a multipack comparable price", () => {
   const matched = comparableSamples("Blank Wooden Keychain Engraving", [
     { title: "50 Pcs Wooden Keychain Blanks Laser Engraving", price_cents: 2899 },
