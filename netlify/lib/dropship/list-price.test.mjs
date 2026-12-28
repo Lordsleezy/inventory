@@ -14,6 +14,16 @@ test("comparable samples must share the catalog title words", () => {
   assert.equal(matched[0].price_cents, 1999);
 });
 
+test("a single item cannot take a multipack comparable price", () => {
+  const matched = comparableSamples("Blank Wooden Keychain Engraving", [
+    { title: "50 Pcs Wooden Keychain Blanks Laser Engraving", price_cents: 2899 },
+    { title: "Blank Wooden Keychain Engraving", price_cents: 699 },
+    { title: "20PCS Unfinished Wooden Keychain Blanks Engraving", price_cents: 1999 },
+  ]);
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].price_cents, 699);
+});
+
 test("a two-word title cannot borrow a different product's price", () => {
   const matched = comparableSamples("Hot Stamping Pattern", [
     { title: "Leather Stamp Tool Set 12Pcs Zinc Alloy Stamping Punch Embossing Pattern", price_cents: 2460 },

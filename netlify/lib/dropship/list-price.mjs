@@ -16,6 +16,15 @@ export function significantTokens(title) {
     .filter((token) => token.length >= 3);
 }
 
+/** Pack size named in a title, such as "50 Pcs" or "20PCS". Null when the title is one item. */
+export function titlePackCount(title) {
+  const text = String(title || "");
+  const match = text.match(/\b(\d+)\s*(?:pcs|pc|pieces|pack|pairs?)\b/i) || text.match(/\b(\d+)pcs\b/i);
+  if (!match) return null;
+  const count = Number(match[1]);
+  return count >= 2 ? count : null;
+}
+
 /** Keep eBay hits that share the catalog title's main words. */
 export function comparableSamples(catalogTitle, samples) {
   const tokens = significantTokens(catalogTitle);
@@ -23,10 +32,16 @@ export function comparableSamples(catalogTitle, samples) {
   if (tokens.length < 3) return [];
   const need = 3;
   const minRatio = tokens.length >= 5 ? 0.5 : 0;
+  const catalogPack = titlePackCount(catalogTitle);
   return (Array.isArray(samples) ? samples : []).filter((sample) => {
     const hay = String(sample?.title || "").toLowerCase();
     const hits = tokens.filter((token) => hay.includes(token)).length;
-    return hits >= need && hits / tokens.length >= minRatio && Number(sample?.price_cents) > 0;
+    if (!(hits >= need && hits / tokens.length >= minRatio && Number(sample?.price_cents) > 0)) return false;
+    const samplePack = titlePackCount(sample?.title);
+    // A single CJ item cannot take a multipack price.
+    if (!catalogPack && samplePack) return false;
+    if (catalogPack && samplePack && samplePack !== catalogPack) return false;
+    return true;
   });
 }
 
