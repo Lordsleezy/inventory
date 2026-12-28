@@ -270,10 +270,10 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           const unfinished = filter === 'unfinished';
           const filterArgs = inventoryListRpcExtras(listFilters);
           const { data, error: e } = await client.rpc('receive_inventory_list', {
-            p_query: query, p_status: status, p_unfinished: unfinished,
+            p_query: query, p_status: status, p_unfinished: query.trim() ? false : unfinished,
             p_sort: filterArgs.p_sort ?? (staffMode && filter === 'sold' ? 'date' : 'sku'),
             ...(filterArgs.p_received ? { p_received: filterArgs.p_received, p_price: filterArgs.p_price } : {}),
-            p_offset:offset,p_limit:PAGE,p_location:filter==='no_location'?'unassigned':'all',
+            p_offset:offset,p_limit:PAGE,p_location:filter==='no_location' && !query.trim()?'unassigned':'all',
           });
           if (e) throw e;
           const next = data as List;
@@ -502,7 +502,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
 
       {filter !== 'missing_cost' && filter !== 'ebay_fix' && <div className="app-group">
         {(list?.items || []).map((u, idx, arr) => {
-          if(filter !== 'not_listed' && u.group_id && (u.group_total || 0) > 1 && !staffMode) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={fullAccess} money={money} onOpen={onOpen} searchQuery={query} onChanged={()=>{setList(null);setQueueRefresh(n=>n+1)}} />;
+          if(!query.trim() && filter !== 'not_listed' && u.group_id && (u.group_total || 0) > 1 && !staffMode) return <ReceiveGroupRow key={u.group_id} item={u} client={client} admin={fullAccess} money={money} onOpen={onOpen} searchQuery={query} onChanged={()=>{setList(null);setQueueRefresh(n=>n+1)}} />;
           const warn = filter === 'dns' ? null : needs(u);
           const missing = filter === 'not_ready' ? inventoryMissingText(u.missing || []).replace(/^Missing: /, 'Missing ').replace(/, /g, ' · Missing ') : null;
           const rawLocation = (u as Row & { locations?: string }).locations || '';
