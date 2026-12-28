@@ -47,4 +47,16 @@ const choices = [
   assert.deepEqual(orderPickCodes(['18-1-1', '22-1-1'], choices), ['22-1-1', '18-1-1']);
 }
 
+{
+  const withStore = [
+    { code: '1-1', bay_no: 1, row_no: 1, bin_no: null, bay_name: 'In Store' },
+    ...choices,
+  ];
+  assert.deepEqual(orderPickCodes(['1-1', '22-1-1', '19-1-1'], withStore), ['19-1-1', '22-1-1', '1-1']);
+  assert.deepEqual(orderPickCodes(['1-1', '22-1-1', '19-1-1'], withStore, '1-1'), ['19-1-1', '22-1-1', '1-1']);
+  assert.deepEqual(orderPickCodes(['1-1', '22-1-1', '19-1-1'], withStore, '22-1-1'), ['22-1-1', '19-1-1', '1-1']);
+  assert.deepEqual(orderPickCodes(['1-1', '9-1-1'], withStore), ['9-1-1', '1-1']);
+  assert.deepEqual(orderPickCodes(['1-1'], withStore, '1-1'), ['1-1']);
+}
+
 console.log('locationOrder.test.ts: ok');
