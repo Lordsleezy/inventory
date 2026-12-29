@@ -8,8 +8,10 @@ test('pack list surfaces Working video next to Take photos', async () => {
   const orders = await readFile(new URL('./AppOrders.tsx', import.meta.url), 'utf8');
   const detail = await readFile(new URL('./AppShipmentDetail.tsx', import.meta.url), 'utf8');
   assert.match(row, /Working video/);
-  assert.match(row, /accept="video\/\*"/);
+  assert.match(row, /PackWorkingVideoButton/);
+  assert.doesNotMatch(row, /accept="video\/\*"/);
   assert.match(ship, /Working video/);
+  assert.match(ship, /PackWorkingVideoButton/);
   assert.match(orders, /onOrderVideoFiles/);
   assert.match(orders, /saveOrderVideos/);
   assert.match(detail, /PackOrderPhotos/);

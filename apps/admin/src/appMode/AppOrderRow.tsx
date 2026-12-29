@@ -7,6 +7,7 @@ import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify, orderChip } from '../orderStage';
 import { orderBuyerLabel, orderBuyerMissingLabel } from '../orderBuyer';
 import { CaptureFileButton } from '../ReceivePanel';
+import { PackWorkingVideoButton } from '../PackWorkingVideoButton';
 import { UnitListThumb } from '../UnitListThumb';
 
 type Props = {
@@ -37,7 +38,8 @@ type Props = {
   onTakePhotoFiles?: (files: FileList | null) => void;
   photosBusy?: boolean;
   showWorkingVideo?: boolean;
-  onWorkingVideoFiles?: (files: FileList | null) => void;
+  onWorkingVideoFile?: (file: File) => void;
+  onWorkingVideoError?: (message: string) => void;
   videoBusy?: boolean;
   showMarkShipped?: boolean;
   onMarkShipped?: () => void;
@@ -51,7 +53,7 @@ export function AppOrderRow({
   order, client, thumbPath, photoUrls, locationCode, locationOptions = [], money, channelName, trackingTail,
   onOpen, onPrint, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   hideMoney = false, showStepBack, onStepBack,
-  showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy, showWorkingVideo, onWorkingVideoFiles, videoBusy, showMarkShipped, onMarkShipped,
+  showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy, showWorkingVideo, onWorkingVideoFile, onWorkingVideoError, videoBusy, showMarkShipped, onMarkShipped,
   selectMode = false, selected = false, onToggleSelect, suggestHint,
 }: Props) {
   const locLine = orderLocationLine(locationCode, locationOptions);
@@ -73,7 +75,7 @@ export function AppOrderRow({
     || (showStepBack && onStepBack)
     || (showPackaged && onPackaged)
     || (showTakePhotos && onTakePhotoFiles)
-    || (showWorkingVideo && onWorkingVideoFiles)
+    || (showWorkingVideo && onWorkingVideoFile)
     || (showMarkShipped && onMarkShipped),
   );
   const problemText = needsWeight ? 'Verify weight' : needsLabel ? 'Needs label' : chip.text;
@@ -147,15 +149,14 @@ export function AppOrderRow({
               />
             </span>
           )}
-          {showWorkingVideo && onWorkingVideoFiles && (
+          {showWorkingVideo && onWorkingVideoFile && (
             <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
-              <CaptureFileButton
+              <PackWorkingVideoButton
                 label={videoBusy ? 'Saving…' : 'Working video'}
                 className="app-order-action-outline app-order-working-video-btn"
-                accept="video/*"
-                capture
                 disabled={photosBusy || videoBusy}
-                onFiles={onWorkingVideoFiles}
+                onFile={onWorkingVideoFile}
+                onError={onWorkingVideoError}
               />
             </span>
           )}

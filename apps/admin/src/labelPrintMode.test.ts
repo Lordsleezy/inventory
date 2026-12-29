@@ -24,6 +24,12 @@ test('phone print uses the cut-down label page instead of the share sheet', () =
   assert.match(dialog, /printPreparedPhoneLabel/);
   assert.match(dialog, /preparePhoneLabelPrint/);
   assert.match(orders, /Tap Print again to open the print sheet/);
+  assert.match(orders, /Android drops the print sheet/);
+  const detail = readFileSync(new URL('./appMode/AppOrderDetail.tsx', import.meta.url), 'utf8');
+  assert.match(detail, /Print label/);
+  const labelBlock = detail.slice(detail.indexOf('app-order-step-label-block'), detail.indexOf('<PackOrderPhotos'));
+  assert.match(labelBlock, /Print label/);
+  assert.ok(labelBlock.indexOf('Print label') > labelBlock.indexOf('trackNo &&'));
   assert.match(src, /PRINT_PAPER: LabelPaper = 'letter'/);
   assert.match(orders, /PRINT_PAPER/);
   assert.match(dialog, /PRINT_PAPER/);

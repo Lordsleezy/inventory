@@ -294,13 +294,14 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                       </>
                     )}
                   </p>
-                  <div className="app-order-label-btns">
-                    <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(false)}>Print label</button>
-                    <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(true)}>Save PDF</button>
-                  </div>
-                  {error && <p className="app-inline-error">{error}</p>}
                 </>
-              ) : needsEntry ? (
+              ) : null}
+              <div className="app-order-label-btns">
+                <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(false)}>Print label</button>
+                <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(true)}>Save PDF</button>
+              </div>
+              {error && <p className="app-inline-error">{error}</p>}
+              {!trackNo && needsEntry ? (
                 <p className="app-order-problem">Tracking still needed — enter it below.</p>
               ) : null}
             </div>
