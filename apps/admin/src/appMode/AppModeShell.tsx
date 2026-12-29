@@ -657,7 +657,9 @@ export function AppModeShell({
         )}
 
         {fullAccess && morePage === 'claims' && storeId && (
-          <ClaimsPage client={client} storeId={storeId} money={money} stamp={stamp} variant="app" onBack={leaveMorePage} />
+          <div className="app-stack">
+            <ClaimsPage client={client} storeId={storeId} money={money} stamp={stamp} variant="app" onBack={leaveMorePage} />
+          </div>
         )}
         {fullAccess && morePage === 'returns' && (
           <div className="app-stack">

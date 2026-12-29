@@ -319,7 +319,7 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
           {draft ? (
             <div className="claims-form">
               <label className="claims-field">Item
-                <input value={draft.item_title} onChange={(e) => setDraft({ ...draft, item_title: e.target.value })} />
+                <textarea value={draft.item_title} onChange={(e) => setDraft({ ...draft, item_title: e.target.value })} rows={2} />
               </label>
               <label className="claims-field">Tracking
                 <input value={draft.tracking_number} onChange={(e) => setDraft({ ...draft, tracking_number: e.target.value })} />

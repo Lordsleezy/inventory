@@ -1,5 +1,15 @@
-.claims-page { display: grid; gap: 12px; padding: 12px 12px 28px; }
-.claims-page-app { padding-top: 0; }
+.claims-page { display: grid; gap: 12px; padding: 12px 12px 28px; min-width: 0; max-width: 100%; }
+.claims-page-app { padding-top: 0; padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+.claims-page h2,
+.claims-status,
+.claims-note,
+.claims-facts dd,
+.claims-missing,
+.claims-saved {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
 .claims-head h1 { margin: 0 0 4px; }
 .claims-head p, .claims-note, .claims-hit small, .claims-row small { color: #5b6775; }
 .claims-card, .claims-row, .claims-hit {
@@ -7,6 +17,8 @@
   border: 1px solid #e2e7ec;
   border-radius: 14px;
   padding: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 .claims-card { display: grid; gap: 10px; }
 .claims-list { display: grid; gap: 8px; }
@@ -21,8 +33,14 @@
 .claims-facts dt { font-size: 12px; color: #5b6775; }
 .claims-facts dd { margin: 0; font-weight: 650; }
 .claims-field { display: grid; gap: 4px; font-size: 13px; }
-.claims-form { display: grid; gap: 10px; }
-.claims-field input, .claims-field textarea, .claims-page input[type="file"] { min-height: 44px; }
+.claims-form { display: grid; gap: 10px; min-width: 0; }
+.claims-field { min-width: 0; }
+.claims-field input, .claims-field textarea, .claims-page input[type="file"] {
+  min-height: 44px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
 .claims-field textarea { min-height: 72px; resize: vertical; }
 .claims-saved { color: #1f6b3a; margin: 0; font-weight: 650; }
 .claims-actions { display: flex; flex-wrap: wrap; gap: 8px; }
