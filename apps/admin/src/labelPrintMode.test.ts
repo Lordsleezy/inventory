@@ -19,6 +19,8 @@ test('phone print uses the cut-down label page instead of a Chrome intent', () =
   assert.match(src, /printPreparedPhoneLabel/);
   assert.match(src, /showPhoneLabel/);
   assert.match(src, /publishPhonePrintPage/);
+  assert.match(src, /current_store_id/);
+  assert.match(src, /portal_store_id/);
   assert.match(src, /label-print\.html/);
   assert.match(src, /@page \{ size: \$\{wide\} \$\{tall\}/);
   assert.match(src, /natural\.width/);
