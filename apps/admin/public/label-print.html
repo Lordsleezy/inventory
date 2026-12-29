@@ -11,10 +11,10 @@
     a { background: #fff; color: #111; text-align: center; line-height: 52px; text-decoration: none; }
     p { margin: 0; padding: 0 12px 12px; }
     img { display: block; width: 100%; height: auto; background: #fff; }
-    @page { size: 4in 6in; margin: 0; }
+    @page { size: letter; margin: 0; }
     @media print {
       .bar, p { display: none !important; }
-      img { width: 4in; height: 6in; object-fit: contain; break-after: page; page-break-after: always; }
+      img { width: 8.5in; height: 11in; object-fit: contain; break-after: page; page-break-after: always; }
       img:last-of-type { break-after: auto; page-break-after: auto; }
     }
   </style>
@@ -24,24 +24,35 @@
     <button type="button" id="print">Print</button>
     <a id="back" href="/">Back</a>
   </div>
-  <p id="status">Opening the printer…</p>
+  <p id="status">Opening the label…</p>
   <script>
     (function () {
       var params = new URLSearchParams(location.search);
-      var letter = params.get('paper') === 'letter';
-      var srcs = params.getAll('src').filter(Boolean);
       var status = document.getElementById('status');
-      if (letter) {
-        var style = document.createElement('style');
-        style.textContent = '@page { size: letter; margin: 0; } @media print { img { width: 8.5in; height: 11in; } }';
-        document.head.appendChild(style);
+      var srcs = params.getAll('src').filter(Boolean);
+      var pageW = 612;
+      var pageH = 792;
+      var job = params.get('job') || '';
+      if (job) {
+        try {
+          var stored = JSON.parse(localStorage.getItem('floor-print-' + job) || 'null');
+          if (stored && stored.urls && stored.urls.length) {
+            srcs = stored.urls;
+            if (stored.width) pageW = stored.width;
+            if (stored.height) pageH = stored.height;
+          }
+        } catch (e) { /* the label is missing */ }
       }
+      var style = document.createElement('style');
+      style.textContent = '@page { size: ' + pageW + 'pt ' + pageH + 'pt; margin: 0; }'
+        + '@media print { img { width: ' + pageW + 'pt; height: ' + pageH + 'pt; } }';
+      document.head.appendChild(style);
       document.getElementById('print').addEventListener('click', function () { window.print(); });
       document.getElementById('back').addEventListener('click', function (event) {
         if (history.length > 1) { event.preventDefault(); history.back(); }
       });
       if (!srcs.length) {
-        status.textContent = 'The label did not come through. Go back and tap Print again.';
+        status.textContent = 'The label did not come through. Go back to Floor and tap Print again.';
         return;
       }
       var pending = srcs.length;
@@ -50,10 +61,13 @@
         img.alt = 'Shipping label';
         img.onload = function () {
           pending -= 1;
-          if (pending <= 0) window.print();
+          if (pending <= 0) {
+            status.textContent = 'Tap Print and choose the printer.';
+            window.print();
+          }
         };
         img.onerror = function () {
-          status.textContent = 'The label did not load. Go back and tap Print again.';
+          status.textContent = 'The label did not load. Go back to Floor and tap Print again.';
         };
         img.src = src;
         document.body.appendChild(img);
