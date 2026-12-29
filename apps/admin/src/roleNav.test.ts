@@ -51,7 +51,7 @@ test('desktop nav: admin keeps channels and money, owner and staff do not', () =
   const admin = deskNavGroups('admin').flatMap((g) => g.links.map((l) => l.label));
   const owner = deskNavGroups('owner').flatMap((g) => g.links.map((l) => l.label));
   const staff = deskNavGroups('staff').flatMap((g) => g.links.map((l) => l.label));
-  for (const label of ['Live Sales', 'Returns', 'Receipts', 'eBay', 'Depop', 'Amazon', 'TikTok', 'Dropship', 'Connections', 'Insights', 'Logs']) {
+  for (const label of ['Live Sales', 'Returns', 'Claims', 'Receipts', 'eBay', 'Depop', 'Amazon', 'TikTok', 'Dropship', 'Connections', 'Insights', 'Logs']) {
     assert.ok(admin.includes(label), label);
     assert.equal(owner.includes(label), false, `owner leaked ${label}`);
     assert.equal(staff.includes(label), false, `staff leaked ${label}`);
@@ -84,7 +84,7 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   const ownerBlock = more.slice(more.indexOf('function OwnerMoreHome'), more.indexOf('export function AppMoreHome'));
   const ownerMore = [...ownerBlock.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
   const other = labelsIn(more.slice(more.indexOf('export function AppMoreOther'), more.indexOf('Rows from')));
-  assert.deepEqual(adminMore, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Other']);
+  assert.deepEqual(adminMore, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Claims', 'Other']);
   assert.match(more, /PaulMoreDash/);
   assert.deepEqual(ownerMore, ['Manifests', 'Locations', 'Audit', 'Tickets', 'Numbers', 'Payouts', 'Reports', 'Safe', 'Cameras', 'Settings']);
   for (const label of ['eBay', 'Amazon', 'TikTok', 'Depop', 'Connections & sync', 'Dropship', 'Insights']) {

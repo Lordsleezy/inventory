@@ -1,0 +1,45 @@
+.claims-page { display: grid; gap: 12px; padding: 12px 12px 28px; }
+.claims-page-app { padding-top: 0; }
+.claims-head h1 { margin: 0 0 4px; }
+.claims-head p, .claims-note, .claims-hit small, .claims-row small { color: #5b6775; }
+.claims-card, .claims-row, .claims-hit {
+  background: #fff;
+  border: 1px solid #e2e7ec;
+  border-radius: 14px;
+  padding: 12px;
+}
+.claims-card { display: grid; gap: 10px; }
+.claims-list { display: grid; gap: 8px; }
+.claims-row, .claims-hit { display: grid; gap: 6px; width: 100%; text-align: left; }
+.claims-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.claims-row strong, .claims-row small, .claims-hit strong, .claims-hit small { display: block; }
+.claims-row small, .claims-hit small { margin-top: 4px; overflow-wrap: anywhere; }
+.claims-card > button { width: 100%; }
+.claims-row em, .claims-status { font-style: normal; font-weight: 700; color: #3a5f7a; }
+.claims-facts { display: grid; gap: 8px; margin: 0; }
+.claims-facts div { display: grid; gap: 2px; }
+.claims-facts dt { font-size: 12px; color: #5b6775; }
+.claims-facts dd { margin: 0; font-weight: 650; }
+.claims-field { display: grid; gap: 4px; font-size: 13px; }
+.claims-field input, .claims-page input[type="file"] { min-height: 44px; }
+.claims-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.claims-actions button, .claims-card > button, .claims-upload {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #d0d7df;
+  background: #fff;
+  padding: 8px 12px;
+}
+.claims-error, .claims-missing { color: #9b2c2c; margin: 0; }
+.claims-back { justify-self: start; }
+
+html.paul-ui.app-mode .app-mode-root .claims-card,
+html.paul-ui.app-mode .app-mode-root .claims-row,
+html.paul-ui.app-mode .app-mode-root .claims-hit,
+html.paul-ui.app-mode .app-mode-root .claims-actions button,
+html.paul-ui.app-mode .app-mode-root .claims-back,
+html.paul-ui.app-mode .app-mode-root .claims-upload {
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a2330 !important;
+}

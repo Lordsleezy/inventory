@@ -5,6 +5,7 @@ import { floorCloud, isNetworkAuthFailure, loadStaffSession, reportFailedLogin, 
 import { InventoryPage } from './InventoryPage';
 import { OrdersPage } from './OrdersPage';
 import { ReturnsPage } from './ReturnsPage';
+import { ClaimsPage } from './ClaimsPage';
 import { ReceiptsPage } from './ReceiptsPage';
 import { RegisterPage } from './RegisterPage';
 import { MoneyPage } from './MoneyPage';
@@ -861,6 +862,7 @@ export function App() {
     sales: 'Live Sales',
     orders: 'Orders',
     returns: 'Returns',
+    claims: 'Claims',
     receipts: 'Receipts',
     inventory: 'Inventory',
     online: 'Online',
@@ -1022,6 +1024,7 @@ export function App() {
   })()}
   {(fullAccess || registerOnly) && page === 'orders' && store && <OrdersPage client={sb} accessToken={session.access_token} storeId={store} money={money} stamp={stamp} rules={activeRules} cfg={onlineCfg} commissionOverrides={commissionOverrides} frozen={frozen} frozenOnlineRates={frozenOnlineRates} personName={personName} busy={busy} onCommissionChanged={setTicketOverride} packOnly={registerOnly} />}
   {fullAccess && page === 'returns' && store && <ReturnsPage client={sb} storeId={store} money={money} stamp={stamp} accessToken={session.access_token} />}
+  {fullAccess && page === 'claims' && store && <ClaimsPage client={sb} storeId={store} money={money} stamp={stamp} variant="desktop" />}
   {(fullAccess || safeCashOnly) && page === 'receipts' && <ReceiptsPage client={sb} money={money} stamp={stamp} canEdit={fullAccess} />}
   {fullAccess && page === 'online' && <OnlinePage storeId={store} accessToken={session.access_token} client={sb} money={money} tab={nav.onlineTab} onTab={t => go({ onlineTab: t, page: 'online' })} channel={nav.onlineChannel} onChannel={c => go({ onlineChannel: c, onlineTab: 'listed', page: 'online' })} onInventory={() => goNav({ page: 'inventory', inventoryTab: 'in-stock' })} />}
   {fullAccess && page === 'marketplaces' && <ConnectionsPage accessToken={session.access_token} />}

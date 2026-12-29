@@ -4,6 +4,7 @@ export type MainPage =
   | 'sales'
   | 'orders'
   | 'returns'
+  | 'claims'
   | 'receipts'
   | 'inventory'
   | 'online'
@@ -93,6 +94,7 @@ const MAIN: MainPage[] = [
   'sales',
   'orders',
   'returns',
+  'claims',
   'receipts',
   'inventory',
   'online',
