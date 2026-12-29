@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   claimAmountCents,
+  claimOrderMatches,
+  claimOrdersFromPortal,
   claimWindow,
   laDay,
   mailedOn,
@@ -14,7 +16,7 @@ import {
   type ClaimStatus,
   type ClaimType,
 } from './claims';
-import { errText } from './errText';
+import { loadPortalWebOrders } from './webOrders';
 import './claims.css';
 
 type ClaimRow = {
@@ -42,10 +44,9 @@ type ClaimRow = {
   usps_claim_number: string | null;
   note: string | null;
   created_at: string;
+  updated_at: string | null;
   filed_at: string | null;
 };
-
-const ORDER_COLS = 'id,order_no,sku,channel,buyer_name,marketplace_title,item_cents,label_cost_cents,tracking_number,marketplace_tracking_number,label_file_name,label_storage_path,label_uploaded_at,shipped_at,packaged_at,paid_at,ship_line1,ship_city,ship_region,ship_postal,carrier';
 
 function todayLa() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
@@ -53,6 +54,50 @@ function todayLa() {
 
 function moneyText(cents: number | null, money: (n: number) => string) {
   return cents == null ? 'Missing' : money(cents);
+}
+
+function dollarsInput(cents: number | null) {
+  return cents == null ? '' : (cents / 100).toFixed(2);
+}
+
+function centsFromDollars(text: string): number | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Math.round(value * 100);
+}
+
+type DraftFields = {
+  tracking_number: string;
+  mailed_on: string;
+  service: string;
+  item_title: string;
+  buyer_name: string;
+  ship_line1: string;
+  ship_city: string;
+  ship_region: string;
+  ship_postal: string;
+  sale: string;
+  postage: string;
+  note: string;
+};
+
+function draftFromClaim(row: ClaimRow): DraftFields {
+  return {
+    tracking_number: row.tracking_number || '',
+    mailed_on: row.mailed_on || '',
+    service: row.service || 'USPS Ground Advantage',
+    item_title: row.item_title || '',
+    buyer_name: row.buyer_name || '',
+    ship_line1: row.ship_line1 || '',
+    ship_city: row.ship_city || '',
+    ship_region: row.ship_region || '',
+    ship_postal: row.ship_postal || '',
+    sale: dollarsInput(row.sale_cents),
+    postage: dollarsInput(row.postage_cents),
+    note: row.note || '',
+  };
 }
 
 export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onBack }: {
@@ -68,6 +113,8 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
   const [hits, setHits] = useState<ClaimOrder[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [claimNumber, setClaimNumber] = useState('');
+  const [draft, setDraft] = useState<DraftFields | null>(null);
+  const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const today = todayLa();
@@ -81,6 +128,11 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
   useEffect(() => { void load(); }, [load]);
 
   const open = claims?.find((row) => row.id === openId) || null;
+  useEffect(() => {
+    if (!open) { setDraft(null); return; }
+    setDraft(draftFromClaim(open));
+    setClaimNumber(open.usps_claim_number || '');
+  }, [open?.id, open?.updated_at, open?.receipt_path, open?.status]);
   const openWindow = open ? claimWindow(open.claim_type, open.service || 'USPS Ground Advantage', open.mailed_on, today) : null;
   const openMissing = open ? missingClaimFields({
     tracking: open.tracking_number,
@@ -94,16 +146,10 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
     const q = query.trim();
     if (!q) return;
     setBusy('search'); setError('');
-    const safe = q.replace(/[%_,]/g, '');
-    const { data, error: searchError } = await client.from('web_orders')
-      .select(ORDER_COLS)
-      .eq('store_id', storeId)
-      .or(`order_no.ilike.%${safe}%,sku.eq.${safe},tracking_number.eq.${safe},marketplace_tracking_number.eq.${safe},label_file_name.ilike.%${safe}%`)
-      .order('created_at', { ascending: false }) // pragma: allowlist secret
-      .limit(12);
+    const { data, error: searchError } = await loadPortalWebOrders(client);
     setBusy('');
     if (searchError) { setError(searchError.message); return; }
-    setHits((data || []) as ClaimOrder[]);
+    setHits(claimOrdersFromPortal(data).filter((order) => claimOrderMatches(order, q)).slice(0, 12));
   }
 
   async function startClaim(order: ClaimOrder, type: ClaimType) {
@@ -134,7 +180,7 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
       tracking_number: tracking,
       service,
       mailed_on: mailed,
-      item_title: order.marketplace_title,
+      item_title: order.marketplace_title || order.title || null,
       buyer_name: order.buyer_name,
       ship_line1: order.ship_line1,
       ship_city: order.ship_city,
@@ -168,10 +214,30 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
     setOpenId((data as ClaimRow).id);
   }
 
+  function draftPatch(): Partial<ClaimRow> {
+    if (!draft) return {};
+    return {
+      tracking_number: draft.tracking_number.trim() || null,
+      mailed_on: draft.mailed_on.trim() || null,
+      service: draft.service.trim() || null,
+      item_title: draft.item_title.trim() || null,
+      buyer_name: draft.buyer_name.trim() || null,
+      ship_line1: draft.ship_line1.trim() || null,
+      ship_city: draft.ship_city.trim() || null,
+      ship_region: draft.ship_region.trim() || null,
+      ship_postal: draft.ship_postal.trim() || null,
+      sale_cents: centsFromDollars(draft.sale),
+      postage_cents: centsFromDollars(draft.postage),
+      note: draft.note.trim() || null,
+      usps_claim_number: (claimNumber || '').trim() || null,
+    };
+  }
+
   async function saveClaim(patch: Partial<ClaimRow>) {
     if (!open) return;
-    setBusy('save'); setError('');
-    const next = { ...open, ...patch };
+    setBusy('save'); setError(''); setSaved('');
+    const fields = { ...draftPatch(), ...patch };
+    const next = { ...open, ...fields };
     const missing = missingClaimFields({
       tracking: next.tracking_number,
       mailedOn: next.mailed_on,
@@ -182,7 +248,7 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
     const window = claimWindow(next.claim_type, next.service || 'USPS Ground Advantage', next.mailed_on, today);
     const status = packetStatus({ missing, windowState: window.state, current: next.status });
     const { error: saveError } = await client.from('carrier_claims').update({
-      ...patch,
+      ...fields,
       status,
       claim_cents: claimAmountCents(next.sale_cents, next.postage_cents, next.claim_type),
       updated_at: new Date().toISOString(),
@@ -191,6 +257,7 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
     setBusy('');
     if (saveError) { setError(saveError.message); return; }
     await load();
+    setSaved(status === 'needs_info' ? 'Incomplete draft saved.' : 'Draft saved.');
   }
 
   async function uploadReceipt(file: File | null) {
@@ -248,19 +315,50 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
           <button type="button" className="claims-back" onClick={() => setOpenId(null)}>All claims</button>
           <h2>{open.item_title || open.order_no || 'Claim'}</h2>
           <p className="claims-status">{statusLabel(open.status)} · {open.claim_type === 'lost' ? 'Lost' : 'Damaged'}</p>
-          <dl className="claims-facts">
-            <div><dt>Order</dt><dd>{open.order_no || '—'} · SKU {open.sku || '—'}</dd></div>
-            <div><dt>Tracking</dt><dd>{open.tracking_number || 'Missing'}</dd></div>
-            <div><dt>Ship date</dt><dd>{open.mailed_on || 'Missing'}</dd></div>
-            <div><dt>Service</dt><dd>{open.service || 'USPS Ground Advantage'}</dd></div>
-            <div><dt>Buyer</dt><dd>{open.buyer_name || 'Missing'}</dd></div>
-            <div><dt>Address</dt><dd>{[open.ship_line1, open.ship_city, open.ship_region, open.ship_postal].filter(Boolean).join(', ') || 'Missing'}</dd></div>
-            <div><dt>Proof of value</dt><dd>{moneyText(open.sale_cents, money)} sale price</dd></div>
-            <div><dt>Postage</dt><dd>{moneyText(open.postage_cents, money)}</dd></div>
-            <div><dt>Claim amount</dt><dd>{moneyText(open.claim_cents, money)}</dd></div>
-            <div><dt>Filing window</dt><dd>{openWindow?.opensOn && openWindow.closesOn ? `${openWindow.opensOn} to ${openWindow.closesOn}` : 'Needs a ship date'}</dd></div>
-          </dl>
+          <p className="claims-note">Order {open.order_no || '—'} · SKU {open.sku || '—'} · Claim amount {moneyText(open.claim_cents, money)}</p>
+          {draft ? (
+            <div className="claims-form">
+              <label className="claims-field">Item
+                <textarea value={draft.item_title} onChange={(e) => setDraft({ ...draft, item_title: e.target.value })} rows={2} />
+              </label>
+              <label className="claims-field">Tracking
+                <input value={draft.tracking_number} onChange={(e) => setDraft({ ...draft, tracking_number: e.target.value })} />
+              </label>
+              <label className="claims-field">Ship date
+                <input type="date" value={draft.mailed_on} onChange={(e) => setDraft({ ...draft, mailed_on: e.target.value })} />
+              </label>
+              <label className="claims-field">Service
+                <input value={draft.service} onChange={(e) => setDraft({ ...draft, service: e.target.value })} />
+              </label>
+              <label className="claims-field">Buyer
+                <input value={draft.buyer_name} onChange={(e) => setDraft({ ...draft, buyer_name: e.target.value })} />
+              </label>
+              <label className="claims-field">Street
+                <input value={draft.ship_line1} onChange={(e) => setDraft({ ...draft, ship_line1: e.target.value })} />
+              </label>
+              <label className="claims-field">City
+                <input value={draft.ship_city} onChange={(e) => setDraft({ ...draft, ship_city: e.target.value })} />
+              </label>
+              <label className="claims-field">State
+                <input value={draft.ship_region} onChange={(e) => setDraft({ ...draft, ship_region: e.target.value })} />
+              </label>
+              <label className="claims-field">ZIP
+                <input value={draft.ship_postal} onChange={(e) => setDraft({ ...draft, ship_postal: e.target.value })} />
+              </label>
+              <label className="claims-field">Sale price
+                <input inputMode="decimal" value={draft.sale} onChange={(e) => setDraft({ ...draft, sale: e.target.value })} />
+              </label>
+              <label className="claims-field">Postage
+                <input inputMode="decimal" value={draft.postage} onChange={(e) => setDraft({ ...draft, postage: e.target.value })} />
+              </label>
+              <label className="claims-field">Note
+                <textarea value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} rows={3} />
+              </label>
+            </div>
+          ) : null}
+          <p className="claims-note">Filing window {openWindow?.opensOn && openWindow.closesOn ? `${openWindow.opensOn} to ${openWindow.closesOn}` : 'needs a ship date'}.</p>
           {openMissing.length ? <p className="claims-missing">Still needed: {openMissing.join(', ')}</p> : null}
+          {saved ? <p className="claims-saved">{saved}</p> : null}
           {openWindow?.state === 'waiting' ? <p className="claims-note">USPS will not take this lost claim until {openWindow.opensOn}.</p> : null}
           {openWindow?.state === 'closed' ? <p className="claims-note">The USPS filing window closed on {openWindow.closesOn}.</p> : null}
           <div className="claims-actions">
@@ -274,14 +372,15 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
               link.click();
               URL.revokeObjectURL(url);
             }}>Download proof of value</button>
-            <label className="claims-upload">Drop-off receipt<input type="file" accept="application/pdf,image/*" onChange={(e) => { const file = e.target.files?.[0] || null; e.target.value = ''; void uploadReceipt(file); }} /></label>
-            {open.receipt_path ? <button type="button" onClick={() => void openFile('claim-files', open.receipt_path)}>Open drop-off receipt</button> : null}
+            <label className="claims-upload">Upload documentation<input type="file" accept="application/pdf,image/*" onChange={(e) => { const file = e.target.files?.[0] || null; e.target.value = ''; void uploadReceipt(file); }} /></label>
+            {open.receipt_path ? <button type="button" onClick={() => void openFile('claim-files', open.receipt_path)}>Open documentation</button> : null}
           </div>
           <label className="claims-field">USPS claim number
-            <input value={claimNumber || open.usps_claim_number || ''} onChange={(e) => setClaimNumber(e.target.value)} placeholder="After you file on USPS" />
+            <input value={claimNumber} onChange={(e) => setClaimNumber(e.target.value)} placeholder="After you file on USPS" />
           </label>
           <div className="claims-actions">
-            <button type="button" disabled={!!busy || open.status === 'filed' || open.status === 'paid'} onClick={() => void saveClaim({ status: 'filed', usps_claim_number: (claimNumber || open.usps_claim_number || '').trim() || null })}>Mark filed</button>
+            <button type="button" disabled={!!busy} onClick={() => void saveClaim({})}>Save draft</button>
+            <button type="button" disabled={!!busy || open.status === 'filed' || open.status === 'paid'} onClick={() => void saveClaim({ status: 'filed' })}>Mark filed</button>
             <button type="button" disabled={!!busy} onClick={() => void saveClaim({ status: 'paid' })}>Mark paid</button>
             <button type="button" disabled={!!busy} onClick={() => void saveClaim({ status: 'denied' })}>Mark denied</button>
           </div>
@@ -297,7 +396,7 @@ export function ClaimsPage({ client, storeId, money, stamp, variant = 'app', onB
             {hits ? (
               hits.length === 0 ? <p className="claims-note">No order matches.</p> : hits.map((order) => (
                 <div key={order.id} className="claims-hit">
-                  <strong>{order.marketplace_title || order.order_no}</strong>
+                  <strong>{order.marketplace_title || order.title || order.order_no}</strong>
                   <small>{order.order_no} · SKU {order.sku} · {order.channel} · {order.buyer_name || 'No buyer name'}</small>
                   <div className="claims-actions">
                     <button type="button" disabled={!!busy} onClick={() => void startClaim(order, 'lost')}>Lost package</button>

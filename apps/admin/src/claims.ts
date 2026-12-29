@@ -25,7 +25,31 @@ export type ClaimOrder = {
   ship_region: string | null;
   ship_postal: string | null;
   carrier: string | null;
+  service?: string | null;
+  title?: string | null;
 };
+
+/** Match an order from the orders list. Direct web_orders reads are blocked for the signed-in app. */
+export function claimOrderMatches(order: ClaimOrder, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return false;
+  const hay = [
+    order.order_no,
+    order.sku,
+    order.tracking_number,
+    order.marketplace_tracking_number,
+    order.label_file_name,
+    order.marketplace_title,
+    order.title,
+    order.buyer_name,
+  ];
+  return hay.some((value) => String(value || '').toLowerCase().includes(q));
+}
+
+export function claimOrdersFromPortal(data: unknown): ClaimOrder[] {
+  const rows = Array.isArray(data) ? data : [];
+  return rows.filter((row): row is ClaimOrder => !!row && typeof row === 'object' && typeof (row as ClaimOrder).id === 'string');
+}
 
 const USPS_COVERED_CENTS = 10000;
 
@@ -62,7 +86,7 @@ export function addDays(day: string, amount: number): string {
 }
 
 export function serviceFromOrder(order: ClaimOrder): string {
-  const text = `${order.carrier || ''} ${order.label_file_name || ''}`.toLowerCase();
+  const text = `${order.service || ''} ${order.carrier || ''} ${order.label_file_name || ''}`.toLowerCase();
   if (text.includes('priority mail express') || text.includes('express')) return 'Priority Mail Express';
   if (text.includes('priority')) return 'Priority Mail';
   return 'USPS Ground Advantage';
@@ -116,7 +140,7 @@ export function packetStatus(input: {
 }
 
 export function statusLabel(status: ClaimStatus): string {
-  if (status === 'needs_info') return 'Needs info';
+  if (status === 'needs_info') return 'Incomplete draft';
   if (status === 'waiting') return 'Waiting to file';
   if (status === 'ready') return 'Ready to file';
   if (status === 'filed') return 'Filed';

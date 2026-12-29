@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   claimAmountCents,
+  claimOrderMatches,
   claimWindow,
   missingClaimFields,
   packetStatus,
+  statusLabel,
   trackingFromOrder,
   type ClaimOrder,
 } from './claims.ts';
@@ -51,6 +53,18 @@ test('a lost claim includes postage and caps the item at the included USPS cover
   assert.equal(claimAmountCents(8999, 683, 'lost'), 9682);
   assert.equal(claimAmountCents(15000, 683, 'lost'), 10683);
   assert.equal(claimAmountCents(8999, 683, 'damaged'), 8999);
+});
+
+test('claim search matches order number, sku, and tracking from the orders list', () => {
+  assert.equal(claimOrderMatches(order(), '19-15588-33714'), true);
+  assert.equal(claimOrderMatches(order(), '12639'), true);
+  assert.equal(claimOrderMatches(order(), '9334611044000001881102'), true);
+  assert.equal(claimOrderMatches(order(), 'no-such-order'), false);
+});
+
+test('a claim missing a required field stays an incomplete draft', () => {
+  assert.equal(statusLabel('needs_info'), 'Incomplete draft');
+  assert.equal(packetStatus({ missing: ['Ship date'], windowState: 'open', current: 'needs_info' }), 'needs_info');
 });
 
 test('a complete open claim is ready to file', () => {
