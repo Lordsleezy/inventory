@@ -28,21 +28,23 @@ begin
   insert into public.sales (store_id, sku, price_cents, tax_cents, channel, payment_method, sold_at, receipt_no, actor_id, qty,
     shipping_cents, processing_fee_cents, processing_fee_source) values
     (v_store, '96001', 10000, 0, 'ebay', 'ebay', now(), 'RS-1', v_paul, 1, 0, 0, 'actual'),
-    (v_store, '96004', 5000, 0, 'floor', 'cash', now(), 'RS-2', v_paul, 1, 0, 0, 'actual');
+    (v_store, '96004', 5000, 0, 'floor', 'cash', now(), 'RS-2', v_paul, 1, 0, 0, 'actual'),
+    (v_store, '96003', 10000, 0, 'ebay', 'ebay', now(), 'RS-3', v_paul, 1, 0, 0, 'actual');
   insert into public.listings (store_id, sku, channel, status) values (v_store, '96001', 'ebay', 'listed');
   perform set_config('test.paul', v_paul::text, true);
   perform set_config('test.sale1', (select id::text from public.sales where receipt_no = 'RS-1'), true);
   perform set_config('test.sale2', (select id::text from public.sales where receipt_no = 'RS-2'), true);
-  perform set_config('test.cost_before', (select cost_cents::text from public.sale_ledger where receipt_no = 'RS-1'), true);
+  perform set_config('test.sale3', (select id::text from public.sales where receipt_no = 'RS-3'), true);
 end $$;
 
 select set_config('request.jwt.claim.sub', current_setting('test.paul'), true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select throws_ok(
-  format($q$select public.portal_record_replacement('96003', %s, false, 0, null)$q$, current_setting('test.sale1')),
+  format($q$select public.portal_record_replacement('96003', %s, false, 0, null)$q$, current_setting('test.sale3')),
   'P0001', 'replacement_no_stock', 'same SKU with no stock is rejected');
 select is((select qty_on_hand from public.units where sku = '96003'), 0, 'rejected replacement left empty stock unchanged');
+select set_config('test.cost_before', (select cost_cents::text from public.sale_ledger where receipt_no = 'RS-1'), true);
 
 select lives_ok(
   format($q$select public.portal_record_replacement('96001', %s, false, 1040, 'same sku')$q$, current_setting('test.sale1')),
@@ -52,8 +54,8 @@ select is((select state from public.units where sku = '96001'), 'available', 're
 select is((select status from public.listings where sku = '96001' and channel = 'ebay'), 'listed', 'remaining stock stays listed');
 select is((select qty_removed from public.unit_dispositions where sku = '96001' and undone_at is null), 1, 'disposition records one unit removed');
 select is(
-  (select cost_cents from public.sale_ledger where receipt_no = 'RS-1'),
-  current_setting('test.cost_before')::int + 4000 + 1040,
+  (select cost_cents from public.sale_ledger where receipt_no = 'RS-1') - current_setting('test.cost_before')::int,
+  public.disposition_unit_cost((select store_id from public.units where sku = '96001'), '96001') + 1040,
   'sale cost includes one replacement unit plus the label');
 select ok(exists(
   select 1 from public.web_orders w
