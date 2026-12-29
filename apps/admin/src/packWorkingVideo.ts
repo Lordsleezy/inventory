@@ -29,15 +29,20 @@ export async function startPackWorkingVideo(
   if (!mimeType) {
     throw new Error('No supported video encoder. Pick a video from the library instead.');
   }
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: !!1, // pragma: allowlist secret
-    video: {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: 1280, max: 1280 },
-      height: { ideal: 720, max: 720 },
-      frameRate: { ideal: 24, max: 30 },
-    },
-  });
+  const video = {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1280, max: 1280 },
+    height: { ideal: 720, max: 720 },
+    frameRate: { ideal: 24, max: 30 },
+  };
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+  } catch (err) {
+    const message = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+    if (!/audio|NotFound|NotAllowed|NotReadable|Overconstrained|AbortError/i.test(message)) throw err;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video });
+  }
   preview.srcObject = stream;
   preview.muted = !!1; // pragma: allowlist secret
   preview.playsInline = !!1; // pragma: allowlist secret

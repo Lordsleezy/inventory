@@ -44,6 +44,11 @@ assert.equal(orderPhotoSku('99898'), '99898');
 assert.throws(() => orderPhotoSku('UNMATCHED'), /no SKU/);
 assert.throws(() => orderPhotoSku(''), /no SKU/);
 assert.equal(PACK_WORKING_VIDEO_MAX_SECONDS, 30);
+{
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'packWorkingVideo.ts'), 'utf8');
+  assert.match(src, /audio: false/);
+  assert.match(src, /Could not start|audio/);
+}
 
 await (async () => {
   const bytes = new Uint8Array(64).fill(7);

@@ -377,7 +377,6 @@ export function PackOrderPhotos({
               ref={videoInputRef}
               type="file"
               accept="video/*"
-              capture="environment"
               className="sr-only"
               aria-hidden
               tabIndex={-1}

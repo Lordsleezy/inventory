@@ -355,13 +355,13 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                             </>
                           )}
                         </p>
-                        <div className="app-order-label-btns">
-                          <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(false)}>Print label</button>
-                          <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(true)}>Save PDF</button>
-                        </div>
-                        {error && <p className="app-inline-error">{error}</p>}
                       </>
                     )}
+                    <div className="app-order-label-btns">
+                      <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(false)}>Print label</button>
+                      <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={() => onPrintLabel(true)}>Save PDF</button>
+                    </div>
+                    {error && <p className="app-inline-error">{error}</p>}
                   </div>
                 </li>
               )}
@@ -392,16 +392,15 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                         <a className="app-order-text-link" href={trackHref} target="_blank" rel="noreferrer">Track</a>
                       </>
                     )}
-                    {labeled && (
-                      <>
-                        {' · '}
-                        <button type="button" className="app-order-text-link" disabled={!!busy} onClick={() => onPrintLabel(false)}>Reprint label</button>
-                      </>
-                    )}
                   </p>
-                  {error && <p className="app-inline-error">{error}</p>}
                 </>
               )}
+              {labeled && (
+                <p className="app-order-tracking-links">
+                  <button type="button" className="app-order-text-link" disabled={!!busy} onClick={() => onPrintLabel(false)}>Reprint label</button>
+                </p>
+              )}
+              {error && stage === 'packaged' && <p className="app-inline-error">{error}</p>}
             </div>
             {order.packaged_at && !order.shipped_at && (
               <button type="button" className="app-order-text-back" disabled={!!busy} onClick={onStepBack}>

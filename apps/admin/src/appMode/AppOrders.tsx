@@ -681,8 +681,12 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       setError('No video came through. Try Working video again.');
       return;
     }
+    await onOrderVideoFile(o, files[0]);
+  }
+
+  async function onOrderVideoFile(o: WebOrder, file: File) {
     await runAction('videos', async () => {
-      const result = await saveOrderVideos(client, storeId, o, files);
+      const result = await saveOrderVideos(client, storeId, o, [file]);
       setPhotoTick((n) => n + 1);
       if (!result.saved) throw new Error('Video did not save.');
     });
@@ -744,7 +748,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           return;
         }
         await preparePhoneLabelPrint(new Uint8Array(await file.arrayBuffer()), o.id);
-        if (!printPreparedPhoneLabel(o.id)) setError('Tap Print again to open the print sheet.');
+        // Android drops the print sheet when print() runs after an await.
+        setError('Tap Print again to open the print sheet.');
         return;
       }
       await openShippingLabel(url, download, client);
@@ -1289,7 +1294,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 onTakePhotoFiles={(files) => void onOrderPhotoFiles(lead, files)}
                 photosBusy={busy === 'photos'}
                 showWorkingVideo={seg === 'toShip' || seg === 'packaged'}
-                onWorkingVideoFiles={(files) => void onOrderVideoFiles(lead, files)}
+                onWorkingVideoFile={(file) => void onOrderVideoFile(lead, file)}
+                onWorkingVideoError={(message) => setError(message)}
                 videoBusy={busy === 'videos'}
                 showMarkShipped={seg === 'packaged'}
                 onMarkShipped={() => { setError(''); setShipTarget(lead); }}
@@ -1332,7 +1338,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               onTakePhotoFiles={(files) => void onOrderPhotoFiles(o, files)}
               photosBusy={busy === 'photos'}
               showWorkingVideo={seg === 'toShip' || seg === 'packaged'}
-              onWorkingVideoFiles={(files) => void onOrderVideoFiles(o, files)}
+              onWorkingVideoFile={(file) => void onOrderVideoFile(o, file)}
+              onWorkingVideoError={(message) => setError(message)}
               videoBusy={busy === 'videos'}
               showMarkShipped={seg === 'packaged'}
               onMarkShipped={() => { setError(''); setShipTarget(o); }}

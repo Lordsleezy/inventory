@@ -6,6 +6,7 @@ import { orderLocationLine } from '../locationOrder';
 import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify } from '../orderStage';
 import { CaptureFileButton } from '../ReceivePanel';
+import { PackWorkingVideoButton } from '../PackWorkingVideoButton';
 import { UnitListThumb } from '../UnitListThumb';
 import { listThumbPhoto } from '../unitPhotos';
 import { orderBuyerLabel } from '../orderBuyer';
@@ -46,7 +47,8 @@ type Props = {
   onTakePhotoFiles?: (files: FileList | null) => void;
   photosBusy?: boolean;
   showWorkingVideo?: boolean;
-  onWorkingVideoFiles?: (files: FileList | null) => void;
+  onWorkingVideoFile?: (file: File) => void;
+  onWorkingVideoError?: (message: string) => void;
   videoBusy?: boolean;
   showMarkShipped?: boolean;
   onMarkShipped?: () => void;
@@ -63,7 +65,7 @@ export function AppShipmentCard({
   shipment, client, photoMap, photoUrls, locations, locationOptions = [], money, channelName, trackingTail,
   onOpen, onOpenShipment, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy,
-  showWorkingVideo, onWorkingVideoFiles, videoBusy,
+  showWorkingVideo, onWorkingVideoFile, onWorkingVideoError, videoBusy,
   showMarkShipped, onMarkShipped, showUnbundle, onUnbundle, unbundleBusy,
   expanded, onToggleExpand, hideMoney = false,
 }: Props) {
@@ -87,7 +89,7 @@ export function AppShipmentCard({
     || (showUpload && onUpload)
     || (showPackaged && onPackaged)
     || (showTakePhotos && onTakePhotoFiles)
-    || (showWorkingVideo && onWorkingVideoFiles)
+    || (showWorkingVideo && onWorkingVideoFile)
     || (showMarkShipped && onMarkShipped)
     || (showUnbundle && onUnbundle),
   );
@@ -196,15 +198,14 @@ export function AppShipmentCard({
               />
             </span>
           )}
-          {showWorkingVideo && onWorkingVideoFiles && (
+          {showWorkingVideo && onWorkingVideoFile && (
             <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
-              <CaptureFileButton
+              <PackWorkingVideoButton
                 label={videoBusy ? 'Saving…' : 'Working video'}
                 className="app-order-action-outline app-order-working-video-btn"
-                accept="video/*"
-                capture
                 disabled={photosBusy || videoBusy}
-                onFiles={onWorkingVideoFiles}
+                onFile={onWorkingVideoFile}
+                onError={onWorkingVideoError}
               />
             </span>
           )}
