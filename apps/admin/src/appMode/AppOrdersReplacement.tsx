@@ -332,7 +332,9 @@ export function AppOrdersReplacement({ client, storeId, money, stamp, onClose, o
           {unit && sale && confirming && (
             <>
               <p>
-                SKU {unit.sku} leaves stock and is delisted everywhere. It is not a sale. Its cost
+                {sale.sku === unit.sku
+                  ? `One unit of SKU ${unit.sku} comes off stock. Any remaining stock stays for sale.`
+                  : `SKU ${unit.sku} leaves stock and is delisted everywhere.`} It is not a sale. Its cost
                 {extraCents ? ` plus ${money(extraCents)} label` : ''} comes off sale #{sale.receipt_no}, and that sale&apos;s commission is recalculated.
               </p>
               <p>Bad unit: {bad === 'yes' ? 'coming back, goes into Defective now.' : 'not back yet.'}</p>
