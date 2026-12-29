@@ -121,7 +121,9 @@ function ReplacementDialog({ client, sku, money, stamp, onClose, onDone }: {
       {extraCents == null && <p className="error" role="alert">Enter the label cost as dollars, like 6.50.</p>}
       <div className="actions"><button type="button" disabled={!bad || extraCents == null} onClick={() => setConfirming(true)}>Review</button><button type="button" className="secondary" onClick={onClose}>Cancel</button></div>
     </> : <>
-      <p>SKU {sku} leaves stock and is delisted from every channel. It is not a sale. Its cost{extraCents ? ` plus ${money(extraCents)} label` : ''} comes off the profit of sale #{sale.receipt_no}, and that sale&apos;s commission is recalculated.</p>
+      <p>{sale.sku === sku
+        ? `One unit of SKU ${sku} comes off stock. Any remaining stock stays for sale.`
+        : `SKU ${sku} leaves stock and is delisted from every channel.`} It is not a sale. Its cost{extraCents ? ` plus ${money(extraCents)} label` : ''} comes off the profit of sale #{sale.receipt_no}, and that sale&apos;s commission is recalculated.</p>
       <p>Bad unit: {bad === 'yes' ? 'coming back, goes into Defective now.' : 'not back yet.'}</p>
       {labelFile && <p>Label file: {labelFile.name}</p>}
       {tracking.trim() && <p>Tracking: {tracking.trim()}</p>}

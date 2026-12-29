@@ -289,6 +289,8 @@ export function authErrorMessage(err: unknown): string {
     return "Couldn't delete this item because something is still linked to it. Refresh and try again.";
   }
   if (/return_qty_exceeds_sale/i.test(text)) return "That sale was already returned.";
+  if (/replacement_no_stock/i.test(text)) return "This SKU has no stock left to send as a replacement.";
+  if (/replacement_is_original_unit/i.test(text)) return "This SKU has no stock left to send as a replacement.";
   if (/sku_not_found/i.test(text)) return "That item is no longer in inventory.";
   if (/quantity_must_be_1_to_9999/i.test(text)) return "Quantity must be 1–9999.";
   if (/quantity_must_be_1_to_999/i.test(text)) return "Quantity must be 1–999.";

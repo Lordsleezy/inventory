@@ -45,6 +45,10 @@ test("authErrorMessage maps delete_unit guardrails", () => {
     /already returned/i,
   );
   assert.match(
+    authErrorMessage({ message: "replacement_no_stock" }),
+    /no stock left/i,
+  );
+  assert.match(
     authErrorMessage({ message: "unit_still_listed:ebay" }),
     /still listed on eBay/i,
   );
