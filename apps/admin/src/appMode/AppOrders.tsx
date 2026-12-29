@@ -8,7 +8,7 @@ import { shortError } from './shortError';
 import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from '../locationOrder';
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
-import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, printPreparedPhoneLabel } from '../labelPrint';
+import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, showPhoneLabel } from '../labelPrint';
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { loadPortalWebOrders } from '../webOrders';
@@ -294,10 +294,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     if (!phoneLabelPrint()) return;
     const target = open || openShipment?.lead || null;
     if (!target || !hasLabel(target)) return;
-    void warmLabel(target).then(async (file) => {
-      if (!file) return;
-      await preparePhoneLabelPrint(new Uint8Array(await file.arrayBuffer()), target.id);
-    }).catch(() => undefined);
+    void warmLabel(target).catch(() => undefined);
   }, [open?.id, openShipment?.lead.id]);
 
   const selectMode = isAdmin && bundlePickMode && (seg === 'verifyWeight' || seg === 'needsLabel' || seg === 'toShip');
@@ -733,7 +730,6 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
 
   async function printLabel(o: WebOrder, download = false) {
     setError('');
-    if (!download && phoneLabelPrint() && printPreparedPhoneLabel(o.id)) return;
     setBusy(download ? 'save-label' : 'print');
     try {
       const url = await labelFileUrl(client, o);
@@ -747,9 +743,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           setError('No label file on this order yet.');
           return;
         }
-        await preparePhoneLabelPrint(new Uint8Array(await file.arrayBuffer()), o.id);
-        // Android drops the print sheet when print() runs after an await.
-        setError('Tap Print again to open the print sheet.');
+        await showPhoneLabel(new Uint8Array(await file.arrayBuffer()));
         return;
       }
       await openShippingLabel(url, download, client);

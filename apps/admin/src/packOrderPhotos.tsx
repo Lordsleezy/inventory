@@ -10,7 +10,7 @@ import {
   orderPhotoSku,
   orderVideoFiles,
 } from './packOrderPhotoFiles';
-import { PACK_WORKING_VIDEO_MAX_SECONDS, startPackWorkingVideo } from './packWorkingVideo';
+import { openPackWorkingCamera, PACK_WORKING_VIDEO_MAX_SECONDS, type PackWorkingCamera } from './packWorkingVideo';
 import { signPhotoUrls } from './unitPhotos';
 
 export type PackOrderPhoto = { id: number; path: string; kind?: 'photo' | 'video' | null };
@@ -197,11 +197,12 @@ export function PackOrderPhotos({
   const [busy, setBusy] = useState(!!0 /* pragma: allowlist secret */);
   const [localTick, setLocalTick] = useState(0);
   const [savedNote, setSavedNote] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [recording, setRecording] = useState(!!0 /* pragma: allowlist secret */);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [viewIndex, setViewIndex] = useState<number | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const cameraRef = useRef<PackWorkingCamera | null>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -228,8 +229,8 @@ export function PackOrderPhotos({
   }, [client, order.id, refreshKey, localTick]);
 
   useEffect(() => () => {
-    controlsRef.current?.abort();
-    controlsRef.current = null;
+    cameraRef.current?.abort();
+    cameraRef.current = null;
   }, []);
 
   async function onFiles(list: FileList | null) {
@@ -298,48 +299,58 @@ export function PackOrderPhotos({
   }
 
   async function beginRecording() {
-    if (busy || recording) return;
+    if (busy || recording || cameraOpen) return;
     const preview = previewRef.current;
     if (!preview) return;
     setError('');
     setSavedNote('');
     setRecordSeconds(0);
     try {
-      const controls = await startPackWorkingVideo(
-        preview,
-        (result) => {
-          controlsRef.current = null;
-          setRecording(!!0); // pragma: allowlist secret;
-          setRecordSeconds(result.seconds);
-          void uploadVideos([result.file]);
-        },
-        (err) => {
-          controlsRef.current = null;
-          setRecording(!!0); // pragma: allowlist secret;
-          setError(err.message);
-        },
-        setRecordSeconds,
-      );
-      controlsRef.current = controls;
-      setRecording(!!1); // pragma: allowlist secret;
+      cameraRef.current = await openPackWorkingCamera(preview);
+      setCameraOpen(true);
     } catch (err) {
-      setRecording(!!0); // pragma: allowlist secret;
+      cameraRef.current = null;
+      setCameraOpen(false);
       setError(err instanceof Error ? err.message : 'Could not start the camera.');
     }
   }
 
+  function startRecording() {
+    const camera = cameraRef.current;
+    if (!camera || recording) return;
+    setRecordSeconds(0);
+    camera.start(
+      (result) => {
+        cameraRef.current = null;
+        setRecording(false);
+        setCameraOpen(false);
+        setRecordSeconds(result.seconds);
+        void uploadVideos([result.file]);
+      },
+      (err) => {
+        cameraRef.current = null;
+        setRecording(false);
+        setCameraOpen(false);
+        setError(err.message);
+      },
+      setRecordSeconds,
+    );
+    setRecording(true);
+  }
+
   function stopRecording() {
-    controlsRef.current?.stop();
+    cameraRef.current?.stop();
   }
 
   function cancelRecording() {
-    controlsRef.current?.abort();
-    controlsRef.current = null;
-    setRecording(!!0); // pragma: allowlist secret;
+    cameraRef.current?.abort();
+    cameraRef.current = null;
+    setRecording(false);
+    setCameraOpen(false);
     setRecordSeconds(0);
   }
 
-  if (!showButton && !photos.length && !error && !pending.length && !recording) return null;
+  if (!showButton && !photos.length && !error && !pending.length && !recording && !cameraOpen) return null;
 
   const remaining = Math.max(0, PACK_WORKING_VIDEO_MAX_SECONDS - Math.floor(recordSeconds));
 
@@ -360,7 +371,7 @@ export function PackOrderPhotos({
             <button
               type="button"
               className="secondary app-order-record-video"
-              disabled={busy || recording}
+              disabled={busy || recording || cameraOpen}
               onClick={() => void beginRecording()}
             >
               Record working video
@@ -389,16 +400,22 @@ export function PackOrderPhotos({
           </>
         )}
       </div>
-      {(recording || showButton) && (
-        <div className={`app-order-video-recorder${recording ? ' is-live' : ''}`}>
+      {(cameraOpen || recording || showButton) && (
+        <div className={`app-order-video-recorder${cameraOpen || recording ? ' is-live app-order-video-overlay' : ''}`}>
           <video ref={previewRef} className="app-order-video-preview" playsInline muted />
-          {recording && (
+          {(cameraOpen || recording) && (
             <div className="app-order-video-controls">
               <p className="app-order-video-timer" aria-live="polite">
-                Recording · {Math.floor(recordSeconds)}s · stops at {PACK_WORKING_VIDEO_MAX_SECONDS}s ({remaining}s left)
+                {recording
+                  ? `Recording · ${Math.floor(recordSeconds)}s · stops at ${PACK_WORKING_VIDEO_MAX_SECONDS}s (${remaining}s left)`
+                  : 'Camera ready. Tap Start recording.'}
               </p>
               <div className="actions">
-                <button type="button" className="primary" onClick={stopRecording}>Stop & save</button>
+                {recording ? (
+                  <button type="button" className="primary" onClick={stopRecording}>Stop & save</button>
+                ) : (
+                  <button type="button" className="primary" onClick={startRecording}>Start recording</button>
+                )}
                 <button type="button" className="secondary" onClick={cancelRecording}>Cancel</button>
               </div>
             </div>
