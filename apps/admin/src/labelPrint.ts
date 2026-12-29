@@ -190,19 +190,26 @@ function phoneStorageUrl(signed: string) {
   return url.href;
 }
 
+async function phoneStoreId(sb: ReturnType<typeof floorCloud>) {
+  const current = await sb.rpc('current_store_id');
+  if (!current.error && current.data) return String(current.data);
+  const portal = await sb.rpc('portal_store_id');
+  if (!portal.error && portal.data) return String(portal.data);
+  throw new Error('Could not find this store for printing.');
+}
+
 /** Put the label on this site so the store phone can open it outside the app that ignores printing. */
 async function publishPhonePrintPage(pngs: Blob[], width: number, height: number) {
   const sb = floorCloud();
-  const { data: storeId, error } = await sb.rpc('portal_store_id');
-  if (error || !storeId) throw new Error('Could not prepare the label for printing.');
+  const storeId = await phoneStoreId(sb);
   const stamp = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}`;
   const srcs: string[] = [];
   for (let i = 0; i < pngs.length; i += 1) {
     const path = `${storeId}/print/${stamp}-${i + 1}.png`;
     const up = await sb.storage.from('order-labels').upload(path, pngs[i], { contentType: 'image/png', upsert: false });
-    if (up.error) throw new Error('Could not prepare the label for printing.');
+    if (up.error) throw new Error(up.error.message || 'Could not save the label for printing.');
     const signed = await sb.storage.from('order-labels').createSignedUrl(path, 600);
-    if (signed.error || !signed.data?.signedUrl) throw new Error('Could not prepare the label for printing.');
+    if (signed.error || !signed.data?.signedUrl) throw new Error(signed.error?.message || 'Could not open the saved label.');
     srcs.push(phoneStorageUrl(signed.data.signedUrl));
   }
   const params = new URLSearchParams();
