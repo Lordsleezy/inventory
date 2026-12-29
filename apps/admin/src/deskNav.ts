@@ -19,6 +19,7 @@ export const DESK_GROUPS: DeskGroup[] = [
       { page: 'sales', label: 'Live Sales', hint: 'Today’s tickets' },
       { page: 'orders', label: 'Orders', hint: 'Ship & track' },
       { page: 'returns', label: 'Returns', hint: 'Open & closed' },
+      { page: 'claims', label: 'Claims', hint: 'USPS lost & damaged' },
       { page: 'receipts', label: 'Receipts', hint: 'Sold & reprints' },
     ],
   },

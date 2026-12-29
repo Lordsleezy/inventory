@@ -17,6 +17,7 @@ import { AppReceive } from './AppReceive';
 import { AppOrders } from './AppOrders';
 import { AppCommission } from './AppCommission';
 import { ReturnsPage } from '../ReturnsPage';
+import { ClaimsPage } from '../ClaimsPage';
 import { AppChannel } from './AppChannel';
 import {
   AppMoreHome,
@@ -655,6 +656,9 @@ export function AppModeShell({
           </div>
         )}
 
+        {fullAccess && morePage === 'claims' && storeId && (
+          <ClaimsPage client={client} storeId={storeId} money={money} stamp={stamp} variant="app" onBack={leaveMorePage} />
+        )}
         {fullAccess && morePage === 'returns' && (
           <div className="app-stack">
             <div className="app-nav">

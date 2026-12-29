@@ -44,7 +44,7 @@ test('owner allowed pages include cameras and exclude channels', () => {
   for (const page of ['reports', 'withdrawals', 'manifests', 'books', 'cameras', 'register', 'inventory', 'orders', 'tickets'] as const) {
     assert.ok(pages.includes(page), page);
   }
-  for (const page of ['sales', 'returns', 'ebay', 'depop', 'amazon', 'dropship', 'insights'] as const) {
+  for (const page of ['sales', 'returns', 'claims', 'ebay', 'depop', 'amazon', 'dropship', 'insights'] as const) {
     assert.equal(pages.includes(page), false, page);
   }
   assert.equal(deskAllowedPages('admin'), null);

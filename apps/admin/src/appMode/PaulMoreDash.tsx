@@ -114,6 +114,13 @@ export function PaulMoreDash({
             </span>
             <span className="paul-more-tile-chevron" aria-hidden>›</span>
           </button>
+          <button type="button" className="paul-more-row" onClick={go('claims')}>
+            <span className="paul-more-row-copy">
+              <strong>Claims</strong>
+              <small>USPS lost & damaged</small>
+            </span>
+            <span className="paul-more-tile-chevron" aria-hidden>›</span>
+          </button>
           <button type="button" className="paul-more-row" onClick={go('other')}>
             <span className="paul-more-row-copy">
               <strong>Other</strong>

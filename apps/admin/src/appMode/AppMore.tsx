@@ -46,7 +46,8 @@ export type MoreId =
   | 'dropship'
   | 'cameras'
   | 'settings'
-  | 'returns';
+  | 'returns'
+  | 'claims';
 
 type Props = {
   client: SupabaseClient;
@@ -250,6 +251,10 @@ export function AppMoreHome({
             </button>
             <button type="button" className="app-more-link" onClick={() => setPage('returns')}>
               <span className="app-more-left"><Icon tone="#8e8e93" />Returns</span>
+              <span className="app-chevron">›</span>
+            </button>
+            <button type="button" className="app-more-link" onClick={() => setPage('claims')}>
+              <span className="app-more-left"><Icon tone="#8e8e93" />Claims</span>
               <span className="app-chevron">›</span>
             </button>
             <button type="button" className="app-more-link" onClick={() => setPage('other')}>
