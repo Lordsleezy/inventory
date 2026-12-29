@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WebOrder } from './OrdersPage';
 import { errText } from './errText';
-import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, printPreparedPhoneLabel } from './labelPrint';
+import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, showPhoneLabel } from './labelPrint';
 import { floorFunctionUrl } from './floorApi';
 
 type Rate = {
@@ -140,13 +140,11 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
     if (!boughtUrl) return;
     setError('');
     if (phoneLabelPrint()) {
-      if (printPreparedPhoneLabel(boughtUrl)) return;
       try {
         const blob = await loadPrintableLabel(boughtUrl, PRINT_PAPER);
         const bytes = new Uint8Array(await blob.arrayBuffer());
         warmedLabel.current = new File([bytes.slice()], 'label-letter.pdf', { type: 'application/pdf' });
-        await preparePhoneLabelPrint(bytes, boughtUrl);
-        if (!printPreparedPhoneLabel(boughtUrl)) setError('Tap Print again to open the print sheet.');
+        await showPhoneLabel(bytes);
       } catch (e) {
         setError(errText(e));
       }

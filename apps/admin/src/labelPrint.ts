@@ -181,9 +181,46 @@ export function printPreparedPhoneLabel(key: string) {
   return true;
 }
 
+const PHONE_LABEL_VIEW_ID = 'floor-phone-label-view';
+
+/** Store Android ignores window.print() from the order button. Show the label full screen. */
+export async function showPhoneLabel(bytes: Uint8Array) {
+  const { pngs } = await labelPngs(bytes);
+  document.getElementById(PHONE_LABEL_VIEW_ID)?.remove();
+  const urls = pngs.map((png) => URL.createObjectURL(png));
+  const root = document.createElement('div');
+  root.id = PHONE_LABEL_VIEW_ID;
+  root.className = 'floor-phone-label-view';
+  const close = () => {
+    root.remove();
+    urls.forEach((url) => URL.revokeObjectURL(url));
+  };
+  const bar = document.createElement('div');
+  bar.className = 'floor-phone-label-bar';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = 'Close';
+  closeBtn.onclick = close;
+  const printBtn = document.createElement('button');
+  printBtn.type = 'button';
+  printBtn.textContent = 'Print';
+  printBtn.onclick = () => {
+    if (!printPreparedPhoneLabel('phone-label')) window.print();
+  };
+  bar.append(closeBtn, printBtn);
+  root.appendChild(bar);
+  for (const url of urls) {
+    const img = document.createElement('img');
+    img.alt = 'Shipping label';
+    img.src = url;
+    root.appendChild(img);
+  }
+  document.body.appendChild(root);
+  await preparePhoneLabelPrint(bytes, 'phone-label');
+}
+
 async function printOnAndroid(bytes: Uint8Array) {
-  await preparePhoneLabelPrint(bytes, 'now');
-  window.print();
+  await showPhoneLabel(bytes);
 }
 
 export function labelPdfFile(bytes: Uint8Array, paper: LabelPaper = PRINT_PAPER) {
