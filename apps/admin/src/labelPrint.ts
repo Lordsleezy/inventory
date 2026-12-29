@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildLabelPdf, imageToLabelPdf, labelPaperName, type LabelPaper } from './labelSheet';
-import { labelPrintKind } from './labelPrintKind';
+import { chromeLabelPrintHref, labelPrintKind, phonePrintJobKey } from './labelPrintKind';
 
 const PAPER_KEY = 'floor-label-paper';
 
@@ -183,11 +183,41 @@ export function printPreparedPhoneLabel(key: string) {
 
 const PHONE_LABEL_VIEW_ID = 'floor-phone-label-view';
 
+function blobToDataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not prepare the label.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function rememberPhonePrintJob(urls: string[], width: number, height: number) {
+  const job = `phone-${Date.now().toString(36)}`;
+  const stale: string[] = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (key?.startsWith('floor-print-')) stale.push(key);
+  }
+  stale.forEach((key) => localStorage.removeItem(key));
+  localStorage.setItem(phonePrintJobKey(job), JSON.stringify({ urls, width, height, savedAt: Date.now() }));
+  return job;
+}
+
+/** Must run in the tap. The installed store app ignores window.print(). */
+function openChromeLabelPrint(job: string) {
+  location.href = chromeLabelPrintHref(job, location.host, location.origin);
+}
+
 /** Store Android ignores window.print() from the order button. Show the label full screen. */
 export async function showPhoneLabel(bytes: Uint8Array) {
-  const { pngs } = await labelPngs(bytes);
+  const { pngs, width, height } = await labelPngs(bytes);
   document.getElementById(PHONE_LABEL_VIEW_ID)?.remove();
   const urls = pngs.map((png) => URL.createObjectURL(png));
+  const android = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '') === 'android';
+  const printJob = android
+    ? rememberPhonePrintJob(await Promise.all(pngs.map((png) => blobToDataUrl(png))), width, height)
+    : '';
   const root = document.createElement('div');
   root.id = PHONE_LABEL_VIEW_ID;
   root.className = 'floor-phone-label-view';
@@ -205,10 +235,20 @@ export async function showPhoneLabel(bytes: Uint8Array) {
   printBtn.type = 'button';
   printBtn.textContent = 'Print';
   printBtn.onclick = () => {
+    if (android) {
+      openChromeLabelPrint(printJob);
+      return;
+    }
     if (!printPreparedPhoneLabel('phone-label')) window.print();
   };
   bar.append(closeBtn, printBtn);
   root.appendChild(bar);
+  if (android) {
+    const hint = document.createElement('p');
+    hint.className = 'floor-phone-label-hint';
+    hint.textContent = 'Print opens Chrome. Tap Print there and choose the printer.';
+    root.appendChild(hint);
+  }
   for (const url of urls) {
     const img = document.createElement('img');
     img.alt = 'Shipping label';
@@ -216,7 +256,7 @@ export async function showPhoneLabel(bytes: Uint8Array) {
     root.appendChild(img);
   }
   document.body.appendChild(root);
-  await preparePhoneLabelPrint(bytes, 'phone-label');
+  if (!android) await preparePhoneLabelPrint(bytes, 'phone-label');
 }
 
 async function printOnAndroid(bytes: Uint8Array) {
