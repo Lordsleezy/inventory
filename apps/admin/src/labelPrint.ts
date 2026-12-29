@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildLabelPdf, imageToLabelPdf, labelPaperName, type LabelPaper } from './labelSheet';
-import { chromeLabelPrintHref, labelPrintKind, phonePrintJobKey } from './labelPrintKind';
+import { labelPrintKind } from './labelPrintKind';
 
 const PAPER_KEY = 'floor-label-paper';
 
@@ -183,41 +183,24 @@ export function printPreparedPhoneLabel(key: string) {
 
 const PHONE_LABEL_VIEW_ID = 'floor-phone-label-view';
 
-function blobToDataUrl(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Could not prepare the label.'));
-    reader.readAsDataURL(blob);
-  });
-}
-
-function rememberPhonePrintJob(urls: string[], width: number, height: number) {
-  const job = `phone-${Date.now().toString(36)}`;
-  const stale: string[] = [];
-  for (let i = 0; i < localStorage.length; i += 1) {
-    const key = localStorage.key(i);
-    if (key?.startsWith('floor-print-')) stale.push(key);
-  }
-  stale.forEach((key) => localStorage.removeItem(key));
-  localStorage.setItem(phonePrintJobKey(job), JSON.stringify({ urls, width, height, savedAt: Date.now() }));
-  return job;
-}
-
-/** Must run in the tap. The installed store app ignores window.print(). */
-function openChromeLabelPrint(job: string) {
-  location.href = chromeLabelPrintHref(job, location.host, location.origin);
+function savePhoneLabel(file: File) {
+  const href = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = file.name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 
 /** Store Android ignores window.print() from the order button. Show the label full screen. */
 export async function showPhoneLabel(bytes: Uint8Array) {
-  const { pngs, width, height } = await labelPngs(bytes);
+  const { pngs } = await labelPngs(bytes);
   document.getElementById(PHONE_LABEL_VIEW_ID)?.remove();
   const urls = pngs.map((png) => URL.createObjectURL(png));
   const android = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '') === 'android';
-  const printJob = android
-    ? rememberPhonePrintJob(await Promise.all(pngs.map((png) => blobToDataUrl(png))), width, height)
-    : '';
+  const file = labelPdfFile(bytes);
   const root = document.createElement('div');
   root.id = PHONE_LABEL_VIEW_ID;
   root.className = 'floor-phone-label-view';
@@ -234,9 +217,21 @@ export async function showPhoneLabel(bytes: Uint8Array) {
   const printBtn = document.createElement('button');
   printBtn.type = 'button';
   printBtn.textContent = 'Print';
+  const hint = document.createElement('p');
+  hint.className = 'floor-phone-label-hint';
   printBtn.onclick = () => {
     if (android) {
-      openChromeLabelPrint(printJob);
+      // The store phone cannot open intent links or the print sheet. The share sheet can.
+      if (!canShareLabelFile(file)) {
+        savePhoneLabel(file);
+        hint.textContent = 'This phone saved the label. Open it and print from there.';
+        return;
+      }
+      void shareLabelFile(file).catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        savePhoneLabel(file);
+        hint.textContent = 'This phone saved the label. Open it and print from there.';
+      });
       return;
     }
     if (!printPreparedPhoneLabel('phone-label')) window.print();
@@ -244,9 +239,7 @@ export async function showPhoneLabel(bytes: Uint8Array) {
   bar.append(closeBtn, printBtn);
   root.appendChild(bar);
   if (android) {
-    const hint = document.createElement('p');
-    hint.className = 'floor-phone-label-hint';
-    hint.textContent = 'Print opens Chrome. Tap Print there and choose the printer.';
+    hint.textContent = 'Tap Print, then choose Print on the phone menu.';
     root.appendChild(hint);
   }
   for (const url of urls) {
