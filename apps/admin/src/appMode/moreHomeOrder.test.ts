@@ -11,7 +11,7 @@ test('More home lists primary links in the phone order ending with Other', async
   const home = src.slice(src.indexOf('export function AppMoreHome'), src.indexOf('export function AppMoreOther'));
   const admin = home.slice(home.indexOf('{fullAccess ? ('), home.indexOf(') : ownerAccess ? ('));
   const labels = [...admin.matchAll(/Icon tone="[^"]+" \/>([^<]+)</g)].map((m) => m[1].trim());
-  assert.deepEqual(labels, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Claims', 'Other']);
+  assert.deepEqual(labels, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Shipping labels', 'Returns', 'Claims', 'Other']);
 });
 
 test('Paul More is a grouped dashboard, not a flat Settings list', async () => {
@@ -25,6 +25,7 @@ test('Paul More is a grouped dashboard, not a flat Settings list', async () => {
   assert.match(dash, /no payouts requested/);
   assert.match(dash, /payouts requested/);
   assert.match(dash, /Tickets/);
+  assert.match(dash, /Shipping labels/);
   assert.doesNotMatch(dash, /tickets today/);
   assert.doesNotMatch(dash, /app-more-link/);
 });
@@ -33,16 +34,18 @@ test('Owner More lists money and system extras', async () => {
   const src = await readFile(path.join(root, 'AppMore.tsx'), 'utf8');
   const owner = src.slice(src.indexOf('function OwnerMoreHome'), src.indexOf('export function AppMoreHome'));
   const labels = [...owner.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(labels, ['Manifests', 'Locations', 'Audit', 'Tickets', 'Numbers', 'Payouts', 'Reports', 'Safe', 'Cameras', 'Settings']);
+  assert.deepEqual(labels, ['Shipping labels', 'Manifests', 'Locations', 'Audit', 'Tickets', 'Numbers', 'Payouts', 'Reports', 'Safe', 'Cameras', 'Settings']);
 });
 
 test('Staff More lists Audit and Tickets under More', async () => {
   const src = await readFile(path.join(root, 'AppMore.tsx'), 'utf8');
   const home = src.slice(src.indexOf('export function AppMoreHome'), src.indexOf('export function AppMoreOther'));
   const staff = home.slice(home.indexOf(') : staffSession ? ('));
+  assert.match(staff, /setPage\('shipping-labels'\)/);
   assert.match(staff, /setPage\('audit'\)/);
   assert.match(staff, /setPage\('tickets'\)/);
   assert.match(staff, /setPage\('settings'\)/);
+  assert.match(staff, /Shipping labels/);
   assert.match(staff, /Audit/);
   assert.match(staff, /Tickets/);
 });

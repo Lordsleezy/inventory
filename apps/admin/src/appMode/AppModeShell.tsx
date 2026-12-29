@@ -43,7 +43,7 @@ import { INVENTORY_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
 import { AppHome } from './AppHome';
 import type { DeskPulse } from '../deskPulse';
 
-export type AppTab = 'home' | 'inventory' | 'receive' | 'register' | 'orders' | 'shipping-labels' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
+export type AppTab = 'home' | 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
 
 type Props = {
   client: SupabaseClient;
@@ -126,15 +126,6 @@ const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: bool
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M7 7h10M7 12h10M7 17h6" /><path d="M4 4h16v16H4z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'shipping-labels',
-    label: 'Shipping labels',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M4 7h16v10H4z" /><path d="M8 11h8" />
       </svg>
     ),
   },
@@ -579,12 +570,6 @@ export function AppModeShell({
           )}
         </AppTabPanel>
 
-        <AppTabPanel tab="shipping-labels" hidden={tab !== 'shipping-labels'}>
-          {tab === 'shipping-labels' && (
-            <PackingLabelsPage client={client} accessToken={session.access_token} money={money} admin={fullAccess} variant="app" />
-          )}
-        </AppTabPanel>
-
         {fullAccess && (
           <div className="app-tab-panel" data-tab="returns" hidden={tab !== 'returns'}>
             {tab === 'returns' && (
@@ -675,6 +660,11 @@ export function AppModeShell({
         {fullAccess && morePage === 'claims' && storeId && (
           <div className="app-stack">
             <ClaimsPage client={client} storeId={storeId} money={money} stamp={stamp} variant="app" onBack={leaveMorePage} />
+          </div>
+        )}
+        {morePage === 'shipping-labels' && (
+          <div className="app-stack">
+            <PackingLabelsPage client={client} accessToken={session.access_token} money={money} admin={fullAccess} variant="app" onBack={leaveMorePage} />
           </div>
         )}
         {fullAccess && morePage === 'returns' && (

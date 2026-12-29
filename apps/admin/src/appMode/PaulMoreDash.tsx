@@ -89,6 +89,7 @@ export function PaulMoreDash({
           ) : null}
           {[
             { id: 'register' as const, label: 'Register', hint: 'Point of sale' },
+            { id: 'shipping-labels' as const, label: 'Shipping labels', hint: 'Cheapest Pirate Ship label' },
             { id: 'locations' as const, label: 'Locations', hint: 'Bays & bins' },
             { id: 'audit' as const, label: 'Audit', hint: 'Count the floor' },
             { id: 'returns' as const, label: 'Returns', hint: 'Open & closed' },

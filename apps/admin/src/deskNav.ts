@@ -169,8 +169,8 @@ const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
   staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
 };
 
-/** Phone dock: Home, Receive, Register, Orders, Locations, More. Inventory lives under More. */
-const PHONE_DOCK_TABS = ['home', 'receive', 'register', 'orders', 'shipping-labels', 'locations', 'more'] as const;
+/** Phone dock: Home, Receive, Register, Orders, Locations, More. Inventory and Shipping labels live under More. */
+const PHONE_DOCK_TABS = ['home', 'receive', 'register', 'orders', 'locations', 'more'] as const;
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean }): string[] {
   void opts?.paulUi;

@@ -47,7 +47,8 @@ export type MoreId =
   | 'cameras'
   | 'settings'
   | 'returns'
-  | 'claims';
+  | 'claims'
+  | 'shipping-labels';
 
 type Props = {
   client: SupabaseClient;
@@ -110,6 +111,7 @@ function OwnerMoreHome({
   }, [client, session.access_token, storeId]);
 
   const links: { id: MoreId; label: string }[] = [
+    { id: 'shipping-labels', label: 'Shipping labels' },
     { id: 'manifests', label: 'Manifests' },
     { id: 'locations', label: 'Locations' },
     { id: 'audit', label: 'Audit' },
@@ -249,6 +251,10 @@ export function AppMoreHome({
               <span className="app-more-left"><Icon tone="#64d2ff" />Tickets</span>
               <span className="app-chevron">›</span>
             </button>
+            <button type="button" className="app-more-link" onClick={() => setPage('shipping-labels')}>
+              <span className="app-more-left"><Icon tone="#8e8e93" />Shipping labels</span>
+              <span className="app-chevron">›</span>
+            </button>
             <button type="button" className="app-more-link" onClick={() => setPage('returns')}>
               <span className="app-more-left"><Icon tone="#8e8e93" />Returns</span>
               <span className="app-chevron">›</span>
@@ -282,6 +288,10 @@ export function AppMoreHome({
               <span className="app-chevron">›</span>
             </button>
           ) : null}
+          <button type="button" className="app-more-link" onClick={() => setPage('shipping-labels')}>
+            <span className="app-more-left"><Icon tone="#8e8e93" />Shipping labels</span>
+            <span className="app-chevron">›</span>
+          </button>
           <button type="button" className="app-more-link" onClick={() => setPage('audit')}>
             <span className="app-more-left"><Icon tone="#ffd60a" />Audit</span>
             <span className="app-chevron">›</span>

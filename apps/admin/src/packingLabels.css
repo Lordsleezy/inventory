@@ -1,4 +1,6 @@
-.packing-page { padding: 16px; }
+.packing-page { padding: 16px; min-width: 0; }
+.packing-page-app { padding-top: 0; }
+.packing-page-app .packing-head h1 { display: none; }
 .packing-head h1 { margin: 0 0 6px; }
 .packing-head p { margin: 0 0 8px; }
 .packing-online { color: #0d7a45; font-weight: 700; }

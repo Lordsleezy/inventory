@@ -33,9 +33,10 @@ type Props = {
   money: (n: number) => string;
   admin: boolean;
   variant?: 'app' | 'desktop';
+  onBack?: () => void;
 };
 
-export function PackingLabelsPage({ client, accessToken, money, admin, variant = 'desktop' }: Props) {
+export function PackingLabelsPage({ client, accessToken, money, admin, variant = 'desktop', onBack }: Props) {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<OrderRow | null>(null);
@@ -163,6 +164,13 @@ export function PackingLabelsPage({ client, accessToken, money, admin, variant =
 
   return (
     <section className={`packing-page ${variant === 'app' ? 'packing-page-app' : ''}`}>
+      {variant === 'app' && onBack ? (
+        <div className="app-nav">
+          <button type="button" onClick={onBack}>More</button>
+          <div className="app-nav-title">Shipping labels</div>
+          <span />
+        </div>
+      ) : null}
       <header className="packing-head">
         <h1>Shipping labels</h1>
         <p>Enter the package. Floor gets only the cheapest Pirate Ship label. Packers do not open Pirate Ship.</p>
