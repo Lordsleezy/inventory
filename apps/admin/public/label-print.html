@@ -30,8 +30,11 @@
       var params = new URLSearchParams(location.search);
       var status = document.getElementById('status');
       var srcs = params.getAll('src').filter(Boolean);
-      var pageW = 612;
-      var pageH = 792;
+      var pageW = Number(params.get('w')) || 612;
+      var pageH = Number(params.get('h')) || 792;
+      srcs = srcs.filter(function (src) {
+        try { return new URL(src, location.origin).origin === location.origin; } catch (e) { return false; }
+      });
       var job = params.get('job') || '';
       if (job) {
         try {

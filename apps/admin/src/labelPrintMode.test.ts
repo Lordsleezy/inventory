@@ -14,10 +14,12 @@ test('phone print uses the cut-down label page instead of a Chrome intent', () =
   const src = readFileSync(new URL('./labelPrint.ts', import.meta.url), 'utf8');
   const orders = readFileSync(new URL('./appMode/AppOrders.tsx', import.meta.url), 'utf8');
   const dialog = readFileSync(new URL('./LabelDialog.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../public/label-print.html', import.meta.url), 'utf8');
   assert.match(src, /preparePhoneLabelPrint/);
   assert.match(src, /printPreparedPhoneLabel/);
   assert.match(src, /showPhoneLabel/);
-  assert.match(src, /shareLabelFile/);
+  assert.match(src, /publishPhonePrintPage/);
+  assert.match(src, /label-print\.html/);
   assert.match(src, /@page \{ size: \$\{wide\} \$\{tall\}/);
   assert.match(src, /natural\.width/);
   assert.match(orders, /showPhoneLabel/);
@@ -34,6 +36,9 @@ test('phone print uses the cut-down label page instead of a Chrome intent', () =
   assert.match(orders, /PRINT_PAPER/);
   assert.match(dialog, /PRINT_PAPER/);
   assert.doesNotMatch(orders, /shareWarmedLabel/);
-  assert.doesNotMatch(src, /Building the label|intent:\/\/|about:blank|startAndroidPrint|openChromeLabelPrint/);
+  assert.doesNotMatch(src, /Building the label|intent:\/\/|about:blank|startAndroidPrint|openChromeLabelPrint|shareLabelFile\(file\)/);
   assert.doesNotMatch(orders, /startAndroidPrint/);
+  assert.match(page, /params\.getAll\('src'\)/);
+  assert.match(page, /location\.origin/);
+  assert.match(page, /window\.print\(\)/);
 });

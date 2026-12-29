@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { floorCloud } from '@floor/cloud';
 import { buildLabelPdf, imageToLabelPdf, labelPaperName, type LabelPaper } from './labelSheet';
 import { labelPrintKind } from './labelPrintKind';
 
@@ -183,24 +184,40 @@ export function printPreparedPhoneLabel(key: string) {
 
 const PHONE_LABEL_VIEW_ID = 'floor-phone-label-view';
 
-function savePhoneLabel(file: File) {
-  const href = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = href;
-  link.download = file.name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
+function phoneStorageUrl(signed: string) {
+  const url = new URL(signed, location.origin);
+  if (url.pathname.startsWith('/storage/v1/')) return `${location.origin}/api/sb${url.pathname}${url.search}`;
+  return url.href;
+}
+
+/** Put the label on this site so the store phone can open it outside the app that ignores printing. */
+async function publishPhonePrintPage(pngs: Blob[], width: number, height: number) {
+  const sb = floorCloud();
+  const { data: storeId, error } = await sb.rpc('portal_store_id');
+  if (error || !storeId) throw new Error('Could not prepare the label for printing.');
+  const stamp = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}`;
+  const srcs: string[] = [];
+  for (let i = 0; i < pngs.length; i += 1) {
+    const path = `${storeId}/print/${stamp}-${i + 1}.png`;
+    const up = await sb.storage.from('order-labels').upload(path, pngs[i], { contentType: 'image/png', upsert: false });
+    if (up.error) throw new Error('Could not prepare the label for printing.');
+    const signed = await sb.storage.from('order-labels').createSignedUrl(path, 600);
+    if (signed.error || !signed.data?.signedUrl) throw new Error('Could not prepare the label for printing.');
+    srcs.push(phoneStorageUrl(signed.data.signedUrl));
+  }
+  const params = new URLSearchParams();
+  params.set('w', String(width));
+  params.set('h', String(height));
+  for (const src of srcs) params.append('src', src);
+  return `${location.origin}/label-print.html?${params.toString()}`;
 }
 
 /** Store Android ignores window.print() from the order button. Show the label full screen. */
 export async function showPhoneLabel(bytes: Uint8Array) {
-  const { pngs } = await labelPngs(bytes);
+  const { pngs, width, height } = await labelPngs(bytes);
   document.getElementById(PHONE_LABEL_VIEW_ID)?.remove();
   const urls = pngs.map((png) => URL.createObjectURL(png));
   const android = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '') === 'android';
-  const file = labelPdfFile(bytes);
   const root = document.createElement('div');
   root.id = PHONE_LABEL_VIEW_ID;
   root.className = 'floor-phone-label-view';
@@ -214,34 +231,46 @@ export async function showPhoneLabel(bytes: Uint8Array) {
   closeBtn.type = 'button';
   closeBtn.textContent = 'Close';
   closeBtn.onclick = close;
+  const hint = document.createElement('p');
+  hint.className = 'floor-phone-label-hint';
+  bar.appendChild(closeBtn);
+  if (android) {
+    const printLink = document.createElement('a');
+    printLink.className = 'floor-phone-label-print';
+    printLink.textContent = 'Preparing…';
+    printLink.setAttribute('aria-disabled', 'true');
+    bar.appendChild(printLink);
+    root.appendChild(bar);
+    hint.textContent = 'Preparing the label for printing.';
+    root.appendChild(hint);
+    for (const url of urls) {
+      const img = document.createElement('img');
+      img.alt = 'Shipping label';
+      img.src = url;
+      root.appendChild(img);
+    }
+    document.body.appendChild(root);
+    try {
+      printLink.href = await publishPhonePrintPage(pngs, width, height);
+      printLink.target = '_blank';
+      printLink.rel = 'noopener';
+      printLink.textContent = 'Print';
+      printLink.removeAttribute('aria-disabled');
+      hint.textContent = 'Tap Print. The label opens for printing. Tap Print there and choose the printer.';
+    } catch (error) {
+      printLink.textContent = 'Print';
+      hint.textContent = error instanceof Error ? error.message : 'Could not prepare the label for printing.';
+    }
+    return;
+  }
   const printBtn = document.createElement('button');
   printBtn.type = 'button';
   printBtn.textContent = 'Print';
-  const hint = document.createElement('p');
-  hint.className = 'floor-phone-label-hint';
   printBtn.onclick = () => {
-    if (android) {
-      // The store phone cannot open intent links or the print sheet. The share sheet can.
-      if (!canShareLabelFile(file)) {
-        savePhoneLabel(file);
-        hint.textContent = 'This phone saved the label. Open it and print from there.';
-        return;
-      }
-      void shareLabelFile(file).catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-        savePhoneLabel(file);
-        hint.textContent = 'This phone saved the label. Open it and print from there.';
-      });
-      return;
-    }
     if (!printPreparedPhoneLabel('phone-label')) window.print();
   };
-  bar.append(closeBtn, printBtn);
+  bar.appendChild(printBtn);
   root.appendChild(bar);
-  if (android) {
-    hint.textContent = 'Tap Print, then choose Print on the phone menu.';
-    root.appendChild(hint);
-  }
   for (const url of urls) {
     const img = document.createElement('img');
     img.alt = 'Shipping label';
@@ -249,7 +278,7 @@ export async function showPhoneLabel(bytes: Uint8Array) {
     root.appendChild(img);
   }
   document.body.appendChild(root);
-  if (!android) await preparePhoneLabelPrint(bytes, 'phone-label');
+  await preparePhoneLabelPrint(bytes, 'phone-label');
 }
 
 async function printOnAndroid(bytes: Uint8Array) {
