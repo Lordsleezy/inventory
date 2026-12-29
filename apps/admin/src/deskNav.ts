@@ -18,6 +18,7 @@ export const DESK_GROUPS: DeskGroup[] = [
       { page: 'register', label: 'Register', hint: 'Point of sale' },
       { page: 'sales', label: 'Live Sales', hint: 'Today’s tickets' },
       { page: 'orders', label: 'Orders', hint: 'Ship & track' },
+      { page: 'shipping-labels', label: 'Shipping labels', hint: 'Cheapest Pirate Ship label' },
       { page: 'returns', label: 'Returns', hint: 'Open & closed' },
       { page: 'claims', label: 'Claims', hint: 'USPS lost & damaged' },
       { page: 'receipts', label: 'Receipts', hint: 'Sold & reprints' },
@@ -71,6 +72,7 @@ export const OWNER_DESK_GROUPS: DeskGroup[] = [
     links: [
       { page: 'register', label: 'Register', hint: 'Point of sale' },
       { page: 'orders', label: 'Orders', hint: 'Ship & track' },
+      { page: 'shipping-labels', label: 'Shipping labels', hint: 'Cheapest Pirate Ship label' },
     ],
   },
   {
@@ -132,6 +134,7 @@ export const ASSOCIATE_LINKS: DeskLink[] = [
   { page: 'inventory', label: 'Inventory', hint: 'Units on hand', inventoryTab: 'in-stock' },
   { page: 'inventory', label: 'Receive', hint: 'Add a unit', inventoryTab: 'receive' },
   { page: 'orders', label: 'Orders', hint: 'Ship & track' },
+  { page: 'shipping-labels', label: 'Shipping labels', hint: 'Cheapest Pirate Ship label' },
   { page: 'locations', label: 'Locations', hint: 'Bays & bins' },
   { page: 'audit', label: 'Audit', hint: 'Count the floor' },
   { page: 'tickets', label: 'Tickets', hint: "Can't scan & tech" },
@@ -167,7 +170,7 @@ const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
 };
 
 /** Phone dock: Home, Receive, Register, Orders, Locations, More. Inventory lives under More. */
-const PHONE_DOCK_TABS = ['home', 'receive', 'register', 'orders', 'locations', 'more'] as const;
+const PHONE_DOCK_TABS = ['home', 'receive', 'register', 'orders', 'shipping-labels', 'locations', 'more'] as const;
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean }): string[] {
   void opts?.paulUi;
@@ -207,9 +210,9 @@ export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean })
 export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean }): MainPage[] | null {
   if (access === 'admin') return null;
   if (access === 'owner') {
-    return ['home', 'register', 'inventory', 'orders', 'locations', 'audit', 'tickets', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];
+    return ['home', 'register', 'inventory', 'orders', 'shipping-labels', 'locations', 'audit', 'tickets', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];
   }
-  const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'locations', 'audit', 'tickets', 'settings'];
+  const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'shipping-labels', 'locations', 'audit', 'tickets', 'settings'];
   if (opts?.safeCash) pages.push('withdrawals', 'receipts');
   return pages;
 }

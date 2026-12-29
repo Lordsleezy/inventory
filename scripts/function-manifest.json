@@ -74,6 +74,7 @@
     "oauth-go",
     "oauth-start",
     "orders-resync",
+    "packing-labels",
     "photo-match-check",
     "portal-logs",
     "portal-match-action",

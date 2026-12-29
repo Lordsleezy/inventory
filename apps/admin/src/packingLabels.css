@@ -1,0 +1,15 @@
+.packing-page { padding: 16px; }
+.packing-head h1 { margin: 0 0 6px; }
+.packing-head p { margin: 0 0 8px; }
+.packing-online { color: #0d7a45; font-weight: 700; }
+.packing-offline, .packing-error { color: #b42318; }
+.packing-search, .packing-dims label { display: grid; gap: 4px; margin: 12px 0; }
+.packing-search input, .packing-dims input { font: inherit; padding: 10px; }
+.packing-list { display: grid; gap: 8px; }
+.packing-card, .packing-open button, .packing-setup button { font: inherit; }
+.packing-card { text-align: left; padding: 12px; border: 1px solid #d5dee6; border-radius: 12px; background: white; }
+.packing-card small { display: block; margin-top: 4px; color: #516272; }
+.packing-dims { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.packing-rate { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border: 2px solid #0b6bcb; border-radius: 12px; }
+.packing-setup { margin: 12px 0; }
+.packing-setup code { word-break: break-all; }
