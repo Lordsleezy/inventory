@@ -38,6 +38,7 @@ import { orderLineQty } from './orderDisplay';
 import { orderBuyerLabel } from './orderBuyer';
 import { resyncOrders } from './orderResync';
 import { OrderQtyBadge } from './OrderQtyBadge';
+import { WeightOrderTicket } from './WeightOrderTicket';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -920,6 +921,14 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
               )}
             </div>
           </>
+        )}
+        {packOnly && isVerify && (
+          <WeightOrderTicket
+            client={client}
+            orderId={o.id}
+            sku={o.sku}
+            title={o.title || o.marketplace_title}
+          />
         )}
         {isVerify && bundleShip && (
           <div className="desk-bundle-save">

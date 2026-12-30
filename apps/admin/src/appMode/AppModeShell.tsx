@@ -592,6 +592,7 @@ export function AppModeShell({
               onPullReady={ordersPull.ready}
               paulUi={paulUi}
               storePhone={storePhone}
+              ordersOnly={ordersOnly}
             />
           )}
         </AppTabPanel>
