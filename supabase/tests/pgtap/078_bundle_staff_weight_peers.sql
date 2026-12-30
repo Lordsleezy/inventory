@@ -23,7 +23,7 @@ begin
     ('98001', 'Test', 'headphones', 10000, 4000, 'available', v_store, now(), now(), 1.9, 1.9, 'estimated'),
     ('98002', 'Test', 'comics', 2000, 500, 'available', v_store, now(), now(), 0.5, 0.5, 'estimated');
 
-  -- Jacob only sees in-store orders.
+  -- In Store stock keeps this fixture visible if a later location rule hides bay orders.
   insert into public.store_bays (store_id, bay_no, row_bins, name)
     values (v_store, 90, array[0], 'In Store');
   insert into public.store_locations (store_id, code, bay_no, row_no, bin_no)
