@@ -20,6 +20,7 @@ import { formatTrackingDisplay } from '../trackingNormalize';
 import { AppOrderStageLine } from './AppOrderStageLine';
 import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { PackOrderPhotos } from '../packOrderPhotos';
+import { WeightOrderTicket } from '../WeightOrderTicket';
 
 const CHANNEL: Record<string, string> = {
   website: 'Website', ebay: 'eBay', amazon: 'Amazon', tiktok: 'TikTok', depop: 'Depop', mercari: 'Mercari',
@@ -467,6 +468,15 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
 
 
         {error && <p className="app-inline-error">{error}</p>}
+
+        {!isAdmin && stage === 'verifyWeight' && paid && ship && (
+          <WeightOrderTicket
+            client={client}
+            orderId={order.id}
+            sku={order.sku}
+            title={order.title || order.marketplace_title}
+          />
+        )}
 
         {isAdmin && !order.delivered_at && !order.picked_up_at && paid && (
           <button type="button" className="app-order-cancel" disabled={!!busy} onClick={onFloorCancel}>Cancel order</button>

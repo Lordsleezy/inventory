@@ -179,8 +179,26 @@ async function handle(event) {
   const target = await targetStaff(sb, storeId, userId);
   if (!target) return json(404, { error: "staff_not_found" });
 
-  if (await isProtectedAccount(sb, userId) && action !== "resetPassword") {
+  if (await isProtectedAccount(sb, userId) && action !== "resetPassword" && action !== "openAccount") {
     return json(400, { error: "protected_account" });
+  }
+
+  if (action === "openAccount") {
+    const { self } = checkHierarchy(ctx, target, null);
+    if (self) return json(400, { error: "cannot_open_self" });
+    if (target.deactivated_at) return json(400, { error: "staff_inactive" });
+    const { data: authUser } = await sb.auth.admin.getUserById(userId).catch(() => ({ data: null }));
+    const email = String(authUser?.user?.email || authUser?.email || "").trim();
+    if (!email) return json(400, { error: "login_missing" });
+    const { data: link, error } = await sb.auth.admin.generateLink({ type: "magiclink", email });
+    if (error) return json(400, { error: error.message });
+    const hashed = link?.properties?.hashed_token || link?.hashed_token;
+    if (!hashed) return json(500, { error: "login_link_missing" });
+    return json(200, {
+      hashed_token: hashed,
+      email,
+      display_name: target.display_name,
+    });
   }
 
   if (action === "setRole") {

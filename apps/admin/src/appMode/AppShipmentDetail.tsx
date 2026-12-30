@@ -19,6 +19,7 @@ import { formatTrackingDisplay } from '../trackingNormalize';
 import { AppOrderStageLine } from './AppOrderStageLine';
 import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { PackOrderPhotos } from '../packOrderPhotos';
+import { WeightOrderTicket } from '../WeightOrderTicket';
 import type { ShipmentView } from './AppShipmentCard';
 
 const CHANNEL: Record<string, string> = {
@@ -409,6 +410,14 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
         )}
 
         {error && <p className="app-inline-error">{error}</p>}
+        {!isAdmin && needsWeight && (
+          <WeightOrderTicket
+            client={client}
+            orderId={lead.id}
+            sku={lead.sku}
+            title={lead.title || lead.marketplace_title}
+          />
+        )}
       </div>
 
       {dock && (

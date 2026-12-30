@@ -4,6 +4,7 @@ import { floorFunctionUrl } from './floorApi';
 import { LabelPaperSetting } from './LabelPaperSetting';
 import { ShippingReview } from './ShippingReview';
 import { PROTECTED_ADMIN_EMAIL, peopleForCommission } from './settingsPeople';
+import { clearAdminReturn, saveAdminReturn } from './adminImpersonation';
 
 type Person = { user_id: string; display_name: string; kind: string };
 type Method = 'percent_sale' | 'flat_ticket' | 'percent_profit';
@@ -37,7 +38,7 @@ async function employeesCall(token: string, action: string, body: Record<string,
   });
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(payload.error || `Could not ${action} the user`);
-  return payload as { employees?: Employee[]; employee?: { user_id: string }; error?: string };
+  return payload as { employees?: Employee[]; employee?: { user_id: string }; hashed_token?: string; display_name?: string; error?: string };
 }
 
 function permissionLabel(role: string) {
@@ -54,6 +55,7 @@ export function SettingsPage({ accessToken, busy, run, staff, rules, saveRule, r
   const [permission, setPermission] = useState<'staff' | 'admin'>('staff');
   const [commission, setCommission] = useState('0');
   const [method, setMethod] = useState<Method>('percent_profit');
+  const [selfId, setSelfId] = useState('');
 
   const loadUsers = useCallback(async () => {
     const payload = await employeesCall(accessToken, 'list');
@@ -61,6 +63,10 @@ export function SettingsPage({ accessToken, busy, run, staff, rules, saveRule, r
   }, [accessToken]);
 
   useEffect(() => { void loadUsers().catch((err) => setError(err instanceof Error ? err.message : String(err))); }, [loadUsers]);
+  useEffect(() => {
+    if (!client) return;
+    void client.auth.getUser().then(({ data }) => setSelfId(data.user?.id || ''));
+  }, [client]);
 
   const emailById = new Map(employees.map((row) => [row.user_id, row.email]));
   const commissionPeople = peopleForCommission(staff, rules, emailById);
@@ -81,6 +87,30 @@ export function SettingsPage({ accessToken, busy, run, staff, rules, saveRule, r
       setName(''); setUsername(''); setPassword(''); setPermission('staff'); setCommission('0'); setAdding(false);
       await reloadPeople();
       await loadUsers();
+    });
+  }
+
+  async function openAccount(row: Employee) {
+    if (!client) return;
+    setError('');
+    await run(async () => {
+      const current = (await client.auth.getSession()).data.session;
+      if (!current?.access_token || !current.refresh_token) throw new Error('Sign in again, then open the account.');
+      const payload = await employeesCall(accessToken, 'openAccount', { userId: row.user_id });
+      if (!payload.hashed_token) throw new Error('Could not open that account.');
+      saveAdminReturn({
+        access_token: current.access_token,
+        refresh_token: current.refresh_token,
+        label: row.display_name,
+      });
+      const { error: otpError } = await client.auth.verifyOtp({
+        token_hash: payload.hashed_token,
+        type: 'magiclink',
+      });
+      if (otpError) {
+        clearAdminReturn();
+        throw otpError;
+      }
     });
   }
 
@@ -112,7 +142,7 @@ export function SettingsPage({ accessToken, busy, run, staff, rules, saveRule, r
         <h2>Users</h2>
         <button type="button" className="secondary" onClick={() => setAdding((open) => !open)}>{adding ? 'Close' : 'Add'}</button>
       </div>
-      <p className="hint">Staff can use the register. Admins can use the whole portal. admin@admin.com cannot be removed.</p>
+      <p className="hint">Staff can use the register. Admins can use the whole portal. Open account signs you in as that person even after they change their login. admin@admin.com cannot be removed.</p>
       {adding && <form className="rule-row" onSubmit={(event) => void addPerson(event)}>
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
         <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" required /></label>
@@ -134,6 +164,7 @@ export function SettingsPage({ accessToken, busy, run, staff, rules, saveRule, r
           <strong>{row.display_name}</strong>
           <span>{signIn}</span>
           <span>{permissionLabel(row.role)}</span>
+          {row.user_id !== selfId ? <button type="button" className="text-button" disabled={busy || !client} onClick={() => void openAccount(row)}>Open account</button> : null}
           {locked
             ? <span>Permanent admin</span>
             : <button type="button" className="text-button" disabled={busy} onClick={() => void removeUser(row)}>Remove</button>}

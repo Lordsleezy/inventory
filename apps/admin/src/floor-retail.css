@@ -804,3 +804,24 @@ html.paul-ui.floor-retail.desk .inv-panel,
 html.paul-ui.floor-retail.desk .inventory-tabs button {
   border-radius: var(--retail-radius);
 }
+
+.admin-return-banner{position:sticky;top:0;z-index:80;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#111;color:#fff;border-bottom:1px solid #333}
+.admin-return-banner button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #fff;background:#fff;color:#111}
+.weight-order-ticket{margin:18px 0 8px;padding-top:8px;padding-bottom:12px}
+.weight-order-ticket-open,.weight-order-ticket-actions button{min-height:44px;width:100%;border-radius:10px;border:1px solid #d0d5dd;background:#fff;color:#111;font:inherit}
+.weight-order-ticket-form{display:grid;gap:10px;padding:12px;border:1px solid #333;border-radius:12px}
+.weight-order-ticket-form h3,.weight-order-ticket-form p{margin:0}
+.weight-order-ticket-reasons{display:grid;gap:8px}
+.weight-order-ticket-reasons button{min-height:44px;border-radius:10px;border:1px solid #d0d5dd;background:#1a1a1a;color:#fff;font:inherit}
+.weight-order-ticket-reasons button.active{background:#fff;color:#111}
+.weight-order-ticket-form textarea{width:100%;min-height:72px;border-radius:8px;border:1px solid #d0d5dd;padding:8px;font:inherit}
+.weight-order-ticket-actions{display:grid;gap:8px}
+.weight-order-ticket-done{margin:0 0 8px}
+
+/* Need-weight dock sits just above the tab bar. The sheet already clears the menu. */
+html.paul-ui.floor-retail.app-mode .app-tab-panel .app-order-detail-stack.app-order-detail-v2 {
+  padding-bottom: 0 !important;
+}
+html.paul-ui.floor-retail.app-mode .app-order-detail-v2 .app-order-dock-v2 {
+  padding: 10px 16px 12px;
+}

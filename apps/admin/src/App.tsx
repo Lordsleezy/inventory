@@ -44,6 +44,7 @@ import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
 import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, viewerIsOrdersOnly, type DeskAccess } from './deskNav';
 import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
+import { clearAdminReturn, readAdminReturn } from './adminImpersonation';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
 const DESKTOP_OTHER_PAGES: MainPage[] = ['ebay', 'depop', 'amazon', 'tiktok', 'marketplaces', 'manifests', 'insights', 'dropship', 'locations', 'audit', 'tickets', 'logs'];
@@ -810,8 +811,31 @@ export function App() {
 
   const registerOnly = !fullAccess;
 
+  const adminReturn = readAdminReturn();
+  const adminReturnBanner = adminReturn ? (
+    <div className="admin-return-banner" role="status">
+      <span>Viewing as {staffSession?.displayName || session.user.email || adminReturn.label}</span>
+      <button type="button" onClick={() => {
+        void (async () => {
+          const saved = readAdminReturn();
+          if (!saved) return;
+          const { error: restoreError } = await sb.auth.setSession({
+            access_token: saved.access_token,
+            refresh_token: saved.refresh_token,
+          });
+          if (restoreError) {
+            setError(restoreError.message);
+            return;
+          }
+          clearAdminReturn();
+        })();
+      }}>Return to admin</button>
+    </div>
+  ) : null;
+
   if (phoneAppShell) {
     return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff'}>
+      {adminReturnBanner}
       <ClientErrorReporter token={session.access_token} />
       <AppModeShell
         client={sb}
@@ -892,6 +916,7 @@ export function App() {
     settings: 'Settings',
   } as const)[page]);
   return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff'}><div className={`app${menuOpen ? ' menu-open' : ''}${page === 'register' ? ' register-mode' : ''} dark`}><ClientErrorReporter token={session.access_token} />
+  {adminReturnBanner}
   <header className="mobile-top">
     <button type="button" className="hamburger" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(o => !o)}>
       <span /><span /><span />

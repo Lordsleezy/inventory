@@ -68,11 +68,13 @@ type Props = {
   paulUi?: boolean;
   /** Phone app uses the Weigh / Pack / Ship retail queues. */
   storePhone?: boolean;
+  /** Clock login 2222 skips the orders guideline. */
+  ordersOnly?: boolean;
 };
 
 type TrackEvent = { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null };
 
-export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false }: Props) {
+export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
   const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
@@ -991,7 +993,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     />
   ) : null;
 
-  if (showGuide && !hideGuides) {
+  if (showGuide && !hideGuides && !ordersOnly) {
     return (
       <>
         <ClerkGuideGate guide={ORDERS_GUIDE} onContinue={() => setShowGuide(false)} />
