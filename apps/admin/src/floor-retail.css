@@ -333,3 +333,222 @@ html.floor-store-phone.paul-ui .receive-scanner-hint {
   top: 276px !important;
   color: #fff !important;
 }
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .orders-retail-head h1,
+html.floor-store-phone.paul-ui.app-mode .inv-phone-head h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.04em;
+  color: var(--retail-ink);
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .orders-retail-head p,
+html.floor-store-phone.paul-ui.app-mode .inv-retail-sub {
+  margin: 4px 0 0;
+  color: var(--retail-muted);
+  font-size: 13px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .orders-screen-eyebrow-row {
+  margin: 12px 16px 8px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-rail {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 16px 12px;
+  overflow: visible !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button {
+  display: grid !important;
+  gap: 2px;
+  justify-items: center;
+  min-height: 64px;
+  padding: 10px 8px !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--retail-surface) !important;
+  color: var(--retail-ink) !important;
+  box-shadow: var(--retail-shadow) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button b {
+  font-size: 20px;
+  line-height: 1;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button span {
+  font-size: 12px;
+  color: var(--retail-muted);
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button.active {
+  background: var(--retail-accent) !important;
+  color: #fff !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button.active span {
+  color: #d7e3ee;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-group {
+  background: transparent !important;
+  box-shadow: none !important;
+  display: grid;
+  gap: 10px;
+  padding: 0 16px 16px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-row-v2,
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-shipment-card {
+  background: var(--retail-surface) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--retail-shadow) !important;
+  padding: 12px !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-title {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: var(--retail-ink) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-row-actions {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-outline,
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-primary,
+html.floor-store-phone.paul-ui.app-mode .orders-retail-scan,
+html.floor-store-phone.paul-ui.app-mode .inv-btn.primary {
+  border: 0 !important;
+  border-radius: 12px !important;
+  min-height: 40px;
+  padding: 0 14px !important;
+  font-weight: 700;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-primary,
+html.floor-store-phone.paul-ui.app-mode .orders-retail-scan,
+html.floor-store-phone.paul-ui.app-mode .inv-btn.primary {
+  background: var(--retail-accent) !important;
+  color: #fff !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-outline {
+  background: var(--retail-accent-soft) !important;
+  color: var(--retail-accent) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-empty {
+  background: var(--retail-surface);
+  border-radius: 16px;
+  box-shadow: var(--retail-shadow);
+  padding: 28px 18px;
+  text-align: center;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-empty p {
+  color: var(--retail-muted);
+  margin: 8px 0 14px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-detail .app-order-weight-field input {
+  min-height: 64px;
+  font-size: 32px;
+  font-weight: 700;
+  border-radius: 14px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-detail .app-order-ready,
+html.floor-store-phone.paul-ui.app-mode .orders-retail-detail .app-order-status-card {
+  background: var(--retail-surface) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--retail-shadow);
+  padding: 16px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .inv-phone {
+  padding: 12px 16px 24px !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .inv-phone .inv-seg {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: transparent !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .inv-phone .inv-seg button {
+  min-height: 44px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--retail-surface) !important;
+  color: var(--retail-ink) !important;
+  box-shadow: var(--retail-shadow);
+}
+
+html.floor-store-phone.paul-ui.app-mode .inv-phone .inv-seg button.on {
+  background: var(--retail-accent) !important;
+  color: #fff !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .inv-cards {
+  display: grid;
+  gap: 8px;
+  background: transparent !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .inv-card {
+  background: var(--retail-surface) !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--retail-shadow);
+  padding: 12px !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .app-item-detail .app-item-head,
+html.floor-store-phone.paul-ui.app-mode .app-item-detail .app-item-photo-block {
+  background: var(--retail-surface);
+  border-radius: 16px;
+  box-shadow: var(--retail-shadow);
+  margin: 12px 16px;
+  padding: 16px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-scan-sheet .app-order-verify-panel {
+  background: #0d1216 !important;
+  color: #fff !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder {
+  position: relative;
+  height: 160px;
+  margin: 12px 8px 16px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.45);
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder i {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+}
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+
+html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder b {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 2px;
+  background: #ff2a2a;
+}

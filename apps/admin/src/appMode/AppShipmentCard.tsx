@@ -58,6 +58,7 @@ type Props = {
   expanded: boolean;
   onToggleExpand: () => void;
   hideMoney?: boolean;
+  storePhone?: boolean;
 };
 
 /** Compact card for a manually bundled shipment only. No checkboxes. */
@@ -67,7 +68,7 @@ export function AppShipmentCard({
   onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy,
   showWorkingVideo, onWorkingVideoFile, onWorkingVideoError, videoBusy,
   showMarkShipped, onMarkShipped, showUnbundle, onUnbundle, unbundleBusy,
-  expanded, onToggleExpand, hideMoney = false,
+  expanded, onToggleExpand, hideMoney = false, storePhone = false,
 }: Props) {
   const lead = shipment.lead;
   const needsLabel = orderNeedsLabel(lead);
@@ -183,10 +184,10 @@ export function AppShipmentCard({
         <div className="app-order-row-actions">
           {showPackaged && onPackaged && (
             <button type="button" className="app-order-action-primary" disabled={packagedBusy} onClick={onPackaged}>
-              {packagedBusy ? '…' : 'Packaged'}
+              {packagedBusy ? '…' : storePhone ? 'Pack' : 'Packaged'}
             </button>
           )}
-          {showTakePhotos && onTakePhotoFiles && (
+          {!storePhone && showTakePhotos && onTakePhotoFiles && (
             <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
               <CaptureFileButton
                 label={photosBusy ? 'Saving…' : 'Take photos'}
@@ -198,7 +199,7 @@ export function AppShipmentCard({
               />
             </span>
           )}
-          {showWorkingVideo && onWorkingVideoFile && (
+          {!storePhone && showWorkingVideo && onWorkingVideoFile && (
             <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
               <PackWorkingVideoButton
                 label={videoBusy ? 'Saving…' : 'Working video'}
@@ -214,7 +215,7 @@ export function AppShipmentCard({
           )}
           {showAddWeight && onAddWeight && (
             <button type="button" className="app-order-action-outline" onClick={onAddWeight}>
-              Add weight
+              {storePhone ? 'Weigh' : 'Add weight'}
             </button>
           )}
           {showUpload && onUpload && (

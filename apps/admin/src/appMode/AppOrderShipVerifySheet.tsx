@@ -11,10 +11,11 @@ type Props = {
   error?: string;
   onClose: () => void;
   onConfirm: (barcode: string, overrideReason?: string) => void | Promise<void>;
+  storePhone?: boolean;
 };
 
 /** Scan or type the label. The expected number is never shown. The server decides the match. */
-export function AppOrderShipVerifySheet({ order, isAdmin, busy, error, onClose, onConfirm }: Props) {
+export function AppOrderShipVerifySheet({ order, isAdmin, busy, error, onClose, onConfirm, storePhone = false }: Props) {
   const [draft, setDraft] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
   const [manual, setManual] = useState(false);
@@ -32,12 +33,18 @@ export function AppOrderShipVerifySheet({ order, isAdmin, busy, error, onClose, 
   }
 
   return (
-    <div className="app-order-verify-sheet" role="dialog" aria-modal="true" aria-labelledby="verify-ship-title">
+    <div className={`app-order-verify-sheet${storePhone ? ' orders-retail-scan-sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby="verify-ship-title">
       <button type="button" className="app-order-verify-scrim" aria-label="Close" onClick={onClose} />
       <div className="app-order-verify-panel">
-        <h2 id="verify-ship-title" className="app-order-verify-title">Scan the label to ship it</h2>
+        <h2 id="verify-ship-title" className="app-order-verify-title">{storePhone ? 'Scan label' : 'Scan the label to ship it'}</h2>
+        {storePhone ? (
+          <div className="orders-retail-viewfinder" aria-hidden="true">
+            <i className="is-tl" /><i className="is-tr" /><i className="is-bl" /><i className="is-br" />
+            <b />
+          </div>
+        ) : null}
         <OrderQtyBadge qty={order.line_qty} verb="Pack" className="hero" />
-        <p className="app-order-verify-sub">{title} · SKU {order.sku || '—'}</p>
+        <p className="app-order-verify-sub">{storePhone ? 'Line the label barcode up in the box' : `${title} · SKU ${order.sku || '—'}`}</p>
         <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <input
             ref={inputRef}
@@ -53,7 +60,7 @@ export function AppOrderShipVerifySheet({ order, isAdmin, busy, error, onClose, 
         </form>
         <div className="scan-out-actions">
           <button type="button" className="scan-out-outline" disabled={busy} onClick={() => fileRef.current?.click()}>Use camera</button>
-          <button type="button" className="scan-out-outline" disabled={busy} onClick={() => { setManual(true); inputRef.current?.focus(); }}>Enter tracking</button>
+          <button type="button" className="scan-out-outline" disabled={busy} onClick={() => { setManual(true); inputRef.current?.focus(); }}>{storePhone ? 'Type tracking instead' : 'Enter tracking'}</button>
         </div>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-hidden tabIndex={-1}
           onChange={(e) => {
