@@ -15,8 +15,10 @@ test('store phone Orders and Inventory use the retail weigh pack ship screens', 
   const shell = await readFile(path.join(root, 'AppModeShell.tsx'), 'utf8');
   const css = await readFile(path.join(root, '..', 'floor-retail.css'), 'utf8');
 
+  assert.match(shell, /const storePhone = true/);
   assert.match(shell, /storePhone=\{storePhone\}/);
   assert.match(orders, /orders-retail-head/);
+  assert.match(orders, /storePhone \? ` orders-retail-rail\$\{isAdmin \? ' is-admin' : ''\}` : ''/);
   assert.match(orders, /STORE_PHONE_SEG/);
   assert.match(orders, /No packed orders waiting/);
   assert.match(row, /storePhone \? 'Weigh' : 'Add weight'/);

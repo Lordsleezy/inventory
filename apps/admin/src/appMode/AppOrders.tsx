@@ -66,7 +66,7 @@ type Props = {
   onPullReady?: () => void;
   /** Paul pack-queue chrome. */
   paulUi?: boolean;
-  /** Store phone uses the Weigh / Pack / Ship retail queues. */
+  /** Phone app uses the Weigh / Pack / Ship retail queues. */
   storePhone?: boolean;
 };
 
@@ -1220,7 +1220,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         )}
       </div>
       {resyncNote && <p className="hint">{resyncNote}</p>}
-      <div className={`app-segment app-segment-scroll orders-segment${storePhone && !isAdmin ? ' orders-retail-rail' : ''}`} role="tablist" ref={tabRowRef}>
+      <div className={`app-segment app-segment-scroll orders-segment${storePhone ? ` orders-retail-rail${isAdmin ? ' is-admin' : ''}` : ''}`} role="tablist" ref={tabRowRef}>
         {((isAdmin ? [
           ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
           ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],

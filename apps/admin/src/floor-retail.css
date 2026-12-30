@@ -1,6 +1,6 @@
-/* Light retail Floor phone. Loaded last so it can sit on top of the slate snapshot. */
+/* Light retail Floor. Phone app and desktop admin. Loaded last so it can sit on top of the slate snapshot. */
 
-html.floor-store-phone.paul-ui.app-mode {
+html.paul-ui.floor-retail {
   --retail-bg: #f4f6f8;
   --retail-surface: #ffffff;
   --retail-ink: #14202b;
@@ -12,23 +12,23 @@ html.floor-store-phone.paul-ui.app-mode {
   --retail-shadow: 0 1px 2px rgba(20, 32, 43, 0.04), 0 8px 24px rgba(20, 32, 43, 0.05);
 }
 
-html.floor-store-phone.paul-ui.app-mode,
-html.floor-store-phone.paul-ui.app-mode body,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root,
-html.floor-store-phone.paul-ui.app-mode .app-mode-main,
-html.floor-store-phone.paul-ui.app-mode .app-tab-panel {
+html.paul-ui.floor-retail,
+html.paul-ui.floor-retail body,
+html.paul-ui.floor-retail .app-mode-root,
+html.paul-ui.floor-retail .app-mode-main,
+html.paul-ui.floor-retail .app-tab-panel {
   background: var(--retail-bg) !important;
   background-color: var(--retail-bg) !important;
   color: var(--retail-ink);
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-tab-panel,
-html.floor-store-phone.paul-ui.app-mode .app-stack,
-html.floor-store-phone.paul-ui.app-mode .app-pull-sheet {
+html.paul-ui.floor-retail .app-tab-panel,
+html.paul-ui.floor-retail .app-stack,
+html.paul-ui.floor-retail .app-pull-sheet {
   padding-bottom: calc(72px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px))) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-tabbar {
+html.paul-ui.floor-retail .app-mode-root .app-tabbar {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;
   border-top: 1px solid var(--retail-line) !important;
@@ -36,7 +36,7 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-tabbar {
   padding: 6px 4px var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-tabbar button {
+html.paul-ui.floor-retail .app-mode-root .app-tabbar button {
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
@@ -52,25 +52,25 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-tabbar button {
   min-height: 52px !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-tabbar button.active {
+html.paul-ui.floor-retail .app-mode-root .app-tabbar button.active {
   color: var(--retail-accent) !important;
   background: var(--retail-accent-soft) !important;
   background-color: var(--retail-accent-soft) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-tabbar svg {
+html.paul-ui.floor-retail .app-tabbar svg {
   display: block !important;
   width: 22px !important;
   height: 22px !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-clerk-home {
+html.paul-ui.floor-retail .app-clerk-home {
   padding: 18px 16px 28px;
   display: grid;
   gap: 10px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home-top {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-home-top {
   display: flex !important;
   flex-direction: row !important;
   justify-content: space-between !important;
@@ -79,21 +79,21 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home-top {
   gap: 12px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home-hello {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-home-hello {
   margin: 0 0 2px;
   color: var(--retail-muted) !important;
   font-size: 13px;
   font-weight: 600;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home h1 {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-home h1 {
   margin: 0;
   font-size: 28px;
   letter-spacing: -0.03em;
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home-avatar {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-home-avatar {
   width: 40px;
   height: 40px;
   border-radius: 999px;
@@ -106,7 +106,7 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home-avatar {
   font-weight: 700;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-payout {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-payout {
   width: 100%;
   text-align: left;
   border: 0 !important;
@@ -118,7 +118,7 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-payout {
   margin: 0 0 6px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-payout span {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-payout span {
   display: block;
   color: var(--retail-muted) !important;
   font-size: 12px;
@@ -127,7 +127,7 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-payout span {
   text-transform: uppercase;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-payout strong {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-payout strong {
   display: block;
   margin-top: 4px;
   font-size: 32px;
@@ -135,11 +135,11 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-payout strong 
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-payout.is-negative strong {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-payout.is-negative strong {
   color: #9b2c2c !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home-label {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-home-label {
   margin: 8px 2px 0;
   color: var(--retail-muted) !important;
   font-size: 12px;
@@ -148,7 +148,7 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-home-label {
   text-transform: uppercase;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-hero {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-hero {
   width: 100%;
   display: flex;
   align-items: center;
@@ -164,20 +164,20 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-hero {
   margin: 0;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-hero-copy b {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-hero-copy b {
   display: block;
   font-size: 16px;
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-hero-copy small {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-hero-copy small {
   display: block;
   margin-top: 2px;
   color: var(--retail-muted) !important;
   font-size: 13px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-hero-go {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-hero-go {
   flex: none;
   background: var(--retail-accent) !important;
   background-color: var(--retail-accent) !important;
@@ -188,14 +188,14 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-hero-go {
   font-weight: 700;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-quick {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-quick {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-top: 6px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-quick button {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-quick button {
   width: 100%;
   text-align: left;
   border: 0 !important;
@@ -207,43 +207,63 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-quick button {
   margin: 0;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-quick b {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-quick b {
   display: block;
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-clerk-quick small {
+html.paul-ui.floor-retail .app-mode-root .app-clerk-quick small {
   color: var(--retail-muted) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .paul-home {
+html.paul-ui.floor-retail .paul-home {
   background: var(--retail-bg) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .paul-need-card,
-html.floor-store-phone.paul-ui.app-mode .paul-ship-row,
-html.floor-store-phone.paul-ui.app-mode .paul-today-bar,
-html.floor-store-phone.paul-ui.app-mode .app-group,
-html.floor-store-phone.paul-ui.app-mode .app-more-link,
-html.floor-store-phone.paul-ui.app-mode .inv-card,
-html.floor-store-phone.paul-ui.app-mode .receive-home button,
-html.floor-store-phone.paul-ui.app-mode .app-commission {
+html.paul-ui.floor-retail .paul-home-hello {
+  margin: 0 0 2px;
+  color: var(--retail-muted) !important;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html.paul-ui.floor-retail .paul-home-name {
+  display: block;
+  font-size: 28px;
+  letter-spacing: -0.04em;
+  color: var(--retail-ink);
+}
+
+html.paul-ui.floor-retail .paul-home-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html.paul-ui.floor-retail .paul-need-card,
+html.paul-ui.floor-retail .paul-ship-row,
+html.paul-ui.floor-retail .paul-today-bar,
+html.paul-ui.floor-retail .app-group,
+html.paul-ui.floor-retail .app-more-link,
+html.paul-ui.floor-retail .inv-card,
+html.paul-ui.floor-retail .receive-home button,
+html.paul-ui.floor-retail .app-commission {
   border-radius: var(--retail-radius) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-home {
+html.paul-ui.floor-retail .receive-home {
   background: var(--retail-bg) !important;
   color: var(--retail-ink) !important;
   padding: 18px 16px 28px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-home h1 {
+html.paul-ui.floor-retail .receive-home h1 {
   font-size: 28px;
   letter-spacing: -0.03em;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home button,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home input {
+html.paul-ui.floor-retail .app-mode-root .receive-home button,
+html.paul-ui.floor-retail .app-mode-root .receive-home input {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;
   color: var(--retail-ink) !important;
@@ -254,14 +274,14 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home input {
   text-align: left;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-group {
+html.paul-ui.floor-retail .app-mode-root .app-group {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;
   box-shadow: var(--retail-shadow) !important;
   overflow: hidden;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-more-link {
+html.paul-ui.floor-retail .app-mode-root .app-more-link {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;
   color: var(--retail-ink) !important;
@@ -270,14 +290,14 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-more-link {
   box-shadow: var(--retail-shadow) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-sticky-head,
-html.floor-store-phone.paul-ui.app-mode .app-nav {
+html.paul-ui.floor-retail .orders-sticky-head,
+html.paul-ui.floor-retail .app-nav {
   background: var(--retail-bg) !important;
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-screen-eyebrow,
-html.floor-store-phone.paul-ui.app-mode .app-nav-title {
+html.paul-ui.floor-retail .orders-screen-eyebrow,
+html.paul-ui.floor-retail .app-nav-title {
   color: var(--retail-ink) !important;
   font-size: 22px !important;
   font-weight: 700 !important;
@@ -285,33 +305,33 @@ html.floor-store-phone.paul-ui.app-mode .app-nav-title {
   text-transform: none !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .app-row,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .inv-card {
+html.paul-ui.floor-retail .app-mode-root .app-row,
+html.paul-ui.floor-retail .app-mode-root .inv-card {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;
 }
 
-html.floor-store-phone.paul-ui .receive-scanner,
-html.floor-store-phone.paul-ui .receive-scanner-bar,
-html.floor-store-phone.paul-ui .receive-scanner-type {
+html.paul-ui.floor-retail .receive-scanner,
+html.paul-ui.floor-retail .receive-scanner-bar,
+html.paul-ui.floor-retail .receive-scanner-type {
   background: #000 !important;
   background-color: #000 !important;
   color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui .receive-scanner-bar button,
-html.floor-store-phone.paul-ui .receive-scanner-type,
-html.floor-store-phone.paul-ui .receive-scanner-type label,
-html.floor-store-phone.paul-ui .receive-scanner-type button,
-html.floor-store-phone.paul-ui .receive-scanner-type input {
+html.paul-ui.floor-retail .receive-scanner-bar button,
+html.paul-ui.floor-retail .receive-scanner-type,
+html.paul-ui.floor-retail .receive-scanner-type label,
+html.paul-ui.floor-retail .receive-scanner-type button,
+html.paul-ui.floor-retail .receive-scanner-type input {
   color: #fff !important;
   background: transparent !important;
   background-color: transparent !important;
   border-color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-scanner-frame,
-html.floor-store-phone.paul-ui .receive-scanner-frame {
+html.paul-ui.floor-retail .receive-scanner-frame,
+html.paul-ui.floor-retail .receive-scanner-frame {
   top: 96px !important;
   height: 168px !important;
   border: 0 !important;
@@ -322,38 +342,38 @@ html.floor-store-phone.paul-ui .receive-scanner-frame {
   background-color: transparent !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-scanner-line,
-html.floor-store-phone.paul-ui .receive-scanner-line {
+html.paul-ui.floor-retail .receive-scanner-line,
+html.paul-ui.floor-retail .receive-scanner-line {
   background: #ff2a2a !important;
   height: 2px !important;
   box-shadow: 0 0 10px #ff2a2a;
 }
 
-html.floor-store-phone.paul-ui .receive-scanner-hint {
+html.paul-ui.floor-retail .receive-scanner-hint {
   top: 276px !important;
   color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .orders-retail-head h1,
-html.floor-store-phone.paul-ui.app-mode .inv-phone-head h1 {
+html.paul-ui.floor-retail .orders-retail .orders-retail-head h1,
+html.paul-ui.floor-retail .inv-phone-head h1 {
   margin: 0;
   font-size: 28px;
   letter-spacing: -0.04em;
   color: var(--retail-ink);
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .orders-retail-head p,
-html.floor-store-phone.paul-ui.app-mode .inv-retail-sub {
+html.paul-ui.floor-retail .orders-retail .orders-retail-head p,
+html.paul-ui.floor-retail .inv-retail-sub {
   margin: 4px 0 0;
   color: var(--retail-muted);
   font-size: 13px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .orders-screen-eyebrow-row {
+html.paul-ui.floor-retail .orders-retail .orders-screen-eyebrow-row {
   margin: 12px 16px 8px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-rail {
+html.paul-ui.floor-retail .orders-retail-rail {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
@@ -361,7 +381,11 @@ html.floor-store-phone.paul-ui.app-mode .orders-retail-rail {
   overflow: visible !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button {
+html.paul-ui.floor-retail .orders-retail-rail.is-admin {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+html.paul-ui.floor-retail .orders-retail-rail button {
   display: grid !important;
   gap: 2px;
   justify-items: center;
@@ -374,26 +398,26 @@ html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button {
   box-shadow: var(--retail-shadow) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button b {
+html.paul-ui.floor-retail .orders-retail-rail button b {
   font-size: 20px;
   line-height: 1;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button span {
+html.paul-ui.floor-retail .orders-retail-rail button span {
   font-size: 12px;
   color: var(--retail-muted);
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button.active {
+html.paul-ui.floor-retail .orders-retail-rail button.active {
   background: var(--retail-accent) !important;
   color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-rail button.active span {
+html.paul-ui.floor-retail .orders-retail-rail button.active span {
   color: #d7e3ee;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-group {
+html.paul-ui.floor-retail .orders-retail .app-group {
   background: transparent !important;
   box-shadow: none !important;
   display: grid;
@@ -401,29 +425,29 @@ html.floor-store-phone.paul-ui.app-mode .orders-retail .app-group {
   padding: 0 16px 16px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-row-v2,
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-shipment-card {
+html.paul-ui.floor-retail .orders-retail .app-order-row-v2,
+html.paul-ui.floor-retail .orders-retail .app-shipment-card {
   background: var(--retail-surface) !important;
   border-radius: 16px !important;
   box-shadow: var(--retail-shadow) !important;
   padding: 12px !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-title {
+html.paul-ui.floor-retail .orders-retail .app-order-title {
   font-size: 14px !important;
   font-weight: 700 !important;
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-row-actions {
+html.paul-ui.floor-retail .orders-retail .app-order-row-actions {
   justify-content: flex-end;
   gap: 8px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-outline,
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-primary,
-html.floor-store-phone.paul-ui.app-mode .orders-retail-scan,
-html.floor-store-phone.paul-ui.app-mode .inv-btn.primary {
+html.paul-ui.floor-retail .orders-retail .app-order-action-outline,
+html.paul-ui.floor-retail .orders-retail .app-order-action-primary,
+html.paul-ui.floor-retail .orders-retail-scan,
+html.paul-ui.floor-retail .inv-btn.primary {
   border: 0 !important;
   border-radius: 12px !important;
   min-height: 40px;
@@ -431,19 +455,19 @@ html.floor-store-phone.paul-ui.app-mode .inv-btn.primary {
   font-weight: 700;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-primary,
-html.floor-store-phone.paul-ui.app-mode .orders-retail-scan,
-html.floor-store-phone.paul-ui.app-mode .inv-btn.primary {
+html.paul-ui.floor-retail .orders-retail .app-order-action-primary,
+html.paul-ui.floor-retail .orders-retail-scan,
+html.paul-ui.floor-retail .inv-btn.primary {
   background: var(--retail-accent) !important;
   color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail .app-order-action-outline {
+html.paul-ui.floor-retail .orders-retail .app-order-action-outline {
   background: var(--retail-accent-soft) !important;
   color: var(--retail-accent) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-empty {
+html.paul-ui.floor-retail .orders-retail-empty {
   background: var(--retail-surface);
   border-radius: 16px;
   box-shadow: var(--retail-shadow);
@@ -451,38 +475,38 @@ html.floor-store-phone.paul-ui.app-mode .orders-retail-empty {
   text-align: center;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-empty p {
+html.paul-ui.floor-retail .orders-retail-empty p {
   color: var(--retail-muted);
   margin: 8px 0 14px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-detail .app-order-weight-field input {
+html.paul-ui.floor-retail .orders-retail-detail .app-order-weight-field input {
   min-height: 64px;
   font-size: 32px;
   font-weight: 700;
   border-radius: 14px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-detail .app-order-ready,
-html.floor-store-phone.paul-ui.app-mode .orders-retail-detail .app-order-status-card {
+html.paul-ui.floor-retail .orders-retail-detail .app-order-ready,
+html.paul-ui.floor-retail .orders-retail-detail .app-order-status-card {
   background: var(--retail-surface) !important;
   border-radius: 16px !important;
   box-shadow: var(--retail-shadow);
   padding: 16px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .inv-phone {
+html.paul-ui.floor-retail .inv-phone {
   padding: 12px 16px 24px !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .inv-phone .inv-seg {
+html.paul-ui.floor-retail .inv-phone .inv-seg {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   background: transparent !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .inv-phone .inv-seg button {
+html.paul-ui.floor-retail .inv-phone .inv-seg button {
   min-height: 44px;
   border: 0 !important;
   border-radius: 14px !important;
@@ -491,18 +515,18 @@ html.floor-store-phone.paul-ui.app-mode .inv-phone .inv-seg button {
   box-shadow: var(--retail-shadow);
 }
 
-html.floor-store-phone.paul-ui.app-mode .inv-phone .inv-seg button.on {
+html.paul-ui.floor-retail .inv-phone .inv-seg button.on {
   background: var(--retail-accent) !important;
   color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .inv-cards {
+html.paul-ui.floor-retail .inv-cards {
   display: grid;
   gap: 8px;
   background: transparent !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .inv-card {
+html.paul-ui.floor-retail .inv-card {
   background: var(--retail-surface) !important;
   border: 0 !important;
   border-radius: 16px !important;
@@ -510,8 +534,8 @@ html.floor-store-phone.paul-ui.app-mode .inv-card {
   padding: 12px !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-item-detail .app-item-head,
-html.floor-store-phone.paul-ui.app-mode .app-item-detail .app-item-photo-block {
+html.paul-ui.floor-retail .app-item-detail .app-item-head,
+html.paul-ui.floor-retail .app-item-detail .app-item-photo-block {
   background: var(--retail-surface);
   border-radius: 16px;
   box-shadow: var(--retail-shadow);
@@ -519,12 +543,12 @@ html.floor-store-phone.paul-ui.app-mode .app-item-detail .app-item-photo-block {
   padding: 16px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-scan-sheet .app-order-verify-panel {
+html.paul-ui.floor-retail .orders-retail-scan-sheet .app-order-verify-panel {
   background: #0d1216 !important;
   color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder {
+html.paul-ui.floor-retail .orders-retail-viewfinder {
   position: relative;
   height: 160px;
   margin: 12px 8px 16px;
@@ -532,19 +556,19 @@ html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder {
   box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.45);
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder i {
+html.paul-ui.floor-retail .orders-retail-viewfinder i {
   position: absolute;
   width: 22px;
   height: 22px;
   border: 3px solid #fff;
 }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
-html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
-html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
-html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder .is-br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+html.paul-ui.floor-retail .orders-retail-viewfinder .is-tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+html.paul-ui.floor-retail .orders-retail-viewfinder .is-tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+html.paul-ui.floor-retail .orders-retail-viewfinder .is-bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+html.paul-ui.floor-retail .orders-retail-viewfinder .is-br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
 
-html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder b {
+html.paul-ui.floor-retail .orders-retail-viewfinder b {
   position: absolute;
   left: 10px;
   right: 10px;
@@ -553,31 +577,31 @@ html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder b {
   background: #ff2a2a;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-home.receive-retail {
+html.paul-ui.floor-retail .receive-home.receive-retail {
   display: grid;
   gap: 10px;
   padding: 18px 16px 28px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-head h1 {
+html.paul-ui.floor-retail .receive-retail-head h1 {
   margin: 0;
   font-size: 28px;
   letter-spacing: -0.03em;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-head p,
-html.floor-store-phone.paul-ui.app-mode .receive-retail-hero small,
-html.floor-store-phone.paul-ui.app-mode .receive-retail-row small {
+html.paul-ui.floor-retail .receive-retail-head p,
+html.paul-ui.floor-retail .receive-retail-hero small,
+html.paul-ui.floor-retail .receive-retail-row small {
   margin: 4px 0 0;
   color: var(--retail-muted);
   font-size: 13px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-hero,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-row,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-pair button,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-type,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .app-group {
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-hero,
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-row,
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-pair button,
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-type,
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .app-group {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;
   color: var(--retail-ink) !important;
@@ -586,8 +610,8 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-ret
   box-shadow: var(--retail-shadow) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-hero,
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-row {
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-hero,
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-row {
   display: flex !important;
   align-items: center;
   justify-content: space-between;
@@ -597,15 +621,15 @@ html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-ret
   text-align: left;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-hero span:nth-child(2),
-html.floor-store-phone.paul-ui.app-mode .receive-retail-row span:first-child {
+html.paul-ui.floor-retail .receive-retail-hero span:nth-child(2),
+html.paul-ui.floor-retail .receive-retail-row span:first-child {
   display: grid;
   gap: 4px;
   min-width: 0;
   flex: 1;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-mark {
+html.paul-ui.floor-retail .receive-retail-mark {
   width: 56px;
   height: 56px;
   border-radius: 14px;
@@ -614,8 +638,8 @@ html.floor-store-phone.paul-ui.app-mode .receive-retail-mark {
   flex: 0 0 56px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:before,
-html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:after {
+html.paul-ui.floor-retail .receive-retail-mark:before,
+html.paul-ui.floor-retail .receive-retail-mark:after {
   content: "";
   position: absolute;
   width: 12px;
@@ -623,76 +647,76 @@ html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:after {
   border: 2px solid #fff;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:before {
+html.paul-ui.floor-retail .receive-retail-mark:before {
   top: 12px;
   left: 12px;
   border-right: 0;
   border-bottom: 0;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:after {
+html.paul-ui.floor-retail .receive-retail-mark:after {
   right: 12px;
   bottom: 12px;
   border-left: 0;
   border-top: 0;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-pair {
+html.paul-ui.floor-retail .receive-retail-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-pair button {
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-pair button {
   min-height: 48px;
   font-weight: 700;
   text-align: center;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-retail-type {
+html.paul-ui.floor-retail .receive-retail-type {
   display: grid;
   gap: 8px;
   padding: 14px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-type button {
+html.paul-ui.floor-retail .app-mode-root .receive-home.receive-retail .receive-retail-type button {
   background: var(--retail-accent) !important;
   color: #fff !important;
   text-align: center;
   font-weight: 700;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-steps,
-html.floor-store-phone.paul-ui.app-mode .receive-step-top,
-html.floor-store-phone.paul-ui.app-mode .receive-step-nav {
+html.paul-ui.floor-retail .receive-steps,
+html.paul-ui.floor-retail .receive-step-top,
+html.paul-ui.floor-retail .receive-step-nav {
   background: var(--retail-bg) !important;
   background-color: var(--retail-bg) !important;
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-steps p,
-html.floor-store-phone.paul-ui.app-mode .receive-steps label,
-html.floor-store-phone.paul-ui.app-mode .receive-step h2,
-html.floor-store-phone.paul-ui.app-mode .receive-step-q {
+html.paul-ui.floor-retail .receive-steps p,
+html.paul-ui.floor-retail .receive-steps label,
+html.paul-ui.floor-retail .receive-step h2,
+html.paul-ui.floor-retail .receive-step-q {
   color: var(--retail-ink) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-step {
+html.paul-ui.floor-retail .receive-step {
   padding: 16px;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-step-main,
-html.floor-store-phone.paul-ui.app-mode .receive-step > h2,
-html.floor-store-phone.paul-ui.app-mode .receive-step > .receive-step-choice,
-html.floor-store-phone.paul-ui.app-mode .receive-step > input,
-html.floor-store-phone.paul-ui.app-mode .receive-step > label {
+html.paul-ui.floor-retail .receive-step-main,
+html.paul-ui.floor-retail .receive-step > h2,
+html.paul-ui.floor-retail .receive-step > .receive-step-choice,
+html.paul-ui.floor-retail .receive-step > input,
+html.paul-ui.floor-retail .receive-step > label {
   background: transparent;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-steps button,
-html.floor-store-phone.paul-ui.app-mode .receive-step-top button,
-html.floor-store-phone.paul-ui.app-mode .receive-steps input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
-html.floor-store-phone.paul-ui.app-mode .receive-steps textarea {
+html.paul-ui.floor-retail .receive-steps button,
+html.paul-ui.floor-retail .receive-step-top button,
+html.paul-ui.floor-retail .receive-steps input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+html.paul-ui.floor-retail .receive-steps textarea {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;
   color: var(--retail-ink) !important;
@@ -701,33 +725,60 @@ html.floor-store-phone.paul-ui.app-mode .receive-steps textarea {
   box-shadow: var(--retail-shadow) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-step-nav {
+html.paul-ui.floor-retail .receive-step-nav {
   gap: 10px;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--retail-line);
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-step-nav button:last-child,
-html.floor-store-phone.paul-ui.app-mode .receive-steps .receive-step-picks button.is-on {
+html.paul-ui.floor-retail .receive-step-nav button:last-child,
+html.paul-ui.floor-retail .receive-steps .receive-step-picks button.is-on {
   background: var(--retail-accent) !important;
   background-color: var(--retail-accent) !important;
   color: #fff !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-steps .receive-step-picks button {
+html.paul-ui.floor-retail .receive-steps .receive-step-picks button {
   border-radius: 999px !important;
   box-shadow: none !important;
   background: var(--retail-surface) !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-steps .receive-review-row {
+html.paul-ui.floor-retail .receive-steps .receive-review-row {
   background: var(--retail-surface) !important;
   border-bottom: 1px solid var(--retail-line) !important;
   box-shadow: none !important;
   border-radius: 0 !important;
 }
 
-html.floor-store-phone.paul-ui.app-mode .receive-stock,
-html.floor-store-phone.paul-ui.app-mode .receive-stock-wrap img {
+html.paul-ui.floor-retail .receive-stock,
+html.paul-ui.floor-retail .receive-stock-wrap img {
   border-radius: 16px;
+}
+
+html.paul-ui.floor-retail.desk,
+html.paul-ui.floor-retail.desk body,
+html.paul-ui.floor-retail.desk .app,
+html.paul-ui.floor-retail.desk .content,
+html.paul-ui.floor-retail.desk aside {
+  background: var(--retail-bg) !important;
+  background-color: var(--retail-bg) !important;
+  color: var(--retail-ink);
+}
+
+html.paul-ui.floor-retail.desk .receive-home.receive-retail {
+  max-width: 560px;
+}
+
+html.paul-ui.floor-retail.desk .desk-home,
+html.paul-ui.floor-retail.desk .inv-board,
+html.paul-ui.floor-retail.desk .content > header {
+  color: var(--retail-ink);
+}
+
+html.paul-ui.floor-retail.desk .desk-home-strip,
+html.paul-ui.floor-retail.desk .desk-need,
+html.paul-ui.floor-retail.desk .inv-panel,
+html.paul-ui.floor-retail.desk .inventory-tabs button {
+  border-radius: var(--retail-radius);
 }

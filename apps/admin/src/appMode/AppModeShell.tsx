@@ -221,7 +221,9 @@ export function AppModeShell({
   const moneyAccess = fullAccess || ownerAccess;
   const cashTab = safeCash && !moneyAccess;
   const showCommission = commissionTab && !moneyAccess;
-  const storePhone = isAndroid() && isStandaloneApp();
+  // Retail Home / Receive / Orders / Inventory apply to every phone login.
+  const storePhone = true;
+  const storePhoneKiosk = isAndroid() && isStandaloneApp();
   const homeDesk = true;
   const opsHome = paulUi && (fullAccess || ownerAccess);
   const [tab, setTab] = useState<AppTab>(() => {
@@ -271,7 +273,7 @@ export function AppModeShell({
   }, [tab, itemSku]);
 
   useEffect(() => {
-    document.documentElement.classList.add('app-mode', 'dark');
+    document.documentElement.classList.add('app-mode', 'dark', 'floor-store-phone');
     document.body.classList.add('app-mode');
     const meta = document.querySelector('meta[name="viewport"]');
     if (meta && !/viewport-fit=cover/.test(meta.getAttribute('content') || '')) {
@@ -357,7 +359,7 @@ export function AppModeShell({
     document.addEventListener('touchmove', onMove, { capture: true, passive: false });
     document.addEventListener('focusin', onFocus);
     return () => {
-      document.documentElement.classList.remove('app-mode', 'dark');
+      document.documentElement.classList.remove('app-mode', 'dark', 'floor-store-phone');
       document.body.classList.remove('app-mode');
       document.documentElement.style.removeProperty('--floor-app-h');
       document.documentElement.style.removeProperty('--floor-tab-safe');
@@ -371,8 +373,7 @@ export function AppModeShell({
   }, []);
 
   useEffect(() => {
-    if (!isAndroid() || !isStandaloneApp()) return;
-    document.documentElement.classList.add('floor-store-phone');
+    if (!storePhoneKiosk) return;
     let frame = 0;
     const run = () => {
       frame = 0;
@@ -386,11 +387,10 @@ export function AppModeShell({
     const obs = new MutationObserver(kick);
     obs.observe(document.body, { childList: true, subtree: true });
     return () => {
-      document.documentElement.classList.remove('floor-store-phone');
       obs.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [storePhoneKiosk]);
 
   useEffect(() => {
     const onPop = () => {
@@ -458,6 +458,7 @@ export function AppModeShell({
                 email={session.user.email || null}
                 money={money}
                 pulse={pulse}
+                storePhone={storePhone}
                 onOpenOrders={() => switchTab('orders')}
                 onOpenTickets={() => openMorePage('tickets')}
                 onOpenMissingCost={() => {

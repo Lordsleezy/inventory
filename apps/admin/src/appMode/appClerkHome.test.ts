@@ -17,8 +17,9 @@ test('clerk phone Home shows current payout only for Jacob and Brooke', async ()
   assert.match(home, /Current payout due/);
   assert.match(home, /formatPayoutDue/);
   assert.match(shell, /AppClerkHome/);
-  assert.match(shell, /storePhone &&/);
-  assert.match(shell, /!storePhone &&/);
+  assert.match(shell, /const storePhone = true/);
+  assert.match(shell, /classList.add\('app-mode', 'dark', 'floor-store-phone'\)/);
+  assert.match(shell, /storePhone=\{storePhone\}/);
   assert.match(shell, /Find a unit, receive stock, or open an order/);
   assert.doesNotMatch(home, /onOpenLocations/);
   assert.doesNotMatch(home, /Bays and shelves/);
@@ -33,9 +34,9 @@ test('Receive barcode scanner uses a rectangle with four corners and a red line'
   assert.match(scanner, /receive-scanner-corner is-bl/);
   assert.match(scanner, /receive-scanner-corner is-br/);
   assert.match(scanner, /receive-scanner-line/);
-  assert.match(css, /html\.floor-store-phone \.receive-scanner-corner/);
+  assert.match(css, /html\.paul-ui\.floor-retail \.receive-scanner-corner/);
   assert.match(css, /background:#e10600/);
   const retail = await readFile(path.join(root, '..', 'floor-retail.css'), 'utf8');
-  assert.match(retail, /html\.floor-store-phone\.paul-ui\.app-mode/);
-  assert.doesNotMatch(retail, /(^|[,\n])html\.paul-ui/m);
+  assert.match(retail, /html\.paul-ui\.floor-retail/);
+  assert.doesNotMatch(retail, /(^|[,\n])html\.paul-ui(?!\.floor-retail)/m);
 });
