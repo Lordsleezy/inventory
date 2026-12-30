@@ -1,0 +1,1733 @@
+/* Phone Orders list + detail — black/white system */
+
+html.app-mode .orders-sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #000;
+  border-bottom: 0.5px solid #2a2a2a;
+  backdrop-filter: none;
+}
+html.app-mode .orders-screen-eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 16px 4px;
+  min-height: 28px;
+}
+html.app-mode .orders-screen-eyebrow {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  background: #000;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff !important;
+  opacity: 1 !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  filter: none !important;
+  text-shadow: none;
+  mix-blend-mode: normal;
+}
+
+html.app-mode .orders-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+html.app-mode .orders-bundle-toggle {
+  border: 0;
+  background: transparent;
+  color: #8e8e93;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 4px 8px;
+  line-height: 1.2;
+}
+html.app-mode .orders-bundle-toggle.on {
+  color: #fff;
+}
+html.app-mode .orders-add-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+html.app-mode .orders-add-plus {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  padding: 0 2px 0 8px;
+  font-weight: 300;
+}
+html.app-mode .orders-add-pop {
+  right: 0;
+  left: auto;
+}
+html.app-mode .orders-replacement-sheet {
+  background: #000;
+  color: #fff;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+html.app-mode .orders-replacement-body {
+  display: grid;
+  gap: 14px;
+  padding: 0 16px 28px;
+}
+html.app-mode .orders-replacement-sku-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+html.app-mode .orders-replacement-sku-row input {
+  flex: 1;
+  min-width: 0;
+}
+html.app-mode .orders-replacement-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid #3a3a3c;
+  border-radius: 12px;
+}
+html.app-mode .orders-replacement-item strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.25;
+}
+html.app-mode .orders-replacement-item small {
+  display: block;
+  margin-top: 4px;
+  color: #8e8e93;
+}
+html.app-mode .orders-replacement-thumb {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #1c1c1e;
+}
+html.app-mode .orders-replacement-thumb.empty {
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: #8e8e93;
+  text-align: center;
+  border: 1px solid #3a3a3c;
+}
+html.app-mode .orders-replacement-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+html.app-mode .orders-replacement-fieldset legend {
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: #fff;
+}
+
+/* --- List row --- */
+html.app-mode .app-order-row-v2 {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 12px 16px;
+  min-width: 0;
+  border-bottom: 0.5px solid #2a2a2a;
+}
+
+html.app-mode .app-order-row-v2.needs-label .app-order-open-v2 {
+  width: 100%;
+}
+
+html.app-mode .app-order-open-v2 {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+html.app-mode .app-order-thumb-v2 {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: transparent;
+}
+
+html.app-mode .app-order-thumb-v2.no-photo {
+  display: grid;
+  place-items: center;
+  border: 1px solid #4a4a4a;
+  color: #9a9a9a;
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.2;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+html.app-mode .app-order-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+html.app-mode .app-order-buyer {
+  font-size: 16px;
+  font-weight: 750;
+  color: #fff;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.app-mode .app-order-buyer.missing {
+  color: #ff9f0a;
+  font-weight: 650;
+}
+
+html.app-mode .app-order-title {
+  font-size: 15px;
+  font-weight: 650;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+  word-break: break-word;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+html.app-mode .app-order-sku-line {
+  font-size: 14px;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-sku-line .lbl { color: #9a9a9a; font-weight: 400; }
+html.app-mode .app-order-sku-line strong { color: #fff; font-weight: 700; }
+
+/* Multi-qty must be impossible to miss — Mesa ×2 under-ships were from a tiny ×N. */
+html.app-mode .app-order-qty-badge,
+.app-order-qty-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ff9f0a;
+  color: #1a1000;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px rgba(255, 159, 10, 0.35);
+}
+html.app-mode .app-order-qty-badge-x,
+.app-order-qty-badge-x {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+html.app-mode .app-order-qty-badge-words,
+.app-order-qty-badge-words {
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+html.app-mode .app-order-qty-badge.hero,
+.app-order-qty-badge.hero {
+  padding: 7px 14px;
+  font-size: 16px;
+}
+html.app-mode .app-order-qty-badge.hero .app-order-qty-badge-x,
+.app-order-qty-badge.hero .app-order-qty-badge-x {
+  font-size: 22px;
+}
+html.app-mode .app-order-qty-badge.compact,
+.app-order-qty-badge.compact {
+  padding: 3px 9px;
+  gap: 6px;
+  font-size: 13px;
+}
+html.app-mode .app-order-qty-badge.compact .app-order-qty-badge-x,
+.app-order-qty-badge.compact .app-order-qty-badge-x {
+  font-size: 15px;
+}
+
+html.app-mode .app-order-meta {
+  font-size: 13px;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-loc {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+}
+
+html.app-mode .app-order-loc.missing { color: #FF453A; }
+
+html.app-mode .orders-scan-out {
+  display: block;
+  margin: 0 16px 12px;
+  width: calc(100% - 32px);
+  box-sizing: border-box;
+}
+html.app-mode .app-order-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0 4px;
+  width: 100%;
+  box-sizing: border-box;
+}
+html.app-mode .app-order-mark-ship { flex: 1 1 auto; }
+@media (max-width: 360px) {
+  html.app-mode .app-order-mark-ship { flex: 1 0 100%; }
+}
+
+html.app-mode .app-order-action-primary {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #000;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+html.app-mode .app-order-action-primary:disabled {
+  opacity: 0.5;
+}
+
+html.app-mode .app-order-packaged-btn {
+  width: calc(100% - 32px);
+  margin: 12px 16px 0;
+  min-height: 48px;
+}
+
+html.app-mode .app-order-action-outline {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html.app-mode .app-order-upload-v2 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+}
+
+html.app-mode .orders-seg-note.subtle {
+  font-size: 12px;
+  color: #7a7a7a;
+}
+
+html.app-mode .label-tracking-problem {
+  margin: 12px 16px;
+  padding: 12px;
+  border: 1px solid #FF453A;
+  background: #000;
+}
+
+html.app-mode .label-tracking-problem-title {
+  margin: 0 0 10px;
+  color: #FF453A;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+html.app-mode .label-tracking-problem-nums p {
+  margin: 0 0 8px;
+  color: #fff;
+}
+
+html.app-mode .label-tracking-problem-nums strong {
+  display: block;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+html.app-mode .label-tracking-problem-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+html.app-mode .label-tracking-problem-actions button {
+  text-align: left;
+}
+
+html.app-mode .label-tracking-problem-actions small {
+  display: block;
+  margin-top: 4px;
+  color: #9a9a9a;
+  font-size: 12px;
+}
+
+html.app-mode .label-tracking-problem-manual input {
+  width: 100%;
+  margin-top: 4px;
+}
+
+html.app-mode .label-tracking-problem-warn {
+  color: #9a9a9a;
+  font-size: 12px;
+}
+
+html.app-mode .app-order-upload-v2 input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Take photos: reuse CaptureFileButton overlay, keep outline chip look */
+html.app-mode .app-order-take-photos-wrap {
+  display: inline-flex;
+}
+html.app-mode .app-order-take-photos-btn.receive-capture-btn,
+html.app-mode .app-order-action-outline.app-order-take-photos-btn {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+html.app-mode .app-order-pack-photos .receive-capture-btn.secondary,
+html.app-mode .app-order-pack-photos .app-order-take-photos {
+  min-height: 40px;
+}
+
+/* --- Detail --- */
+/* Pull-refresh wraps children in .app-pull-sheet; match both layouts. */
+html.app-mode .app-tab-panel > .app-stack.app-order-detail-stack,
+html.app-mode .app-tab-panel > .app-pull-sheet > .app-stack.app-order-detail-stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+  background: #000;
+}
+
+html.app-mode .app-order-detail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+html.app-mode .app-order-hero {
+  display: flex;
+  gap: 12px;
+  padding: 8px 16px 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+html.app-mode .app-order-hero-photo {
+  position: relative;
+  flex: 0 0 104px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html.app-mode .app-order-hero-thumb {
+  width: 104px;
+  height: 104px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+html.app-mode .app-order-hero-thumb.empty {
+  display: grid;
+  place-items: center;
+  border: 1px solid #4a4a4a;
+  color: #9a9a9a;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+html.app-mode .app-order-hero-tag {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 6px;
+  text-align: center;
+}
+
+html.app-mode .app-order-hero-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
+
+html.app-mode .app-order-hero-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+html.app-mode .app-order-hero-sku { margin: 0; font-size: 15px; color: #9a9a9a; }
+html.app-mode .app-order-hero-sku .lbl { color: #9a9a9a; }
+html.app-mode .app-order-hero-sku strong { color: #fff; font-weight: 700; }
+html.app-mode .app-order-hero-meta { margin: 0; font-size: 13px; color: #9a9a9a; }
+
+html.app-mode .app-order-pick {
+  padding: 0 16px 12px;
+}
+
+html.app-mode .app-order-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+html.app-mode .app-order-pick-head .eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-photos-link {
+  border: 0;
+  background: none;
+  color: #9a9a9a;
+  font-size: 13px;
+  padding: 4px 0;
+  min-height: 0;
+}
+
+html.app-mode .app-order-pick-loc {
+  position: relative;
+  display: block;
+  margin: 0;
+}
+
+html.app-mode .app-order-pick-loc strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+}
+
+html.app-mode .app-order-pick-loc.missing strong { color: #FF453A; }
+
+html.app-mode .app-order-pick-loc select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+html.app-mode .order-stage-tabs {
+  display: flex;
+  gap: 16px;
+  margin: 0 16px 8px;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+html.app-mode .order-stage-tabs::-webkit-scrollbar { display: none; }
+
+html.app-mode .order-stage-tabs span {
+  flex: 0 0 auto;
+  padding: 10px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #9a9a9a;
+  white-space: nowrap;
+}
+
+html.app-mode .order-stage-tabs span.on {
+  color: #fff;
+  box-shadow: inset 0 -2px 0 #fff;
+}
+
+html.app-mode .order-stage-tabs span.done { color: #9a9a9a; }
+
+html.app-mode .order-facts-app {
+  margin: 0 16px;
+  border-top: 1px solid #2a2a2a;
+}
+
+html.app-mode .order-facts-app .order-facts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #2a2a2a;
+  min-width: 0;
+}
+
+html.app-mode .order-facts-app .order-facts-row span:first-child {
+  color: #9a9a9a;
+  flex: 0 0 auto;
+}
+
+html.app-mode .order-facts-app .order-facts-row strong {
+  color: #fff;
+  font-weight: 600;
+  text-align: right;
+}
+
+html.app-mode .order-facts-app .order-facts-row strong.warn { color: #FF453A; }
+
+html.app-mode .order-facts-track-body {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+html.app-mode .order-facts-track-body > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.app-mode .order-facts-track-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+}
+
+html.app-mode .order-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid #fff;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff !important;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+html.app-mode .app-order-work {
+  padding: 12px 16px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+html.app-mode .app-order-work .pack-label-scan {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+html.app-mode .app-order-work .pack-label-scan .receive-v2-label {
+  font-size: 13px;
+  color: #9a9a9a;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+html.app-mode .app-order-work .pack-label-scan input {
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+html.app-mode .app-order-label-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+html.app-mode .app-order-label-actions button {
+  min-height: 44px;
+}
+
+html.app-mode .app-order-track-entry {
+  margin: 0 16px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+html.app-mode .app-order-track-entry label { display: grid; gap: 6px; }
+html.app-mode .app-order-track-entry input { width: 100%; box-sizing: border-box; }
+
+html.app-mode .label-tracking-result,
+html.app-mode .label-tracking-picker {
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  border: 1px solid #4a4a4a;
+  background: #000;
+  color: #fff;
+}
+
+html.app-mode .label-tracking-result-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+html.app-mode .label-tracking-result-line { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; margin: 8px 0; }
+html.app-mode .label-tracking-result-num { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.02em; word-break: break-all; }
+html.app-mode .label-tracking-picker ul { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+html.app-mode .label-tracking-picker li button {
+  width: 100%;
+  text-align: left;
+  border: 1px solid #4a4a4a;
+  background: transparent;
+  color: #fff;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+
+html.app-mode .app-order-log .order-timeline li {
+  border-left: 0;
+  padding-left: 0;
+}
+
+html.app-mode .app-order-plain {
+  margin: 8px 16px;
+  font-size: 14px;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-extra {
+  margin: 12px 16px;
+  color: #fff;
+}
+
+html.app-mode .app-order-extra summary {
+  color: #9a9a9a;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+html.app-mode .app-order-extra-actions {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+html.app-mode .app-order-extra button {
+  width: 100%;
+}
+
+html.app-mode .app-order-cancel {
+  display: block;
+  margin: 24px 16px 8px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: #FF453A !important;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+html.app-mode .app-order-dock {
+  flex: 0 0 auto;
+  z-index: 5;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: #000;
+  border-top: 1px solid #2a2a2a;
+}
+
+html.app-mode .app-tab-panel > .app-stack.app-order-detail-stack .app-order-dock,
+html.app-mode .app-tab-panel > .app-pull-sheet > .app-stack.app-order-detail-stack .app-order-dock {
+  padding-bottom: calc(12px + 56px + env(safe-area-inset-bottom, 0px));
+}
+
+html.app-mode .app-order-dock .primary {
+  width: 100%;
+  min-height: 48px;
+}
+
+html.app-mode .app-order-photo-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #000;
+  overflow: auto;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.app-mode .app-order-photo-sheet-bar {
+  display: flex;
+  padding: 12px 16px;
+}
+
+html.app-mode .app-order-photo-sheet-bar button {
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html.app-mode .app-order-photo-sheet .order-photos {
+  margin: 0 16px 16px;
+}
+
+html.app-mode .app-order-photo-sheet .order-photo-thumbs button.on {
+  border-color: #fff;
+}
+
+/* Retire legacy phone order row rules */
+html.app-mode .app-order-row:not(.app-order-row-v2) .app-order-main > strong:first-child {
+  white-space: normal;
+}
+
+/* --- Order detail v2 (phone only) --- */
+html.app-mode .app-order-detail-v2 .app-order-detail-scroll {
+  padding-bottom: 24px;
+}
+
+html.app-mode .app-order-hero-v2 {
+  display: flex;
+  gap: 12px;
+  padding: 4px 16px 12px;
+  align-items: flex-start;
+}
+
+html.app-mode .app-order-hero-v2-photo {
+  flex: 0 0 64px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html.app-mode .app-order-hero-v2-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+html.app-mode .app-order-hero-v2-thumb.empty {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: #1c1c1e;
+  border: 1px solid #2c2c2e;
+}
+
+html.app-mode .app-order-hero-v2-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+html.app-mode .app-order-hero-v2-meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-stage-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0 12px 16px;
+  padding: 0 4px;
+}
+
+html.app-mode .app-order-stage-line::before {
+  content: '';
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 0;
+  display: none;
+}
+
+html.app-mode .app-order-stage-node {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+html.app-mode .app-order-stage-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #636366;
+  background: transparent;
+  box-sizing: border-box;
+}
+
+html.app-mode .app-order-stage-node.done .app-order-stage-dot,
+html.app-mode .app-order-stage-node.on .app-order-stage-dot {
+  background: #fff;
+  border-color: #fff;
+}
+
+html.app-mode .app-order-stage-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #636366;
+  text-align: center;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+html.app-mode .app-order-stage-node.on .app-order-stage-label {
+  color: #fff;
+  font-weight: 700;
+}
+
+html.app-mode .app-order-ready {
+  margin: 0 16px 16px;
+}
+
+html.app-mode .app-order-ready-head {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-ready-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+
+html.app-mode .app-order-ready-steps > li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 10px;
+  align-items: start;
+}
+
+html.app-mode .app-order-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid #636366;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+html.app-mode .app-order-step-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-pick-loc-v2 strong {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-top: 4px;
+}
+
+html.app-mode .app-order-pick-loc-v2 select {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+html.app-mode .app-order-pick-loc-v2 {
+  position: relative;
+  display: block;
+}
+
+html.app-mode .app-order-photos-pill {
+  border: 0;
+  background: none;
+  color: #9a9a9a;
+  font-size: 13px;
+  padding: 4px 0;
+  align-self: center;
+}
+
+html.app-mode .app-order-label-meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-tracking-full {
+  margin: 8px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+html.app-mode .app-order-tracking-links {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+html.app-mode .app-order-text-link {
+  border: 0;
+  background: none;
+  color: #fff;
+  text-decoration: underline;
+  padding: 0;
+  font-size: 14px;
+}
+
+html.app-mode a.app-order-text-link { color: #fff; }
+
+html.app-mode .app-order-label-btns {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+html.app-mode .app-order-outline-btn {
+  flex: 1;
+  min-width: 120px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #636366;
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html.app-mode .app-order-status-card {
+  margin: 0 16px 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #1c1c1e;
+  border: 1px solid #2c2c2e;
+}
+
+html.app-mode .app-order-status-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+html.app-mode .app-order-status-sub {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #9a9a9a;
+  line-height: 1.35;
+}
+
+html.app-mode .app-order-weight-field {
+  display: grid;
+  gap: 6px;
+}
+
+html.app-mode .app-order-weight-field input {
+  width: 100%;
+  max-width: 160px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #3a3a3c;
+  background: #000;
+  color: #fff;
+  font-size: 17px;
+}
+
+html.app-mode .app-order-weight-old {
+  color: #ff453a;
+  font-weight: 600;
+}
+
+html.app-mode .app-order-text-back {
+  display: block;
+  margin: 0 16px 24px;
+  border: 0;
+  background: none;
+  color: #9a9a9a;
+  font-size: 15px;
+  text-decoration: underline;
+  text-align: left;
+  padding: 0;
+}
+
+html.app-mode .app-order-dock-v2 {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px calc(10px + 56px + env(safe-area-inset-bottom, 0px));
+  background: #000;
+  border-top: 1px solid #2a2a2a;
+}
+
+html.app-mode .app-tab-panel > .app-stack.app-order-detail-stack.app-order-detail-v2,
+html.app-mode .app-tab-panel > .app-pull-sheet > .app-stack.app-order-detail-stack.app-order-detail-v2 {
+  padding-bottom: 0;
+}
+
+html.app-mode .app-order-dock-v2-copy .eyebrow {
+  display: block;
+  font-size: 11px;
+  color: #9a9a9a;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+html.app-mode .app-order-dock-v2-copy strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+html.app-mode .app-order-dock-v2-btn {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 18px;
+  min-height: 48px;
+  background: #fff;
+  color: #000;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+html.app-mode .app-order-dock-v2-btn:disabled {
+  opacity: 0.45;
+}
+
+html.app-mode .app-order-nav-menu {
+  position: relative;
+}
+
+html.app-mode .app-order-nav-menu > button {
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 22px;
+  letter-spacing: 0.15em;
+  padding: 4px 8px;
+}
+
+html.app-mode .app-order-nav-pop {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 4px;
+  min-width: 200px;
+  background: #1c1c1e;
+  border: 1px solid #3a3a3c;
+  border-radius: 12px;
+  padding: 6px;
+  z-index: 30;
+}
+
+html.app-mode .app-order-nav-pop button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 15px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+html.app-mode .app-order-video-timer {
+  color: #9a9a9a;
+}
+
+html.app-mode .packaged-initials-sheet {
+  z-index: 60;
+}
+
+html.app-mode .label-cost-sheet {
+  z-index: 10080;
+}
+
+html.app-mode .packaged-initials-panel {
+  background: #1c1c1e;
+  border-top: 1px solid #3a3a3c;
+  color: #fff;
+  box-shadow: none;
+}
+
+html.app-mode .packaged-initials-grab {
+  background: #636366;
+}
+
+html.app-mode .packaged-initials-sub {
+  color: #9a9a9a;
+}
+
+html.app-mode .packaged-initials-input {
+  border-color: #3a3a3c;
+  background: #000;
+  color: #fff;
+}
+
+html.app-mode .packaged-initials-error {
+  color: #ff453a;
+}
+
+html.app-mode .app-order-verify-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+html.app-mode .app-order-verify-scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+html.app-mode .app-order-verify-panel {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #1c1c1e;
+  border-radius: 16px 16px 0 0;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #3a3a3c;
+}
+
+html.app-mode .app-order-verify-grab {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #636366;
+  margin: 0 auto 12px;
+}
+
+html.app-mode .app-order-verify-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+html.app-mode .app-order-verify-sub {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #9a9a9a;
+  line-height: 1.35;
+}
+
+html.app-mode .app-order-verify-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+html.app-mode .app-order-verify-input {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid #3a3a3c;
+  background: #000;
+  color: #fff;
+  font-size: 16px;
+  padding: 0 12px;
+}
+
+html.app-mode .app-order-verify-scan {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #636366;
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+html.app-mode .app-order-verify-hint {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #9a9a9a;
+}
+
+html.app-mode .app-order-verify-err {
+  margin: 0 0 8px;
+  color: #ff453a;
+  font-size: 14px;
+}
+
+html.app-mode .app-order-verify-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+html.app-mode .app-order-verify-cancel {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid #636366;
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+html.app-mode .app-order-verify-confirm {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 0;
+  background: #fff;
+  color: #000;
+  font-weight: 700;
+}
+
+html.app-mode .app-order-verify-confirm:disabled {
+  background: #3a3a3c;
+  color: #636366;
+}
+
+html.app-mode .app-more-nav {
+  margin-bottom: 4px;
+}
+
+html.app-mode .scan-out-app {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+  background: #000;
+  overflow: auto;
+  padding-bottom: 24px;
+}
+html.app-mode .scan-out-nav {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  padding: 8px 12px;
+  background: #000;
+  border-bottom: 0.5px solid #2a2a2a;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+html.app-mode .scan-out-nav button { border: 0; background: transparent; color: #fff; font-size: 17px; text-align: left; }
+html.app-mode .scan-out-title { text-align: center; font-weight: 650; }
+html.app-mode .scan-out-count { text-align: right; color: #9a9a9a; font-size: 11px; }
+html.app-mode .scan-out-count strong { display: block; color: #fff; font-size: 28px; line-height: 1; }
+html.app-mode .scan-out-field { margin: 12px 16px; }
+html.app-mode .scan-out-field input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  border: 1px solid #fff;
+  border-radius: 12px;
+  background: #000;
+  color: #fff;
+  padding: 0 12px;
+  font-size: 16px;
+}
+html.app-mode .scan-out-actions { display: flex; gap: 8px; margin: 0 16px 12px; }
+html.app-mode .scan-out-outline {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid #fff;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+html.app-mode .scan-out-confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid #2a2a2a;
+  border-bottom: 1px solid #2a2a2a;
+}
+html.app-mode .scan-out-confirm strong { display: block; }
+html.app-mode .scan-out-confirm span, html.app-mode .scan-out-meta, html.app-mode .scan-out-sku { display: block; color: #9a9a9a; font-size: 13px; }
+html.app-mode .scan-out-sku b { color: #fff; }
+html.app-mode .scan-out-err { color: #FF453A; margin: 8px 16px; }
+html.app-mode .scan-out-ok { color: #fff; margin: 8px 16px; }
+html.app-mode .scan-out-kicker { margin: 16px 16px 8px; color: #9a9a9a; font-size: 13px; }
+html.app-mode .scan-out-waiting ul { list-style: none; margin: 0; padding: 0; }
+html.app-mode .scan-out-waiting li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid #2a2a2a;
+}
+html.app-mode .scan-out-thumb {
+  width: 48px; height: 48px; flex: 0 0 48px;
+  display: grid; place-items: center;
+  border: 1px solid #4a4a4a; color: #9a9a9a; font-size: 11px;
+}
+html.app-mode .scan-out-quiet {
+  display: block; margin: 16px auto; border: 0; background: transparent; color: #9a9a9a; font-size: 15px;
+}
+html.app-mode .scan-out-empty { margin: 0 16px; color: #9a9a9a; }
+html.app-mode .scan-out-view { position: relative; margin: 12px 16px; background: #000; min-height: 220px; }
+html.app-mode .scan-out-view video { width: 100%; height: 220px; object-fit: cover; background: #111; }
+html.app-mode .scan-out-done { display: block; width: calc(100% - 32px); margin: 12px 16px; min-height: 48px; border-radius: 12px; border: 0; background: #fff; color: #000; font-weight: 700; }
+html.app-mode .scan-out-flash-ok { box-shadow: inset 0 0 0 2px #fff; }
+html.app-mode .scan-out-flash-err { box-shadow: inset 0 0 0 2px #FF453A; }
+html.app-mode .app-order-verify-input {
+  display: block; width: calc(100% - 32px); margin: 12px 16px; box-sizing: border-box;
+  min-height: 48px; border: 1px solid #fff; border-radius: 12px; background: #000; color: #fff; padding: 0 12px;
+}
+html.app-mode .app-order-verify-override {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 16px 0;
+}
+html.app-mode .app-order-verify-override label { display: flex; flex-direction: column; gap: 6px; }
+html.app-mode .app-order-verify-override input { width: 100%; box-sizing: border-box; }
+html.app-mode .app-order-verify-ship { width: 100%; min-height: 48px; font-size: 16px; }
+html.app-mode .app-order-verify-ship:disabled {
+  background: #3a3a3c !important;
+  color: #8e8e93 !important;
+  border-color: #3a3a3c !important;
+}
+
+/* --- Shipment cards + manual Bundle --- */
+html.app-mode .app-order-row-mainline {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+}
+html.app-mode .app-order-check {
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding-top: 12px;
+}
+html.app-mode .app-order-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: #fff;
+  margin: 0;
+}
+html.app-mode .app-shipment-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 12px 16px;
+  min-width: 0;
+  border-bottom: 0.5px solid #2a2a2a;
+}
+html.app-mode .app-shipment-thumbs {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+html.app-mode .app-shipment-card.compact .app-order-open-v2 {
+  width: 100%;
+  align-items: flex-start;
+}
+html.app-mode .app-shipment-thumbs.compact {
+  gap: 0;
+  flex: 0 0 auto;
+  width: 72px;
+}
+html.app-mode .app-shipment-thumbs.compact .app-shipment-thumb {
+  margin-left: -10px;
+}
+html.app-mode .app-shipment-thumbs.compact .app-shipment-thumb:first-child {
+  margin-left: 0;
+}
+html.app-mode .app-shipment-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #111;
+  border: 1px solid #2a2a2a;
+}
+html.app-mode .app-shipment-thumb.no-photo {
+  display: grid;
+  place-items: center;
+  border: 1px solid #4a4a4a;
+  color: #9a9a9a;
+  font-size: 11px;
+}
+html.app-mode .app-shipment-lines,
+html.app-mode .app-shipment-lines.compact {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 4px 0;
+}
+html.app-mode .app-order-suggest {
+  color: #9a9a9a;
+  font-size: 12px;
+}
+html.app-mode .clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+html.app-mode .app-order-row-actions.with-check {
+  padding-left: 38px;
+}
+html.app-mode .app-shipment-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  min-height: 44px;
+}
+html.app-mode .app-shipment-line-thumb {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+html.app-mode .app-shipment-line-thumb.no-photo {
+  display: grid;
+  place-items: center;
+  border: 1px solid #4a4a4a;
+  color: #9a9a9a;
+  font-size: 11px;
+}
+html.app-mode .app-shipment-line-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+html.app-mode .app-group.has-bundle-bar {
+  /* tab bar 56 + bundle bar ~68 + breathing room so Upload isn't covered */
+  padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+}
+html.app-mode .app-group.has-bundle-bar.has-ship-to {
+  /* taller bar when address fields are open */
+  padding-bottom: calc(420px + env(safe-area-inset-bottom, 0px));
+}
+html.app-mode .orders-bundle-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  max-height: min(70vh, 480px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 16px;
+  background: #000;
+  border-top: 0.5px solid #2a2a2a;
+}
+html.app-mode .orders-bundle-btn {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  font-size: 16px;
+  font-weight: 700;
+}
+html.app-mode .orders-bundle-btn:disabled {
+  background: #3a3a3c;
+  color: #8e8e93;
+}
+html.app-mode .orders-bundle-hint {
+  margin: 8px 0 0;
+  color: #9a9a9a;
+  font-size: 13px;
+}
+html.app-mode .orders-bundle-ship-to {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+html.app-mode .orders-bundle-ship-to label {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+html.app-mode .orders-bundle-ship-to input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #111;
+  border: 1px solid #3a3a3c;
+  color: #fff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+html.app-mode .orders-bundle-ship-to-row {
+  display: grid;
+  grid-template-columns: 1.4fr 0.7fr 0.9fr;
+  gap: 8px;
+}
+html.app-mode .app-order-row-v2.selected,
+html.app-mode .app-shipment-card.selected {
+  background: #141414;
+}
+
+/* --- Bundled shipment detail --- */
+html.app-mode .app-shipment-detail-thumbs {
+  display: flex;
+  flex: 0 0 auto;
+  width: 72px;
+  height: 72px;
+}
+html.app-mode .app-shipment-detail-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #111;
+  margin-left: -28px;
+}
+html.app-mode .app-shipment-detail-thumb:first-child {
+  margin-left: 0;
+}
+html.app-mode .app-shipment-detail-thumb.empty {
+  display: block;
+  border: 1px solid #4a4a4a;
+}
+html.app-mode .app-shipment-items {
+  margin: 8px 16px 16px;
+}
+html.app-mode .app-shipment-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+html.app-mode .app-shipment-item-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+html.app-mode .app-shipment-item-thumb {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #111;
+}
+html.app-mode .app-shipment-item-thumb.no-photo {
+  display: grid;
+  place-items: center;
+  border: 1px solid #4a4a4a;
+  color: #9a9a9a;
+  font-size: 11px;
+}
+html.app-mode .app-shipment-item-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}

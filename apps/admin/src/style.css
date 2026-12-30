@@ -620,7 +620,17 @@ html.dark .receive-need{background:#2a2418;outline-color:#c9852a}
 .receive-scanner video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;pointer-events:none;z-index:0}
 .receive-scanner-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(#000,transparent 18%,transparent 62%,#000);pointer-events:none}
 .receive-scanner-frame{position:absolute;left:50%;top:42%;width:min(78vw,420px);height:150px;transform:translate(-50%,-50%);border:2px solid #fff;overflow:hidden;pointer-events:none;z-index:1}
+.receive-scanner-corner,.receive-scanner-hint{display:none}
 .receive-scanner-line{position:absolute;left:0;right:0;height:2px;background:#e10600;animation:receive-scan 1.4s ease-in-out infinite;pointer-events:none}
+html.floor-store-phone .receive-scanner-shade{background:rgba(0,0,0,.28)}
+html.floor-store-phone .receive-scanner-frame{height:168px;border:0;overflow:visible;z-index:2;box-shadow:0 0 0 9999px rgba(0,0,0,.58);border-radius:6px;background:transparent}
+html.floor-store-phone .receive-scanner-corner{display:block;position:absolute;width:32px;height:32px;border:4px solid #fff;pointer-events:none;filter:drop-shadow(0 0 1px #000);z-index:2}
+html.floor-store-phone .receive-scanner-corner.is-tl{top:0;left:0;border-right:0;border-bottom:0}
+html.floor-store-phone .receive-scanner-corner.is-tr{top:0;right:0;border-left:0;border-bottom:0}
+html.floor-store-phone .receive-scanner-corner.is-bl{bottom:0;left:0;border-right:0;border-top:0}
+html.floor-store-phone .receive-scanner-corner.is-br{bottom:0;right:0;border-left:0;border-top:0}
+html.floor-store-phone .receive-scanner-line{left:10px;right:10px;box-shadow:0 0 10px #e10600}
+html.floor-store-phone .receive-scanner-hint{display:block;position:absolute;left:16px;right:16px;top:calc(42% + 96px);z-index:3;margin:0;text-align:center;color:#fff;font-weight:650;pointer-events:none}
 .receive-scanner-caption{display:none}
 .receive-scanner-shutter-bar{position:absolute;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px));background:linear-gradient(transparent,#000 55%);pointer-events:auto;touch-action:manipulation}
 .receive-scanner-shutter-bar .receive-scanner-defective{justify-self:start;min-width:0;padding:8px 12px;background:transparent;border:1px solid #fff;color:#fff;font-weight:700}
@@ -684,6 +694,8 @@ html.dark .receive-need{background:#2a2418;outline-color:#c9852a}
 html.app-mode .receive-chip{border-radius:0!important;background:#000!important;color:#fff!important;border:1px solid #fff!important}
 html.app-mode .receive-chip.on{background:#fff!important;color:#000!important}
 @keyframes receive-scan{0%{top:8px}100%{top:140px}}
+html.floor-store-phone .receive-scanner-line{animation-name:receive-scan-store}
+@keyframes receive-scan-store{0%{top:10px}100%{top:156px}}
 .receive-scanner-bar,.receive-scanner-type{position:absolute;left:0;right:0;z-index:5;display:flex;gap:12px;align-items:center;padding:12px 16px;background:#000;pointer-events:auto;touch-action:manipulation;-webkit-transform:translateZ(0);transform:translateZ(0)}
 .receive-scanner-bar{top:0;padding-top:calc(12px + env(safe-area-inset-top, 0px))}
 .receive-scanner-type{bottom:0;padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px))}
