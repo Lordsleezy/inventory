@@ -8,6 +8,7 @@ import {
   deskNavGroups,
   deskRoleLabel,
   resolveDeskAccess,
+  viewerIsOrdersOnly,
 } from './deskNav.ts';
 
 test('owner desk groups match Sell / Stock / Money / System', () => {
@@ -74,4 +75,14 @@ test('owner jump grid has six outline destinations', () => {
     ['Numbers', 'Reports', 'Safe', 'Manifests', 'Cameras', 'Locations'],
   );
   assert.equal(ASSOCIATE_LINKS.length, 7);
+});
+
+test('clock login 2222 only gets Orders and Settings', () => {
+  assert.equal(viewerIsOrdersOnly('2222@staff.floor.local'), true);
+  assert.equal(viewerIsOrdersOnly('1111@staff.floor.local'), false);
+  assert.deepEqual(deskAllowedPages('staff', { ordersOnly: true }), ['orders', 'settings']);
+  assert.deepEqual(deskNavGroups('staff', { ordersOnly: true }).flatMap((g) => g.links.map((l) => l.label)), ['Orders', 'Settings']);
+  for (const page of ['register', 'inventory', 'withdrawals', 'receipts', 'reports', 'home'] as const) {
+    assert.equal(deskAllowedPages('staff', { ordersOnly: true })?.includes(page), false, page);
+  }
 });

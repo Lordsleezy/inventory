@@ -42,7 +42,7 @@ import { HomePage } from './HomePage';
 import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
-import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, type DeskAccess } from './deskNav';
+import { deskAllowedPages, deskRoleLabel, resolveDeskAccess, viewerIsOrdersOnly, type DeskAccess } from './deskNav';
 import { viewerCanSeeSafeCash, viewerIsBrooke, viewerIsJacob } from './books/personMerge';
 
 /** Desktop sidebar only — channel tools, connections, and store ops not on the phone More tab. */
@@ -373,7 +373,8 @@ export function App() {
     document.documentElement.classList.add('paul-ui');
     return () => document.documentElement.classList.remove('paul-ui');
   }, []);
-  const deskOpts = { safeCash: safeCashOnly };
+  const ordersOnly = viewerIsOrdersOnly(session?.user.email);
+  const deskOpts = { safeCash: safeCashOnly, ordersOnly };
   const [accessReady, setAccessReady] = useState(false);
   const [nav, setNav] = useState<NavState>(() => desktopLanding(parseNavFromLocation()));
   const [pulse, setPulse] = useState(emptyPulse());
@@ -553,9 +554,10 @@ export function App() {
         setStore(nextStore);
         setDeskAccess(nextAccess);
         setStaffSession(staff);
-        const allowed = deskAllowedPages(nextAccess, { safeCash: nextAccess === 'staff' && viewerCanSeeSafeCash(staff?.displayName, session?.user.email) });
+        const ordersOnlyLogin = viewerIsOrdersOnly(session?.user.email);
+        const allowed = deskAllowedPages(nextAccess, { safeCash: nextAccess === 'staff' && viewerCanSeeSafeCash(staff?.displayName, session?.user.email), ordersOnly: ordersOnlyLogin });
         if (allowed && !allowed.includes(parseNavFromLocation().page)) {
-          setNav(defaultNavState('home'));
+          setNav(defaultNavState(ordersOnlyLogin ? 'orders' : 'home'));
         }
       } catch (e) {
         if (alive) setError(errText(e));
@@ -566,10 +568,10 @@ export function App() {
     return () => { alive = false; };
   }, [userId]);
   useEffect(() => {
-    if (!accessReady || deskAccess === 'admin') return;
+    if (!accessReady || (deskAccess === 'admin' && !ordersOnly)) return;
     const allowed = deskAllowedPages(deskAccess, deskOpts);
-    if (allowed && !allowed.includes(page)) setNav(defaultNavState('home'));
-  }, [accessReady, deskAccess, page, safeCashOnly]);
+    if (allowed && !allowed.includes(page)) setNav(defaultNavState(ordersOnly ? 'orders' : 'home'));
+  }, [accessReady, deskAccess, page, safeCashOnly, ordersOnly]);
   const loadCommon = useCallback(async () => {
     if (!store) return;
     try {
@@ -819,6 +821,7 @@ export function App() {
         ownerAccess={deskAccess === 'owner'}
         safeCash={safeCashOnly}
         commissionTab={staffPayoutTab}
+        ordersOnly={ordersOnly}
         paulUi={paulUi}
         pulse={pulse}
         staffSession={staffSession}
@@ -907,6 +910,7 @@ export function App() {
       role={deskRoleLabel(deskAccess)}
       onOpen={(link) => goNav({ page: link.page, ...(link.inventoryTab ? { inventoryTab: link.inventoryTab } : {}) })}
       safeCash={safeCashOnly}
+      ordersOnly={ordersOnly}
       onSignOut={() => { closeMenu(); void sb.auth.signOut({ scope: 'local' }); }}
     />
   </aside>

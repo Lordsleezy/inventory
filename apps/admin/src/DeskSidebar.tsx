@@ -13,10 +13,11 @@ type Props = {
   onOpen: (link: Pick<DeskLink, 'page' | 'inventoryTab'>) => void;
   onSignOut: () => void;
   safeCash?: boolean;
+  ordersOnly?: boolean;
 };
 
-export function DeskSidebar({ page, inventoryTab, deskAccess, pulse, name, role, onOpen, onSignOut, safeCash = false }: Props) {
-  const groups = deskNavGroups(deskAccess, { safeCash });
+export function DeskSidebar({ page, inventoryTab, deskAccess, pulse, name, role, onOpen, onSignOut, safeCash = false, ordersOnly = false }: Props) {
+  const groups = deskNavGroups(deskAccess, { safeCash, ordersOnly });
   return (
     <>
       <div className="aside-brand">
@@ -24,7 +25,7 @@ export function DeskSidebar({ page, inventoryTab, deskAccess, pulse, name, role,
         <div className="product">Floor <b>Admin</b></div>
       </div>
       <nav id="admin-nav-list" aria-label="Main">
-        <button type="button" className={page === 'home' ? 'active' : ''} onClick={() => onOpen({ page: 'home' })}>Home</button>
+        {!ordersOnly && <button type="button" className={page === 'home' ? 'active' : ''} onClick={() => onOpen({ page: 'home' })}>Home</button>}
         {groups.map((group) => (
           <div className="desk-nav-group" key={group.label}>
             <p>{group.label}</p>
