@@ -89,15 +89,15 @@ export function isUsedCondition(condition: string | null | undefined): boolean {
 }
 
 /**
- * Used goods with MSRP under $100: ask = 30% off MSRP (70% of retail).
- * Keeps a deal vs retail while leaving room for cost + free-ship + fees.
+ * Used goods: ask = 30% off MSRP (70% of retail), any price point.
+ * Used ≥ $100 used to fall through to New's 10% off and listed near retail (Buds Pro ~$158).
  */
 export function usedAskFromMsrpCents(
   retailCents: number | null | undefined,
   condition?: string | null,
 ): number | null {
   const retail = Math.round(Number(retailCents) || 0);
-  if (!(retail > 0) || retail >= 10000) return null;
+  if (!(retail > 0)) return null;
   // Require an explicit used grade — blank condition keeps the New/Open-box 10% path.
   if (!isUsedCondition(condition)) return null;
   const ask = Math.round(retail * 0.7);
@@ -106,7 +106,7 @@ export function usedAskFromMsrpCents(
 
 /**
  * Catalog retail suggestion.
- * Used + MSRP under $100 → 30% off; otherwise ≈30% off retail (.99 endings).
+ * Used → 30% off MSRP; otherwise ≈30% off retail (.99 endings).
  * Never at/over retail, never under the fee+ship+$5 floor, never >50% off.
  */
 export function suggestAskCents(
@@ -115,10 +115,10 @@ export function suggestAskCents(
   condition?: string | null,
 ): number | null {
   if (retailCents == null || !(retailCents > 0)) return null;
-  const usedUnder100 = usedAskFromMsrpCents(retailCents, condition);
+  const usedAsk = usedAskFromMsrpCents(retailCents, condition);
   let price =
-    usedUnder100 != null
-      ? usedUnder100
+    usedAsk != null
+      ? usedAsk
       : Math.ceil((Math.round(retailCents * 0.7) + 1) / 100) * 100 - 1;
   price = Math.max(price, floor.floorCents, 599, Math.round(retailCents * 0.5));
   if (price >= retailCents) price = retailCents - 1;
@@ -127,7 +127,7 @@ export function suggestAskCents(
 
 /**
  * Manifest Unit Retail is the sheet MSRP (not sale/refund).
- * Receive auto-ask = 10% off for New/Open box; Used under $100 MSRP = 30% off.
+ * Receive auto-ask = 10% off for New/Open box; Used = 30% off MSRP.
  */
 export function manifestAskFromRetailCents(
   retailCents: number | null | undefined,
