@@ -817,3 +817,11 @@ html.paul-ui.floor-retail.desk .inventory-tabs button {
 .weight-order-ticket-form textarea{width:100%;min-height:72px;border-radius:8px;border:1px solid #d0d5dd;padding:8px;font:inherit}
 .weight-order-ticket-actions{display:grid;gap:8px}
 .weight-order-ticket-done{margin:0 0 8px}
+
+/* Need-weight dock sits just above the tab bar. The sheet already clears the menu. */
+html.paul-ui.floor-retail.app-mode .app-tab-panel .app-order-detail-stack.app-order-detail-v2 {
+  padding-bottom: 0 !important;
+}
+html.paul-ui.floor-retail.app-mode .app-order-detail-v2 .app-order-dock-v2 {
+  padding: 10px 16px 12px;
+}
