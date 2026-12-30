@@ -23,6 +23,14 @@ begin
     ('98001', 'Test', 'headphones', 10000, 4000, 'available', v_store, now(), now(), 1.9, 1.9, 'estimated'),
     ('98002', 'Test', 'comics', 2000, 500, 'available', v_store, now(), now(), 0.5, 0.5, 'estimated');
 
+  -- Jacob only sees in-store orders.
+  insert into public.store_bays (store_id, bay_no, row_bins, name)
+    values (v_store, 90, array[0], 'In Store');
+  insert into public.store_locations (store_id, code, bay_no, row_no, bin_no)
+    values (v_store, '90-1', 90, 1, null);
+  insert into public.unit_location_stock (store_id, sku, location_code, quantity)
+    select v_store, sku, '90-1', 1 from unnest(array['98001', '98002']) as sku;
+
   insert into public.web_orders (
     id, store_id, sku, status, fulfillment, channel, buyer_name,
     ship_line1, ship_city, ship_region, ship_postal, ship_country,
@@ -38,8 +46,10 @@ begin
 
   select id into v_a from public.web_orders where store_id = v_store and sku = '98001';
   select id into v_b from public.web_orders where store_id = v_store and sku = '98002';
+  -- Same buyer and address already auto-bundles these two open orders.
   insert into public.bundle_links (store_id, order_id, peer_id) values
-    (v_store, v_a, v_b), (v_store, v_b, v_a);
+    (v_store, v_a, v_b), (v_store, v_b, v_a)
+  on conflict do nothing;
 
   -- Headphones already verified (Needs label); comics still need weight.
   update public.web_orders set
