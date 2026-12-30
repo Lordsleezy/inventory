@@ -1,7 +1,8 @@
--- Traci sees bay and bin orders. Jacob and Brooke see every open order.
--- Owners still see both. An order with no location stays off Traci's list.
+-- Traci sees bay and bin orders. Jacob and Brooke see every open order
+-- on Weigh, Pack, and Ship. Owners still see both. An order with no
+-- location stays off Traci's list. Needs label stays admin-only.
 begin;
-select plan(15);
+select plan(23);
 
 do $$
 declare
@@ -31,19 +32,34 @@ begin
     ('98101', now(), v_store),
     ('98102', now(), v_store),
     ('98103', now(), v_store),
-    ('98104', now(), v_store);
+    ('98104', now(), v_store),
+    ('98105', now(), v_store),
+    ('98106', now(), v_store),
+    ('98107', now(), v_store),
+    ('98108', now(), v_store),
+    ('98109', now(), v_store);
   insert into public.units (
     sku, brand, title, ask_cents, acquisition_cost_cents, state, qty_on_hand, store_id, received_at, updated_at
   ) values
     ('98101', 'Bay', 'Bay bin item', 2000, 500, 'available', 1, v_store, now(), now()),
     ('98102', 'Store', 'In store item', 2000, 500, 'available', 1, v_store, now(), now()),
     ('98103', 'Both', 'Split stock item', 2000, 500, 'available', 2, v_store, now(), now()),
-    ('98104', 'None', 'No location item', 2000, 500, 'available', 1, v_store, now(), now());
+    ('98104', 'None', 'No location item', 2000, 500, 'available', 1, v_store, now(), now()),
+    ('98105', 'Bay', 'Bay weigh item', 2000, 500, 'available', 1, v_store, now(), now()),
+    ('98106', 'Store', 'Store weigh item', 2000, 500, 'available', 1, v_store, now(), now()),
+    ('98107', 'Bay', 'Bay pack item', 2000, 500, 'available', 1, v_store, now(), now()),
+    ('98108', 'Store', 'Store pack item', 2000, 500, 'available', 1, v_store, now(), now()),
+    ('98109', 'Bay', 'Bay label item', 2000, 500, 'available', 1, v_store, now(), now());
   insert into public.unit_location_stock (store_id, sku, location_code, quantity) values
     (v_store, '98101', '91-1-1', 1),
     (v_store, '98102', '92-1', 1),
     (v_store, '98103', '91-1-1', 1),
-    (v_store, '98103', '92-1', 1);
+    (v_store, '98103', '92-1', 1),
+    (v_store, '98105', '91-1-1', 1),
+    (v_store, '98106', '92-1', 1),
+    (v_store, '98107', '91-1-1', 1),
+    (v_store, '98108', '92-1', 1),
+    (v_store, '98109', '91-1-1', 1);
   insert into public.web_orders (
     store_id, sku, channel, order_no, status, fulfillment,
     item_cents, shipping_cents, tax_cents, total_cents, label_cost_cents, marketplace_fee_cents,
@@ -57,6 +73,21 @@ begin
       'Split stock item', now(), '9400111899223344556603', 'production'),
     (v_store, '98104', 'ebay', 'LOC-NONE', 'paid', 'ship', 2000, 0, 0, 2000, 400, 200,
       'No location item', now(), '9400111899223344556604', 'production');
+  insert into public.web_orders (
+    store_id, sku, channel, order_no, status, fulfillment,
+    item_cents, shipping_cents, tax_cents, total_cents, label_cost_cents, marketplace_fee_cents,
+    marketplace_title, payment_env, weight_verified_at, label_storage_path, label_origin
+  ) values
+    (v_store, '98105', 'ebay', 'WEIGH-BAY', 'paid', 'ship', 2000, 0, 0, 2000, 0, 200,
+      'Bay weigh item', 'production', null, null, null),
+    (v_store, '98106', 'ebay', 'WEIGH-STORE', 'paid', 'ship', 2000, 0, 0, 2000, 0, 200,
+      'Store weigh item', 'production', null, null, null),
+    (v_store, '98107', 'ebay', 'PACK-BAY', 'paid', 'ship', 2000, 0, 0, 2000, 400, 200,
+      'Bay pack item', 'production', now(), 'labels/pack-bay.pdf', 'upload'),
+    (v_store, '98108', 'ebay', 'PACK-STORE', 'paid', 'ship', 2000, 0, 0, 2000, 400, 200,
+      'Store pack item', 'production', now(), 'labels/pack-store.pdf', 'upload'),
+    (v_store, '98109', 'ebay', 'LABEL-BAY', 'paid', 'ship', 2000, 0, 0, 2000, 0, 200,
+      'Bay label item', 'production', now(), null, null);
   perform set_config('test.owner', v_owner::text, true);
   perform set_config('test.traci', v_traci::text, true);
   perform set_config('test.jacob', v_jacob::text, true);
@@ -180,6 +211,68 @@ select is(
   (public.portal_scan_out_lookup('98104')->>'error'),
   'not_found',
   'Traci cannot scan an order with no location'
+);
+
+select set_config('request.jwt.claim.sub', current_setting('test.brooke'), true);
+select is(
+  (select string_agg(o->>'order_no', ',' order by o->>'order_no')
+     from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' like 'WEIGH-%'),
+  'WEIGH-BAY,WEIGH-STORE',
+  'Brooke sees bay and In Store orders on Weigh'
+);
+select is(
+  (select string_agg(o->>'order_no', ',' order by o->>'order_no')
+     from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' like 'PACK-%'),
+  'PACK-BAY,PACK-STORE',
+  'Brooke sees bay and In Store orders on Pack'
+);
+select is(
+  (select string_agg(o->>'order_no', ',' order by o->>'order_no')
+     from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' like 'LOC-%'),
+  'LOC-BAY,LOC-BOTH,LOC-NONE,LOC-STORE',
+  'Brooke sees bay and In Store orders on Ship'
+);
+select ok(
+  not exists (
+    select 1 from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' = 'LABEL-BAY'
+  ),
+  'Brooke still does not see a bay order that is waiting on a label'
+);
+
+select set_config('request.jwt.claim.sub', current_setting('test.jacob'), true);
+select is(
+  (select string_agg(o->>'order_no', ',' order by o->>'order_no')
+     from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' like 'WEIGH-%'),
+  'WEIGH-BAY,WEIGH-STORE',
+  'Jacob sees bay and In Store orders on Weigh'
+);
+select is(
+  (select string_agg(o->>'order_no', ',' order by o->>'order_no')
+     from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' like 'PACK-%'),
+  'PACK-BAY,PACK-STORE',
+  'Jacob sees bay and In Store orders on Pack'
+);
+
+select set_config('request.jwt.claim.sub', current_setting('test.traci'), true);
+select is(
+  (select string_agg(o->>'order_no', ',' order by o->>'order_no')
+     from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' like 'WEIGH-%' or o->>'order_no' like 'PACK-%'),
+  'PACK-BAY,WEIGH-BAY',
+  'Traci sees bay orders on Weigh and Pack, not In Store'
+);
+select ok(
+  not exists (
+    select 1 from jsonb_array_elements(public.portal_web_orders(30)) o
+    where o->>'order_no' = 'LABEL-BAY'
+  ),
+  'Traci still does not see a bay order that is waiting on a label'
 );
 
 select finish();
