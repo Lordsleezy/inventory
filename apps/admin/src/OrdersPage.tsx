@@ -331,8 +331,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
       if ((o.channel || '').toLowerCase() === 'ebay' && seller === 'ikonikdeals2026') {
         try {
           await orderAdmin(accessToken, { action: 'sync_ebay_weight', id: o.id });
-        } catch (syncErr) {
-          setError(syncErr instanceof Error ? syncErr.message : String(syncErr));
+        } catch {
+          // Weight is saved in Floor. eBay listing errors stay off the Orders page.
         }
       }
       await load();

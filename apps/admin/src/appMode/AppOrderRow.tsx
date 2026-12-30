@@ -138,9 +138,6 @@ export function AppOrderRow({
             {!needsWeight && (order.channel || '').toLowerCase() === 'ebay' && order.ebay_weight_synced_at && order.ebay_weight_sync_ok && (
               <span className="app-order-meta ok-text">Weight sent to eBay ✓</span>
             )}
-            {!needsWeight && (order.channel || '').toLowerCase() === 'ebay' && order.ebay_weight_synced_at && order.ebay_weight_sync_ok === false && (
-              <span className="app-order-meta bad-text">{order.ebay_weight_sync_error || 'eBay weight sync failed'}</span>
-            )}
           </span>
         </button>
       </div>

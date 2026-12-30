@@ -545,9 +545,8 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       if ((o.channel || '').toLowerCase() === 'ebay' && seller === 'ikonikdeals2026') {
         try {
           await orderAdmin(accessToken, { action: 'sync_ebay_weight', id: o.id });
-        } catch (syncErr) {
-          // Weight is saved in Floor; keep the eBay error visible before print.
-          setError(syncErr instanceof Error ? syncErr.message : String(syncErr));
+        } catch {
+          // Weight is saved in Floor. eBay listing errors stay off the Orders page.
         }
       }
     } catch (e) {
@@ -576,8 +575,8 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       if ((lead.channel || '').toLowerCase() === 'ebay' && seller === 'ikonikdeals2026') {
         try {
           await orderAdmin(accessToken, { action: 'sync_ebay_weight', id: lead.id });
-        } catch (syncErr) {
-          setError(syncErr instanceof Error ? syncErr.message : String(syncErr));
+        } catch {
+          // Weight is saved in Floor. eBay listing errors stay off the Orders page.
         }
       }
     } catch (e) {
