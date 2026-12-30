@@ -458,7 +458,6 @@ html.paul-ui.floor-retail .orders-retail .app-order-row-actions {
 
 html.paul-ui.floor-retail .orders-retail .app-order-action-outline,
 html.paul-ui.floor-retail .orders-retail .app-order-action-primary,
-html.paul-ui.floor-retail .orders-retail-scan,
 html.paul-ui.floor-retail .inv-btn.primary {
   border: 0 !important;
   border-radius: 12px !important;
@@ -468,7 +467,6 @@ html.paul-ui.floor-retail .inv-btn.primary {
 }
 
 html.paul-ui.floor-retail .orders-retail .app-order-action-primary,
-html.paul-ui.floor-retail .orders-retail-scan,
 html.paul-ui.floor-retail .inv-btn.primary {
   background: var(--retail-accent) !important;
   color: #fff !important;
