@@ -40,4 +40,6 @@ test('store phone Orders and Inventory use the retail weigh pack ship screens', 
   assert.match(css, /\[data-tab="orders"\]:has\(\.orders-retail\)\s*\{[^}]*padding-bottom:\s*0\s*!important/);
   assert.match(css, /\.app-pull-sheet:has\(\.orders-retail\)\s*\{[^}]*padding-bottom:\s*0\s*!important/);
   assert.match(css, /orders-retail > \.app-group\s*\{[^}]*padding-bottom:\s*calc\(76px/);
+  assert.match(css, /app-order-photo-sheet \.app-order-photo-grid-thumb[\s\S]*max-height:\s*calc\(100dvh/);
+  assert.match(css, /app-order-photo-sheet[\s\S]*z-index:\s*120/);
 });

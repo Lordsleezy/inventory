@@ -930,3 +930,32 @@ html.paul-ui.floor-retail.app-mode .orders-retail > .app-group.has-bundle-bar {
 html.paul-ui.floor-retail.app-mode .orders-retail > .app-group.has-bundle-bar.has-ship-to {
   padding-bottom: calc(min(70vh, 480px) + 72px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)));
 }
+/* Order photos open full screen and stay inside the phone. */
+html.paul-ui.floor-retail.app-mode .app-order-photo-sheet {
+  z-index: 120;
+  background: #111 !important;
+  background-color: #111 !important;
+  color: #fff !important;
+  padding: max(8px, env(safe-area-inset-top, 0px)) 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+html.paul-ui.floor-retail.app-mode .app-order-photo-sheet-bar,
+html.paul-ui.floor-retail.app-mode .app-order-photo-sheet-bar button {
+  background: #111 !important;
+  background-color: #111 !important;
+  color: #fff !important;
+}
+html.paul-ui.floor-retail.app-mode .app-order-photo-grid {
+  display: grid;
+  gap: 12px;
+}
+html.paul-ui.floor-retail.app-mode .app-order-photo-sheet .app-order-photo-grid-thumb {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 120px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  object-fit: contain;
+  margin: 0 auto;
+  background: #111;
+}

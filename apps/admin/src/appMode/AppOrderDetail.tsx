@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
 import { displayOrderTitle, orderLineQty, orderSoldConditionLabel } from '../orderDisplay';
@@ -511,7 +512,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
       )}
 
 
-      {photosOpen && (
+      {photosOpen && createPortal(
         <div className="app-order-photo-sheet" role="dialog" aria-modal="true">
           <div className="app-order-photo-sheet-bar">
             <button type="button" onClick={() => setPhotosOpen(false)}>Done</button>
@@ -521,7 +522,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
               <UnitListThumb key={p.id} client={client} photoPath={p.path} urls={photoUrls} onUrl={onUrl} className="app-order-photo-grid-thumb" />
             ))}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <input ref={labelInputRef} className="sr-only" type="file" accept="application/pdf,image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onLabelFile(f); }} />
