@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { labelPrintKind } from './labelPrintKind.ts';
+import { labelPrintKind, phonePrintAspect } from './labelPrintKind.ts';
 
 test('the store phone opens the Android print dialog instead of a hidden PDF frame', () => {
   const moto = 'Mozilla/5.0 (Linux; Android 14; moto g play - 2024) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
   assert.equal(labelPrintKind(moto), 'android');
   assert.equal(labelPrintKind('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'), 'ios');
   assert.equal(labelPrintKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0'), 'frame');
+  assert.deepEqual(phonePrintAspect('ios'), { platform: 'ios', safeTop: true, autoPrint: false, preview: 'width' });
+  assert.deepEqual(phonePrintAspect('android'), { platform: 'android', safeTop: false, autoPrint: true, preview: 'page' });
+  assert.equal(phonePrintAspect('frame'), null);
 });
 
 test('phone print uses the cut-down label page instead of a Chrome intent', () => {
@@ -43,4 +46,17 @@ test('phone print uses the cut-down label page instead of a Chrome intent', () =
   assert.match(page, /params\.getAll\('src'\)/);
   assert.match(page, /location\.origin/);
   assert.match(page, /window\.print\(\)/);
+  assert.match(src, /params\.set\('platform'/);
+  assert.match(src, /is-\$\{platform\}/);
+  assert.match(src, /publishPhonePrintPage\(pngs, width, height, platform\)/);
+  assert.match(page, /platform !== 'ios'/);
+  assert.match(page, /safe-area-inset-top/);
+  assert.match(page, /--page-aspect/);
+  assert.match(page, /html\.android img/);
+  assert.match(page, /html\.ios img/);
+  const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.floor-phone-label-view\.is-ios/);
+  assert.match(css, /safe-area-inset-top/);
+  assert.match(css, /html\.dark \.floor-phone-label-bar a/);
+  assert.match(page, /max\(59px/);
 });

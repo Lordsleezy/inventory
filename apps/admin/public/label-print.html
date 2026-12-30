@@ -11,10 +11,27 @@
     a { background: #fff; color: #111; text-align: center; line-height: 52px; text-decoration: none; }
     p { margin: 0; padding: 0 12px 12px; }
     img { display: block; width: 100%; height: auto; background: #fff; }
+    /* Android keeps the current full-width letter page and opens print on load. */
+    html.android img { width: 100%; height: auto; }
+    /* iPhone: keep Print and Back below the status bar, and fit the letter page on screen. */
+    html.ios .bar {
+      padding-top: max(59px, env(safe-area-inset-top, 0px));
+      padding-left: max(12px, env(safe-area-inset-left, 0px));
+      padding-right: max(12px, env(safe-area-inset-right, 0px));
+    }
+    html.ios img {
+      width: auto;
+      max-width: 100%;
+      max-height: calc(100dvh - 148px - env(safe-area-inset-top, 0px));
+      height: auto;
+      aspect-ratio: var(--page-aspect, 612 / 792);
+      object-fit: contain;
+      margin: 0 auto;
+    }
     @page { size: letter; margin: 0; }
     @media print {
       .bar, p { display: none !important; }
-      img { width: 8.5in; height: 11in; object-fit: contain; break-after: page; page-break-after: always; }
+      img { width: 8.5in; height: 11in; max-width: none; max-height: none; object-fit: contain; break-after: page; page-break-after: always; }
       img:last-of-type { break-after: auto; page-break-after: auto; }
     }
   </style>
@@ -32,6 +49,16 @@
       var srcs = params.getAll('src').filter(Boolean);
       var pageW = Number(params.get('w')) || 612;
       var pageH = Number(params.get('h')) || 792;
+      var platform = params.get('platform');
+      if (platform !== 'ios' && platform !== 'android') {
+        platform = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : 'android';
+      }
+      document.documentElement.classList.add(platform);
+      if (platform === 'ios') {
+        document.documentElement.style.setProperty('--page-aspect', pageW + ' / ' + pageH);
+        var standalone = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        if (standalone) document.documentElement.classList.add('standalone');
+      }
       srcs = srcs.filter(function (src) {
         try { return new URL(src, location.origin).origin === location.origin; } catch (e) { return false; }
       });
@@ -43,6 +70,7 @@
             srcs = stored.urls;
             if (stored.width) pageW = stored.width;
             if (stored.height) pageH = stored.height;
+            if (platform === 'ios') document.documentElement.style.setProperty('--page-aspect', pageW + ' / ' + pageH);
           }
         } catch (e) { /* the label is missing */ }
       }
@@ -66,7 +94,7 @@
           pending -= 1;
           if (pending <= 0) {
             status.textContent = 'Tap Print and choose the printer.';
-            window.print();
+            if (platform !== 'ios') window.print();
           }
         };
         img.onerror = function () {

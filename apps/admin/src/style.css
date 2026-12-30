@@ -1236,8 +1236,13 @@ html.app-mode .unit-edit-amber-dot{display:inline-block;width:7px;height:7px;mar
 .app-order-video-overlay.is-live .app-order-video-preview{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .app-order-video-overlay .app-order-video-controls{position:relative;z-index:1;padding:16px 16px 88px;background:rgba(0,0,0,.55);color:#fff}
 .floor-phone-label-view{position:fixed;inset:0;z-index:90;background:#111;overflow:auto;padding:12px 12px 96px}
+.floor-phone-label-view.is-android{padding:12px 12px 96px}
+.floor-phone-label-view.is-ios{padding-top:max(59px, env(safe-area-inset-top, 0px));padding-right:max(12px, env(safe-area-inset-right, 0px));padding-bottom:max(96px, env(safe-area-inset-bottom, 0px));padding-left:max(12px, env(safe-area-inset-left, 0px))}
+.floor-phone-label-view.is-ios .floor-phone-label-bar{position:sticky;top:0;z-index:1;margin:0 0 12px;padding:8px 0;background:#111}
+.floor-phone-label-view.is-ios img{display:block;width:auto;max-width:100%;max-height:calc(100dvh - 180px - env(safe-area-inset-top, 0px));height:auto;aspect-ratio:612 / 792;object-fit:contain;margin:0 auto 12px}
 .floor-phone-label-bar{display:flex;gap:8px;margin-bottom:12px}
 .floor-phone-label-bar button,.floor-phone-label-bar a{flex:1;min-height:44px;font:inherit;display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:8px;border:1px solid #d0d5dd;background:#fff;color:#111}
+html.dark .floor-phone-label-bar a,html.paul-ui .floor-phone-label-bar a{color:#111;background:#fff}
 .floor-phone-label-bar a[aria-disabled='true']{opacity:.6;pointer-events:none}
 .floor-phone-label-hint{margin:0 0 12px;color:#fff;font-size:15px}
 .floor-phone-label-view img{display:block;width:100%;height:auto;background:#fff;margin:0 auto 12px}

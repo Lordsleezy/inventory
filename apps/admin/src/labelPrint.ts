@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { floorCloud } from '@floor/cloud';
 import { buildLabelPdf, imageToLabelPdf, labelPaperName, type LabelPaper } from './labelSheet';
-import { labelPrintKind } from './labelPrintKind';
+import { labelPrintKind, phonePrintAspect } from './labelPrintKind';
 
 const PAPER_KEY = 'floor-label-paper';
 
@@ -199,7 +199,7 @@ async function phoneStoreId(sb: ReturnType<typeof floorCloud>) {
 }
 
 /** Put the label on this site so the store phone can open it outside the app that ignores printing. */
-async function publishPhonePrintPage(pngs: Blob[], width: number, height: number) {
+async function publishPhonePrintPage(pngs: Blob[], width: number, height: number, platform: 'ios' | 'android') {
   const sb = floorCloud();
   const storeId = await phoneStoreId(sb);
   const stamp = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}`;
@@ -215,19 +215,23 @@ async function publishPhonePrintPage(pngs: Blob[], width: number, height: number
   const params = new URLSearchParams();
   params.set('w', String(width));
   params.set('h', String(height));
+  params.set('platform', platform);
   for (const src of srcs) params.append('src', src);
   return `${location.origin}/label-print.html?${params.toString()}`;
 }
 
-/** Store Android ignores window.print() from the order button. Show the label full screen. */
+/** Store phones ignore a hidden print frame. Show the label full screen, then open the platform print page. */
 export async function showPhoneLabel(bytes: Uint8Array) {
   const { pngs, width, height } = await labelPngs(bytes);
   document.getElementById(PHONE_LABEL_VIEW_ID)?.remove();
   const urls = pngs.map((png) => URL.createObjectURL(png));
-  const android = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '') === 'android';
+  const kind = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
+  const aspect = phonePrintAspect(kind);
+  const platform = aspect?.platform === 'ios' ? 'ios' : 'android';
   const root = document.createElement('div');
   root.id = PHONE_LABEL_VIEW_ID;
-  root.className = 'floor-phone-label-view';
+  root.className = `floor-phone-label-view is-${platform}`;
+  root.dataset.printPlatform = platform;
   const close = () => {
     root.remove();
     urls.forEach((url) => URL.revokeObjectURL(url));
@@ -241,43 +245,14 @@ export async function showPhoneLabel(bytes: Uint8Array) {
   const hint = document.createElement('p');
   hint.className = 'floor-phone-label-hint';
   bar.appendChild(closeBtn);
-  if (android) {
-    const printLink = document.createElement('a');
-    printLink.className = 'floor-phone-label-print';
-    printLink.textContent = 'Preparing…';
-    printLink.setAttribute('aria-disabled', 'true');
-    bar.appendChild(printLink);
-    root.appendChild(bar);
-    hint.textContent = 'Preparing the label for printing.';
-    root.appendChild(hint);
-    for (const url of urls) {
-      const img = document.createElement('img');
-      img.alt = 'Shipping label';
-      img.src = url;
-      root.appendChild(img);
-    }
-    document.body.appendChild(root);
-    try {
-      printLink.href = await publishPhonePrintPage(pngs, width, height);
-      printLink.target = '_blank';
-      printLink.rel = 'noopener';
-      printLink.textContent = 'Print';
-      printLink.removeAttribute('aria-disabled');
-      hint.textContent = 'Tap Print. The label opens for printing. Tap Print there and choose the printer.';
-    } catch (error) {
-      printLink.textContent = 'Print';
-      hint.textContent = error instanceof Error ? error.message : 'Could not prepare the label for printing.';
-    }
-    return;
-  }
-  const printBtn = document.createElement('button');
-  printBtn.type = 'button';
-  printBtn.textContent = 'Print';
-  printBtn.onclick = () => {
-    if (!printPreparedPhoneLabel('phone-label')) window.print();
-  };
-  bar.appendChild(printBtn);
+  const printLink = document.createElement('a');
+  printLink.className = 'floor-phone-label-print';
+  printLink.textContent = 'Preparing…';
+  printLink.setAttribute('aria-disabled', 'true');
+  bar.appendChild(printLink);
   root.appendChild(bar);
+  hint.textContent = 'Preparing the label for printing.';
+  root.appendChild(hint);
   for (const url of urls) {
     const img = document.createElement('img');
     img.alt = 'Shipping label';
@@ -285,7 +260,17 @@ export async function showPhoneLabel(bytes: Uint8Array) {
     root.appendChild(img);
   }
   document.body.appendChild(root);
-  await preparePhoneLabelPrint(bytes, 'phone-label');
+  try {
+    printLink.href = await publishPhonePrintPage(pngs, width, height, platform);
+    printLink.target = '_blank';
+    printLink.rel = 'noopener';
+    printLink.textContent = 'Print';
+    printLink.removeAttribute('aria-disabled');
+    hint.textContent = 'Tap Print. The label opens for printing. Tap Print there and choose the printer.';
+  } catch (error) {
+    printLink.textContent = 'Print';
+    hint.textContent = error instanceof Error ? error.message : 'Could not prepare the label for printing.';
+  }
 }
 
 async function printOnAndroid(bytes: Uint8Array) {
