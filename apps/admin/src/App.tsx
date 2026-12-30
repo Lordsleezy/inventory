@@ -381,6 +381,7 @@ export function App() {
   const [pulse, setPulse] = useState(emptyPulse());
   const page = nav.page;
   const go = (patch: Partial<NavState>) => setNav(n => ({ ...n, ...patch }));
+  const [focusOrderId, setFocusOrderId] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState(today());
   const [salesScope, setSalesScope] = useState<'all' | 'instore' | 'online' | 'voided'>('all');
   const [live, setLive] = useState<Ticket[]>([]);
@@ -1053,7 +1054,7 @@ export function App() {
       {liveShown.length === 0 ? <Empty>No {salesScope === 'all' ? '' : salesScope === 'instore' ? 'in-store ' : 'online '}sales for {selectedDay === today() ? 'today' : selectedDay}. Use the date control above to check another day.</Empty> : <div className="ticket-list">{liveShown.map(t => { const rate = frozenOnlineRates.get(t.key); const shown = rate ? { ...t, frozenOnline: rate } : t; return <LiveTicket key={t.key} t={shown} money={money} stamp={stamp} rules={activeRules} cfg={onlineCfg} frozen={frozen} personName={personName} busy={busy} onCommissionChanged={setTicketOverride} onMatchSku={t.needsMatch ? () => void matchLiveSku(t) : undefined} />; })}</div>}
     </section></>;
   })()}
-  {(fullAccess || registerOnly) && page === 'orders' && store && <OrdersPage client={sb} accessToken={session.access_token} storeId={store} money={money} stamp={stamp} rules={activeRules} cfg={onlineCfg} commissionOverrides={commissionOverrides} frozen={frozen} frozenOnlineRates={frozenOnlineRates} personName={personName} busy={busy} onCommissionChanged={setTicketOverride} packOnly={registerOnly} />}
+  {(fullAccess || registerOnly) && page === 'orders' && store && <OrdersPage client={sb} accessToken={session.access_token} storeId={store} money={money} stamp={stamp} rules={activeRules} cfg={onlineCfg} commissionOverrides={commissionOverrides} frozen={frozen} frozenOnlineRates={frozenOnlineRates} personName={personName} busy={busy} onCommissionChanged={setTicketOverride} packOnly={registerOnly} focusOrderId={focusOrderId} onFocusHandled={() => setFocusOrderId(null)} />}
   {fullAccess && page === 'returns' && store && <ReturnsPage client={sb} storeId={store} money={money} stamp={stamp} accessToken={session.access_token} />}
   {fullAccess && page === 'claims' && store && <ClaimsPage client={sb} storeId={store} money={money} stamp={stamp} variant="desktop" />}
   {(fullAccess || registerOnly) && page === 'shipping-labels' && store && session && <PackingLabelsPage client={sb} accessToken={session.access_token} money={money} admin={fullAccess} variant="desktop" />}
@@ -1084,7 +1085,7 @@ export function App() {
     <AuditPage client={sb} />
   )}
   {(fullAccess || registerOnly) && page === 'tickets' && (
-    <TicketsPage client={sb} canManageQueue={fullAccess} />
+    <TicketsPage client={sb} canManageQueue={fullAccess} storeId={store} onOpenOrder={store ? (id) => { setFocusOrderId(id); goNav({ page: 'orders' }); } : undefined} />
   )}
   {fullAccess && page === 'insights' && <InsightsPage client={sb} money={money} />}
   {fullAccess && page === 'dropship' && (

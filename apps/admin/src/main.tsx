@@ -25,3 +25,4 @@ import './appMode/phoneEditType.css';
 import './paul-ui.css';
 import './inventory-board.css';
 import './floor-retail.css';
+import './tickets.css';

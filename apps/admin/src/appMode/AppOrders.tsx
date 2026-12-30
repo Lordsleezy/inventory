@@ -70,12 +70,17 @@ type Props = {
   storePhone?: boolean;
   /** Clock login 2222 skips the orders guideline. */
   ordersOnly?: boolean;
+  /** Open this order once the list loads (from a ticket). */
+  focusOrderId?: string | null;
+  onFocusHandled?: () => void;
 };
 
 type TrackEvent = { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null };
 
-export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false }: Props) {
+export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
+  const [bundlesLoaded, setBundlesLoaded] = useState(!!0);
+  const focusOpened = useRef<string | null>(null);
   const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
@@ -160,6 +165,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       setBundleLinks(Array.isArray(state.links) ? state.links : []);
       setBundleSplits((state.splits || []).map(String));
       setBundleRates(Array.isArray(state.rates) ? state.rates : []);
+      setBundlesLoaded(!!1);
       setOrders(withCondition);
       setOpen((prev) => (prev ? withCondition.find((order) => order.id === prev.id) || prev : null));
       const photosJob = loadUnitPhotos(client, storeId, skus).then(async (photos) => ({
@@ -176,6 +182,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       mergePhotoUrls(photoPack.signed);
       setLocationOptions(sortLocationChoices(locationChoices));
     } catch (e) {
+      setBundlesLoaded(!!1);
       setError(shortError(errText(e)));
     }
   }, [client, isAdmin, mergePhotoUrls, storeId]);
@@ -289,6 +296,30 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     }
     return null;
   }, [openShipmentId, shipmentBuckets]);
+  // Open a ticket's order right away, then switch to its bundle once bundle links arrive.
+  useEffect(() => {
+    if (!focusOrderId || !orders) return;
+    const alreadyOpen = focusOpened.current === focusOrderId;
+    if (alreadyOpen && (!bundlesLoaded || open?.id !== focusOrderId)) {
+      if (open?.id !== focusOrderId) onFocusHandled?.();
+      return;
+    }
+    for (const key of Object.keys(shipmentBuckets) as Seg[]) {
+      const ship = shipmentBuckets[key].find((row) => row.items.some((item) => item.id === focusOrderId));
+      if (!ship) continue;
+      if (!isAdmin && key !== 'verifyWeight' && key !== 'toShip' && key !== 'packaged') break;
+      setSeg(key);
+      if (ship.bundled) {
+        setOpen(null);
+        setOpenShipmentId(ship.id);
+      } else if (!alreadyOpen) {
+        setOpen(ship.lead);
+      }
+      break;
+    }
+    focusOpened.current = focusOrderId;
+    if (bundlesLoaded) onFocusHandled?.();
+  }, [focusOrderId, onFocusHandled, orders, bundlesLoaded, shipmentBuckets, isAdmin, open?.id]);
   useEffect(() => {
     if (openShipmentId && !openShipment) setOpenShipmentId(null);
   }, [openShipmentId, openShipment]);

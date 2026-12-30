@@ -524,48 +524,6 @@ html.paul-ui .receive-entry-row small {
   color: var(--paul-muted) !important;
 }
 
-html.paul-ui .tickets-page,
-html.paul-ui .tickets-compose,
-html.paul-ui .tickets-list-card,
-html.paul-ui .tickets-phone {
-  background: var(--paul-bg) !important;
-  background-color: var(--paul-bg) !important;
-  color: var(--paul-ink) !important;
-  border-color: var(--paul-line) !important;
-}
-html.paul-ui .tickets-kind,
-html.paul-ui .tickets-filters button,
-html.paul-ui .tickets-badge {
-  background: var(--paul-surface) !important;
-  color: var(--paul-ink) !important;
-  border-color: var(--paul-line-strong) !important;
-}
-html.paul-ui .tickets-kind.active,
-html.paul-ui .tickets-filters button.active {
-  background: var(--paul-accent) !important;
-  color: var(--paul-accent-ink) !important;
-  border-color: var(--paul-accent) !important;
-}
-html.paul-ui .tickets-body,
-html.paul-ui .tickets-meta,
-html.paul-ui .tickets-hint,
-html.paul-ui .tickets-empty {
-  color: var(--paul-muted) !important;
-}
-html.paul-ui .tickets-actions button.primary,
-html.paul-ui .tickets-compose .tickets-actions button {
-  background: var(--paul-accent) !important;
-  color: var(--paul-accent-ink) !important;
-  border-radius: var(--paul-radius) !important;
-  border: 0 !important;
-}
-html.paul-ui .tickets-followups li {
-  border-left-color: var(--paul-accent) !important;
-}
-html.paul-ui .tickets-item {
-  border-color: var(--paul-line) !important;
-}
-
 html.paul-ui .admin-register,
 html.paul-ui .native-register,
 html.paul-ui .nr-scroll,
@@ -793,7 +751,6 @@ html.paul-ui .stock-quantity-badge {
   border-color: var(--paul-line) !important;
 }
 
-html.paul-ui.app-mode .tickets-actions button.primary,
 html.paul-ui.app-mode .audit-primary,
 html.paul-ui.app-mode .dropship-btn:not(.outline):not(.danger),
 html.paul-ui.app-mode .nr-checkout button,
@@ -834,9 +791,6 @@ html.paul-ui.app-mode .app-mode-root .receive-entry-row {
 html.paul-ui.app-mode .receive-home:has(.receive-rules-gate) > :not(.receive-rules-gate) {
   visibility: hidden !important;
 }
-html.paul-ui.app-mode .app-mode-root .tickets-compose,
-html.paul-ui.app-mode .app-mode-root .tickets-list-card,
-html.paul-ui.app-mode .app-mode-root .tickets-page,
 html.paul-ui.app-mode .app-mode-root .nr-sheet-card,
 html.paul-ui.app-mode .app-mode-root .nr-checkout,
 html.paul-ui.app-mode .app-mode-root .packaged-initials-panel,
@@ -1630,7 +1584,6 @@ html.paul-ui.app-mode .app-mode-root .books-page,
 html.paul-ui.app-mode .app-mode-root .reports-home,
 html.paul-ui.app-mode .app-mode-root .audit-page,
 html.paul-ui.app-mode .app-mode-root .returns-root,
-html.paul-ui.app-mode .app-mode-root .tickets-page,
 html.paul-ui.app-mode .app-mode-root .native-report-body,
 html.paul-ui.app-mode .app-mode-root .native-report-hero,
 html.paul-ui.app-mode .app-mode-root .native-report-group {
@@ -1762,27 +1715,6 @@ html.paul-ui .returns-btn-primary {
   background-color: var(--paul-accent) !important;
   color: var(--paul-accent-ink) !important;
   border-color: var(--paul-accent) !important;
-}
-
-/* Tickets */
-html.paul-ui .tickets-page.tickets-phone {
-  padding: 8px 12px 28px !important;
-  display: grid;
-  gap: 12px;
-}
-html.paul-ui .tickets-compose,
-html.paul-ui .tickets-list-card,
-html.paul-ui .tickets-item {
-  border: 1px solid var(--paul-line) !important;
-  border-radius: 16px !important;
-  background: var(--paul-surface) !important;
-  background-color: var(--paul-surface) !important;
-}
-html.paul-ui .tickets-kind.active,
-html.paul-ui .tickets-actions button.primary {
-  background: var(--paul-accent) !important;
-  background-color: var(--paul-accent) !important;
-  color: var(--paul-accent-ink) !important;
 }
 
 /* Other: sectioned ops list */
