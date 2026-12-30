@@ -376,20 +376,30 @@ export function TicketsPage({
 
   return (
     <div id="floor-tickets" className={`tk-page${phone ? ' tk-phone' : ''}`}>
-      <div className="tk-header">
-        {phone && onBack ? (
+      {clerkView ? (
+        phone && onBack ? (
           <button type="button" className="tk-back" onClick={onBack}>‹ {backLabel}</button>
-        ) : null}
-        <div className="tk-header-row">
-          <div>
-            <h1>Tickets</h1>
-            <p className="tk-muted">{summary}</p>
-          </div>
-          {!composing ? (
-            <button type="button" className={`tk-btn${clerkView ? ' tk-btn-main' : ''}`} onClick={() => toggleCompose(!!1)}>+ New ticket</button>
+        ) : null
+      ) : (
+        <div className="tk-header">
+          {phone && onBack ? (
+            <button type="button" className="tk-back" onClick={onBack}>‹ {backLabel}</button>
           ) : null}
+          <div className="tk-header-row">
+            <div>
+              <h1>Tickets</h1>
+              <p className="tk-muted">{summary}</p>
+            </div>
+            {!composing ? (
+              <button type="button" className="tk-btn" onClick={() => toggleCompose(!!1)}>+ New ticket</button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
+
+      {clerkView && !composing ? (
+        <button type="button" className="tk-btn tk-btn-main tk-submit-open" onClick={() => toggleCompose(!!1)}>Submit ticket</button>
+      ) : null}
 
       {composing ? (
         <section className="tk-card tk-compose" aria-label="New ticket">
@@ -442,7 +452,7 @@ export function TicketsPage({
 
       <section className="tk-queue" aria-label={canManageQueue ? 'Ticket queue' : 'My tickets'}>
         <div className="tk-queue-head">
-          <h2>{canManageQueue ? 'Queue' : 'My tickets'}</h2>
+          {clerkView ? <h1>My tickets</h1> : <h2>Queue</h2>}
           <button
             type="button"
             className="tk-link"

@@ -62,7 +62,7 @@ test('desk tickets migrations expose list/create/status and v2 create kinds', as
   assert.doesNotMatch(v2, /receive_issue/);
 });
 
-test('Tickets is a desk page and lives under phone More, not the tab bar', async () => {
+test('Tickets is a desk page, stays under phone More for clerks, and is a tab for clock login 2222', async () => {
   const nav = await readFile(path.join(root, 'navigation.ts'), 'utf8');
   const desk = await readFile(path.join(root, 'deskNav.ts'), 'utf8');
   const app = await readFile(path.join(root, 'App.tsx'), 'utf8');
@@ -79,7 +79,8 @@ test('Tickets is a desk page and lives under phone More, not the tab bar', async
   assert.match(app, /canManageQueue=\{fullAccess\}/);
   assert.match(shell, /morePage === 'audit'/);
   assert.match(shell, /fullAccess \|\| ownerAccess\) && morePage === 'audit'/);
-  assert.doesNotMatch(shell, /id: 'tickets'/);
+  assert.match(shell, /id: 'tickets'/);
+  assert.match(shell, /data-tab="tickets"/);
   assert.doesNotMatch(shell, /id: 'audit'/);
   assert.match(more, /setPage\('tickets'\)/);
   assert.match(more, /setPage\('audit'\)/);

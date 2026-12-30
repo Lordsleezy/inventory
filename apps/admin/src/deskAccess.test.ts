@@ -77,11 +77,11 @@ test('owner jump grid has six outline destinations', () => {
   assert.equal(ASSOCIATE_LINKS.length, 7);
 });
 
-test('clock login 2222 gets Home, Orders, and Settings', () => {
+test('clock login 2222 gets Home, Orders, Tickets, and Settings', () => {
   assert.equal(viewerIsOrdersOnly('2222@staff.floor.local'), true);
   assert.equal(viewerIsOrdersOnly('1111@staff.floor.local'), false);
-  assert.deepEqual(deskAllowedPages('staff', { ordersOnly: true }), ['home', 'orders', 'settings']); // pragma: allowlist secret
-  assert.deepEqual(deskNavGroups('staff', { ordersOnly: true }).flatMap((g) => g.links.map((l) => l.label)), ['Orders', 'Settings']);
+  assert.deepEqual(deskAllowedPages('staff', { ordersOnly: true }), ['home', 'orders', 'tickets', 'settings']);
+  assert.deepEqual(deskNavGroups('staff', { ordersOnly: true }).flatMap((g) => g.links.map((l) => l.label)), ['Orders', 'Tickets', 'Settings']);
   for (const page of ['register', 'inventory', 'withdrawals', 'receipts', 'reports'] as const) {
     assert.equal(deskAllowedPages('staff', { ordersOnly: true })?.includes(page), false, page);
   }

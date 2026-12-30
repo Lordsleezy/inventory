@@ -31,15 +31,19 @@ test('general ticket files as the existing other kind', () => {
   assert.deepEqual(TRACI_TICKET_KINDS.map((row) => row.label), ['General', "Can't scan", 'Technical', 'Order issue']);
 });
 
-test('clock login 2222 lands on Home and can file a ticket', async () => {
-  assert.deepEqual(phoneTabIds('staff', { ordersOnly: true }), ['home', 'orders', 'settings']); // pragma: allowlist secret
-  assert.deepEqual(deskAllowedPages('staff', { ordersOnly: true }), ['home', 'orders', 'settings']); // pragma: allowlist secret
+test('clock login 2222 lands on Home and files tickets from the Tickets tab', async () => {
+  assert.deepEqual(phoneTabIds('staff', { ordersOnly: true }), ['home', 'orders', 'tickets', 'settings']);
+  assert.deepEqual(deskAllowedPages('staff', { ordersOnly: true }), ['home', 'orders', 'tickets', 'settings']);
   const shell = await readFile(path.join(root, 'appMode', 'AppModeShell.tsx'), 'utf8');
   const home = await readFile(path.join(root, 'TraciHome.tsx'), 'utf8');
+  const tickets = await readFile(path.join(root, 'TicketsPage.tsx'), 'utf8');
   assert.match(shell, /TraciHome/);
   assert.match(shell, /if \(ordersOnly\) return 'home'/);
+  assert.match(shell, /data-tab="tickets"/);
   assert.match(shell, /data-tab="settings"/);
-  assert.match(home, /Submit ticket/);
+  assert.doesNotMatch(home, /Submit ticket/);
+  assert.match(tickets, /Submit ticket/);
+  assert.match(tickets, /My tickets/);
   assert.doesNotMatch(home, /A general note, not only an order problem/);
   assert.doesNotMatch(home, /Receive/);
   assert.doesNotMatch(home, /Register/);
