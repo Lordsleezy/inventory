@@ -82,6 +82,7 @@ export type AppShipmentDetailProps = {
   onTicketSubmitted?: () => void;
   onReload?: () => void;
   storePhone?: boolean;
+  ordersOnly?: boolean;
 };
 
 /** Full shipment page for a manual bundle — same black/white flow as a single order. */
@@ -94,7 +95,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
     onSaveTracking, onUploadLabel, onVoidLabel, labelInputRef,
     onUrl, onLabelFile, labelHit, trackingPick, onConfirmTrackingPick, onDismissLabelHit,
     onUseMarketplaceTracking, onUseLabelTracking, onRetryLabelExtract, onManualTracking,
-    onUnbundle, unbundleBusy, showUnbundle, onVerifyWeight, storePhone = false,
+    onUnbundle, unbundleBusy, showUnbundle, onVerifyWeight, storePhone = false, ordersOnly = false,
   } = props;
 
   const [weightDraft, setWeightDraft] = useState('');
@@ -406,6 +407,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                   refreshKey={photoRefreshKey}
                   showButton
                   captureOnly
+                  photoOnly={ordersOnly}
                 />
               </div>
             ))}

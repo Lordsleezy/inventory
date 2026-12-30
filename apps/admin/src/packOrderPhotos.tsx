@@ -182,7 +182,7 @@ export async function saveOrderVideos(
 
 /** Photos / working videos for this order, shown at the bottom of the order. */
 export function PackOrderPhotos({
-  client, storeId, order, refreshKey = 0, showButton = !!0, captureOnly = false, // pragma: allowlist secret
+  client, storeId, order, refreshKey = 0, showButton = false, captureOnly = false, photoOnly = false,
 }: {
   client: SupabaseClient;
   storeId: string;
@@ -191,6 +191,8 @@ export function PackOrderPhotos({
   showButton?: boolean;
   /** Phone pack screen: record video in the camera. Hide gallery upload. */
   captureOnly?: boolean;
+  /** Clock login 2222: take a photo only. No working video. */
+  photoOnly?: boolean;
 }) {
   const [photos, setPhotos] = useState<PackOrderPhoto[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -359,17 +361,18 @@ export function PackOrderPhotos({
   return (
     <section className="app-order-pack-photos">
       <div className="actions">
-        <h3 className="app-order-ready-head">Order photos & working video</h3>
+        <h3 className="app-order-ready-head">{photoOnly ? 'Order photo' : 'Order photos & working video'}</h3>
         {showButton && (
           <>
             <CaptureFileButton
-              label={busy ? 'Saving…' : 'Take photos'}
+              label={busy ? 'Saving…' : photoOnly ? 'Take photo' : 'Take photos'}
               className={`${captureOnly ? 'app-order-media-btn' : 'secondary'} app-order-take-photos`}
               capture
               multiple
               disabled={busy || recording}
               onFiles={onFiles}
             />
+            {!photoOnly && (
             <button
               type="button"
               className={`${captureOnly ? 'app-order-media-btn' : 'secondary'} app-order-record-video`}
@@ -378,7 +381,8 @@ export function PackOrderPhotos({
             >
               Record working video
             </button>
-            {!captureOnly && (
+            )}
+            {!captureOnly && !photoOnly && (
               <>
                 <button
                   type="button"

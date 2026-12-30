@@ -96,6 +96,7 @@ export type AppOrderDetailProps = {
   onRetryLabelExtract?: () => void;
   onManualTracking?: (number: string, carrier: string) => void;
   storePhone?: boolean;
+  ordersOnly?: boolean;
 };
 
 export function AppOrderDetail(props: AppOrderDetailProps) {
@@ -110,6 +111,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
     onUrl, onLabelFile, onPackProofFile, labelHit, trackingPick, onConfirmTrackingPick, onDismissLabelHit,
     onUseMarketplaceTracking, onUseLabelTracking, onRetryLabelExtract, onManualTracking,
     storePhone = false,
+    ordersOnly = false,
   } = props;
 
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -367,7 +369,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           </section>
         )}
 
-        <PackOrderPhotos client={client} storeId={storeId} order={order} refreshKey={photoRefreshKey} showButton={stage === 'toShip' || stage === 'packaged'} captureOnly />
+        <PackOrderPhotos client={client} storeId={storeId} order={order} refreshKey={photoRefreshKey} showButton={stage === 'toShip' || stage === 'packaged'} captureOnly photoOnly={ordersOnly} />
 
         {stage === 'packaged' && (
           <>

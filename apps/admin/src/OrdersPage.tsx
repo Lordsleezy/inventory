@@ -116,6 +116,8 @@ type Props = {
   onCommissionChanged: (ticketKey: string, next: CommissionOverride | null) => void;
   /** Staff desk: Verify weight, To ship, Packaged. Mark packaged, print a label, scan out. */
   packOnly?: boolean;
+  /** Clock login 2222 packs with a photo only. */
+  ordersOnly?: boolean;
   /** Open this order once the list loads (from a ticket). */
   focusOrderId?: string | null;
   onFocusHandled?: () => void;
@@ -181,7 +183,7 @@ function breakdown(rows: WebOrder[]) {
   };
 }
 
-export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false }: Props) {
+export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false, ordersOnly = false }: Props) {
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
   const [resyncing, setResyncing] = useState(!!0);
   const [resyncNote, setResyncNote] = useState('');
@@ -1053,7 +1055,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
               </div>
             )}
             <div className="desk-pack-step">
-              <h4>{packOnly ? '2. Photos and video' : '3. Photos and video'}</h4>
+              <h4>{ordersOnly ? (packOnly ? '2. Photo' : '3. Photo') : packOnly ? '2. Photos and video' : '3. Photos and video'}</h4>
               {((o.channel || '').toLowerCase() === 'amazon' || (o.channel || '').toLowerCase() === 'tiktok') && (
                 <div className="actions">
                   <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-proof-${o.id}`)?.click()}>
@@ -1065,13 +1067,14 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
               )}
               <div className="actions">
                 <CaptureFileButton
-                  label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
+                  label={busy === o.id + 'photos' ? 'Saving…' : ordersOnly ? 'Take photo' : 'Take photos'}
                   className="secondary"
                   capture
                   multiple
                   disabled={!!busy}
                   onFiles={(files) => { void uploadOrderPhotos(o, files); }}
                 />
+                {!ordersOnly && (
                 <CaptureFileButton
                   label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
                   className="secondary"
@@ -1080,6 +1083,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
                   disabled={!!busy}
                   onFiles={(files) => { void uploadOrderVideos(o, files); }}
                 />
+                )}
               </div>
             </div>
             <div className="desk-pack-step">
@@ -1110,13 +1114,14 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
             <div className="actions">
               <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
               <CaptureFileButton
-                label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
+                label={busy === o.id + 'photos' ? 'Saving…' : ordersOnly ? 'Take photo' : 'Take photos'}
                 className="secondary"
                 capture
                 multiple
                 disabled={!!busy}
                 onFiles={(files) => { void uploadOrderPhotos(o, files); }}
               />
+              {!ordersOnly && (
               <CaptureFileButton
                 label={busy === o.id + 'videos' ? 'Saving…' : 'Working video'}
                 className="secondary"
@@ -1125,6 +1130,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
                 disabled={!!busy}
                 onFiles={(files) => { void uploadOrderVideos(o, files); }}
               />
+              )}
             </div>
             <p className="hint">Use Scan out pickup when someone picks the packages up.</p>
           </>
@@ -1283,7 +1289,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
             <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
           </div>
         )}
-        <PackOrderPhotos client={client} storeId={storeId} order={o} refreshKey={photoTick[o.id] || 0} showButton={false} />
+        <PackOrderPhotos client={client} storeId={storeId} order={o} refreshKey={photoTick[o.id] || 0} showButton={false} photoOnly={ordersOnly} />
       </div>
     );
   };
