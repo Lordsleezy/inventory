@@ -20,3 +20,4 @@ export function ebayLineRepair(plans: EbayLinePlan[], existing: Array<Record<str
 export function refundScope(order: unknown): { scope: string; skus: string[] };
 export function orderRefundAmountCents(order: unknown): number;
 export function trackingUploads(rows: Array<Record<string, unknown>>): Array<Record<string, unknown>>;
+export function ebayLotSkus(sku: unknown): string[];
