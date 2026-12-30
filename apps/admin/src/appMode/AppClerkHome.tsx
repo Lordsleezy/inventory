@@ -15,7 +15,6 @@ type Props = {
   onOpenReceive: () => void;
   onOpenRegister: () => void;
   onOpenInventory: () => void;
-  onOpenLocations: () => void;
   onOpenPayout?: () => void;
 };
 
@@ -49,7 +48,6 @@ export function AppClerkHome({
   onOpenReceive,
   onOpenRegister,
   onOpenInventory,
-  onOpenLocations,
   onOpenPayout,
 }: Props) {
   const name = firstName(displayName, email);
@@ -110,7 +108,6 @@ export function AppClerkHome({
         <button type="button" onClick={onOpenReceive}><b>Receive</b><small>Scan a unit in</small></button>
         <button type="button" onClick={onOpenRegister}><b>Sell</b><small>Register</small></button>
         <button type="button" onClick={onOpenInventory}><b>Stock</b><small>Find a unit</small></button>
-        <button type="button" onClick={onOpenLocations}><b>Move</b><small>Bays and shelves</small></button>
       </div>
     </div>
   );

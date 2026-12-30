@@ -61,8 +61,10 @@ test('Jacob and Brooke staff can open Safe, other staff cannot', () => {
   assert.ok(labels.includes('Receipts'));
   assert.equal(labels.includes('Numbers'), false);
   assert.deepEqual(deskNavGroups('staff').flatMap((g) => g.links.map((l) => l.label)), [
-    'Register', 'Inventory', 'Receive', 'Orders', 'Shipping labels', 'Locations', 'Audit', 'Tickets', 'Settings',
+    'Register', 'Inventory', 'Receive', 'Orders', 'Shipping labels', 'Tickets', 'Settings',
   ]);
+  assert.equal(deskAllowedPages('staff')?.includes('locations'), false);
+  assert.equal(deskAllowedPages('staff')?.includes('audit'), false);
 });
 
 test('owner jump grid has six outline destinations', () => {
@@ -71,5 +73,5 @@ test('owner jump grid has six outline destinations', () => {
     OWNER_JUMP_LINKS.map((l) => l.label),
     ['Numbers', 'Reports', 'Safe', 'Manifests', 'Cameras', 'Locations'],
   );
-  assert.equal(ASSOCIATE_LINKS.length, 9);
+  assert.equal(ASSOCIATE_LINKS.length, 7);
 });

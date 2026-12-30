@@ -135,8 +135,6 @@ export const ASSOCIATE_LINKS: DeskLink[] = [
   { page: 'inventory', label: 'Receive', hint: 'Add a unit', inventoryTab: 'receive' },
   { page: 'orders', label: 'Orders', hint: 'Ship & track' },
   { page: 'shipping-labels', label: 'Shipping labels', hint: 'Cheapest Pirate Ship label' },
-  { page: 'locations', label: 'Locations', hint: 'Bays & bins' },
-  { page: 'audit', label: 'Audit', hint: 'Count the floor' },
   { page: 'tickets', label: 'Tickets', hint: "Can't scan & tech" },
   { page: 'settings', label: 'Settings', hint: 'Your account' },
 ];
@@ -152,6 +150,8 @@ export const OWNER_EXTRA_LINKS: DeskLink[] = [
 
 export const OWNER_LINKS: DeskLink[] = [
   ...ASSOCIATE_LINKS.filter((l) => l.page !== 'settings'),
+  { page: 'locations', label: 'Locations', hint: 'Bays & bins' },
+  { page: 'audit', label: 'Audit', hint: 'Count the floor' },
   ...OWNER_EXTRA_LINKS,
   { page: 'settings', label: 'Settings', hint: 'Your account' },
 ];
@@ -165,16 +165,20 @@ export const PHONE_TAB_ORDER = ['home', 'inventory', 'receive', 'register', 'ord
 const PHONE_TAB_MEMBERSHIP: Record<DeskAccess, readonly string[]> = {
   admin: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
   owner: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
-  // Staff catch-all is More (Audit, Tickets, Settings live there — not bottom tabs).
-  staff: ['inventory', 'receive', 'register', 'orders', 'locations', 'more'],
+  // Staff catch-all is More (Tickets, Settings live there — not bottom tabs).
+  staff: ['inventory', 'receive', 'register', 'orders', 'more'],
 };
 
-/** Phone dock: Home, Receive, Register, Orders, Locations, More. Inventory and Shipping labels live under More. */
-const PHONE_DOCK_TABS = ['home', 'receive', 'register', 'orders', 'locations', 'more'] as const;
+/** Phone dock. Admin and owner keep Locations. Clerks do not. Shipping labels stay on desktop. */
+const PHONE_DOCK_TABS: Record<DeskAccess, readonly string[]> = {
+  admin: ['home', 'receive', 'register', 'orders', 'locations', 'more'],
+  owner: ['home', 'receive', 'register', 'orders', 'locations', 'more'],
+  staff: ['home', 'receive', 'register', 'orders', 'more'],
+};
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean }): string[] {
   void opts?.paulUi;
-  const tabs: string[] = [...PHONE_DOCK_TABS];
+  const tabs: string[] = [...PHONE_DOCK_TABS[access]];
   // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
   if (access === 'staff' && opts?.commission) tabs.splice(tabs.length - 1, 0, 'commission');
   void opts?.safeCash; // Safe/Receipts stay under More for cash staff
@@ -212,7 +216,7 @@ export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean
   if (access === 'owner') {
     return ['home', 'register', 'inventory', 'orders', 'shipping-labels', 'locations', 'audit', 'tickets', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];
   }
-  const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'shipping-labels', 'locations', 'audit', 'tickets', 'settings'];
+  const pages: MainPage[] = ['home', 'register', 'inventory', 'orders', 'shipping-labels', 'tickets', 'settings'];
   if (opts?.safeCash) pages.push('withdrawals', 'receipts');
   return pages;
 }

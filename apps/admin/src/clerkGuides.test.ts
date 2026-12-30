@@ -55,6 +55,7 @@ test('Audit guide is gone; phone shell no longer wraps Audit in a guide', async 
   assert.doesNotMatch(guides, /AUDIT_GUIDE/);
   assert.doesNotMatch(shell, /AUDIT_GUIDE/);
   assert.match(shell, /morePage === 'audit'/);
+  assert.match(shell, /fullAccess \|\| ownerAccess\) && morePage === 'audit'/);
   assert.match(shell, /app-stack/);
   assert.match(gate, /Scroll to bottom to continue/);
   assert.match(gate, /checklistReachedEnd/);

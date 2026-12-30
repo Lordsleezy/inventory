@@ -14,18 +14,18 @@ function labelsIn(src: string): string[] {
 test('phone tab bar: admin, owner, and staff floor tabs', () => {
   assert.deepEqual(phoneTabIds('admin'), ['home', 'receive', 'register', 'orders', 'locations', 'more']);
   assert.deepEqual(phoneTabIds('owner'), ['home', 'receive', 'register', 'orders', 'locations', 'more']);
-  assert.deepEqual(phoneTabIds('staff'), ['home', 'receive', 'register', 'orders', 'locations', 'more']);
+  assert.deepEqual(phoneTabIds('staff'), ['home', 'receive', 'register', 'orders', 'more']);
   assert.deepEqual(
     phoneTabIds('staff', { safeCash: !!1 }),
-    ['home', 'receive', 'register', 'orders', 'locations', 'more'],
+    ['home', 'receive', 'register', 'orders', 'more'],
   );
   assert.deepEqual(
     phoneTabIds('staff', { commission: !!1 }),
-    ['home', 'receive', 'register', 'orders', 'locations', 'commission', 'more'],
+    ['home', 'receive', 'register', 'orders', 'commission', 'more'],
   );
   assert.deepEqual(
     phoneTabIds('staff', { safeCash: !!1, commission: !!1 }),
-    ['home', 'receive', 'register', 'orders', 'locations', 'commission', 'more'],
+    ['home', 'receive', 'register', 'orders', 'commission', 'more'],
   );
   assert.deepEqual(
     phoneTabIds('admin', { paulUi: !!1 }),
@@ -37,10 +37,13 @@ test('phone tab bar: admin, owner, and staff floor tabs', () => {
   );
   assert.deepEqual(
     phoneTabIds('staff', { paulUi: !!1 }),
-    ['home', 'receive', 'register', 'orders', 'locations', 'more'],
+    ['home', 'receive', 'register', 'orders', 'more'],
   );
   assert.ok(!phoneTabIds('admin').includes('shipping-labels'));
   assert.ok(!phoneTabIds('staff').includes('shipping-labels'));
+  assert.ok(!phoneTabIds('staff').includes('locations'));
+  assert.ok(phoneTabIds('admin').includes('locations'));
+  assert.ok(phoneTabIds('owner').includes('locations'));
   assert.ok(!phoneTabIds('admin').includes('audit'));
   assert.ok(!phoneTabIds('admin').includes('tickets'));
   assert.ok(!phoneTabIds('staff').includes('audit'));
@@ -62,7 +65,12 @@ test('desktop nav: admin keeps channels and money, owner and staff do not', () =
   assert.ok(owner.includes('Cameras'));
   assert.equal(staff.includes('Cameras'), false);
   assert.deepEqual(owner, ['Register', 'Orders', 'Shipping labels', 'Inventory', 'Receive', 'Manifests', 'Locations', 'Audit', 'Tickets', 'Numbers', 'Reports', 'Safe', 'Cameras', 'Settings']);
-  assert.deepEqual(staff, ['Register', 'Inventory', 'Receive', 'Orders', 'Shipping labels', 'Locations', 'Audit', 'Tickets', 'Settings']);
+  assert.deepEqual(staff, ['Register', 'Inventory', 'Receive', 'Orders', 'Shipping labels', 'Tickets', 'Settings']);
+  assert.equal(deskAllowedPages('staff')?.includes('locations'), false);
+  assert.equal(deskAllowedPages('staff')?.includes('audit'), false);
+  assert.equal(deskAllowedPages('staff')?.includes('shipping-labels'), true);
+  assert.equal(deskAllowedPages('owner')?.includes('locations'), true);
+  assert.equal(deskAllowedPages('owner')?.includes('audit'), true);
   assert.equal(deskNavGroups('admin'), DESK_GROUPS);
   assert.equal(deskAllowedPages('admin'), null);
   assert.equal(deskAllowedPages('owner')?.includes('ebay'), false);
@@ -86,9 +94,14 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   const ownerBlock = more.slice(more.indexOf('function OwnerMoreHome'), more.indexOf('export function AppMoreHome'));
   const ownerMore = [...ownerBlock.matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
   const other = labelsIn(more.slice(more.indexOf('export function AppMoreOther'), more.indexOf('Rows from')));
-  assert.deepEqual(adminMore, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Shipping labels', 'Returns', 'Claims', 'Other']);
+  assert.deepEqual(adminMore, ['Live sales', 'Receipts', 'Register', 'Safe', 'Numbers', 'Payouts', 'Reports', 'Locations', 'Audit', 'Tickets', 'Returns', 'Claims', 'Other']);
   assert.match(more, /PaulMoreDash/);
-  assert.deepEqual(ownerMore, ['Shipping labels', 'Manifests', 'Locations', 'Audit', 'Tickets', 'Numbers', 'Payouts', 'Reports', 'Safe', 'Cameras', 'Settings']);
+  assert.deepEqual(ownerMore, ['Manifests', 'Locations', 'Audit', 'Tickets', 'Numbers', 'Payouts', 'Reports', 'Safe', 'Cameras', 'Settings']);
+  const staffMore = home.slice(home.indexOf(') : staffSession ? ('));
+  assert.doesNotMatch(staffMore, /setPage\('audit'\)/);
+  assert.doesNotMatch(staffMore, /setPage\('shipping-labels'\)/);
+  assert.doesNotMatch(staffMore, /Locations/);
+  assert.match(staffMore, /setPage\('tickets'\)/);
   for (const label of ['eBay', 'Amazon', 'TikTok', 'Depop', 'Connections & sync', 'Dropship', 'Insights']) {
     assert.ok(other.includes(label), label);
     assert.equal(ownerMore.includes(label), false, `owner More leaked ${label}`);
