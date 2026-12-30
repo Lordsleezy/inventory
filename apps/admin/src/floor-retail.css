@@ -825,3 +825,37 @@ html.paul-ui.floor-retail.app-mode .app-tab-panel .app-order-detail-stack.app-or
 html.paul-ui.floor-retail.app-mode .app-order-detail-v2 .app-order-dock-v2 {
   padding: 10px 16px 12px;
 }
+
+/* Orders header stays put. The list scrolls under an opaque bar. */
+html.paul-ui.floor-retail.app-mode .app-tab-panel[data-tab="orders"]:has(.orders-retail) {
+  overflow: hidden;
+}
+html.paul-ui.floor-retail.app-mode .app-tab-panel[data-tab="orders"] .app-pull-sheet:has(.orders-retail) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+html.paul-ui.floor-retail.app-mode .orders-retail {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+html.paul-ui.floor-retail.app-mode .orders-retail .orders-sticky-head {
+  position: relative;
+  top: auto;
+  flex: 0 0 auto;
+  z-index: 5;
+  background: var(--retail-bg) !important;
+  background-color: var(--retail-bg) !important;
+}
+html.paul-ui.floor-retail.app-mode .orders-retail > .app-group {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
