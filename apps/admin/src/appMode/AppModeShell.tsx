@@ -18,7 +18,6 @@ import { AppOrders } from './AppOrders';
 import { AppCommission } from './AppCommission';
 import { ReturnsPage } from '../ReturnsPage';
 import { ClaimsPage } from '../ClaimsPage';
-import { PackingLabelsPage } from '../PackingLabelsPage';
 import { AppChannel } from './AppChannel';
 import {
   AppMoreHome,
@@ -427,6 +426,8 @@ export function AppModeShell({
   }
 
   const openMorePage = (p: MoreId) => {
+    if (p === 'shipping-labels') return;
+    if ((p === 'audit' || p === 'locations') && !fullAccess && !ownerAccess) return;
     history.pushState({ floorApp: 1, more: p }, '');
     setTab('more');
     setMoreReturnTo(null);
@@ -473,7 +474,6 @@ export function AppModeShell({
                 onOpenReceive={() => switchTab('receive')}
                 onOpenRegister={() => switchTab('register')}
                 onOpenInventory={() => switchTab('inventory')}
-                onOpenLocations={() => switchTab('locations')}
                 onOpenPayout={showCommission ? () => switchTab('commission') : undefined}
               />
             )}
@@ -609,6 +609,8 @@ export function AppModeShell({
               paulUi={paulUi}
               onOpenInventory={() => switchTab('inventory')}
               setPage={(p) => {
+                if (p === 'shipping-labels') return;
+                if ((p === 'audit' || p === 'locations') && !fullAccess && !ownerAccess) return;
                 history.pushState({ floorApp: 1, more: p }, '');
                 setMoreReturnTo(null);
                 setMorePage(p);
@@ -631,6 +633,7 @@ export function AppModeShell({
             <ReceiptsPage client={client} money={money} stamp={stamp} variant="app" canEdit={false} />
           </AppReportsNative>
         )}
+        {(fullAccess || ownerAccess) && (
         <AppTabPanel
           tab="locations"
           hidden={tab !== 'locations'}
@@ -651,6 +654,7 @@ export function AppModeShell({
             />
           )}
         </AppTabPanel>
+        )}
 
         {showCommission && (
           <div className="app-tab-panel" data-tab="commission" hidden={tab !== 'commission'}>
@@ -677,11 +681,6 @@ export function AppModeShell({
         {fullAccess && morePage === 'claims' && storeId && (
           <div className="app-stack">
             <ClaimsPage client={client} storeId={storeId} money={money} stamp={stamp} variant="app" onBack={leaveMorePage} />
-          </div>
-        )}
-        {morePage === 'shipping-labels' && (
-          <div className="app-stack">
-            <PackingLabelsPage client={client} accessToken={session.access_token} money={money} admin={fullAccess} variant="app" onBack={leaveMorePage} />
           </div>
         )}
         {fullAccess && morePage === 'returns' && (
@@ -816,7 +815,7 @@ export function AppModeShell({
               : <p className="app-footer-count">This login can’t ring sales. Ask an owner to add a staff row.</p>}
           </AppReportsNative>
         )}
-        {morePage === 'audit' && (
+        {(fullAccess || ownerAccess) && morePage === 'audit' && (
           <div className="app-stack">
             <AuditPage
               client={client}

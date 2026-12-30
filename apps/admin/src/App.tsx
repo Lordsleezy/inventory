@@ -1041,17 +1041,17 @@ export function App() {
   {(moneyAccess || safeCashOnly) && page === 'withdrawals' && <MoneyPage client={sb} storeId={store} accessToken={session.access_token} money={money} stamp={stamp} cashOnly={safeCashOnly} />}
   {moneyAccess && page === 'books' && <BooksPage client={sb} money={money} />}
   {moneyAccess && page === 'manifests' && <ManifestsPage client={sb} storeId={store} money={money} layout="desktop" />}
-  {(fullAccess || registerOnly) && page === 'locations' && (
+  {(fullAccess || deskAccess === 'owner') && page === 'locations' && (
     <LocationsPage
       client={sb}
       storeId={store}
       canManage={fullAccess}
-      canAddBay={fullAccess || registerOnly}
+      canAddBay={fullAccess || deskAccess === 'owner'}
       accessToken={session.access_token}
       money={money}
     />
   )}
-  {(fullAccess || registerOnly) && page === 'audit' && (
+  {(fullAccess || deskAccess === 'owner') && page === 'audit' && (
     <AuditPage client={sb} />
   )}
   {(fullAccess || registerOnly) && page === 'tickets' && (

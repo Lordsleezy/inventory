@@ -76,10 +76,12 @@ test('Tickets is a desk page and lives under phone More, not the tab bar', async
   assert.match(shell, /canManageQueue=\{fullAccess\}/);
   assert.match(app, /canManageQueue=\{fullAccess\}/);
   assert.match(shell, /morePage === 'audit'/);
+  assert.match(shell, /fullAccess \|\| ownerAccess\) && morePage === 'audit'/);
   assert.doesNotMatch(shell, /id: 'tickets'/);
   assert.doesNotMatch(shell, /id: 'audit'/);
   assert.match(more, /setPage\('tickets'\)/);
   assert.match(more, /setPage\('audit'\)/);
+  assert.doesNotMatch(more, /setPage\('shipping-labels'\)/);
   // Phone tickets scroll inside the stack (body scroll is locked in app mode).
   assert.match(shell, /morePage === 'tickets'[\s\S]*?app-stack[\s\S]*?TicketsPage/m);
 });

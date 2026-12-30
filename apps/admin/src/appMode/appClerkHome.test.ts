@@ -20,6 +20,8 @@ test('clerk phone Home shows current payout only for Jacob and Brooke', async ()
   assert.match(shell, /storePhone &&/);
   assert.match(shell, /!storePhone &&/);
   assert.match(shell, /Find a unit, receive stock, or open an order/);
+  assert.doesNotMatch(home, /onOpenLocations/);
+  assert.doesNotMatch(home, /Bays and shelves/);
 });
 
 test('Receive barcode scanner uses a rectangle with four corners and a red line', async () => {
