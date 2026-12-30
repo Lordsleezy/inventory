@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
 import { displayOrderTitle, orderLineQty, orderSoldConditionLabel } from '../orderDisplay';
@@ -7,7 +8,7 @@ import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
-  canBuyLabel, hasLabel, onFileWeightLb, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel,
+  canBuyLabel, hasLabel, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel,
   orderNeedsLabel, orderStepBackActionLabel,
   orderStage, shipmentQueue, weightChanged, carrierTrackUrl, type OrderStage,
 } from '../orderStage';
@@ -18,7 +19,6 @@ import { LabelTrackingPicker, LabelTrackingResult } from '../LabelTrackingResult
 import { LabelTrackingProblem } from '../LabelTrackingProblem';
 import { formatTrackingDisplay } from '../trackingNormalize';
 import { AppOrderStageLine } from './AppOrderStageLine';
-import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { PackOrderPhotos } from '../packOrderPhotos';
 import { WeightOrderTicket } from '../WeightOrderTicket';
 import { OrderReviewCard } from '../OrderReviewCard';
@@ -66,7 +66,7 @@ export type AppOrderDetailProps = {
   onPrintLabel: (download?: boolean) => void;
   onMarkPackaged: () => void;
   onVerifyWeight: (weightLb: number, confirmed?: boolean) => void;
-  onMarkShipped: (barcode: string, overrideReason?: string) => void | Promise<boolean>;
+  onMarkShipped: () => void | Promise<boolean>;
   onMarkDelivered: () => void;
   onStepBack: () => void;
   onFloorCancel: () => void;
@@ -114,12 +114,10 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
 
   const [photosOpen, setPhotosOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [verifyShip, setVerifyShip] = useState(false);
-  const onFileLb = onFileWeightLb(order);
-  const [weightDraft, setWeightDraft] = useState(() => (onFileLb != null ? String(onFileLb) : ''));
+  const [weightDraft, setWeightDraft] = useState('');
   useEffect(() => {
-    setWeightDraft(onFileLb != null ? String(onFileLb) : '');
-  }, [order.id, onFileLb]);
+    setWeightDraft('');
+  }, [order.id]);
   const stage = orderStage(order);
   const reviewLines = props.reviewPeers || [order];
   const inReview = isAdmin && shipmentQueue(reviewLines) === 'needsReview';
@@ -188,7 +186,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
       return { kicker: storePhone ? 'Next' : 'Next step', label: storePhone ? 'Box is sealed' : 'Pack it up', action: onMarkPackaged, primary: busy === 'packaged' ? '…' : storePhone ? 'Mark packed' : 'Mark packaged' };
     }
     if (stage === 'packaged') {
-      return { kicker: storePhone ? 'Next' : 'Next step', label: 'Hand to carrier', action: () => setVerifyShip(true), primary: 'Mark shipped' };
+      return { kicker: storePhone ? 'Next' : 'Next step', label: 'Hand to carrier', action: () => { void onMarkShipped(); }, primary: 'Mark shipped' };
     }
     if (stage === 'shipped' && isAdmin) {
       return { kicker: 'Next step', label: 'Confirm delivery', action: onMarkDelivered, primary: busy === 'delivered' ? '…' : 'Mark delivered' };
@@ -283,23 +281,6 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                 onChange={(e) => setWeightDraft(e.target.value)}
               />
             </label>
-            {onFileLb != null && (
-              <p className="app-order-status-sub" style={{ marginTop: 10 }}>
-                On file: {onFileLb} lb
-                {' · '}
-                <button
-                  type="button"
-                  className="app-order-text-link"
-                  disabled={!!busy}
-                  onClick={() => {
-                    setWeightDraft(String(onFileLb));
-                    onVerifyWeight(onFileLb, true);
-                  }}
-                >
-                  {storePhone && onFileLb != null ? `Use ${onFileLb} lb on file` : 'Confirm on file'}
-                </button>
-              </p>
-            )}
           </section>
         )}
 
@@ -501,7 +482,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           <button
             type="button"
             className="app-order-dock-v2-btn"
-            disabled={!!busy || dock.primary.startsWith('…')}
+            disabled={!!busy || dock.primary.startsWith('…') || (stage === 'verifyWeight' && !(Number(String(weightDraft || '').trim()) > 0))}
             onClick={() => {
               if (dock.primary === 'Buy label') onLabelOpen();
               else dock.action();
@@ -512,22 +493,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
         </div>
       )}
 
-      {verifyShip && (
-        <AppOrderShipVerifySheet
-          order={order}
-          isAdmin={isAdmin}
-          busy={busy === 'shipped'}
-          error={error}
-          storePhone={storePhone}
-          onClose={() => setVerifyShip(false)}
-          onConfirm={async (barcode, reason) => {
-            const ok = await onMarkShipped(barcode, reason);
-            if (ok) setVerifyShip(false);
-          }}
-        />
-      )}
 
-      {photosOpen && (
+      {photosOpen && createPortal(
         <div className="app-order-photo-sheet" role="dialog" aria-modal="true">
           <div className="app-order-photo-sheet-bar">
             <button type="button" onClick={() => setPhotosOpen(false)}>Done</button>
@@ -537,7 +504,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
               <UnitListThumb key={p.id} client={client} photoPath={p.path} urls={photoUrls} onUrl={onUrl} className="app-order-photo-grid-thumb" />
             ))}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <input ref={labelInputRef} className="sr-only" type="file" accept="application/pdf,image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onLabelFile(f); }} />

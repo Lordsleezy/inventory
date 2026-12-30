@@ -6,6 +6,18 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
+test('phone Mark shipped does not open the scan sheet', async () => {
+  const orders = await readFile(path.join(root, 'AppOrders.tsx'), 'utf8');
+  const detail = await readFile(path.join(root, 'AppOrderDetail.tsx'), 'utf8');
+  const shipment = await readFile(path.join(root, 'AppShipmentDetail.tsx'), 'utf8');
+  assert.doesNotMatch(orders, /AppOrderShipVerifySheet/);
+  assert.doesNotMatch(detail, /AppOrderShipVerifySheet/);
+  assert.doesNotMatch(shipment, /AppOrderShipVerifySheet/);
+  assert.match(orders, /onMarkShipped=\{\(\) => \{ void markShipped\(o\); \}\}/);
+  assert.match(detail, /void onMarkShipped\(\)/);
+  assert.match(shipment, /void onMarkShipped\(\)/);
+});
+
 test('admin ship override has a Mark shipped button after the reason', async () => {
   const sheet = await readFile(path.join(root, 'AppOrderShipVerifySheet.tsx'), 'utf8');
   const css = await readFile(path.join(root, 'ordersApp.css'), 'utf8');
