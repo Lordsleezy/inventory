@@ -49,6 +49,9 @@ test('phone print uses the cut-down label page instead of a Chrome intent', () =
   assert.doesNotMatch(src, /Building the label|intent:\/\/|about:blank|startAndroidPrint|openChromeLabelPrint/);
   assert.doesNotMatch(orders, /startAndroidPrint/);
   assert.match(page, /if \(platform !== 'ios'\) window\.print\(\)/);
+  assert.match(page, /navigator\.share\(payload\)/);
+  assert.match(page, /platform !== 'ios'/);
+  assert.match(page, /Tap Print\. Then choose Print\./);
   assert.match(page, /params\.getAll\('src'\)/);
   assert.match(page, /location\.origin/);
   assert.match(page, /window\.print\(\)/);
