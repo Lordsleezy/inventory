@@ -829,12 +829,14 @@ html.paul-ui.floor-retail.app-mode .app-order-detail-v2 .app-order-dock-v2 {
 /* Orders header stays put. The list scrolls under an opaque bar. */
 html.paul-ui.floor-retail.app-mode .app-tab-panel[data-tab="orders"]:has(.orders-retail) {
   overflow: hidden;
+  padding-bottom: 0 !important;
 }
 html.paul-ui.floor-retail.app-mode .app-tab-panel[data-tab="orders"] .app-pull-sheet:has(.orders-retail) {
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-bottom: 0 !important;
 }
 html.paul-ui.floor-retail.app-mode .orders-retail {
   flex: 1;
@@ -858,4 +860,13 @@ html.paul-ui.floor-retail.app-mode .orders-retail > .app-group {
   -webkit-overflow-scrolling: touch;
   align-content: start;
   grid-auto-rows: max-content;
+  /* Cards scroll down to the tab bar. One clearance inside the list keeps the last card reachable. */
+  margin-bottom: 0 !important;
+  padding-bottom: calc(76px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)));
+}
+html.paul-ui.floor-retail.app-mode .orders-retail > .app-group.has-bundle-bar {
+  padding-bottom: calc(160px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)));
+}
+html.paul-ui.floor-retail.app-mode .orders-retail > .app-group.has-bundle-bar.has-ship-to {
+  padding-bottom: calc(min(70vh, 480px) + 72px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)));
 }
