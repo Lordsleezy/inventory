@@ -41,6 +41,8 @@ import { GuidedClerkPage } from '../GuidedClerkPage';
 import { INVENTORY_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
 import { AppHome } from './AppHome';
 import { AppClerkHome } from './AppClerkHome';
+import { TraciHome } from '../TraciHome';
+import type { TraciQueue } from '../traciHome';
 import type { DeskPulse } from '../deskPulse';
 
 export type AppTab = 'home' | 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
@@ -231,7 +233,7 @@ export function AppModeShell({
     try { printReturn = sessionStorage.getItem('floor-print-return') || ''; } catch { /* private mode */ }
     const backFromPrint = new URLSearchParams(location.search).get('page') === 'orders' || printReturn === 'toShip';
     if (backFromPrint) return 'orders';
-    if (ordersOnly) return 'orders';
+    if (ordersOnly) return 'home';
     if (homeDesk) return 'home';
     if (!fullAccess && !ownerAccess) return 'inventory';
     const page = parseNavFromLocation().page;
@@ -260,6 +262,7 @@ export function AppModeShell({
   };
   const [invKey, setInvKey] = useState(0);
   const [ordersKey, setOrdersKey] = useState(0);
+  const [ordersQueue, setOrdersQueue] = useState<TraciQueue | null>(null);
   const [locKey, setLocKey] = useState(0);
   const bumpInv = useCallback(() => setInvKey((n) => n + 1), []);
   const bumpOrders = useCallback(() => setOrdersKey((n) => n + 1), []);
@@ -418,7 +421,7 @@ export function AppModeShell({
     const allowed = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi, ordersOnly });
     // Paul can still open Inventory from Home/More even though it is off the tab bar.
     if (!allowed.includes(next) && !(homeDesk && next === 'inventory')) {
-      next = ordersOnly ? 'orders' : homeDesk ? 'home' : 'inventory';
+      next = ordersOnly ? 'home' : homeDesk ? 'home' : 'inventory';
     }
     const panel = document.querySelector('.app-tab-panel:not([hidden])') as HTMLElement | null;
     if (panel && tab) scrollPos.current[tab] = panel.scrollTop;
@@ -455,7 +458,18 @@ export function AppModeShell({
       <div className="app-mode-main">
         {homeDesk && (
           <div className="app-tab-panel" data-tab="home" hidden={tab !== 'home'}>
-            {tab === 'home' && opsHome && pulse && (
+            {tab === 'home' && ordersOnly && (
+              <TraciHome
+                client={client}
+                displayName={staffSession?.displayName || null}
+                email={session.user.email || null}
+                onOpenOrders={(queue) => {
+                  setOrdersQueue(queue);
+                  switchTab('orders');
+                }}
+              />
+            )}
+            {tab === 'home' && !ordersOnly && opsHome && pulse && (
               <AppHome
                 client={client}
                 accessToken={session.access_token}
@@ -474,7 +488,7 @@ export function AppModeShell({
                 onOpenLiveSales={() => openMorePage('sales')}
               />
             )}
-            {tab === 'home' && !opsHome && storePhone && (
+            {tab === 'home' && !ordersOnly && !opsHome && storePhone && (
               <AppClerkHome
                 client={client}
                 displayName={staffSession?.displayName || null}
@@ -488,7 +502,7 @@ export function AppModeShell({
                 onOpenPayout={showCommission ? () => switchTab('commission') : undefined}
               />
             )}
-            {tab === 'home' && !opsHome && !storePhone && (
+            {tab === 'home' && !ordersOnly && !opsHome && !storePhone && (
               <div className="app-clerk-home">
                 <p className="eyebrow">FLOOR</p>
                 <h1>Home</h1>
@@ -601,6 +615,8 @@ export function AppModeShell({
               paulUi={paulUi}
               storePhone={storePhone}
               ordersOnly={ordersOnly}
+              focusQueue={ordersQueue}
+              onFocusQueueHandled={() => setOrdersQueue(null)}
             />
           )}
         </AppTabPanel>

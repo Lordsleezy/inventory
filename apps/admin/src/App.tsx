@@ -39,6 +39,7 @@ import { refreshLabelPaper } from './labelPrint';
 import { AssociateSettings } from './AssociateSettings';
 import { type MainPage, type NavState, defaultNavState, desktopLanding, parseNavFromLocation, writeNavToLocation } from './navigation';
 import { HomePage } from './HomePage';
+import { TraciHome } from './TraciHome';
 import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
@@ -559,7 +560,7 @@ export function App() {
         const ordersOnlyLogin = viewerIsOrdersOnly(session?.user.email);
         const allowed = deskAllowedPages(nextAccess, { safeCash: nextAccess === 'staff' && viewerCanSeeSafeCash(staff?.displayName, session?.user.email), ordersOnly: ordersOnlyLogin });
         if (allowed && !allowed.includes(parseNavFromLocation().page)) {
-          setNav(defaultNavState(ordersOnlyLogin ? 'orders' : 'home'));
+          setNav(defaultNavState('home'));
         }
       } catch (e) {
         if (alive) setError(errText(e));
@@ -572,7 +573,7 @@ export function App() {
   useEffect(() => {
     if (!accessReady || (deskAccess === 'admin' && !ordersOnly)) return;
     const allowed = deskAllowedPages(deskAccess, deskOpts);
-    if (allowed && !allowed.includes(page)) setNav(defaultNavState(ordersOnly ? 'orders' : 'home'));
+    if (allowed && !allowed.includes(page)) setNav(defaultNavState('home'));
   }, [accessReady, deskAccess, page, safeCashOnly, ordersOnly]);
   const loadCommon = useCallback(async () => {
     if (!store) return;
@@ -941,7 +942,8 @@ export function App() {
     />
   </aside>
   <main className="content">{error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
-  {page === 'home' && <HomePage displayName={staffSession?.displayName || null} email={session.user.email || null} deskAccess={deskAccess} pulse={pulse} client={sb} accessToken={session.access_token} storeId={store || ''} money={money} onOpen={goNav} />}
+  {page === 'home' && ordersOnly && <TraciHome client={sb} displayName={staffSession?.displayName || null} email={session.user.email || null} desktop onOpenOrders={() => goNav({ page: 'orders' })} />}
+  {page === 'home' && !ordersOnly && <HomePage displayName={staffSession?.displayName || null} email={session.user.email || null} deskAccess={deskAccess} pulse={pulse} client={sb} accessToken={session.access_token} storeId={store || ''} money={money} onOpen={goNav} />}
   {page === 'register' && (staffSession
     ? <RegisterPage staffSession={staffSession} onNeedFullReload={() => { void loadSales(); }} />
     : <section className="panel"><Empty>This login can view Floor Admin but is not on the Floor staff list, so it cannot ring sales. Ask an owner to add a staff row for this account.</Empty></section>)}

@@ -50,7 +50,7 @@ test('phone tab bar: admin, owner, and staff floor tabs', () => {
   assert.ok(!phoneTabIds('staff').includes('tickets'));
   assert.ok(!phoneTabIds('admin', { commission: !!1 }).includes('commission'));
   assert.ok(!phoneTabIds('staff', { safeCash: !!1 }).includes('commission'));
-  assert.deepEqual(phoneTabIds('staff', { ordersOnly: !!1 }), ['orders', 'more']);
+  assert.deepEqual(phoneTabIds('staff', { ordersOnly: !!1 }), ['home', 'orders', 'more']);
   assert.ok(!phoneTabIds('staff', { ordersOnly: !!1 }).includes('register'));
   assert.ok(!phoneTabIds('staff', { ordersOnly: !!1 }).includes('receive'));
 });
