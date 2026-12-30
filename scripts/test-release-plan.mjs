@@ -52,7 +52,10 @@ test("daily release merges ready green master pull requests and waits on the res
   const daily = readFileSync(path.join(root, ".github/workflows/daily-release.yml"), "utf8");
   const manual = readFileSync(path.join(root, ".github/workflows/release-now.yml"), "utf8");
   assert.match(daily, /pull-requests: write/);
-  assert.doesNotMatch(manual, /pull-requests: write/);
+  // The reusable promote workflow requests this permission, so the manual
+  // caller must grant it or Release now fails before any job starts.
+  // promote.mjs still merges open pull requests only when reason is schedule.
+  assert.match(manual, /pull-requests: write/);
 });
 
 test("eBay sync wakes for both Pacific offsets and runs only at 10 AM and 10 PM", () => {
