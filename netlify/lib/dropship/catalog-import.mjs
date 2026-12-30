@@ -59,7 +59,15 @@ export async function importCatalogChunk(storeId, supplier = "cj", opts = {}) {
     return { ok: false, error: "adapter_disabled", run };
   }
 
-  let page = Math.max(1, Number(run.cursor_page) || 1);
+  // CJ's unfiltered US list stops at 6,000 rows and is almost all home goods.
+  // Walk third-level categories so jewelry, clothing, and bags are imported too.
+  const categories = typeof adapter.listCategoryIds === "function" ? await adapter.listCategoryIds(ctx) : [];
+  const useCategories = categories.length > 0;
+  let cursor = useCategories
+    ? decodeCatalogCursor(run.cursor_page, categories.length)
+    : { categoryIndex: 0, page: Math.max(1, Number(run.cursor_page) || 1) };
+  let page = cursor.page;
+  let categoryIndex = cursor.categoryIndex;
   let imported = Number(run.imported_count) || 0;
   let matchedUs = Number(run.matched_us_count) || 0;
   let points = Number(run.points_spent) || 0;
@@ -67,15 +75,16 @@ export async function importCatalogChunk(storeId, supplier = "cj", opts = {}) {
 
   for (let i = 0; i < maxPages; i++) {
     let result;
+    const categoryId = useCategories ? categories[categoryIndex]?.categoryId || null : null;
     try {
-      result = await adapter.listCatalog(ctx, { page, size: pageSize, usOnly: true });
+      result = await adapter.listCatalog(ctx, { page, size: pageSize, usOnly: true, categoryId });
     } catch (err) {
       await sb
         .from("supplier_catalog_runs")
         .update({
           status: "error",
           last_error: String(err.message || err).slice(0, 500),
-          cursor_page: page,
+          cursor_page: useCategories ? encodeCatalogCursor(categoryIndex, page) : page,
           imported_count: imported,
           matched_us_count: matchedUs,
           points_spent: points,
@@ -120,11 +129,16 @@ export async function importCatalogChunk(storeId, supplier = "cj", opts = {}) {
     await preferCheapest(storeId, result.items || []);
 
     if (!result.hasMore) {
+      if (useCategories && categoryIndex + 1 < categories.length) {
+        categoryIndex += 1;
+        page = 1;
+        continue;
+      }
       await sb
         .from("supplier_catalog_runs")
         .update({
           status: "done",
-          cursor_page: page,
+          cursor_page: useCategories ? encodeCatalogCursor(categoryIndex, page) : page,
           imported_count: imported,
           matched_us_count: matchedUs,
           points_spent: points,
@@ -146,7 +160,7 @@ export async function importCatalogChunk(storeId, supplier = "cj", opts = {}) {
     .from("supplier_catalog_runs")
     .update({
       status: stopped === "points_budget" ? "paused" : "running",
-      cursor_page: page,
+      cursor_page: useCategories ? encodeCatalogCursor(categoryIndex, page) : page,
       imported_count: imported,
       matched_us_count: matchedUs,
       points_spent: points,
@@ -169,6 +183,20 @@ export async function importCatalogChunk(storeId, supplier = "cj", opts = {}) {
     points,
     nextPage: page,
   };
+}
+
+export function decodeCatalogCursor(cursorPage, categoryCount = 0) {
+  const raw = Math.max(1, Number(cursorPage) || 1);
+  // Old runs stored a plain page number against the capped US list. Restart those
+  // at the first category so jewelry and clothing are not skipped.
+  if (!categoryCount || raw < 10000) return { categoryIndex: 0, page: 1 };
+  const categoryIndex = Math.min(categoryCount - 1, Math.floor(raw / 10000));
+  const page = Math.max(1, raw % 10000);
+  return { categoryIndex, page };
+}
+
+export function encodeCatalogCursor(categoryIndex, page) {
+  return Math.max(0, Number(categoryIndex) || 0) * 10000 + Math.max(1, Number(page) || 1);
 }
 
 function toRow(storeId, supplier, item) {

@@ -122,8 +122,11 @@ export async function syncDropshipPrices(storeId, opts = {}) {
       const suggested = suggestPriceCents(cost + shipMax, channel, rules) || product.price_cents;
       let nextPrice = Number(product.price_cents) || suggested;
       let priceAction = "hold";
-      if (suggested > nextPrice) {
-        nextPrice = suggested;
+      const compMedian = Number(cat?.raw?._floor?.comp_median_cents) || 0;
+      // List price comes from the eBay comparable median. A cost-based raise
+      // must not push a live listing back above that median.
+      if (suggested > nextPrice && compMedian > 0 && suggested <= compMedian && nextPrice < compMedian) {
+        nextPrice = Math.min(suggested, compMedian);
         priceAction = "raise";
       } else if (autoLower && suggested < nextPrice && suggested > 0) {
         nextPrice = suggested;

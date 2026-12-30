@@ -23,43 +23,53 @@ function median(nums) {
   return a[Math.floor(a.length / 2)];
 }
 
-/** Short query from CJ title — drop packing noise words. */
+const QUERY_STOP = /\b(for|with|and|the|new|hot|sale|free|shipping|high|quality|wholesale|dropship|cj|cifbuy|tiktok|temu|tememu)\b/gi;
+
+/** Short query from CJ title — drop supplier prefixes and packing noise. */
 export function compQueryFromTitle(title) {
   return String(title || "")
+    .replace(/[（(][^）)]*[）)]/g, " ")
     .replace(/[^\w\s-]/g, " ")
-    .replace(
-      /\b(for|with|and|the|new|hot|sale|free|shipping|high|quality|wholesale|dropship|cj)\b/gi,
-      " ",
-    )
+    .replace(QUERY_STOP, " ")
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
+    .filter((word) => word.length >= 3)
     .slice(0, 8)
     .join(" ");
 }
 
-export async function fetchEbayActiveComps(storeId, title, { limit = 12 } = {}) {
+export async function fetchEbayActiveComps(storeId, title, { limit = 40, sort = "" } = {}) {
   const q = compQueryFromTitle(title);
   if (q.length < 4) return { count: 0, median_cents: null, sample: [] };
   const filter = encodeURIComponent("buyingOptions:{FIXED_PRICE},conditions:{NEW}");
+  const sortQ = sort ? `&sort=${encodeURIComponent(sort)}` : "";
   const json = await ebayFetch(
     storeId,
     "GET",
-    `/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&limit=${Math.min(20, limit)}&filter=${filter}`,
+    `/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q)}&limit=${Math.min(50, Math.max(1, limit))}&filter=${filter}${sortQ}`,
   );
   const items = json?.itemSummaries || [];
   const sample = items
-    .map((i) => ({
-      title: String(i.title || "").slice(0, 80),
-      price_cents: Math.round(Number(i.price?.value) * 100) || null,
-      condition: i.condition || null,
-      url: i.itemWebUrl || null,
-    }))
+    .filter((i) => String(i.seller?.username || "").toLowerCase() !== "ikonikdeals2026")
+    .map((i) => {
+      const itemCents = Math.round(Number(i.price?.value) * 100) || 0;
+      const shipCents = Math.round(Number(i.shippingOptions?.[0]?.shippingCost?.value || 0) * 100) || 0;
+      return {
+        title: String(i.title || "").slice(0, 120),
+        // Our listings ship free, so compare against what the other buyer pays.
+        price_cents: itemCents > 0 ? itemCents + shipCents : null,
+        item_cents: itemCents || null,
+        shipping_cents: shipCents,
+        condition: i.condition || null,
+        url: i.itemWebUrl || null,
+      };
+    })
     .filter((s) => s.price_cents);
   return {
     count: sample.length,
     median_cents: median(sample.map((s) => s.price_cents)),
-    sample: sample.slice(0, 20),
+    sample: sample.slice(0, 50),
     query: q,
   };
 }

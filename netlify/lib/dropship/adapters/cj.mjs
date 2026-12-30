@@ -46,6 +46,11 @@ export const cjAdapter = {
       verifiedWarehouse: 1,
       features: ["enable_category"],
     };
+    if (opts.categoryId) params.categoryId = String(opts.categoryId);
+    if (opts.keyWord) params.keyWord = String(opts.keyWord).slice(0, 200);
+    if (opts.endSellPrice != null && Number.isFinite(Number(opts.endSellPrice))) {
+      params.endSellPrice = Number(opts.endSellPrice);
+    }
     const res = await ctx.queue.withBackoff(() => cjFetch(ctx, "GET", "/product/listV2", params, token));
     ctx.queue.recordSpend(CJ_POINTS.LIST);
     const rows = flattenListV2(res?.data);
@@ -58,6 +63,15 @@ export const cjAdapter = {
       hasMore: page < totalPages && items.length > 0,
       pointsSpent: CJ_POINTS.LIST,
     };
+  },
+
+  /** Third-level CJ categories, jewelry and clothing first. */
+  async listCategoryIds(ctx) {
+    if (!ctx.queue.canSpend(CJ_POINTS.QUERY)) return [];
+    const token = await ensureAccessToken(ctx);
+    const res = await ctx.queue.withBackoff(() => cjFetch(ctx, "GET", "/product/getCategory", {}, token));
+    ctx.queue.recordSpend(CJ_POINTS.QUERY);
+    return flattenCategoryIds(res?.data);
   },
 
   async getProduct(ctx, productId, variantId = null) {
@@ -553,6 +567,37 @@ async function cjFetch(ctx, method, path, params, token) {
   return json;
 }
 
+const CATEGORY_PRIORITY = [
+  "Jewelry & Watches",
+  "Women's Clothing",
+  "Men's Clothing",
+  "Bags & Shoes",
+];
+
+function flattenCategoryIds(data) {
+  const firsts = Array.isArray(data) ? data : [];
+  const ranked = [...firsts].sort((a, b) => {
+    const ai = CATEGORY_PRIORITY.indexOf(a?.categoryFirstName);
+    const bi = CATEGORY_PRIORITY.indexOf(b?.categoryFirstName);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
+  const out = [];
+  for (const first of ranked) {
+    for (const second of first?.categoryFirstList || []) {
+      for (const third of second?.categorySecondList || []) {
+        if (third?.categoryId) {
+          out.push({
+            categoryId: String(third.categoryId),
+            name: third.categoryName || second.categorySecondName || first.categoryFirstName || null,
+            first: first.categoryFirstName || null,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 function flattenListV2(data) {
   const content = data?.content;
   if (!Array.isArray(content)) return [];
@@ -783,6 +828,7 @@ async function tipFreightFallback(ctx, token, input) {
 
 export const __test = {
   flattenListV2,
+  flattenCategoryIds,
   mapListRow,
   mapProductDetail,
   parseDeliveryDays,

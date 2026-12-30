@@ -10,6 +10,21 @@ test("CJ GET booleans are sent as true or false", () => {
   assert.doesNotMatch(src, /v \? "!!1"/);
 });
 
+test("category walk lists jewelry before home goods", () => {
+  const rows = __test.flattenCategoryIds([
+    {
+      categoryFirstName: "Home, Garden & Furniture",
+      categoryFirstList: [{ categorySecondList: [{ categoryId: "home-1", categoryName: "Decor" }] }],
+    },
+    {
+      categoryFirstName: "Jewelry & Watches",
+      categoryFirstList: [{ categorySecondList: [{ categoryId: "jewel-1", categoryName: "Necklaces" }] }],
+    },
+  ]);
+  assert.equal(rows[0].categoryId, "jewel-1");
+  assert.equal(rows[1].categoryId, "home-1");
+});
+
 test("flattenListV2 unwraps nested productList blocks", () => {
   const rows = __test.flattenListV2({
     content: [{ productList: [{ id: "a", nameEn: "A" }, { id: "b", nameEn: "B" }] }],

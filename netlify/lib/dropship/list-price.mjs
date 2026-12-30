@@ -16,22 +16,81 @@ export function significantTokens(title) {
     .filter((token) => token.length >= 3);
 }
 
+const COMP_BRANDS = ["kendra scott", "laurel burch", "pandora", "tiffany", "swarovski", "alex and ani"];
+
+const PRODUCT_TYPES = [
+  ["anklet", /\banklets?\b/i],
+  ["necklace", /\bnecklaces?\b/i],
+  ["earring", /\bearrings?\b|\bear\s+clips?\b/i],
+  ["bracelet", /\bbracelets?\b|\bbangles?\b/i],
+  ["ring", /\brings?\b/i],
+  ["keychain", /\bkey\s*chains?\b|\bkeychains?\b/i],
+];
+
+/** Product type named in a title, when the title says what the item is. */
+export function titleProductType(title) {
+  const text = String(title || "");
+  const hits = PRODUCT_TYPES.filter(([, re]) => re.test(text)).map(([name]) => name);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** Pack size named in a title, such as "50 Pcs" or "20PCS". Null when the title is one item. */
+export function titlePackCount(title) {
+  const text = String(title || "");
+  const match = text.match(/\b(\d+)\s*(?:pcs|pc|pieces|pack|pairs?)\b/i) || text.match(/\b(\d+)pcs\b/i);
+  if (!match) return null;
+  const count = Number(match[1]);
+  return count >= 2 ? count : null;
+}
+
 /** Keep eBay hits that share the catalog title's main words. */
 export function comparableSamples(catalogTitle, samples) {
   const tokens = significantTokens(catalogTitle);
-  if (tokens.length < 2) return [];
-  const need = Math.min(3, tokens.length);
+  // Two shared words let a vague title such as "Hot Stamping Pattern" match stamp tools.
+  if (tokens.length < 3) return [];
+  const need = 3;
+  const minRatio = tokens.length >= 5 ? 0.5 : 0;
+  const catalogPack = titlePackCount(catalogTitle);
+  const catalogType = titleProductType(catalogTitle);
   return (Array.isArray(samples) ? samples : []).filter((sample) => {
     const hay = String(sample?.title || "").toLowerCase();
     const hits = tokens.filter((token) => hay.includes(token)).length;
-    return hits >= need && Number(sample?.price_cents) > 0;
+    if (!(hits >= need && hits / tokens.length >= minRatio && Number(sample?.price_cents) > 0)) return false;
+    const sampleType = titleProductType(sample?.title);
+    // An anklet cannot take a necklace price just because the rest of the title matches.
+    if (catalogType && sampleType && sampleType !== catalogType) return false;
+    const catalogHay = String(catalogTitle || "").toLowerCase();
+    const sampleHay = String(sample?.title || "").toLowerCase();
+    if (COMP_BRANDS.some((brand) => sampleHay.includes(brand) && !catalogHay.includes(brand))) return false;
+    const samplePack = titlePackCount(sample?.title);
+    // A single CJ item cannot take a multipack price.
+    if (!catalogPack && samplePack) return false;
+    if (catalogPack && samplePack && samplePack !== catalogPack) return false;
+    const catalogColor = titleColor(catalogTitle);
+    const sampleHayColor = String(sample?.title || "").toLowerCase();
+    // A gold item cannot take a silver listing's price, even when the clone title still says gold.
+    if (catalogColor === "gold" && /\bsilver\b/.test(sampleHayColor)) return false;
+    if (catalogColor === "silver" && /\bgold\b/.test(sampleHayColor) && !/\bsilver\b/.test(sampleHayColor)) return false;
+    return true;
   });
 }
 
 export function medianCents(values) {
   const nums = (values || []).map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
   if (!nums.length) return null;
-  return nums[Math.floor(nums.length / 2)];
+  const mid = Math.floor(nums.length / 2);
+  // An even set used to take the higher middle price. Average the two middles instead.
+  if (nums.length % 2 === 0) return Math.round((nums[mid - 1] + nums[mid]) / 2);
+  return nums[mid];
+}
+
+function titleColor(title) {
+  const text = String(title || "").toLowerCase();
+  const gold = /\bgold\b/.test(text);
+  const silver = /\bsilver\b/.test(text);
+  if (gold && !silver) return "gold";
+  if (silver && !gold) return "silver";
+  return null;
 }
 
 /** Drop prices far from the middle so one bad match cannot set the ask. */
@@ -161,7 +220,17 @@ export async function priceCatalogItemForEbay(storeId, catalogItemId, settings =
   if (!(Number(cat.cost_cents) > 0) || !(landed > Number(cat.cost_cents))) {
     return { ok: false, reason: "shipping_quote_missing", landedCents: landed };
   }
-  const comps = await fetchEbayActiveComps(storeId, cat.title, { limit: 20 });
+  const best = await fetchEbayActiveComps(storeId, cat.title, { limit: 50 });
+  const cheap = await fetchEbayActiveComps(storeId, cat.title, { limit: 50, sort: "price" });
+  const seen = new Set();
+  const samples = [];
+  for (const sample of [...(best.sample || []), ...(cheap.sample || [])]) {
+    const key = sample.url || `${sample.title}|${sample.price_cents}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    samples.push(sample);
+  }
+  const comps = { ...best, sample: samples };
   const fees = settings?.channel_fees?.ebay || {};
   const decision = decideMedianListPrice({
     catalogTitle: cat.title,
