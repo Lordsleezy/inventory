@@ -11,6 +11,43 @@ import { capDropshipEbayQuantity } from "./listing-quantity.mjs";
  * CJ list/import rarely includes city/state/zip. eBay inventory locations need them.
  * Prefer catalog fields; else map known CJ US hubs; else Ontario CA (common CJ West hub).
  */
+/** eBay rejects a later revise when any photo is under 500px on the long side. */
+export async function ebayReadyImages(urls) {
+  const kept = [];
+  for (const url of urls || []) {
+    const longSide = await imageLongSide(url);
+    if (longSide == null || longSide >= 500) kept.push(url);
+  }
+  return kept;
+}
+
+async function imageLongSide(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50) {
+      return Math.max(buf.readUInt32BE(16), buf.readUInt32BE(20));
+    }
+    if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let i = 2;
+      while (i < buf.length - 8) {
+        if (buf[i] !== 0xff) { i += 1; continue; }
+        const marker = buf[i + 1];
+        if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+          return Math.max(buf.readUInt16BE(i + 5), buf.readUInt16BE(i + 7));
+        }
+        if (marker === 0xd8 || marker === 0xd9) { i += 2; continue; }
+        const len = buf.readUInt16BE(i + 2);
+        i += 2 + len;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export const CJ_US_LOCATION_FALLBACK = {
   city: "Ontario",
   region: "CA",
@@ -368,7 +405,9 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
     ...(cat.image_url ? [cat.image_url] : []),
     ...collectCjGallery(cjProduct || {}),
   ];
-  const images = [...new Set(gallery.filter((u) => /^https?:\/\//i.test(String(u || ""))))].slice(0, 24);
+  const images = await ebayReadyImages(
+    [...new Set(gallery.filter((u) => /^https?:\/\//i.test(String(u || ""))))].slice(0, 24),
+  );
   if (!images.length) throw fail("no_image");
 
   const aspects = await buildHonestAspects(storeId, cat, categoryId, product, {
@@ -482,6 +521,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
           fulfillmentPolicyId: policies.fulfillment,
           paymentPolicyId: policies.payment,
           returnPolicyId: policies.returnP,
+          bestOfferTerms: { bestOfferEnabled: true },
         },
         merchantLocationKey: locKey,
         listingDuration: "GTC",
@@ -573,6 +613,7 @@ export async function publishDropshipToEbay(storeId, productId, opts = {}) {
         fulfillmentPolicyId: policies.fulfillment,
         paymentPolicyId: policies.payment,
         returnPolicyId: policies.returnP,
+        bestOfferTerms: { bestOfferEnabled: true },
       },
       merchantLocationKey: locKey,
       listingDuration: "GTC",
