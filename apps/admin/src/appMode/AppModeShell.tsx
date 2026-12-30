@@ -874,6 +874,20 @@ export function AppModeShell({
             />
           </div>
         )}
+        {ordersOnly && (
+          <div className="app-tab-panel" data-tab="settings" hidden={tab !== 'settings'}>
+            {tab === 'settings' && (
+              <AppSettingsNative
+                client={client}
+                fullAccess={fullAccess}
+                staffSession={staffSession}
+                session={session}
+                deskLabel={deskRoleLabel(deskKind)}
+                settingsSlot={settingsSlot || <p className="app-footer-count">Settings unavailable.</p>}
+              />
+            )}
+          </div>
+        )}
         {(fullAccess || ownerAccess || !!staffSession) && morePage === 'settings' && (
           <AppSettingsNative
             client={client}

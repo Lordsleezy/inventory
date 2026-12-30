@@ -184,7 +184,7 @@ export function viewerIsOrdersOnly(email?: string | null): boolean {
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean; ordersOnly?: boolean }): string[] {
   void opts?.paulUi;
-  if (opts?.ordersOnly) return ['home', 'orders', 'more'];
+  if (opts?.ordersOnly) return ['home', 'orders', 'settings'];
   const tabs: string[] = [...PHONE_DOCK_TABS[access]];
   // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
   if (access === 'staff' && opts?.commission) tabs.splice(tabs.length - 1, 0, 'commission');

@@ -32,12 +32,13 @@ test('general ticket files as the existing other kind', () => {
 });
 
 test('clock login 2222 lands on Home and can file a ticket', async () => {
-  assert.deepEqual(phoneTabIds('staff', { ordersOnly: true }), ['home', 'orders', 'more']); // pragma: allowlist secret
+  assert.deepEqual(phoneTabIds('staff', { ordersOnly: true }), ['home', 'orders', 'settings']); // pragma: allowlist secret
   assert.deepEqual(deskAllowedPages('staff', { ordersOnly: true }), ['home', 'orders', 'settings']); // pragma: allowlist secret
   const shell = await readFile(path.join(root, 'appMode', 'AppModeShell.tsx'), 'utf8');
   const home = await readFile(path.join(root, 'TraciHome.tsx'), 'utf8');
   assert.match(shell, /TraciHome/);
   assert.match(shell, /if \(ordersOnly\) return 'home'/);
+  assert.match(shell, /data-tab="settings"/);
   assert.match(home, /Submit ticket/);
   assert.match(home, /A general note, not only an order problem/);
   assert.doesNotMatch(home, /Receive/);

@@ -50,9 +50,11 @@ test('phone tab bar: admin, owner, and staff floor tabs', () => {
   assert.ok(!phoneTabIds('staff').includes('tickets'));
   assert.ok(!phoneTabIds('admin', { commission: !!1 }).includes('commission'));
   assert.ok(!phoneTabIds('staff', { safeCash: !!1 }).includes('commission'));
-  assert.deepEqual(phoneTabIds('staff', { ordersOnly: !!1 }), ['home', 'orders', 'more']);
+  assert.deepEqual(phoneTabIds('staff', { ordersOnly: !!1 }), ['home', 'orders', 'settings']);
+  assert.ok(!phoneTabIds('staff', { ordersOnly: !!1 }).includes('more'));
   assert.ok(!phoneTabIds('staff', { ordersOnly: !!1 }).includes('register'));
   assert.ok(!phoneTabIds('staff', { ordersOnly: !!1 }).includes('receive'));
+  assert.deepEqual(phoneTabIds('staff'), ['home', 'receive', 'register', 'orders', 'more']);
 });
 
 test('desktop nav: admin keeps channels and money, owner and staff do not', () => {
@@ -144,6 +146,8 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   assert.match(shell, /staffMode=\{!fullAccess\}/);
   assert.match(shell, /isAdmin=\{fullAccess\}/);
   assert.match(shell, /phoneTabIds\(deskKind/);
+  assert.match(shell, /ordersOnly && \(/);
+  assert.match(shell, /data-tab="settings"/);
 });
 
 test('admin membership is an explicit portal_admins row, and Steve is not one', async () => {
