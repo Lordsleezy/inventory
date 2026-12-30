@@ -47,6 +47,7 @@ type Props = {
   selected?: boolean;
   onToggleSelect?: () => void;
   suggestHint?: string;
+  storePhone?: boolean;
 };
 
 export function AppOrderRow({
@@ -54,7 +55,7 @@ export function AppOrderRow({
   onOpen, onPrint, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   hideMoney = false, showStepBack, onStepBack,
   showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy, showWorkingVideo, onWorkingVideoFile, onWorkingVideoError, videoBusy, showMarkShipped, onMarkShipped,
-  selectMode = false, selected = false, onToggleSelect, suggestHint,
+  selectMode = false, selected = false, onToggleSelect, suggestHint, storePhone = false,
 }: Props) {
   const locLine = orderLocationLine(locationCode, locationOptions);
   const chip = orderChip(order);
@@ -68,14 +69,16 @@ export function AppOrderRow({
     : needsLabel || needsWeight
       ? `${channelName} · ${money(order.item_cents || 0)}`
       : [channelName, money(order.item_cents || 0), trackingTail].filter(Boolean).join(' · ');
+  const listPhotos = storePhone ? false : showTakePhotos;
+  const listVideo = storePhone ? false : showWorkingVideo;
   const showActions = Boolean(
     (hasLabel(order) && onPrint)
     || (showAddWeight && onAddWeight)
     || (showUpload && onUpload)
     || (showStepBack && onStepBack)
     || (showPackaged && onPackaged)
-    || (showTakePhotos && onTakePhotoFiles)
-    || (showWorkingVideo && onWorkingVideoFile)
+    || (listPhotos && onTakePhotoFiles)
+    || (listVideo && onWorkingVideoFile)
     || (showMarkShipped && onMarkShipped),
   );
   const problemText = needsWeight ? 'Verify weight' : needsLabel ? 'Needs label' : chip.text;
@@ -103,6 +106,19 @@ export function AppOrderRow({
             placeholder={<span className="app-order-thumb-v2 no-photo">No photo</span>}
           />
           <span className="app-order-copy">
+            {storePhone ? (
+              <>
+                <OrderQtyBadge qty={order.line_qty} />
+                <span className="app-order-title">{title}</span>
+                <span className="app-order-meta">
+                  {[channelName, `SKU ${order.sku || '—'}`, locLine || 'In store', !needsWeight && order.weight_verified_lb != null ? `${order.weight_verified_lb} lb` : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                {suggestHint && <span className="app-order-suggest">{suggestHint}</span>}
+              </>
+            ) : (
+              <>
             <span className={`app-order-buyer${buyerName ? '' : ' missing'}`}>{buyerName || orderBuyerMissingLabel(order)}</span>
             <OrderQtyBadge qty={order.line_qty} />
             <span className="app-order-title">{title}</span>
@@ -115,6 +131,8 @@ export function AppOrderRow({
             )}
             {!needsWeight && order.weight_verified_lb != null && (
               <span className="app-order-meta">Verified {order.weight_verified_lb} lb</span>
+            )}
+              </>
             )}
             {!needsWeight && (order.channel || '').toLowerCase() === 'ebay' && order.ebay_weight_synced_at && order.ebay_weight_sync_ok && (
               <span className="app-order-meta ok-text">Weight sent to eBay ✓</span>
@@ -134,10 +152,10 @@ export function AppOrderRow({
               disabled={packagedBusy}
               onClick={(e) => { e.stopPropagation(); onPackaged(); }}
             >
-              {packagedBusy ? '…' : 'Packaged'}
+              {packagedBusy ? '…' : storePhone ? 'Pack' : 'Packaged'}
             </button>
           )}
-          {showTakePhotos && onTakePhotoFiles && (
+          {listPhotos && onTakePhotoFiles && (
             <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
               <CaptureFileButton
                 label={photosBusy ? 'Saving…' : 'Take photos'}
@@ -149,7 +167,7 @@ export function AppOrderRow({
               />
             </span>
           )}
-          {showWorkingVideo && onWorkingVideoFile && (
+          {listVideo && onWorkingVideoFile && (
             <span className="app-order-take-photos-wrap" onClick={(e) => e.stopPropagation()}>
               <PackWorkingVideoButton
                 label={videoBusy ? 'Saving…' : 'Working video'}
@@ -169,7 +187,7 @@ export function AppOrderRow({
               className="app-order-action-outline"
               onClick={(e) => { e.stopPropagation(); onAddWeight(); }}
             >
-              Add weight
+              {storePhone ? 'Weigh' : 'Add weight'}
             </button>
           )}
           {showUpload && onUpload && (

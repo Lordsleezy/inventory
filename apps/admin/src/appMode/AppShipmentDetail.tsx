@@ -78,6 +78,7 @@ export type AppShipmentDetailProps = {
   unbundleBusy?: boolean;
   showUnbundle?: boolean;
   onVerifyWeight?: (weightLb: number) => void;
+  storePhone?: boolean;
 };
 
 /** Full shipment page for a manual bundle — same black/white flow as a single order. */
@@ -90,7 +91,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
     onSaveTracking, onUploadLabel, onVoidLabel, labelInputRef,
     onUrl, onLabelFile, labelHit, trackingPick, onConfirmTrackingPick, onDismissLabelHit,
     onUseMarketplaceTracking, onUseLabelTracking, onRetryLabelExtract, onManualTracking,
-    onUnbundle, unbundleBusy, showUnbundle, onVerifyWeight,
+    onUnbundle, unbundleBusy, showUnbundle, onVerifyWeight, storePhone = false,
   } = props;
 
   const [verifyShip, setVerifyShip] = useState(false);
@@ -139,7 +140,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
       return { kicker: 'Next step', label: 'Upload label', action: onUploadLabel, primary: 'Upload label' };
     }
     if (stage === 'toShip' && shipment.items.some((o) => orderCanMarkPackaged(o))) {
-      return { kicker: 'Next step', label: 'Pack it up', action: onMarkPackaged, primary: busy === 'packaged' ? '…' : 'Mark packaged' };
+      return { kicker: storePhone ? 'Next' : 'Next step', label: storePhone ? 'Box is sealed' : 'Pack it up', action: onMarkPackaged, primary: busy === 'packaged' ? '…' : storePhone ? 'Mark packed' : 'Mark packaged' };
     }
     if (stage === 'packaged') {
       return { kicker: 'Next step', label: 'Hand to carrier', action: () => setVerifyShip(true), primary: 'Mark shipped' };
@@ -157,7 +158,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
   }
 
   return (
-    <div className="app-stack app-order-detail-stack app-order-detail-v2">
+    <div className={`app-stack app-order-detail-stack app-order-detail-v2${storePhone ? ' orders-retail-detail' : ''}`}>
       <div className="app-order-detail-scroll">
         <div className="app-nav app-order-nav">
           <button type="button" onClick={onBack}>‹ Orders</button>
@@ -431,6 +432,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
           isAdmin={isAdmin}
           busy={busy === 'shipped'}
           error={error}
+          storePhone={storePhone}
           onClose={() => setVerifyShip(false)}
           onConfirm={async (barcode, reason) => {
             const ok = await onMarkShipped(barcode, reason);

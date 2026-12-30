@@ -13,7 +13,7 @@ import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel
 import { useVisibleInterval } from '../useVisibleInterval';
 import { loadPortalWebOrders } from '../webOrders';
 import { ScanOutPanel } from '../ScanOutPanel';
-import { SEG_SHORT } from '../orderDisplay';
+import { SEG_SHORT, STORE_PHONE_SEG } from '../orderDisplay';
 import { AppOrderDetail } from './AppOrderDetail';
 import { AppOrderRow } from './AppOrderRow';
 import { AppShipmentCard, type ShipmentView } from './AppShipmentCard';
@@ -66,11 +66,13 @@ type Props = {
   onPullReady?: () => void;
   /** Paul pack-queue chrome. */
   paulUi?: boolean;
+  /** Store phone uses the Weigh / Pack / Ship retail queues. */
+  storePhone?: boolean;
 };
 
 type TrackEvent = { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null };
 
-export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0 }: Props) {
+export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
   const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
@@ -1027,6 +1029,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onUnbundle={() => void unbundleShipment(openShipment).then(() => setOpenShipmentId(null))}
         unbundleBusy={busy === 'unbundle'}
         onVerifyWeight={(lb) => void verifyShipmentWeight(openShipment, lb)}
+        storePhone={storePhone}
       />
       {packagedInitialsModal}
       {labelCostModal}
@@ -1100,6 +1103,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onUseLabelTracking={(n, c) => void useLabelTracking(open, n, c)}
         onRetryLabelExtract={() => void retryLabelExtract(open)}
         onManualTracking={(n, c) => void manualTracking(open, n, c)}
+        storePhone={storePhone}
       />
       {packagedInitialsModal}
       {labelCostModal}
@@ -1130,11 +1134,31 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     );
   }
 
+  const retailCount = seg === 'verifyWeight' ? shipmentBuckets.verifyWeight.length
+    : seg === 'toShip' ? shipmentBuckets.toShip.length
+      : seg === 'packaged' ? shipmentBuckets.packaged.length
+        : 0;
+  const retailSub = !storePhone ? ''
+    : seg === 'verifyWeight'
+      ? (retailCount === 1 ? '1 item needs an unpacked weight' : `${retailCount} items need an unpacked weight`)
+      : seg === 'toShip'
+        ? (retailCount === 1 ? '1 order ready to pack' : `${retailCount} orders ready to pack`)
+        : seg === 'packaged'
+          ? 'Scan a packed label to ship'
+          : SEG_SHORT[seg];
+
   return (
-    <div className={paulUi ? 'paul-orders' : undefined}>
+    <div className={`${paulUi ? 'paul-orders' : ''}${storePhone ? ' orders-retail' : ''}`.trim() || undefined}>
       <div className="orders-sticky-head">
       <div className="orders-screen-eyebrow-row">
-        <p className="orders-screen-eyebrow">Orders · {SEG_SHORT[seg]}</p>
+        {storePhone ? (
+          <div className="orders-retail-head">
+            <h1>Orders</h1>
+            <p>{retailSub}</p>
+          </div>
+        ) : (
+          <p className="orders-screen-eyebrow">Orders · {SEG_SHORT[seg]}</p>
+        )}
         {isAdmin && (
           <div className="orders-head-actions">
             <button
@@ -1196,7 +1220,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         )}
       </div>
       {resyncNote && <p className="hint">{resyncNote}</p>}
-      <div className="app-segment app-segment-scroll orders-segment" role="tablist" ref={tabRowRef}>
+      <div className={`app-segment app-segment-scroll orders-segment${storePhone && !isAdmin ? ' orders-retail-rail' : ''}`} role="tablist" ref={tabRowRef}>
         {((isAdmin ? [
           ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
           ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],
@@ -1218,7 +1242,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
             className={seg === id ? 'active' : ''}
             onClick={() => { setSeg(id); setSelectedIds([]); setBundlePickMode(false); }}
           >
-            {label} {n}
+            {storePhone ? <><b>{n}</b><span>{STORE_PHONE_SEG[id] || label}</span></> : <>{label} {n}</>}
           </button>
         ))}
       </div>
@@ -1226,7 +1250,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       {seg === 'packaged' && (
         <>
           {stale > 0 ? <p className="app-flag">{stale} packaged over 2 days and not marked shipped.</p> : null}
-          <button type="button" className="secondary orders-scan-out" onClick={() => setScanOut(true)}>Scan out</button>
+          <button type="button" className={`secondary orders-scan-out${storePhone ? ' orders-retail-scan' : ''}`} onClick={() => setScanOut(true)}>Scan out</button>
         </>
       )}
       {seg === 'shipped' && late > 0 && (
@@ -1249,9 +1273,17 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       <div className={`app-group${selectMode && selectedIds.length >= 2 ? ' has-bundle-bar' : ''}${selectMode && selectedIds.length >= 2 && bundleReady.reason === 'missing_address' ? ' has-ship-to' : ''}`}>
         {!orders && <div className="app-empty-row">Loading…</div>}
         {orders && shipments.length === 0 && (
-          <div className="app-empty-row">
-            {orderSegShowsSearch(seg) && orderQuery.trim() ? 'No matches' : 'None right now'}
-          </div>
+          storePhone && seg === 'packaged' && !orderQuery.trim() ? (
+            <div className="orders-retail-empty">
+              <strong>No packed orders waiting</strong>
+              <p>Packed boxes show up here until the label is scanned.</p>
+              <button type="button" className="orders-retail-scan" onClick={() => setScanOut(true)}>Scan a label</button>
+            </div>
+          ) : (
+            <div className="app-empty-row">
+              {orderSegShowsSearch(seg) && orderQuery.trim() ? 'No matches' : 'None right now'}
+            </div>
+          )
         )}
         {shipments.map((shipment) => {
           const lead = shipment.lead;
@@ -1293,6 +1325,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 videoBusy={busy === 'videos'}
                 showMarkShipped={seg === 'packaged'}
                 onMarkShipped={() => { setError(''); setShipTarget(lead); }}
+                storePhone={storePhone}
                 showUnbundle={isAdmin && unbundleOk}
                 onUnbundle={() => void unbundleShipment(shipment)}
                 unbundleBusy={busy === 'unbundle'}
@@ -1337,6 +1370,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               videoBusy={busy === 'videos'}
               showMarkShipped={seg === 'packaged'}
               onMarkShipped={() => { setError(''); setShipTarget(o); }}
+              storePhone={storePhone}
               selectMode={selectMode}
               selected={selectedIds.includes(o.id)}
               onToggleSelect={() => toggleSelectOrder(o)}

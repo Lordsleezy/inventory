@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displayOrderTitle, orderLineQty, orderLineQtyCallout, orderLineQtyLabel } from './orderDisplay.ts';
+import { displayOrderTitle, orderLineQty, orderLineQtyCallout, orderLineQtyLabel, STORE_PHONE_SEG } from './orderDisplay.ts';
 
 test('displayOrderTitle strips trailing pipe SKU suffix', () => {
   assert.equal(displayOrderTitle('Pura 5 Diffuser | SKU 99876'), 'Pura 5 Diffuser');
@@ -31,4 +31,10 @@ test('orderLineQtyCallout spells out packing qty', () => {
   assert.equal(orderLineQtyCallout(2), 'Ship 2');
   assert.equal(orderLineQtyCallout(3, 'Pack'), 'Pack 3');
   assert.equal(orderLineQtyCallout(1), '');
+});
+
+test('store phone clerk queues use Weigh Pack Ship', () => {
+  assert.equal(STORE_PHONE_SEG.verifyWeight, 'Weigh');
+  assert.equal(STORE_PHONE_SEG.toShip, 'Pack');
+  assert.equal(STORE_PHONE_SEG.packaged, 'Ship');
 });

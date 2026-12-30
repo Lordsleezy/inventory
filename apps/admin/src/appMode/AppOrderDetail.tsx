@@ -90,6 +90,7 @@ export type AppOrderDetailProps = {
   onUseLabelTracking?: (number: string, carrier: string) => void;
   onRetryLabelExtract?: () => void;
   onManualTracking?: (number: string, carrier: string) => void;
+  storePhone?: boolean;
 };
 
 export function AppOrderDetail(props: AppOrderDetailProps) {
@@ -103,6 +104,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
     labelInputRef, packProofInputRef, onLabelOpen, labelOpen, onLabelClose, onReload,
     onUrl, onLabelFile, onPackProofFile, labelHit, trackingPick, onConfirmTrackingPick, onDismissLabelHit,
     onUseMarketplaceTracking, onUseLabelTracking, onRetryLabelExtract, onManualTracking,
+    storePhone = false,
   } = props;
 
   const [photosOpen, setPhotosOpen] = useState(false);
@@ -161,8 +163,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
     if (!paid || !ship || stage === 'canceled' || stage === 'delivered') return null;
     if (stage === 'verifyWeight') {
       return {
-        kicker: 'Next step',
-        label: 'Confirm unpacked weight',
+        kicker: storePhone ? 'Next' : 'Next step',
+        label: storePhone ? 'Save this weight' : 'Confirm unpacked weight',
         action: () => {
           const lb = Number(String(weightDraft || '').trim());
           if (!Number.isFinite(lb) || lb <= 0 || lb >= 200) return;
@@ -175,10 +177,10 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
       return { kicker: 'Next step', label: 'Upload label', action: onUploadLabel, primary: 'Upload label' };
     }
     if (stage === 'toShip' && orderCanMarkPackaged(order)) {
-      return { kicker: 'Next step', label: 'Pack it up', action: onMarkPackaged, primary: busy === 'packaged' ? '…' : 'Mark packaged' };
+      return { kicker: storePhone ? 'Next' : 'Next step', label: storePhone ? 'Box is sealed' : 'Pack it up', action: onMarkPackaged, primary: busy === 'packaged' ? '…' : storePhone ? 'Mark packed' : 'Mark packaged' };
     }
     if (stage === 'packaged') {
-      return { kicker: 'Next step', label: 'Hand to carrier', action: () => setVerifyShip(true), primary: 'Mark shipped' };
+      return { kicker: storePhone ? 'Next' : 'Next step', label: 'Hand to carrier', action: () => setVerifyShip(true), primary: 'Mark shipped' };
     }
     if (stage === 'shipped' && isAdmin) {
       return { kicker: 'Next step', label: 'Confirm delivery', action: onMarkDelivered, primary: busy === 'delivered' ? '…' : 'Mark delivered' };
@@ -196,11 +198,11 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   }
 
   return (
-    <div className="app-stack app-order-detail-stack app-order-detail-v2">
+    <div className={`app-stack app-order-detail-stack app-order-detail-v2${storePhone ? ' orders-retail-detail' : ''}`}>
       <div className="app-order-detail-scroll">
         <div className="app-nav app-order-nav">
           <button type="button" onClick={onBack}>‹ Orders</button>
-          <div className="app-nav-title">Order</div>
+          <div className="app-nav-title">{storePhone && stage === 'verifyWeight' ? 'Weigh item' : storePhone && stage === 'toShip' ? 'Pack order' : storePhone && stage === 'packaged' ? 'Ship order' : 'Order'}</div>
           {isAdmin && (orderCanStepBack(order) || onRecordLabelCost) ? (
             <div className="app-order-nav-menu">
               <button type="button" aria-label="Order actions" onClick={() => setMenuOpen((o) => !o)}>···</button>
@@ -284,7 +286,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                     onVerifyWeight(onFileLb, true);
                   }}
                 >
-                  Confirm on file
+                  {storePhone && onFileLb != null ? `Use ${onFileLb} lb on file` : 'Confirm on file'}
                 </button>
               </p>
             )}
@@ -310,7 +312,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
 
         {stage === 'toShip' && paid && ship && (
           <section className="app-order-ready">
-            <h3 className="app-order-ready-head">Get it ready</h3>
+            <h3 className="app-order-ready-head">{storePhone ? 'Pack checklist' : 'Get it ready'}</h3>
             <ol className="app-order-ready-steps">
               <li>
                 <span className="app-order-step-num">1</span>
@@ -496,6 +498,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           isAdmin={isAdmin}
           busy={busy === 'shipped'}
           error={error}
+          storePhone={storePhone}
           onClose={() => setVerifyShip(false)}
           onConfirm={async (barcode, reason) => {
             const ok = await onMarkShipped(barcode, reason);

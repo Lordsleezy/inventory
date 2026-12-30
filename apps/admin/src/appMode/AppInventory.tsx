@@ -79,6 +79,7 @@ type Props = {
   attentionSection?: string | null;
   /** Paul: fewer filters, pill segments. */
   paulUi?: boolean;
+  storePhone?: boolean;
 };
 
 const CACHE_PREFIX = 'floor_inv_cache_v7_';
@@ -131,7 +132,7 @@ function needs(u: Row): string | null {
   return null;
 }
 
-export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, money, stamp, onOpen, scrollRef, refreshKey = 0, onPullReady, attentionSection = null , paulUi = !!0 }: Props) {
+export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, money, stamp, onOpen, scrollRef, refreshKey = 0, onPullReady, attentionSection = null , paulUi = !!0, storePhone = false }: Props) {
   const cacheScope = `${storeId}:${staffMode ? 'staff' : 'admin'}`;
   const openMissing = attentionSection === 'missing-cost';
   const [filter, setFilter] = useState<Filter>(() => (openMissing ? 'in-stock' : 'in-stock'));
@@ -387,8 +388,13 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
     <div className="inv-phone" ref={scrollRef as React.RefObject<HTMLDivElement>}>
       <div className="inv-phone-head">
         <div>
-          <p className="eyebrow">FLOOR INVENTORY</p>
+          {storePhone ? null : <p className="eyebrow">FLOOR INVENTORY</p>}
           <h1>Inventory</h1>
+          {storePhone ? (
+            <p className="inv-retail-sub">
+              {filter === 'sold' ? 'Sold units' : filter === 'defective' ? 'Defective units' : 'In stock on the floor'}
+            </p>
+          ) : null}
         </div>
         <button type="button" className="inv-btn primary" onClick={() => searchRef.current?.focus()}>Scan</button>
       </div>

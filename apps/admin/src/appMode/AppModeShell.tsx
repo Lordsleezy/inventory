@@ -508,6 +508,7 @@ export function AppModeShell({
               stamp={stamp}
               attentionSection={invAttention}
               paulUi={paulUi}
+              storePhone={storePhone}
               onOpen={(sku, missingFields) => {
                 setItemMissing(missingFields || []);
                 history.pushState({ floorApp: 1, sku }, '');
@@ -583,6 +584,7 @@ export function AppModeShell({
               refreshKey={ordersKey}
               onPullReady={ordersPull.ready}
               paulUi={paulUi}
+              storePhone={storePhone}
             />
           )}
         </AppTabPanel>

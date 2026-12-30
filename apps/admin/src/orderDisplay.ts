@@ -35,3 +35,14 @@ export const SEG_SHORT: Record<string, string> = {
   delivered: 'Delivered',
   canceled: 'Canceled',
 };
+
+/** Store-phone clerk queues. Other phones keep the longer stage names. */
+export const STORE_PHONE_SEG: Record<string, string> = {
+  verifyWeight: 'Weigh',
+  needsLabel: 'Label',
+  toShip: 'Pack',
+  packaged: 'Ship',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  canceled: 'Canceled',
+};
