@@ -10,6 +10,7 @@ on:
 permissions:
   contents: write
   checks: read
+  pull-requests: write
 
 concurrency:
   group: floor-production-release

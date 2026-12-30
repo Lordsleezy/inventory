@@ -14,6 +14,7 @@ import { sendReleaseMail } from "./mail.mjs";
 import { assessChecks, classifyDeploy, migrationsFromPushOutput, prTitlesFromLog, redact, REQUIRED_CHECK_NAMES } from "./plan.mjs";
 import { readAdminBuild, verifyAdminLive } from "./verify-live.mjs";
 import { isReleaseWindow } from "./schedule.mjs";
+import { mergePlan } from "./merge-open-prs.mjs";
 import { MASTER_BRANCH, PREVIOUS_TAG, PROJECT_REF, RELEASE_BRANCH, SITES, sitesForFiles } from "./sites.mjs";
 import { FUNCTIONS_SITE_ID, envRowsFromApi, probeFunctionsEnv, summarizeEnvKeys } from "./function-health.mjs";
 import { loadManifest } from "../lib/deploy-guard.mjs";
@@ -50,6 +51,57 @@ async function fail(subject, text) {
 function ghJson(path) {
   const result = run("gh", ["api", path]);
   return JSON.parse(result.output);
+}
+
+function listOpenPullRequests() {
+  const listed = run("gh", [
+    "pr", "list",
+    "--repo", repo,
+    "--state", "open",
+    "--limit", "200",
+    "--json", "number,title,isDraft,baseRefName,updatedAt",
+  ]);
+  return JSON.parse(listed.output || "[]").map((pr) => {
+    if (pr.isDraft || pr.baseRefName !== "master") return pr;
+    const detail = run("gh", [
+      "pr", "view", String(pr.number),
+      "--repo", repo,
+      "--json", "number,title,isDraft,baseRefName,mergeable,statusCheckRollup,updatedAt",
+    ]);
+    return JSON.parse(detail.output);
+  });
+}
+
+async function mergeOpenPullRequests() {
+  const failedMerge = new Set();
+  const deadline = Date.now() + CI_WAIT_MS;
+  while (Date.now() < deadline) {
+    const plan = mergePlan(listOpenPullRequests());
+    const next = plan.merge.find((pr) => !failedMerge.has(pr.number));
+    if (next) {
+      const merged = run("gh", ["pr", "merge", String(next.number), "--repo", repo, "--merge"], { allowFailure: true });
+      if (merged.status === 0) {
+        console.log(`merged PR #${next.number}: ${next.title}`);
+        await sleep(5_000);
+        continue;
+      }
+      failedMerge.add(next.number);
+      console.log(`could not merge PR #${next.number}: ${redact(merged.output).slice(0, 500)}`);
+      continue;
+    }
+    const waiting = plan.skip.filter((item) => item.retry && !failedMerge.has(item.number));
+    if (waiting.length) {
+      console.log(`waiting on ${waiting.length} open pull request(s): ${waiting.map((item) => `#${item.number}`).join(", ")}`);
+      await sleep(30_000);
+      continue;
+    }
+    for (const skipped of plan.skip) console.log(`skip PR #${skipped.number}: ${skipped.reason}`);
+    for (const number of failedMerge) console.log(`skip PR #${number}: merge failed`);
+    return;
+  }
+  const leftover = mergePlan(listOpenPullRequests());
+  for (const skipped of leftover.skip) console.log(`skip PR #${skipped.number}: ${skipped.reason}`);
+  for (const pr of leftover.merge) console.log(`skip PR #${pr.number}: still open when the merge wait ended`);
 }
 
 async function checksFor(sha) {
@@ -270,6 +322,10 @@ async function main() {
   if (reason === "schedule" && !isReleaseWindow(new Date())) {
     console.log("Skipping. This UTC wake-up is not 6:00 America/Los_Angeles.");
     return;
+  }
+
+  if (reason === "schedule") {
+    await mergeOpenPullRequests();
   }
 
   git(["fetch", "origin", MASTER_BRANCH]);

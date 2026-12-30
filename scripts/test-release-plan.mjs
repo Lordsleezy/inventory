@@ -5,7 +5,9 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assessChecks, classifyDeploy, migrationsFromPushOutput, prTitlesFromLog, REQUIRED_CHECK_NAMES } from "./release/plan.mjs";
+import { mergePlan } from "./release/merge-open-prs.mjs";
 import { RELEASE_CRON, RELEASE_HOUR, isReleaseWindow } from "./release/schedule.mjs";
+import { EBAY_SYNC_CRON, isEbaySyncWindow } from "../netlify/lib/ebay-sync-schedule.mjs";
 import { sitesForFiles } from "./release/sites.mjs";
 import { envProbeHealthy, envRowsFromApi, summarizeEnvKeys } from "./release/function-health.mjs";
 
@@ -21,6 +23,48 @@ test("release cron matches the daily workflow and is 6 Pacific", () => {
   assert.equal(isReleaseWindow(new Date("2026-01-15T13:10:00Z")), false);
   assert.equal(isReleaseWindow(new Date("2026-11-02T14:05:00Z")), true);
   assert.equal(isReleaseWindow(new Date("2026-10-30T13:00:00Z")), true);
+});
+
+test("daily release merges ready green master pull requests and waits on the rest", () => {
+  const green = REQUIRED_CHECK_NAMES.map((name) => ({
+    name,
+    status: "COMPLETED",
+    conclusion: "SUCCESS",
+    startedAt: "2026-12-29T12:00:00Z",
+  }));
+  const plan = mergePlan([
+    { number: 12, title: "later", isDraft: false, baseRefName: "master", mergeable: "MERGEABLE", statusCheckRollup: green },
+    { number: 4, title: "draft", isDraft: true, baseRefName: "master", mergeable: "MERGEABLE", statusCheckRollup: green },
+    { number: 8, title: "conflict", isDraft: false, baseRefName: "master", mergeable: "CONFLICTING", statusCheckRollup: green },
+    { number: 9, title: "other base", isDraft: false, baseRefName: "release", mergeable: "MERGEABLE", statusCheckRollup: green },
+    { number: 3, title: "ready", isDraft: false, baseRefName: "master", mergeable: "MERGEABLE", statusCheckRollup: green },
+    { number: 6, title: "pending", isDraft: false, baseRefName: "master", mergeable: "UNKNOWN", statusCheckRollup: [], updatedAt: "2026-12-29T12:00:00Z" },
+    { number: 7, title: "stale missing", isDraft: false, baseRefName: "master", mergeable: "MERGEABLE", statusCheckRollup: [], updatedAt: "2026-01-01T12:00:00Z" },
+  ]);
+  assert.deepEqual(plan.merge.map((pr) => pr.number), [3, 12]);
+  assert.equal(plan.skip.find((pr) => pr.number === 4).reason, "draft");
+  assert.equal(plan.skip.find((pr) => pr.number === 8).reason, "conflicts with master");
+  assert.equal(plan.skip.find((pr) => pr.number === 6).retry, true);
+  assert.equal(plan.skip.find((pr) => pr.number === 7).retry, false);
+  const promote = readFileSync(path.join(root, "scripts/release/promote.mjs"), "utf8");
+  assert.match(promote, /if \(reason === "schedule"\) \{\n    await mergeOpenPullRequests\(\);/);
+  assert.match(promote, /"pr", "view"/);
+  const daily = readFileSync(path.join(root, ".github/workflows/daily-release.yml"), "utf8");
+  const manual = readFileSync(path.join(root, ".github/workflows/release-now.yml"), "utf8");
+  assert.match(daily, /pull-requests: write/);
+  assert.doesNotMatch(manual, /pull-requests: write/);
+});
+
+test("eBay sync wakes for both Pacific offsets and runs only at 10 AM and 10 PM", () => {
+  const toml = readFileSync(path.join(root, "netlify.toml"), "utf8");
+  assert.match(toml, new RegExp(EBAY_SYNC_CRON.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.equal(isEbaySyncWindow(new Date("2026-07-01T17:00:00Z")), true);
+  assert.equal(isEbaySyncWindow(new Date("2026-07-01T05:00:00Z")), true);
+  assert.equal(isEbaySyncWindow(new Date("2026-07-01T18:00:00Z")), false);
+  assert.equal(isEbaySyncWindow(new Date("2026-01-15T18:00:00Z")), true);
+  assert.equal(isEbaySyncWindow(new Date("2026-01-15T06:00:00Z")), true);
+  assert.equal(isEbaySyncWindow(new Date("2026-01-15T17:00:00Z")), false);
+  assert.equal(isEbaySyncWindow(new Date("2026-01-15T05:00:00Z")), false);
 });
 
 test("required CI names are the sql-tests jobs", () => {

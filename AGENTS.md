@@ -1,6 +1,6 @@
 # Live site
 
-Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. The live site updates once a day at 6 AM via the release job, or when someone runs **Release now**.
+Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. The live site updates once a day at 6 AM via the release job, or when someone runs **Release now**. The 6 AM job first merges every open pull request that targets master, is ready, merges cleanly, and has green required checks, then ships master.
 
 ## Release now (when the user asks)
 

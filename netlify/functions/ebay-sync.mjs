@@ -7,12 +7,14 @@ import { wrapHandler, asNetlifyFunction, floorLog } from "../lib/floor-log.mjs";
 import { ebayDisabled } from "../lib/ebay-env.mjs";
 import { sendInternalAlert, filterDeliverableEmails } from "../lib/mail.mjs";
 import { EBAY_SYNC_LOCK_SECONDS, syncCompletedAt, syncNeedsStallEmail } from "../lib/ebay-sync-health.mjs";
+import { isEbaySyncWindow } from "../lib/ebay-sync-schedule.mjs";
+import { isNetlifyScheduleEvent } from "../lib/schedule.mjs";
 import { maybeRevertTempFlat } from "../lib/temp-flat-shipping.mjs";
 
 const STORE_ID = "5487ca47-6147-4fe8-bc6d-46b6472726ba";
 
 /**
- * Frequent and cheap: ingest eBay orders and end eBay listings for units that sold elsewhere.
+ * Twice a day at 10 AM and 10 PM Pacific: ingest eBay orders and end eBay listings for units that sold elsewhere.
  * Draft refresh, label quotes, repricing, category refresh, reconciliation and the spec backfill live in
  * ebay-drafts-refresh (every 15 minutes, locked, paced). This function never touches ebay_drafts.
  * Also dispatches any queued ebay_migration_request / ebay_pickup_list_request rows to background workers.
@@ -20,6 +22,9 @@ const STORE_ID = "5487ca47-6147-4fe8-bc6d-46b6472726ba";
 async function handle(event) {
   if (ebayDisabled()) return json(200, { disabled: true });
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers: corsHeaders(), body: "" };
+  if (isNetlifyScheduleEvent(event) && !isEbaySyncWindow()) {
+    return json(200, { skipped: true, reason: "outside 10 AM and 10 PM Pacific" });
+  }
   try {
     const sb = serviceClient();
     // A run that is still going blocks the next one instead of piling on.
@@ -93,7 +98,7 @@ async function emailIfSyncStalled(sb) {
   try {
     sent = await sendInternalAlert({
       to,
-      subject: "eBay sync has not finished in 30 minutes",
+      subject: "eBay sync has not finished in 13 hours",
       text: `eBay order sync has not completed since ${when}.\nNew eBay sales are not being recorded until a run finishes.\nIf a run is killed, its lock expires on its own after 10 minutes.`,
     });
   } catch (err) {

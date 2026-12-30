@@ -1,8 +1,8 @@
 /** ebay-sync must not hold its lock longer than this, even if the process is killed mid-run. */
 export const EBAY_SYNC_LOCK_SECONDS = 10 * 60;
 
-/** Email the owner when no ebay-sync run has finished inside this window. */
-export const EBAY_SYNC_STALL_MS = 30 * 60 * 1000;
+/** Email the owner when no ebay-sync run has finished inside this window. Sync runs every 12 hours. */
+export const EBAY_SYNC_STALL_MS = 13 * 60 * 60 * 1000;
 
 export function syncCompletedAt(rows) {
   const byKey = Object.fromEntries((rows || []).map((row) => [row.key, row.value]));
@@ -12,7 +12,7 @@ export function syncCompletedAt(rows) {
   return times.length ? Math.max(...times) : null;
 }
 
-/** True when the last finished sync is missing or older than 30 minutes, and we have not already emailed for this gap. */
+/** True when the last finished sync is missing or older than the stall window, and we have not already emailed for this gap. */
 export function syncNeedsStallEmail({ completedAt, alertedAt, now = Date.now(), stallMs = EBAY_SYNC_STALL_MS } = {}) {
   const completed = completedAt == null ? NaN : Number(completedAt);
   const alerted = alertedAt == null ? NaN : Number(alertedAt);

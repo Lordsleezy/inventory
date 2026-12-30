@@ -37,7 +37,7 @@ test("manifest matches the function files and schedules", () => {
   assert.deepEqual(saved.required_env, built.required_env);
   assert.deepEqual(saved.restore_env, built.restore_env);
   assert.ok(saved.functions.length > 0);
-  assert.equal(saved.schedules["ebay-sync"], "0 * * * *");
+  assert.equal(saved.schedules["ebay-sync"], "0 5,6,17,18 * * *");
   assert.equal(saved.schedules["amazon-sync"], "15 * * * *");
   assert.equal(saved.schedules["inventory-reconcile"], "20 14 * * *");
   assert.equal(saved.schedules["channel-fee-sync"], "40 14 * * *");
