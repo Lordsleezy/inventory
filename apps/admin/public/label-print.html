@@ -46,7 +46,7 @@
 <body>
   <div class="bar">
     <button type="button" id="print">Print</button>
-    <a id="back" href="/">Back</a>
+    <a id="back" href="/?page=orders&amp;ordersTab=toShip">Back</a>
   </div>
   <p id="status">Opening the label…</p>
   <script>
@@ -117,7 +117,18 @@
         });
       });
       document.getElementById('back').addEventListener('click', function (event) {
-        if (history.length > 1) { event.preventDefault(); history.back(); }
+        event.preventDefault();
+        var returnTo = '/?page=orders&ordersTab=toShip';
+        try { sessionStorage.setItem('floor-print-return', 'toShip'); } catch (e) { /* private mode */ }
+        if (window.opener && !window.opener.closed) {
+          try { window.close(); } catch (e) { /* the print page stays open */ }
+          if (window.closed) return;
+        }
+        if (history.length > 1 && document.referrer && document.referrer.indexOf(location.origin) === 0 && document.referrer.indexOf('label-print.html') === -1) {
+          history.back();
+          return;
+        }
+        location.replace(returnTo);
       });
       if (!srcs.length) {
         status.textContent = 'The label did not come through. Go back to Floor and tap Print again.';

@@ -71,4 +71,11 @@ test('phone print uses the cut-down label page instead of a Chrome intent', () =
   assert.match(css, /floor-phone-label-view\.is-ios \.floor-phone-label-bar\{order:3/);
   assert.match(css, /html\.dark \.floor-phone-label-bar a/);
   assert.match(page, /position: fixed/);
+  assert.match(page, /ordersTab=toShip/);
+  assert.match(page, /history\.back\(\)/);
+  assert.doesNotMatch(page, /href="\/"/);
+  const shell = readFileSync(new URL('./appMode/AppModeShell.tsx', import.meta.url), 'utf8');
+  assert.match(shell, /floor-print-return/);
+  assert.match(orders, /get\('ordersTab'\)/);
+  assert.match(orders, /return 'toShip'/);
 });

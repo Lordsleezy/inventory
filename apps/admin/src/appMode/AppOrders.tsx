@@ -78,7 +78,16 @@ type Props = {
 type TrackEvent = { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null };
 
 export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false }: Props) {
-  const [seg, setSeg] = useState<Seg>('verifyWeight');
+  const [seg, setSeg] = useState<Seg>(() => {
+    const tab = new URLSearchParams(location.search).get('ordersTab');
+    let fromPrint = '';
+    try { fromPrint = sessionStorage.getItem('floor-print-return') || ''; } catch { /* private mode */ }
+    if (tab === 'toShip' || fromPrint === 'toShip') {
+      try { sessionStorage.removeItem('floor-print-return'); } catch { /* private mode */ }
+      return 'toShip';
+    }
+    return 'verifyWeight';
+  });
   const [bundlesLoaded, setBundlesLoaded] = useState(!!0);
   const focusOpened = useRef<string | null>(null);
   const hideGuides = useHideClerkGuides();
