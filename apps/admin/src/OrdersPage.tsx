@@ -70,6 +70,8 @@ export type WebOrder = {
   tracking_status?: string | null; tracking_exception?: string | null; tracking_needs_entry?: boolean | null;
   marketplace_tracking_number?: string | null; label_tracking_mismatch?: boolean | null; ebay_seller_username?: string | null;
   pack_condition?: 'ok' | 'not_as_listed' | null;
+  /** Floor unit grade the item was sold as, loaded for phone queues. */
+  condition?: string | null;
   pack_proof_photo_path?: string | null;
   pack_proof_serial?: string | null;
   pack_proof_at?: string | null;

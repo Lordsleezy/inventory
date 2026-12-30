@@ -448,6 +448,34 @@ html.app-mode .app-order-pack-photos .receive-capture-btn.secondary,
 html.app-mode .app-order-pack-photos .app-order-take-photos {
   min-height: 40px;
 }
+html.app-mode .app-order-pack-photos .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+html.app-mode .app-order-pack-photos .app-order-ready-head {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+html.app-mode .app-order-pack-photos .app-order-media-btn,
+html.app-mode .app-order-pack-photos .receive-capture-btn.app-order-media-btn,
+html.app-mode .app-order-pack-photos button.app-order-media-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #e8eef4;
+  color: #1f4e79;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: none;
+}
 
 /* --- Detail --- */
 /* Pull-refresh wraps children in .app-pull-sheet; match both layouts. */

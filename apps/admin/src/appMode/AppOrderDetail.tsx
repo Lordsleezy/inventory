@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
-import { displayOrderTitle, orderLineQty } from '../orderDisplay';
+import { displayOrderTitle, orderLineQty, orderSoldConditionLabel } from '../orderDisplay';
 import { orderBuyerLabel } from '../orderBuyer';
 import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
@@ -125,9 +125,10 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   const thumbPhoto = listThumbPhoto(photos);
   const heroPath = thumbPhoto?.path || null;
   const channelName = CHANNEL[ch] || order.channel || 'Website';
+  const soldAs = storePhone ? orderSoldConditionLabel(order.condition) : channelName;
   const buyerName = orderBuyerLabel(order);
   const multiQty = orderLineQty(order.line_qty);
-  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}`, channelName, shortDate(order.paid_at || order.created_at)]
+  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}`, soldAs, shortDate(order.paid_at || order.created_at)]
     .filter(Boolean)
     .join(' · ');
   const trackNo = showTracking ? (order.tracking_number || order.marketplace_tracking_number) : '';
@@ -344,7 +345,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                   <span className="app-order-step-num">2</span>
                   <div className="app-order-step-body app-order-step-label-block">
                     <span className="app-order-step-label">Label</span>
-                    <p className="app-order-label-meta">{channelName} · {labelMeta}{labelDate ? ` · ${labelDate}` : ''}</p>
+                    <p className="app-order-label-meta">{soldAs} · {labelMeta}{labelDate ? ` · ${labelDate}` : ''}</p>
                     {trackNo && (
                       <>
                         <p className="app-order-tracking-full">{formatTrackingDisplay(order.carrier, trackNo)}</p>
@@ -376,7 +377,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           </section>
         )}
 
-        <PackOrderPhotos client={client} storeId={storeId} order={order} refreshKey={photoRefreshKey} showButton={stage === 'toShip' || stage === 'packaged'} />
+        <PackOrderPhotos client={client} storeId={storeId} order={order} refreshKey={photoRefreshKey} showButton={stage === 'toShip' || stage === 'packaged'} captureOnly />
 
         {stage === 'packaged' && (
           <>

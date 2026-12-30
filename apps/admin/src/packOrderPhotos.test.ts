@@ -79,6 +79,9 @@ await (async () => {
   assert.match(src, /aria-label=\{kind === 'video' \? 'Open video' : 'Enlarge photo'\}/);
   assert.match(src, />\s*Next\s*</);
   assert.match(src, />\s*Previous\s*</);
+  assert.match(src, /captureOnly/);
+  assert.match(src, /!captureOnly/);
+  assert.match(src, /Record working video/);
 }
 
 console.log('packOrderPhotos.test.ts: ok');
