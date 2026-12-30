@@ -182,13 +182,15 @@ export async function saveOrderVideos(
 
 /** Photos / working videos for this order, shown at the bottom of the order. */
 export function PackOrderPhotos({
-  client, storeId, order, refreshKey = 0, showButton = !!0, // pragma: allowlist secret
+  client, storeId, order, refreshKey = 0, showButton = !!0, captureOnly = false, // pragma: allowlist secret
 }: {
   client: SupabaseClient;
   storeId: string;
   order: WebOrder;
   refreshKey?: number;
   showButton?: boolean;
+  /** Phone pack screen: record video in the camera. Hide gallery upload. */
+  captureOnly?: boolean;
 }) {
   const [photos, setPhotos] = useState<PackOrderPhoto[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -362,7 +364,7 @@ export function PackOrderPhotos({
           <>
             <CaptureFileButton
               label={busy ? 'Saving…' : 'Take photos'}
-              className="secondary app-order-take-photos"
+              className={`${captureOnly ? 'app-order-media-btn' : 'secondary'} app-order-take-photos`}
               capture
               multiple
               disabled={busy || recording}
@@ -370,33 +372,37 @@ export function PackOrderPhotos({
             />
             <button
               type="button"
-              className="secondary app-order-record-video"
+              className={`${captureOnly ? 'app-order-media-btn' : 'secondary'} app-order-record-video`}
               disabled={busy || recording || cameraOpen}
               onClick={() => void beginRecording()}
             >
               Record working video
             </button>
-            <button
-              type="button"
-              className="secondary app-order-pick-video"
-              disabled={busy || recording}
-              onClick={() => videoInputRef.current?.click()}
-            >
-              Pick video
-            </button>
-            <input
-              ref={videoInputRef}
-              type="file"
-              accept="video/*"
-              className="sr-only"
-              aria-hidden
-              tabIndex={-1}
-              onChange={(e) => {
-                const input = e.currentTarget;
-                const files = input.files;
-                void Promise.resolve(onVideoFiles(files)).finally(() => { input.value = ''; });
-              }}
-            />
+            {!captureOnly && (
+              <>
+                <button
+                  type="button"
+                  className="secondary app-order-pick-video"
+                  disabled={busy || recording}
+                  onClick={() => videoInputRef.current?.click()}
+                >
+                  Pick video
+                </button>
+                <input
+                  ref={videoInputRef}
+                  type="file"
+                  accept="video/*"
+                  className="sr-only"
+                  aria-hidden
+                  tabIndex={-1}
+                  onChange={(e) => {
+                    const input = e.currentTarget;
+                    const files = input.files;
+                    void Promise.resolve(onVideoFiles(files)).finally(() => { input.value = ''; });
+                  }}
+                />
+              </>
+            )}
           </>
         )}
       </div>

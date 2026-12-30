@@ -11,9 +11,9 @@ import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
 import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, showPhoneLabel } from '../labelPrint';
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
-import { loadPortalWebOrders } from '../webOrders';
+import { loadOrderConditions, loadPortalWebOrders } from '../webOrders';
 import { ScanOutPanel } from '../ScanOutPanel';
-import { SEG_SHORT, STORE_PHONE_SEG } from '../orderDisplay';
+import { SEG_SHORT, STORE_PHONE_SEG, orderSoldConditionLabel, shipmentSoldConditionLabel } from '../orderDisplay';
 import { AppOrderDetail } from './AppOrderDetail';
 import { AppOrderRow } from './AppOrderRow';
 import { AppShipmentCard, type ShipmentView } from './AppShipmentCard';
@@ -143,10 +143,15 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       if (e) throw e;
       const raw = Array.isArray(data) ? (data as WebOrder[]) : [];
       const list = dedupeOrders(raw.filter((o) => o.payment_env !== 'sandbox' && !(o.order_no || '').toLowerCase().startsWith('sandbox'))) as WebOrder[];
-      setOrders(list);
-      setOpen((prev) => (prev ? list.find((o) => o.id === prev.id) || prev : null));
       // Keep shipment detail open across reload when the bundle still exists.
       const skus = [...new Set(list.map((o) => o.sku).filter(Boolean))];
+      const conditions = await loadOrderConditions(client, storeId, skus, !isAdmin).catch(() => ({} as Record<string, string>));
+      const withCondition = list.map((order) => ({
+        ...order,
+        condition: conditions[order.sku] || order.condition || null,
+      }));
+      setOrders(withCondition);
+      setOpen((prev) => (prev ? withCondition.find((order) => order.id === prev.id) || prev : null));
       const photosJob = loadUnitPhotos(client, storeId, skus).then(async (photos) => ({
         photos,
         signed: await signListThumbs(client, listThumbOriginalPaths(photos)),
@@ -168,7 +173,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     } catch (e) {
       setError(shortError(errText(e)));
     }
-  }, [client, mergePhotoUrls, storeId]);
+  }, [client, isAdmin, mergePhotoUrls, storeId]);
 
   useVisibleInterval(load, 60_000);
 
@@ -1287,7 +1292,9 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         )}
         {shipments.map((shipment) => {
           const lead = shipment.lead;
-          const chName = CHANNEL[(lead.channel || 'website').toLowerCase()] || lead.channel || 'Website';
+          const chName = storePhone
+            ? shipmentSoldConditionLabel(shipment.items)
+            : CHANNEL[(lead.channel || 'website').toLowerCase()] || lead.channel || 'Website';
           const tail = seeTracking && !orderNeedsLabel(lead) ? trackingTail(lead) : '';
           if (shipment.bundled) {
             const rowPackaged = seg === 'toShip' && shipment.items.every((o) => orderCanMarkPackaged(o) || o.packaged_at);
@@ -1349,7 +1356,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               locationOptions={locationOptions}
               money={money}
               hideMoney={!isAdmin}
-              channelName={chName}
+              channelName={storePhone ? orderSoldConditionLabel(o.condition) : chName}
               trackingTail={tail}
               onOpen={() => setOpen(o)}
               onPrint={hasLabel(o) ? () => void printLabel(o) : undefined}

@@ -36,6 +36,27 @@ export const SEG_SHORT: Record<string, string> = {
   canceled: 'Canceled',
 };
 
+/** Sold grade shown on phone order queues in place of the sales channel. */
+export function orderSoldConditionLabel(condition: string | null | undefined): string {
+  const text = String(condition || '').trim();
+  return text || 'No grade';
+}
+
+/** Unique sold grades for a bundled shipment, in item order. */
+export function shipmentSoldConditionLabel(
+  items: Array<{ condition?: string | null }>,
+): string {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  for (const item of items) {
+    const label = orderSoldConditionLabel(item.condition);
+    if (seen.has(label)) continue;
+    seen.add(label);
+    labels.push(label);
+  }
+  return labels.join(' · ') || 'No grade';
+}
+
 /** Phone retail queues. Desktop keeps the longer stage names. */
 export const STORE_PHONE_SEG: Record<string, string> = {
   verifyWeight: 'Weigh',

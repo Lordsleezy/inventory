@@ -1,6 +1,6 @@
 import { useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { displayOrderTitle } from '../orderDisplay';
+import { displayOrderTitle, shipmentSoldConditionLabel } from '../orderDisplay';
 import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
@@ -103,6 +103,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
   const ship = lead.fulfillment === 'ship';
   const labeled = hasLabel(lead);
   const channelName = CHANNEL[ch] || lead.channel || 'Website';
+  const soldAs = storePhone ? shipmentSoldConditionLabel(shipment.items) : channelName;
   const trackNo = showTracking ? (lead.tracking_number || lead.marketplace_tracking_number) : '';
   const trackHref = carrierTrackUrl(trackNo, lead.carrier);
   const pkg = shipment.package;
@@ -205,7 +206,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
               {shipment.itemCount} items · {orderBuyerLabel(lead) || 'Buyer'}
             </h2>
             <p className="app-order-hero-v2-meta">
-              {channelName} · {shortDate(lead.paid_at || lead.created_at)}
+              {soldAs} · {shortDate(lead.paid_at || lead.created_at)}
               {pkg ? ` · Box ${pkg.length_in}×${pkg.width_in}×${pkg.height_in} in · ${pkg.weight_lb} lb` : ''}
             </p>
           </div>
@@ -282,7 +283,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
           <section className="app-order-ready">
             <h3 className="app-order-ready-head">Label</h3>
             <div className="app-order-step-body app-order-step-label-block">
-              <p className="app-order-label-meta">{channelName} · {labelMeta}{labelDate ? ` · ${labelDate}` : ''}</p>
+              <p className="app-order-label-meta">{soldAs} · {labelMeta}{labelDate ? ` · ${labelDate}` : ''}</p>
               {trackNo ? (
                 <>
                   <p className="app-order-tracking-full">{formatTrackingDisplay(lead.carrier, trackNo)}</p>
@@ -400,6 +401,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                   order={order}
                   refreshKey={photoRefreshKey}
                   showButton
+                  captureOnly
                 />
               </div>
             ))}

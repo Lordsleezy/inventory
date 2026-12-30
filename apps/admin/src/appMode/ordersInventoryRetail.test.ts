@@ -23,8 +23,12 @@ test('store phone Orders and Inventory use the retail weigh pack ship screens', 
   assert.match(orders, /No packed orders waiting/);
   assert.match(row, /storePhone \? 'Weigh' : 'Add weight'/);
   assert.match(row, /storePhone \? 'Pack' : 'Packaged'/);
+  assert.match(orders, /orderSoldConditionLabel/);
+  assert.match(orders, /shipmentSoldConditionLabel/);
   assert.match(detail, /Weigh item/);
   assert.match(detail, /Mark packed/);
+  assert.match(detail, /orderSoldConditionLabel/);
+  assert.match(detail, /captureOnly/);
   assert.match(inventory, /In stock on the floor/);
   assert.match(sheet, /orders-retail-viewfinder/);
   assert.match(css, /orders-retail-rail/);

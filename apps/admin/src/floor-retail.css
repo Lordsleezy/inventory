@@ -495,6 +495,28 @@ html.paul-ui.floor-retail .orders-retail-detail .app-order-status-card {
   padding: 16px;
 }
 
+html.paul-ui.floor-retail .orders-retail-detail .app-order-pack-photos {
+  margin: 12px 16px 16px;
+  padding: 16px;
+  background: var(--retail-surface);
+  border-radius: 16px;
+  box-shadow: var(--retail-shadow);
+}
+
+html.paul-ui.floor-retail.app-mode .orders-retail-detail .app-order-pack-photos .actions button.app-order-media-btn,
+html.paul-ui.floor-retail.app-mode .orders-retail-detail .app-order-pack-photos .app-order-media-btn,
+html.paul-ui.floor-retail.app-mode .orders-retail-detail .app-order-pack-photos .receive-capture-btn.app-order-media-btn {
+  background: var(--retail-accent-soft) !important;
+  background-color: var(--retail-accent-soft) !important;
+  color: var(--retail-accent) !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: none !important;
+  box-shadow: none !important;
+}
+
 html.paul-ui.floor-retail .inv-phone {
   padding: 12px 16px 24px !important;
 }

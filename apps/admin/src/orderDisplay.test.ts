@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displayOrderTitle, orderLineQty, orderLineQtyCallout, orderLineQtyLabel, STORE_PHONE_SEG } from './orderDisplay.ts';
+import { displayOrderTitle, orderLineQty, orderLineQtyCallout, orderLineQtyLabel, orderSoldConditionLabel, shipmentSoldConditionLabel, STORE_PHONE_SEG } from './orderDisplay.ts';
 
 test('displayOrderTitle strips trailing pipe SKU suffix', () => {
   assert.equal(displayOrderTitle('Pura 5 Diffuser | SKU 99876'), 'Pura 5 Diffuser');
@@ -37,4 +37,12 @@ test('store phone clerk queues use Weigh Pack Ship', () => {
   assert.equal(STORE_PHONE_SEG.verifyWeight, 'Weigh');
   assert.equal(STORE_PHONE_SEG.toShip, 'Pack');
   assert.equal(STORE_PHONE_SEG.packaged, 'Ship');
+});
+
+test('phone order queues show the sold grade instead of a blank channel stand-in', () => {
+  assert.equal(orderSoldConditionLabel('Used - Good'), 'Used - Good');
+  assert.equal(orderSoldConditionLabel('  Open box  '), 'Open box');
+  assert.equal(orderSoldConditionLabel(''), 'No grade');
+  assert.equal(orderSoldConditionLabel(null), 'No grade');
+  assert.equal(shipmentSoldConditionLabel([{ condition: 'New' }, { condition: 'New' }, { condition: 'Used - Fair' }]), 'New · Used - Fair');
 });
