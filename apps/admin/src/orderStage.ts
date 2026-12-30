@@ -1,6 +1,10 @@
 import { compactTracking } from '../../../shared/tracking-normalize.mjs';
+import type { WeightReview } from './weightOrderTicket.ts';
 
 export type OrderStage = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled' | 'pickup';
+
+/** Orders tab a row sits in. Held orders keep the verifyWeight stage so admins can still weigh them. */
+export type OrderQueue = OrderStage | 'needsReview';
 
 export type StageOrder = {
   status?: string | null;
@@ -31,6 +35,7 @@ export type StageOrder = {
   weight_verified_lb?: number | null;
   weight_on_file_lb?: number | null;
   weight_verified_by_name?: string | null;
+  weight_reviews?: WeightReview[] | null;
   package?: {
     length_in?: number | null;
     width_in?: number | null;
@@ -177,6 +182,16 @@ export function shipmentListStage(items: StageOrder[]): OrderStage {
   return worst;
 }
 
+/** Orders tab for a row or bundle. An open ticket holds the whole box while it still needs a weight. */
+export function shipmentQueue(items: StageOrder[]): OrderQueue {
+  const stage = shipmentListStage(items);
+  return stage === 'verifyWeight' && items.some((o) => !!o.weight_reviews?.length) ? 'needsReview' : stage;
+}
+
+export function orderQueue(o: StageOrder): OrderQueue {
+  return shipmentQueue([o]);
+}
+
 export function hasLabel(o: StageOrder) {
   return !!(o.label_url || o.label_storage_path || o.label_uploaded_at || o.label_purchased_at);
 }
@@ -247,7 +262,7 @@ export function orderChip(o: StageOrder, now = Date.now()): { text: string; tone
     if (shippedStale(o, now)) return { text: 'Not delivered · 10+ days', tone: 'warn' };
     return { text: 'Shipped', tone: 'ok' };
   }
-  if (stage === 'verifyWeight') return { text: 'Verify weight', tone: 'warn' };
+  if (stage === 'verifyWeight') return { text: o.weight_reviews?.length ? 'Needs review' : 'Verify weight', tone: 'warn' };
   if (stage === 'needsLabel') {
     if (o.label_tracking_mismatch) return { text: "Wrong label · doesn't match eBay", tone: 'warn' };
     const ch = (o.channel || '').toLowerCase();

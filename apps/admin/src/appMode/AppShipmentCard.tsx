@@ -73,6 +73,7 @@ export function AppShipmentCard({
   const lead = shipment.lead;
   const needsLabel = orderNeedsLabel(lead);
   const needsWeight = shipment.items.some((order) => orderNeedsWeightVerify(order));
+  const inReview = needsWeight && shipment.items.some((order) => !!order.weight_reviews?.length);
   const locLine = orderLocationLine(locations[lead.sku]?.[0], locationOptions);
   const titles = shipment.items
     .map((order) => displayOrderTitle(order.title || order.marketplace_title))
@@ -133,7 +134,7 @@ export function AppShipmentCard({
           {shipment.itemCount < 2 && (
             <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'IN STORE'}</span>
           )}
-          {needsWeight && <span className="app-order-problem">Verify weight</span>}
+          {needsWeight && <span className="app-order-problem">{inReview ? 'Needs review' : 'Verify weight'}</span>}
           {!needsWeight && needsLabel && <span className="app-order-problem">Needs label</span>}
           {!needsWeight && lead.weight_verified_lb != null && (
             <span className="app-order-meta">Verified {lead.weight_verified_lb} lb</span>
@@ -215,7 +216,7 @@ export function AppShipmentCard({
           )}
           {showAddWeight && onAddWeight && (
             <button type="button" className="app-order-action-outline" onClick={onAddWeight}>
-              {storePhone ? 'Weigh' : 'Add weight'}
+              {inReview ? 'Review' : storePhone ? 'Weigh' : 'Add weight'}
             </button>
           )}
           {showUpload && onUpload && (

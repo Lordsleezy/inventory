@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shipmentListStage,
+import { orderQueue, shipmentListStage, shipmentQueue,
   carrierTrackUrl, orderCanMarkPackaged, orderCanStepBack, orderChip, orderHasClearableLabel,
   orderNeedsWeightVerify, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale,
   shippedStale, weightChanged,
@@ -163,3 +163,16 @@ test('shipmentListStage keeps a mixed bundle on Verify weight until every line i
   assert.equal(shipmentListStage([verifiedRow, { ...verifiedRow, sku: '2' }]), 'needsLabel');
 });
 
+
+test('an open need-weight ticket moves the order to Needs review', () => {
+  const base = { status: 'paid', fulfillment: 'ship', channel: 'ebay' };
+  const held = { ...base, weight_reviews: [{ order_id: '1' }] };
+  assert.equal(orderQueue(base), 'verifyWeight');
+  assert.equal(orderQueue(held), 'needsReview');
+  assert.equal(orderStage(held), 'verifyWeight');
+  assert.equal(orderChip(held).text, 'Needs review');
+  assert.equal(orderQueue({ ...held, ...verified }), 'needsLabel');
+  assert.equal(orderQueue({ ...held, status: 'canceled' }), 'canceled');
+  assert.equal(shipmentQueue([{ ...held, ...verified }, base]), 'needsReview');
+  assert.equal(shipmentQueue([{ ...held, ...verified }, { ...base, ...verified }]), 'needsLabel');
+});

@@ -7,7 +7,7 @@ import { isClerkGuideSkippedToday, TICKETS_GUIDE } from './clerkGuides';
 import { loadLocationChoices, loadOrderLocations, orderLocationLine } from './locationOrder';
 import type { LocationChoice } from './locationPlace';
 import { SEG_SHORT, displayOrderTitle } from './orderDisplay';
-import { orderStage, type StageOrder } from './orderStage';
+import { orderQueue, type StageOrder } from './orderStage';
 import { ticketChannel, ticketOrderNumber, ticketView, ticketWhen } from './ticketView';
 import { loadOrderConditions, loadPortalWebOrders } from './webOrders';
 
@@ -226,12 +226,15 @@ export function TicketsPage({
   const linkKey = useMemo(() => {
     const ids = new Set<string>();
     const skus = new Set<string>();
+    // Closing or reopening a ticket moves its order in or out of Needs review.
+    const held: string[] = [];
     for (const row of rows) {
       const view = ticketView(row.body, row.sku);
       if (view.orderId) ids.add(view.orderId);
+      if (view.orderId && row.status !== 'done') held.push(row.id);
       if (view.sku) skus.add(view.sku);
     }
-    return ids.size || skus.size ? JSON.stringify([[...ids].sort(), [...skus].sort()]) : '';
+    return ids.size || skus.size ? JSON.stringify([[...ids].sort(), [...skus].sort(), held.sort()]) : '';
   }, [rows]);
 
   useEffect(() => {
@@ -477,7 +480,7 @@ export function TicketsPage({
               const itemSku = view.sku || (order?.sku && order.sku !== 'UNMATCHED' ? order.sku : '');
               const title = view.itemTitle ? displayOrderTitle(view.itemTitle) : '';
               const orderNo = view.orderId ? ticketOrderNumber(order?.order_no, view.orderId) : '';
-              const stage = order ? orderStage(order) : null;
+              const stage = order ? orderQueue(order) : null;
               const facts: [string, string][] = [];
               if (itemSku) facts.push(['SKU', itemSku]);
               if (row.upc) facts.push(['UPC', row.upc]);

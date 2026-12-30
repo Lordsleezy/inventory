@@ -135,3 +135,10 @@ test('tickets can open their order on phone and desktop', async () => {
     assert.match(src, /focusOrderId=\{focusOrderId\}/);
   }
 });
+
+test('View order follows held orders into Needs review', async () => {
+  assert.match(await readFile(path.join(root, 'TicketsPage.tsx'), 'utf8'), /orderQueue\(order\)/);
+  const desk = await readFile(path.join(root, 'OrdersPage.tsx'), 'utf8');
+  assert.match(desk, /const stage = orderQueue\(hit\)/);
+  assert.match(desk, /stage === 'needsReview'/);
+});

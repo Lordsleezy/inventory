@@ -8,11 +8,13 @@ export function WeightOrderTicket({
   orderId,
   sku,
   title,
+  onSubmitted,
 }: {
   client: SupabaseClient;
   orderId: string;
   sku: string;
   title?: string | null;
+  onSubmitted?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<WeightTicketReason>('condition');
@@ -42,6 +44,7 @@ export function WeightOrderTicket({
       setDone(true);
       setOpen(false);
       setNote('');
+      onSubmitted?.();
     } catch (err) {
       setError(errText(err));
     } finally {
@@ -51,7 +54,7 @@ export function WeightOrderTicket({
 
   return (
     <section className="weight-order-ticket" ref={formRef}>
-      {done ? <p className="weight-order-ticket-done">Ticket submitted. Admins will see it in Tickets.</p> : null}
+      {done ? <p className="weight-order-ticket-done">Ticket submitted</p> : null}
       {!open ? (
         <button type="button" className="weight-order-ticket-open" onClick={() => setOpen(true)}>
           Submit ticket
