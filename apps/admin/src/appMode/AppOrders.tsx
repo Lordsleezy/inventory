@@ -1139,6 +1139,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         onTicketSubmitted={() => onTicketSubmitted(lead.id)}
         onReload={load}
         storePhone={storePhone}
+        ordersOnly={ordersOnly}
       />
       {packagedInitialsModal}
       {labelCostModal}
@@ -1201,6 +1202,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         labelOpen={labelOpen}
         onLabelClose={() => setLabelOpen(false)}
         onReload={load}
+        ordersOnly={ordersOnly}
         onTicketSubmitted={() => onTicketSubmitted(open.id)}
         reviewPeers={shipmentBuckets.needsReview.find((row) => row.items.some((item) => item.id === open.id))?.items}
         onUrl={(p, u) => mergePhotoUrls({ [p]: u })}

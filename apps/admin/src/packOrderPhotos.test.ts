@@ -82,6 +82,8 @@ await (async () => {
   assert.match(src, /captureOnly/);
   assert.match(src, /!captureOnly/);
   assert.match(src, /Record working video/);
+  assert.match(src, /photoOnly \? 'Take photo'/);
+  assert.match(src, /!photoOnly/);
 }
 
 console.log('packOrderPhotos.test.ts: ok');
