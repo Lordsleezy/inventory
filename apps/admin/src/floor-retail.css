@@ -388,6 +388,13 @@ html.paul-ui.floor-retail .orders-retail-rail.is-admin {
 html.paul-ui.floor-retail .orders-retail-rail.is-admin button span {
   text-align: center;
   line-height: 1.15;
+  white-space: normal !important;
+  max-width: 100%;
+}
+
+html.paul-ui.floor-retail .orders-retail-rail.is-admin button {
+  white-space: normal !important;
+  align-content: center;
 }
 
 html.paul-ui.floor-retail .orders-retail-rail button {
@@ -823,8 +830,10 @@ html.paul-ui.floor-retail.desk .inventory-tabs button {
 .weight-order-ticket-actions{display:grid;gap:8px}
 .weight-order-ticket-done{margin:0 0 8px}
 .order-ticket-sent{flex:0 0 auto;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#e6f4ea;color:#14532d;font-weight:650}
+html.paul-ui.floor-retail .order-ticket-sent{background:#e6f4ea!important;background-color:#e6f4ea!important;color:#14532d!important}
 .orders-retail > .order-ticket-sent{margin:0 16px 12px}
 .order-review-card{display:grid;gap:12px;margin:0 0 14px;padding:14px 16px;border:1px solid #f0c36d;border-radius:14px;background:#fff7e6;color:#3b2a06;text-align:left}
+.app-order-detail-v2 .order-review-card{margin:0 16px 14px}
 .order-review-card h3{margin:0;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a5300}
 .order-review-card p{margin:0}
 .order-review-item,.order-review-followup{display:grid;gap:4px}

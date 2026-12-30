@@ -142,6 +142,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
 
   const load = useCallback(async () => {
     try {
+      const bundleJob = Promise.resolve(client.rpc('portal_bundle_state'));
       const { data, error: e } = await loadPortalWebOrders(client);
       if (e) throw e;
       const raw = Array.isArray(data) ? (data as WebOrder[]) : [];
@@ -153,26 +154,27 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         ...order,
         condition: conditions[order.sku] || order.condition || null,
       }));
+      // Bundles land with the orders so a held bundle's other lines never flash in Weigh.
+      const bundleRes = await bundleJob;
+      const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[]; rates?: unknown[] };
+      setBundleLinks(Array.isArray(state.links) ? state.links : []);
+      setBundleSplits((state.splits || []).map(String));
+      setBundleRates(Array.isArray(state.rates) ? state.rates : []);
       setOrders(withCondition);
       setOpen((prev) => (prev ? withCondition.find((order) => order.id === prev.id) || prev : null));
       const photosJob = loadUnitPhotos(client, storeId, skus).then(async (photos) => ({
         photos,
         signed: await signListThumbs(client, listThumbOriginalPaths(photos)),
       })).catch(() => ({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> }));
-      const [locations, locationChoices, photoPack, bundleRes] = await Promise.all([
+      const [locations, locationChoices, photoPack] = await Promise.all([
         loadOrderLocations(client, storeId, skus),
         loadLocationChoices(client, storeId),
         photosJob,
-        client.rpc('portal_bundle_state'),
       ]);
       setLocations(locations);
       setPhotoMap(photoPack.photos);
       mergePhotoUrls(photoPack.signed);
       setLocationOptions(sortLocationChoices(locationChoices));
-      const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[]; rates?: unknown[] };
-      setBundleLinks(Array.isArray(state.links) ? state.links : []);
-      setBundleSplits((state.splits || []).map(String));
-      setBundleRates(Array.isArray(state.rates) ? state.rates : []);
     } catch (e) {
       setError(shortError(errText(e)));
     }

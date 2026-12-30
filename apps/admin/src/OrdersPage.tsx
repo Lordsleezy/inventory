@@ -226,9 +226,15 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
 
   const load = useCallback(async () => {
     // No practical date hide: cover store day-one history (portal still clamps to p_days).
+    const bundleJob = Promise.resolve(client.rpc('portal_bundle_state'));
     const { data, error: e } = await loadPortalWebOrders(client);
     if (e) { setError(e.message); return; }
     const list = dedupeOrders(Array.isArray(data) ? data as WebOrder[] : []) as WebOrder[];
+    // Bundles land with the orders so a held bundle's other lines never flash in Weigh.
+    const bundleRes = await bundleJob;
+    const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[] };
+    setBundleLinks(Array.isArray(state.links) ? state.links : []);
+    setBundleSplits((state.splits || []).map(String));
     setOrders(list);
     const skus = [...new Set(list.map(o => o.sku).filter(Boolean))];
     const photosJob = skus.length
@@ -237,19 +243,15 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         signed: await signListThumbs(client, listThumbOriginalPaths(photos)),
       })).catch(() => ({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> }))
       : Promise.resolve({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> });
-    const [locations, locationChoices, photoPack, bundleRes] = await Promise.all([
+    const [locations, locationChoices, photoPack] = await Promise.all([
       loadOrderLocations(client, storeId, skus),
       loadLocationChoices(client, storeId),
       photosJob,
-      client.rpc('portal_bundle_state'),
     ]);
     setLocations(locations);
     setLocationOptions(sortLocationChoices(locationChoices));
     setPhotoMap(photoPack.photos);
     mergePhotoUrls(photoPack.signed);
-    const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[] };
-    setBundleLinks(Array.isArray(state.links) ? state.links : []);
-    setBundleSplits((state.splits || []).map(String));
   }, [client, storeId]);
   const sign = useCallback((paths: string[]) => signPhotoUrls(client, paths), [client]);
   useEffect(() => {
