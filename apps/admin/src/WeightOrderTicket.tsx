@@ -51,7 +51,7 @@ export function WeightOrderTicket({
 
   return (
     <section className="weight-order-ticket" ref={formRef}>
-      {done ? <p className="weight-order-ticket-done">Ticket submitted. Admins will see it in Tickets.</p> : null}
+      {done ? <p className="weight-order-ticket-done">Ticket submitted</p> : null}
       {!open ? (
         <button type="button" className="weight-order-ticket-open" onClick={() => setOpen(true)}>
           Submit ticket
