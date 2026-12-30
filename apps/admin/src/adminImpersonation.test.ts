@@ -21,10 +21,13 @@ test('admins can open any staff account without that person password', async () 
   assert.match(app, /readAdminReturn/);
 });
 
-test('clock login 2222 skips the orders guideline', async () => {
+test('clock login 2222 skips guideline boxes the same way admins do', async () => {
+  const app = await readFile(path.join(root, 'App.tsx'), 'utf8');
   const orders = await readFile(path.join(root, 'appMode', 'AppOrders.tsx'), 'utf8');
   const shell = await readFile(path.join(root, 'appMode', 'AppModeShell.tsx'), 'utf8');
+  assert.equal((app.match(/<HideClerkGuidesContext\.Provider value=\{deskAccess !== 'staff' \|\| ordersOnly\}>/g) || []).length, 2);
   assert.match(shell, /ordersOnly=\{ordersOnly\}/);
   assert.match(orders, /ordersOnly/);
   assert.match(orders, /showGuide && !hideGuides && !ordersOnly/);
+  assert.equal((orders.match(/!packPrepReady && !hideGuides/g) || []).length, 2);
 });
