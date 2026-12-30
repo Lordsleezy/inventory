@@ -90,10 +90,13 @@ type Props = {
   onPick: (method: ReceiveEntryMethod) => void;
   /** Optional: start on the method list (skip rules for this visit). */
   startAt?: 'rules' | 'choose';
+  /** Store phone uses the Receive home instead of the method chooser. */
+  skipChoose?: boolean;
+  onSkipChoose?: () => void;
 };
 
 /** Blocking Receive training sheet, then Barcode / Video / Manual chooser. */
-export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
+export function ReceiveRulesGate({ onPick, startAt = 'rules', skipChoose = false, onSkipChoose }: Props) {
   const hideGuides = useHideClerkGuides();
   const [selectedStep, setStep] = useState<'rules' | 'choose'>(startAt);
   const step = hideGuides ? 'choose' : selectedStep;
@@ -113,12 +116,17 @@ export function ReceiveRulesGate({ onPick, startAt = 'rules' }: Props) {
     };
   }, [step]);
 
+  useEffect(() => {
+    if (skipChoose && step === 'choose') onSkipChoose?.();
+  }, [skipChoose, step, onSkipChoose]);
+
   function continueFromRules() {
     if (skipToday) setReceiveRulesSkippedToday();
     setStep('choose');
   }
 
   if (step === 'choose') {
+    if (skipChoose) return null;
     return (
       <div className="receive-rules-gate" role="dialog" aria-modal="true" aria-labelledby="receive-entry-title">
         <div className="receive-rules-card receive-entry-card">

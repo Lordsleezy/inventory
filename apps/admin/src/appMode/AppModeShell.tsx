@@ -553,6 +553,8 @@ export function AppModeShell({
               storeId={storeId}
               accessToken={session.access_token}
               staffMode={!fullAccess}
+              storePhone={storePhone}
+              seeReceivedToday={fullAccess || ownerAccess}
               paulUi={paulUi}
               onSaved={() => setInvKey((n) => n + 1)}
             />
