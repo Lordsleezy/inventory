@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { floorFunctionUrl } from './floorApi';
 import { loadPortalWebOrders } from './webOrders';
-import { orderStage, type StageOrder } from './orderStage';
+import { orderQueue, orderStage, type StageOrder } from './orderStage';
 import { isReplacementReturn, type ReturnRow } from './returns/returnsShared';
 import { countShipments } from './orderShipments';
 import { loadUnmatchedSales } from './liveSalesUnmatched';
@@ -67,7 +67,7 @@ export async function loadDeskPulse(
       const row = o as StageOrder & { payment_env?: string | null; order_no?: string | null };
       return row.payment_env !== 'sandbox' && !(row.order_no || '').toLowerCase().startsWith('sandbox');
     });
-    pulse.verifyWeight = countShipments(rows.filter((o) => orderStage(o) === 'verifyWeight'));
+    pulse.verifyWeight = countShipments(rows.filter((o) => orderQueue(o) === 'verifyWeight'));
     pulse.toShip = countShipments(rows.filter((o) => orderStage(o) === 'toShip'));
     pulse.needsLabel = countShipments(rows.filter((o) => orderStage(o) === 'needsLabel'));
   }

@@ -28,6 +28,7 @@ export function orderLineQtyCallout(
 
 export const SEG_SHORT: Record<string, string> = {
   verifyWeight: 'Verify weight',
+  needsReview: 'Needs review',
   needsLabel: 'Needs label',
   toShip: 'To ship',
   packaged: 'Packaged',
@@ -60,6 +61,7 @@ export function shipmentSoldConditionLabel(
 /** Phone retail queues. Desktop keeps the longer stage names. */
 export const STORE_PHONE_SEG: Record<string, string> = {
   verifyWeight: 'Weigh',
+  needsReview: 'Needs review',
   needsLabel: 'Label',
   toShip: 'Pack',
   packaged: 'Ship',

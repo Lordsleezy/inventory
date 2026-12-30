@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { weightTicketBody } from './weightOrderTicket.ts';
+import { parseWeightTicket, weightTicketBody } from './weightOrderTicket.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -45,4 +45,23 @@ test('need-weight ticket choices stay visibly selected on the phone', async () =
   assert.match(css, /weight-order-ticket-reasons button\{[^}]*background:#fff!important/);
   assert.match(css, /weight-order-ticket-reasons button\.active\{[^}]*background:#1f4e79!important/);
   assert.match(css, /weight-order-ticket-reasons button\.active\{[^}]*color:#fff!important/);
+});
+
+test('review details come back out of the ticket body', () => {
+  const body = weightTicketBody({ reason: 'missing', orderId: 'o1', sku: '11123', title: 'Blue lamp', note: 'Bay 4 is empty\nChecked twice' });
+  assert.deepEqual(parseWeightTicket(body, ['Blue lamp']), { reason: "Can't find it", note: 'Bay 4 is empty\nChecked twice' });
+  assert.equal(parseWeightTicket(body, ['Renamed lamp']).note, 'Bay 4 is empty\nChecked twice');
+  assert.equal(parseWeightTicket(weightTicketBody({ reason: 'condition', orderId: 'o1', sku: '1', title: 'Lamp' }), ['Lamp']).note, '');
+  assert.equal(parseWeightTicket(weightTicketBody({ reason: 'condition', orderId: 'o1', sku: '', note: 'Cracked' }), [null]).note, 'Cracked');
+});
+
+test('only admins see why an order needs review', async () => {
+  const read = (file: string) => readFile(path.join(root, file), 'utf8');
+  assert.match(await read('appMode/AppOrders.tsx'), /if \(isAdmin\) out\.needsReview\.push/);
+  assert.match(await read('appMode/AppOrderDetail.tsx'), /inReview = isAdmin &&/);
+  assert.match(await read('appMode/AppShipmentDetail.tsx'), /isAdmin && <OrderReviewCard/);
+  const desk = await read('OrdersPage.tsx');
+  assert.match(desk, /needsReview: packOnly \? \[\]/);
+  assert.match(desk, /inReview = !packOnly &&/);
+  assert.match(await read('OrderReviewCard.tsx'), /portal_desk_ticket_set_status/);
 });

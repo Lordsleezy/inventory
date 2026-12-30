@@ -122,10 +122,10 @@ test('phone More, inventory, orders, and item pages follow the same three desks'
   assert.doesNotMatch(orders, /paulUi \? \[/);
   const adminOrders = orders.slice(orders.indexOf('isAdmin ? ['), orders.indexOf('] : [\n          [\'verifyWeight\''));
   const staffOrders = orders.slice(orders.indexOf("] : [\n          ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],\n          ['toShip'"), orders.indexOf(']) as [Seg'));
-  for (const label of ['Needs label', 'Shipped', 'Delivered', 'Canceled', 'Packaged', 'Verify weight', 'To ship']) {
+  for (const label of ['Needs review', 'Needs label', 'Shipped', 'Delivered', 'Canceled', 'Packaged', 'Verify weight', 'To ship']) {
     assert.match(adminOrders, new RegExp(label));
   }
-  for (const label of ['Needs label', 'Shipped', 'Delivered', 'Canceled']) {
+  for (const label of ['Needs review', 'Needs label', 'Shipped', 'Delivered', 'Canceled']) {
     assert.doesNotMatch(staffOrders, new RegExp(label));
   }
   assert.match(staffOrders, /To ship/);

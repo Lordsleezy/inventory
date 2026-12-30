@@ -14,13 +14,13 @@ import { fileToBase64, labelFileUrl, orderAdmin } from './orderLabel';
 import { openShippingLabel } from './labelPrint';
 import {
   canBuyLabel, hasLabel, onFileWeightLb, orderCanStepBack, orderChip, orderHasClearableLabel,
-  orderNeedsLabel, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale, shippedStale,
+  orderNeedsLabel, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale, shipmentQueue, shippedStale,
   weightChanged,
 } from './orderStage';
 import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from './locationOrder';
 import { sortLocationChoices, type LocationChoice } from './locationPlace';
 import { useVisibleInterval } from './useVisibleInterval';
-import { loadPortalWebOrders } from './webOrders';
+import { dropInflightWebOrders, loadPortalWebOrders } from './webOrders';
 import { ScanOutPanel } from './ScanOutPanel';
 import { PackLabelScan } from './PackLabelScan';
 import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from './labelUploadFeedback';
@@ -39,6 +39,8 @@ import { orderBuyerLabel } from './orderBuyer';
 import { resyncOrders } from './orderResync';
 import { OrderQtyBadge } from './OrderQtyBadge';
 import { WeightOrderTicket } from './WeightOrderTicket';
+import { OrderReviewCard } from './OrderReviewCard';
+import type { WeightReview } from './weightOrderTicket';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -83,6 +85,7 @@ export type WebOrder = {
     product_weight_lb?: number | null;
   };
   weight_verified_at?: string | null;
+  weight_reviews?: WeightReview[] | null;
   weight_verified_by?: string | null;
   weight_verified_by_name?: string | null;
   weight_on_file_lb?: number | null;
@@ -134,12 +137,13 @@ function otherStores(o: WebOrder) {
   return listed.filter((c) => c !== self && c !== 'website' && c !== 'ebay');
 }
 
-type OrderView = 'all' | 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
+type OrderView = 'all' | 'verifyWeight' | 'needsReview' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 type StatusFilter = 'all' | 'paid' | 'canceled' | 'refunded';
 
 const VIEW_LABEL: Record<OrderView, string> = {
   all: 'All orders',
   verifyWeight: 'Weigh',
+  needsReview: 'Needs review',
   needsLabel: 'Label',
   toShip: 'Pack',
   packaged: 'Ship',
@@ -202,6 +206,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   const [view, setView] = useState<OrderView>(packOnly ? 'verifyWeight' : 'all');
   const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
+  const [ticketSent, setTicketSent] = useState(!!0);
   const [deskLineId, setDeskLineId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -221,9 +226,15 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
 
   const load = useCallback(async () => {
     // No practical date hide: cover store day-one history (portal still clamps to p_days).
+    const bundleJob = Promise.resolve(client.rpc('portal_bundle_state'));
     const { data, error: e } = await loadPortalWebOrders(client);
     if (e) { setError(e.message); return; }
     const list = dedupeOrders(Array.isArray(data) ? data as WebOrder[] : []) as WebOrder[];
+    // Bundles land with the orders so a held bundle's other lines never flash in Weigh.
+    const bundleRes = await bundleJob;
+    const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[] };
+    setBundleLinks(Array.isArray(state.links) ? state.links : []);
+    setBundleSplits((state.splits || []).map(String));
     setOrders(list);
     const skus = [...new Set(list.map(o => o.sku).filter(Boolean))];
     const photosJob = skus.length
@@ -232,19 +243,15 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         signed: await signListThumbs(client, listThumbOriginalPaths(photos)),
       })).catch(() => ({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> }))
       : Promise.resolve({ photos: {} as Record<string, UnitPhoto[]>, signed: {} as Record<string, string> });
-    const [locations, locationChoices, photoPack, bundleRes] = await Promise.all([
+    const [locations, locationChoices, photoPack] = await Promise.all([
       loadOrderLocations(client, storeId, skus),
       loadLocationChoices(client, storeId),
       photosJob,
-      client.rpc('portal_bundle_state'),
     ]);
     setLocations(locations);
     setLocationOptions(sortLocationChoices(locationChoices));
     setPhotoMap(photoPack.photos);
     mergePhotoUrls(photoPack.signed);
-    const state = (bundleRes.data || {}) as { links?: { order_id: string; peer_id: string }[]; splits?: string[] };
-    setBundleLinks(Array.isArray(state.links) ? state.links : []);
-    setBundleSplits((state.splits || []).map(String));
   }, [client, storeId]);
   const sign = useCallback((paths: string[]) => signPhotoUrls(client, paths), [client]);
   useEffect(() => {
@@ -639,23 +646,33 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     const byStatus = statusFilter === 'all'
       ? list
       : list.filter(o => o.status === statusFilter);
+    const opts = { links: bundleLinks, splitIds: bundleSplits };
+    // An open ticket holds every line in its bundle.
+    const held = new Set<string>();
+    if (byStatus.some(o => o.weight_reviews?.length)) {
+      const open = byStatus.filter(o => ['verifyWeight', 'needsLabel', 'toShip'].includes(orderStage(o)));
+      for (const ship of listShipments(open, opts) as { items: WebOrder[] }[]) {
+        if (shipmentQueue(ship.items) === 'needsReview') ship.items.forEach(o => held.add(o.id));
+      }
+    }
     const next = {
       all: byStatus,
-      verifyWeight: byStatus.filter(o => orderStage(o) === 'verifyWeight'),
-      needsLabel: byStatus.filter(o => orderStage(o) === 'needsLabel'),
-      toShip: byStatus.filter(o => orderStage(o) === 'toShip'),
+      verifyWeight: byStatus.filter(o => orderStage(o) === 'verifyWeight' && !held.has(o.id)),
+      needsReview: packOnly ? [] : byStatus.filter(o => held.has(o.id)),
+      needsLabel: byStatus.filter(o => orderStage(o) === 'needsLabel' && !held.has(o.id)),
+      toShip: byStatus.filter(o => orderStage(o) === 'toShip' && !held.has(o.id)),
       packaged: byStatus.filter(o => orderStage(o) === 'packaged'),
       shipped: byStatus.filter(o => orderStage(o) === 'shipped'),
       delivered: byStatus.filter(o => orderStage(o) === 'delivered'),
       canceled: byStatus.filter(o => orderStage(o) === 'canceled'),
     } as Record<OrderView, WebOrder[]>;
-    const opts = { links: bundleLinks, splitIds: bundleSplits };
     return {
       rawCount: list.length,
       groups: next,
       shipmentCounts: {
         all: next.all.length,
         verifyWeight: listShipments(next.verifyWeight, opts).length,
+        needsReview: listShipments(next.needsReview, opts).length,
         needsLabel: listShipments(next.needsLabel, opts).length,
         toShip: listShipments(next.toShip, opts).length,
         packaged: listShipments(next.packaged, opts).length,
@@ -664,12 +681,12 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         canceled: next.canceled.length,
       } as Record<OrderView, number>,
     };
-  }, [orders, statusFilter, bundleLinks, bundleSplits]);
+  }, [orders, statusFilter, bundleLinks, bundleSplits, packOnly]);
 
   type DeskShipment = { id: string; bundled: boolean; itemCount: number; items: WebOrder[]; lead: WebOrder };
   const activeShipments = useMemo((): DeskShipment[] => {
     let ships: DeskShipment[];
-    if (view !== 'verifyWeight' && view !== 'needsLabel' && view !== 'toShip' && view !== 'packaged') {
+    if (view !== 'verifyWeight' && view !== 'needsReview' && view !== 'needsLabel' && view !== 'toShip' && view !== 'packaged') {
       ships = groups[view].map((o) => ({ id: o.id, bundled: false, itemCount: 1, items: [o], lead: o }));
     } else {
       ships = (listShipments(groups[view], { links: bundleLinks, splitIds: bundleSplits }) as DeskShipment[])
@@ -775,10 +792,13 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
 
   function selectView(next: OrderView) {
     setView(next);
+    setTicketSent(!!0);
   }
 
   const renderTicket = (o: WebOrder) => {
-    const stage = orderStage(o);
+    const bundleShip = activeShipments.find((ship) => ship.bundled && ship.items.some((row) => row.id === o.id));
+    const inReview = !packOnly && shipmentQueue(bundleShip ? bundleShip.items : [o]) === 'needsReview';
+    const stage = inReview ? 'verifyWeight' : orderStage(o);
     const chip = orderChip(o);
     const isCanceled = stage === 'canceled';
     const isVerify = stage === 'verifyWeight';
@@ -790,11 +810,10 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     const isDone = stage === 'delivered';
     const labeled = hasLabel(o);
     const buy = canBuyLabel(o.channel);
-    const cardStatus = chip.text;
+    const cardStatus = inReview ? 'Needs review' : chip.text;
     const onFileLb = onFileWeightLb(o);
     const weightValue = weightDrafts[o.id] ?? (onFileLb != null ? String(onFileLb) : '');
     const changed = weightChanged(o);
-    const bundleShip = activeShipments.find((ship) => ship.bundled && ship.items.some((row) => row.id === o.id));
     const displayTitle = bundleShip
       ? `${bundleShip.itemCount} items · ${orderBuyerLabel(o) || 'Buyer'}`
       : o.match_status === 'matched' || (!!o.sku && o.sku !== 'UNMATCHED' && !!o.sale_id)
@@ -823,6 +842,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
           </div>
           <button type="button" className="desk-order-close" onClick={() => { setOpenId(null); setDeskLineId(null); }}>Close</button>
         </header>
+        {inReview && <OrderReviewCard client={client} orders={sheetLines} onReleased={load} />}
         {bundleShip ? (
           <>
             <p className="desk-order-stage">{cardStatus}</p>
@@ -957,6 +977,14 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
             orderId={o.id}
             sku={o.sku}
             title={o.title || o.marketplace_title}
+            onSubmitted={() => {
+              setOrders((prev) => (prev || []).map((row) => (row.id === o.id ? { ...row, weight_reviews: [{ order_id: o.id }] } : row)));
+              setOpenId(null);
+              setDeskLineId(null);
+              setTicketSent(!!1);
+              dropInflightWebOrders();
+              void load();
+            }}
           />
         )}
         {isVerify && bundleShip && (
@@ -1270,6 +1298,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
         }}>{resyncing ? 'Resyncing…' : 'Resync orders'}</button>}
       </div></header>
     {resyncNote && <p className="hint">{resyncNote}</p>}
+    {ticketSent && <p className="order-ticket-sent" role="status">Ticket submitted</p>}
     {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
     <div className="inventory-tabs" role="tablist" aria-label="Order status">
       {(packOnly ? [
@@ -1279,6 +1308,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       ] as const : [
         ['all', shipmentCounts.all],
         ['verifyWeight', shipmentCounts.verifyWeight],
+        ['needsReview', shipmentCounts.needsReview],
         ['needsLabel', shipmentCounts.needsLabel],
         ['toShip', shipmentCounts.toShip],
         ['packaged', shipmentCounts.packaged],
@@ -1337,7 +1367,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
       )}
 
       {activeShipments.length === 0
-        ? <div className="empty">{view === 'all' ? 'No orders match this filter.' : view === 'verifyWeight' ? 'No orders are waiting on a weight check.' : view === 'needsLabel' ? 'No orders are waiting on a label.' : view === 'toShip' ? 'Nothing to ship.' : view === 'packaged' ? 'Nothing is waiting on a carrier scan.' : view === 'shipped' ? 'None in transit.' : view === 'delivered' ? 'No delivered orders yet.' : 'None.'}</div>
+        ? <div className="empty">{view === 'all' ? 'No orders match this filter.' : view === 'verifyWeight' ? 'No orders are waiting on a weight check.' : view === 'needsReview' ? 'No orders need review.' : view === 'needsLabel' ? 'No orders are waiting on a label.' : view === 'toShip' ? 'Nothing to ship.' : view === 'packaged' ? 'Nothing is waiting on a carrier scan.' : view === 'shipped' ? 'None in transit.' : view === 'delivered' ? 'No delivered orders yet.' : 'None.'}</div>
         : <table className="desk-table">
             <thead><tr>{selectMode ? <th aria-label="Select" /> : null}<th>SKU</th><th>Item</th>{packOnly ? null : <th>Channel</th>}<th>Status</th>{packOnly ? null : <th>Total</th>}</tr></thead>
             <tbody>
@@ -1409,7 +1439,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
                     </div>
                   </td>
                   {packOnly ? null : <td>{channelLabel(o.channel)}</td>}
-                  <td>{orderChip(o).text}</td>
+                  <td>{view === 'needsReview' ? 'Needs review' : orderChip(o).text}</td>
                   {packOnly ? null : <td className="desk-num">{money(ship.items.reduce((n, row) => n + Number(row.total_cents || 0), 0))}</td>}
                 </tr>;
               })}
