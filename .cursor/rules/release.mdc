@@ -1,14 +1,14 @@
 ---
-description: Floor live releases from the release branch once a day
+description: Floor live releases from the release branch when Release now runs
 alwaysApply: true
 ---
 
 # Live site
 
-Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. The live site updates once a day at 6 AM via the release job, or when someone runs **Release now**. The 6 AM job first merges every open pull request that targets master, is ready, merges cleanly, and has green required checks, then ships master.
+Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. The daily 6 AM release schedule is paused. The live site updates only when someone runs **Release now**.
 
 When the user explicitly asks to release / ship now, run `gh workflow run "Release now" --ref master` and report the Actions result. Do not release unprompted. Do not push to `release`, migrate live, or use emergency Netlify scripts yourself.
 
 If `gh workflow run` returns HTTP 403, do **not** tell Paul to click Actions or blame another agent. Cursor still dispatches Release now for this cloud agent as `Lordsleezy` — check `gh run list --workflow "Release now"` for the new run and watch it.
 
-Otherwise, in your report, say "merged to master, ships at the next release" instead of claiming it's live.
+Otherwise, in your report, say "merged to master, ships when Release now runs" instead of claiming it's live.

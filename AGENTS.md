@@ -1,6 +1,6 @@
 # Live site
 
-Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. The live site updates once a day at 6 AM via the release job, or when someone runs **Release now**. The 6 AM job first merges every open pull request that targets master, is ready, merges cleanly, and has green required checks, then ships master.
+Merge to master. Never push to or merge into release. Never run netlify deploy, the Netlify CLI deploy, or scripts/deploy-prod-netlify.mjs. Never apply migrations to live. The daily 6 AM release schedule is paused. The live site updates only when someone runs **Release now**.
 
 ## Release now (when the user asks)
 
@@ -14,7 +14,7 @@ When the user explicitly asks to release, ship now, or run Release now:
 
 Do not release unprompted. Do not fast-forward `release` yourself, apply live migrations, or use emergency Netlify scripts — the Release now job does promote + migrate + deploy.
 
-Otherwise, in your report, say "merged to master, ships at the next release" instead of claiming it's live.
+Otherwise, in your report, say "merged to master, ships when Release now runs" instead of claiming it's live.
 
 <!-- Proof comment: merging this to master must not deploy. -->
 
