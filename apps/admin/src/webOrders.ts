@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withWeightReviews, type WeightReview } from './weightOrderTicket.ts';
 
 /** Unit grade for each order SKU. Clerks read units_pos; admin reads units. */
 export async function loadOrderConditions(
@@ -29,12 +30,32 @@ type WebOrdersResult = {
 };
 
 let inflight: Promise<WebOrdersResult> | null = null;
+let lastReviews: WeightReview[] = [];
+
+/** Open need-weight tickets. A failed read keeps the last answer so held orders stay held. */
+async function loadWeightReviews(client: SupabaseClient): Promise<WeightReview[]> {
+  try {
+    const { data, error } = await client.rpc('portal_order_weight_reviews');
+    if (!error && Array.isArray(data)) lastReviews = data as WeightReview[];
+  } catch {
+    // Orders still load.
+  }
+  return lastReviews;
+}
+
+/** The next load starts fresh. Call after a ticket opens or closes. */
+export function dropInflightWebOrders() {
+  inflight = null;
+}
 
 /** One in-flight portal_web_orders call. Home, the desk pulse, and Orders share it. */
 export function loadPortalWebOrders(client: SupabaseClient): Promise<WebOrdersResult> {
   if (inflight) return inflight;
-  const job = Promise.resolve(client.rpc('portal_web_orders', { p_days: 400 })).then((res) => ({
-    data: res.data,
+  const job = Promise.all([
+    Promise.resolve(client.rpc('portal_web_orders', { p_days: 400 })),
+    loadWeightReviews(client),
+  ]).then(([res, reviews]) => ({
+    data: withWeightReviews(res.data, reviews),
     error: res.error ? { message: res.error.message } : null,
   }));
   inflight = job;

@@ -20,6 +20,7 @@ import { AppOrderStageLine } from './AppOrderStageLine';
 import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { PackOrderPhotos } from '../packOrderPhotos';
 import { WeightOrderTicket } from '../WeightOrderTicket';
+import { OrderReviewCard } from '../OrderReviewCard';
 import type { ShipmentView } from './AppShipmentCard';
 
 const CHANNEL: Record<string, string> = {
@@ -79,6 +80,8 @@ export type AppShipmentDetailProps = {
   unbundleBusy?: boolean;
   showUnbundle?: boolean;
   onVerifyWeight?: (weightLb: number) => void;
+  onTicketSubmitted?: () => void;
+  onReload?: () => void;
   storePhone?: boolean;
 };
 
@@ -212,6 +215,8 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
             </p>
           </div>
         </div>
+
+        {isAdmin && <OrderReviewCard client={client} orders={shipment.items} onReleased={() => props.onReload?.()} />}
 
         {ship && stage !== 'canceled' && <AppOrderStageLine stage={stage as OrderStage} />}
 
@@ -416,6 +421,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
             orderId={lead.id}
             sku={lead.sku}
             title={lead.title || lead.marketplace_title}
+            onSubmitted={props.onTicketSubmitted}
           />
         )}
       </div>

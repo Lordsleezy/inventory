@@ -81,7 +81,8 @@ export function AppOrderRow({
     || (listVideo && onWorkingVideoFile)
     || (showMarkShipped && onMarkShipped),
   );
-  const problemText = needsWeight ? 'Verify weight' : needsLabel ? 'Needs label' : chip.text;
+  const inReview = needsWeight && !!order.weight_reviews?.length;
+  const problemText = inReview ? 'Needs review' : needsWeight ? 'Verify weight' : needsLabel ? 'Needs label' : chip.text;
 
   return (
     <div className={`app-row app-order-row-v2${needsLabel || needsWeight ? ' needs-label' : ''}${selected ? ' selected' : ''}`}>
@@ -187,7 +188,7 @@ export function AppOrderRow({
               className="app-order-action-outline"
               onClick={(e) => { e.stopPropagation(); onAddWeight(); }}
             >
-              {storePhone ? 'Weigh' : 'Add weight'}
+              {inReview ? 'Review' : storePhone ? 'Weigh' : 'Add weight'}
             </button>
           )}
           {showUpload && onUpload && (

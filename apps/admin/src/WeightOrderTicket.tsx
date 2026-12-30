@@ -8,11 +8,13 @@ export function WeightOrderTicket({
   orderId,
   sku,
   title,
+  onSubmitted,
 }: {
   client: SupabaseClient;
   orderId: string;
   sku: string;
   title?: string | null;
+  onSubmitted?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<WeightTicketReason>('condition');
@@ -42,6 +44,7 @@ export function WeightOrderTicket({
       setDone(true);
       setOpen(false);
       setNote('');
+      onSubmitted?.();
     } catch (err) {
       setError(errText(err));
     } finally {

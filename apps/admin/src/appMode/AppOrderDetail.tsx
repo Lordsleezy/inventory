@@ -9,7 +9,7 @@ import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
   canBuyLabel, hasLabel, onFileWeightLb, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel,
   orderNeedsLabel, orderStepBackActionLabel,
-  orderStage, weightChanged, carrierTrackUrl, type OrderStage,
+  orderStage, shipmentQueue, weightChanged, carrierTrackUrl, type OrderStage,
 } from '../orderStage';
 import { listThumbPhoto, type UnitPhoto } from '../unitPhotos';
 import type { WebOrder } from '../OrdersPage';
@@ -21,6 +21,7 @@ import { AppOrderStageLine } from './AppOrderStageLine';
 import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { PackOrderPhotos } from '../packOrderPhotos';
 import { WeightOrderTicket } from '../WeightOrderTicket';
+import { OrderReviewCard } from '../OrderReviewCard';
 
 const CHANNEL: Record<string, string> = {
   website: 'Website', ebay: 'eBay', amazon: 'Amazon', tiktok: 'TikTok', depop: 'Depop', mercari: 'Mercari',
@@ -80,6 +81,9 @@ export type AppOrderDetailProps = {
   labelOpen: boolean;
   onLabelClose: () => void;
   onReload: () => void;
+  onTicketSubmitted?: () => void;
+  /** Every line in this order's held bundle. */
+  reviewPeers?: WebOrder[];
   onUrl: (path: string, url: string) => void;
   onLabelFile: (file: File) => void;
   onPackProofFile: (file: File) => void;
@@ -117,6 +121,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
     setWeightDraft(onFileLb != null ? String(onFileLb) : '');
   }, [order.id, onFileLb]);
   const stage = orderStage(order);
+  const reviewLines = props.reviewPeers || [order];
+  const inReview = isAdmin && shipmentQueue(reviewLines) === 'needsReview';
   const ch = (order.channel || 'website').toLowerCase();
   const paid = order.status === 'paid';
   const ship = order.fulfillment === 'ship';
@@ -204,7 +210,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
       <div className="app-order-detail-scroll">
         <div className="app-nav app-order-nav">
           <button type="button" onClick={onBack}>‹ Orders</button>
-          <div className="app-nav-title">{storePhone && stage === 'verifyWeight' ? 'Weigh item' : storePhone && stage === 'toShip' ? 'Pack order' : storePhone && stage === 'packaged' ? 'Ship order' : 'Order'}</div>
+          <div className="app-nav-title">{inReview ? 'Review order' : storePhone && stage === 'verifyWeight' ? 'Weigh item' : storePhone && stage === 'toShip' ? 'Pack order' : storePhone && stage === 'packaged' ? 'Ship order' : 'Order'}</div>
           {isAdmin && (orderCanStepBack(order) || onRecordLabelCost) ? (
             <div className="app-order-nav-menu">
               <button type="button" aria-label="Order actions" onClick={() => setMenuOpen((o) => !o)}>···</button>
@@ -249,6 +255,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
             <p className="app-order-hero-v2-meta">{metaLine}</p>
           </div>
         </div>
+
+        {inReview && <OrderReviewCard client={client} orders={reviewLines} onReleased={onReload} />}
 
         {ship && stage !== 'canceled' && stage !== 'verifyWeight' && stage !== 'needsLabel' && (
           <AppOrderStageLine stage={stage as OrderStage} />
@@ -475,6 +483,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
             orderId={order.id}
             sku={order.sku}
             title={order.title || order.marketplace_title}
+            onSubmitted={props.onTicketSubmitted}
           />
         )}
 

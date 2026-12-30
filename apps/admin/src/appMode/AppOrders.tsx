@@ -9,9 +9,9 @@ import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from '.
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
 import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, showPhoneLabel } from '../labelPrint';
-import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shippedStale, trackingTail, type OrderStage } from '../orderStage';
+import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shipmentQueue, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
-import { loadOrderConditions, loadPortalWebOrders } from '../webOrders';
+import { dropInflightWebOrders, loadOrderConditions, loadPortalWebOrders } from '../webOrders';
 import { ScanOutPanel } from '../ScanOutPanel';
 import { SEG_SHORT, STORE_PHONE_SEG, orderSoldConditionLabel, shipmentSoldConditionLabel } from '../orderDisplay';
 import { AppOrderDetail } from './AppOrderDetail';
@@ -47,7 +47,7 @@ import { isClerkGuideSkippedToday, ORDERS_GUIDE } from '../clerkGuides';
 import { OrderPackPrepGate, orderPackPrepDone } from '../OrderPackPrepGate';
 import { resyncOrders } from '../orderResync';
 
-type Seg = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
+type Seg = 'verifyWeight' | 'needsReview' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
 const CHANNEL: Record<string, string> = {
   website: 'Website', ebay: 'eBay', amazon: 'Amazon', tiktok: 'TikTok', depop: 'Depop', mercari: 'Mercari',
@@ -124,6 +124,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   const [orderQuery, setOrderQuery] = useState('');
   const [resyncing, setResyncing] = useState(!!0);
   const [resyncNote, setResyncNote] = useState('');
+  const [ticketSent, setTicketSent] = useState(!!0);
   const packProofInput = useRef<HTMLInputElement>(null);
   const [photoTick, setPhotoTick] = useState(0);
   const labelInput = useRef<HTMLInputElement>(null);
@@ -226,18 +227,22 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
   }), [bundleLinks, bundleSplits, bundleRates]);
 
   const shipmentBuckets = useMemo(() => {
-    const groupSegs: Seg[] = ['verifyWeight', 'needsLabel', 'toShip', 'packaged'];
+    const groupSegs: Exclude<Seg, 'needsReview'>[] = ['verifyWeight', 'needsLabel', 'toShip', 'packaged'];
     const out: Record<Seg, ShipmentView[]> = {
-      verifyWeight: [], needsLabel: [], toShip: [], packaged: [], shipped: [], delivered: [], canceled: [],
+      verifyWeight: [], needsReview: [], needsLabel: [], toShip: [], packaged: [], shipped: [], delivered: [], canceled: [],
     };
     const openLines = groupSegs.flatMap((key) => buckets[key] || []);
     const ships = listShipments(openLines, bundleOpts) as ShipmentView[];
     for (const ship of ships) {
-      const key = shipmentListStage(ship.items) as Seg;
+      const key = shipmentQueue(ship.items) as Seg;
+      if (key === 'needsReview') {
+        if (isAdmin) out.needsReview.push(ship);
+        continue;
+      }
       if (!groupSegs.includes(key)) continue;
       out[key].push(ship);
     }
-    for (const key of groupSegs) {
+    for (const key of [...groupSegs, 'needsReview' as Seg]) {
       out[key].sort((a, b) => {
         if (isAdmin) {
           const at = a.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
@@ -251,7 +256,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         );
       });
     }
-    for (const key of ['shipped', 'delivered', 'canceled'] as Seg[]) {
+    for (const key of ['shipped', 'delivered', 'canceled'] as const) {
       out[key] = (buckets[key] || []).map((o) => ({
         id: o.id, bundled: false, itemCount: 1, items: [o], lead: o, package: null,
       }));
@@ -264,6 +269,16 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
     if (!orderSegShowsSearch(seg)) return list;
     return list.filter((ship) => shipmentMatchesQuery(ship, orderQuery));
   }, [shipmentBuckets, seg, orderQuery]);
+  /** A clerk's ticket takes the order off their queue right away. */
+  function onTicketSubmitted(orderId: string) {
+    setOrders((prev) => (prev || []).map((o) => (o.id === orderId ? { ...o, weight_reviews: [{ order_id: orderId }] } : o)));
+    setOpen(null);
+    setOpenShipmentId(null);
+    setTicketSent(!!1);
+    dropInflightWebOrders();
+    void load();
+  }
+
   const openShipment = useMemo(() => {
     if (!openShipmentId) return null;
     for (const key of Object.keys(shipmentBuckets) as Seg[]) {
@@ -1061,6 +1076,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         onUnbundle={() => void unbundleShipment(openShipment).then(() => setOpenShipmentId(null))}
         unbundleBusy={busy === 'unbundle'}
         onVerifyWeight={(lb) => void verifyShipmentWeight(openShipment, lb)}
+        onTicketSubmitted={() => onTicketSubmitted(lead.id)}
+        onReload={load}
         storePhone={storePhone}
       />
       {packagedInitialsModal}
@@ -1124,6 +1141,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
         labelOpen={labelOpen}
         onLabelClose={() => setLabelOpen(false)}
         onReload={load}
+        onTicketSubmitted={() => onTicketSubmitted(open.id)}
+        reviewPeers={shipmentBuckets.needsReview.find((row) => row.items.some((item) => item.id === open.id))?.items}
         onUrl={(p, u) => mergePhotoUrls({ [p]: u })}
         onLabelFile={(f) => void uploadLabel(open, f)}
         onPackProofFile={(f) => void uploadPackProof(open, f)}
@@ -1171,6 +1190,8 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       : seg === 'packaged' ? shipmentBuckets.packaged.length
         : 0;
   const retailSub = !storePhone ? ''
+    : seg === 'needsReview'
+      ? (shipmentBuckets.needsReview.length === 1 ? '1 order needs review' : `${shipmentBuckets.needsReview.length} orders need review`)
     : seg === 'verifyWeight'
       ? (retailCount === 1 ? '1 item needs an unpacked weight' : `${retailCount} items need an unpacked weight`)
       : seg === 'toShip'
@@ -1255,6 +1276,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
       <div className={`app-segment app-segment-scroll orders-segment${storePhone ? ` orders-retail-rail${isAdmin ? ' is-admin' : ''}` : ''}`} role="tablist" ref={tabRowRef}>
         {((isAdmin ? [
           ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
+          ['needsReview', 'Needs review', shipmentBuckets.needsReview.length],
           ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],
           ['toShip', 'To ship', shipmentBuckets.toShip.length],
           ['packaged', 'Packaged', shipmentBuckets.packaged.length],
@@ -1272,7 +1294,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
             role="tab"
             aria-selected={seg === id}
             className={seg === id ? 'active' : ''}
-            onClick={() => { setSeg(id); setSelectedIds([]); setBundlePickMode(false); }}
+            onClick={() => { setSeg(id); setTicketSent(!!0); setSelectedIds([]); setBundlePickMode(false); }}
           >
             {storePhone ? <><b>{n}</b><span>{STORE_PHONE_SEG[id] || label}</span></> : <>{label} {n}</>}
           </button>
@@ -1300,6 +1322,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
           />
         </div>
       )}
+      {ticketSent && <p className="order-ticket-sent" role="status">Ticket submitted</p>}
       {error && <p className="app-inline-error">{error}</p>}
       {bundleNote && <p className="app-flag">{bundleNote}</p>}
       <div className={`app-group${selectMode && selectedIds.length >= 2 ? ' has-bundle-bar' : ''}${selectMode && selectedIds.length >= 2 && bundleReady.reason === 'missing_address' ? ' has-ship-to' : ''}`}>
@@ -1342,7 +1365,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
                 onOpen={(o) => { setOpenShipmentId(null); setOpen(o); }}
                 onOpenShipment={() => { setOpen(null); setOpenShipmentId(shipment.id); }}
                 onUrl={(p, u) => mergePhotoUrls({ [p]: u })}
-                showAddWeight={seg === 'verifyWeight' || shipment.items.some((o) => orderNeedsWeightVerify(o))}
+                showAddWeight={seg === 'verifyWeight' || seg === 'needsReview' || shipment.items.some((o) => orderNeedsWeightVerify(o))}
                 onAddWeight={() => { setOpen(null); setOpenShipmentId(shipment.id); }}
                 showUpload={seg === 'needsLabel' && isAdmin && orderNeedsLabel(lead)}
                 onUpload={(f) => void uploadLabel(lead, f)}
@@ -1388,7 +1411,7 @@ export function AppOrders({ client, storeId, accessToken, money, stamp, isAdmin 
               onOpen={() => setOpen(o)}
               onPrint={hasLabel(o) ? () => void printLabel(o) : undefined}
               onUrl={(p, u) => mergePhotoUrls({ [p]: u })}
-              showAddWeight={seg === 'verifyWeight'}
+              showAddWeight={seg === 'verifyWeight' || seg === 'needsReview'}
               onAddWeight={() => setOpen(o)}
               showUpload={seg === 'needsLabel' && isAdmin && orderNeedsLabel(o)}
               onUpload={(f) => void uploadLabel(o, f)}
