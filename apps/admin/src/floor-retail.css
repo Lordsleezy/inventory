@@ -868,5 +868,5 @@ html.paul-ui.floor-retail.app-mode .orders-retail > .app-group.has-bundle-bar {
   padding-bottom: calc(160px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)));
 }
 html.paul-ui.floor-retail.app-mode .orders-retail > .app-group.has-bundle-bar.has-ship-to {
-  padding-bottom: calc(420px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)));
+  padding-bottom: calc(min(70vh, 480px) + 72px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px)));
 }
