@@ -46,7 +46,7 @@
 <body>
   <div class="bar">
     <button type="button" id="print">Print</button>
-    <a id="back" href="/">Back</a>
+    <a id="back" href="/?page=orders&amp;ordersTab=toShip">Back</a>
   </div>
   <p id="status">Opening the label…</p>
   <script>
@@ -85,22 +85,66 @@
       style.textContent = '@page { size: ' + pageW + 'pt ' + pageH + 'pt; margin: 0; }'
         + '@media print { img { width: ' + pageW + 'pt; height: ' + pageH + 'pt; } }';
       document.head.appendChild(style);
-      document.getElementById('print').addEventListener('click', function () { window.print(); });
+      var shareFiles = [];
+      function rememberShareFile(index, src) {
+        if (platform !== 'ios') return;
+        fetch(src).then(function (res) {
+          if (!res.ok) throw new Error('label');
+          return res.blob();
+        }).then(function (blob) {
+          var type = blob.type && blob.type.indexOf('image/') === 0 ? blob.type : 'image/png';
+          shareFiles[index] = new File([blob], 'shipping-label-' + (index + 1) + '.png', { type: type });
+        }).catch(function () { /* iPhone Print falls back if the file is missing */ });
+      }
+      document.getElementById('print').addEventListener('click', function () {
+        if (platform !== 'ios') {
+          window.print();
+          return;
+        }
+        var files = shareFiles.filter(Boolean);
+        var payload = { files: files, title: 'Shipping label' };
+        var canShare = files.length === srcs.length && srcs.length > 0 && typeof navigator.share === 'function'
+          && (typeof navigator.canShare !== 'function' || navigator.canShare(payload));
+        if (!canShare) {
+          status.textContent = files.length === srcs.length && srcs.length
+            ? 'Share did not open. Tap Print again.'
+            : 'The label is still loading. Tap Print again.';
+          return;
+        }
+        navigator.share(payload).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          status.textContent = 'Share did not open. Tap Print again.';
+        });
+      });
       document.getElementById('back').addEventListener('click', function (event) {
-        if (history.length > 1) { event.preventDefault(); history.back(); }
+        event.preventDefault();
+        var returnTo = '/?page=orders&ordersTab=toShip';
+        try { sessionStorage.setItem('floor-print-return', 'toShip'); } catch (e) { /* private mode */ }
+        if (window.opener && !window.opener.closed) {
+          try { window.close(); } catch (e) { /* the print page stays open */ }
+          if (window.closed) return;
+        }
+        if (history.length > 1 && document.referrer && document.referrer.indexOf(location.origin) === 0 && document.referrer.indexOf('label-print.html') === -1) {
+          history.back();
+          return;
+        }
+        location.replace(returnTo);
       });
       if (!srcs.length) {
         status.textContent = 'The label did not come through. Go back to Floor and tap Print again.';
         return;
       }
       var pending = srcs.length;
-      srcs.forEach(function (src) {
+      srcs.forEach(function (src, index) {
+        rememberShareFile(index, src);
         var img = document.createElement('img');
         img.alt = 'Shipping label';
         img.onload = function () {
           pending -= 1;
           if (pending <= 0) {
-            status.textContent = 'Tap Print and choose the printer.';
+            status.textContent = platform === 'ios'
+              ? 'Tap Print. Then choose Print.'
+              : 'Tap Print and choose the printer.';
             if (platform !== 'ios') window.print();
           }
         };

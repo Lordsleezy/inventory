@@ -8,7 +8,7 @@ import { shortError } from './shortError';
 import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from '../locationOrder';
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
-import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, showPhoneLabel } from '../labelPrint';
+import { PRINT_PAPER, canShareLabelFile, currentLabelPrintKind, loadPrintableLabel, openShippingLabel, phoneLabelPrint, shareWasCancelled, shareWarmedLabel, showPhoneLabel } from '../labelPrint';
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shipmentQueue, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { dropInflightWebOrders, loadOrderConditions, loadPortalWebOrders } from '../webOrders';
@@ -78,7 +78,16 @@ type Props = {
 type TrackEvent = { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null };
 
 export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false }: Props) {
-  const [seg, setSeg] = useState<Seg>('verifyWeight');
+  const [seg, setSeg] = useState<Seg>(() => {
+    const tab = new URLSearchParams(location.search).get('ordersTab');
+    let fromPrint = '';
+    try { fromPrint = sessionStorage.getItem('floor-print-return') || ''; } catch { /* private mode */ }
+    if (tab === 'toShip' || fromPrint === 'toShip') {
+      try { sessionStorage.removeItem('floor-print-return'); } catch { /* private mode */ }
+      return 'toShip';
+    }
+    return 'verifyWeight';
+  });
   const [bundlesLoaded, setBundlesLoaded] = useState(!!0);
   const focusOpened = useRef<string | null>(null);
   const hideGuides = useHideClerkGuides();
@@ -811,6 +820,19 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
   }
 
   async function printLabel(o: WebOrder, download = false) {
+    const cached = !download && currentLabelPrintKind() === 'ios' ? warmedLabels.current.get(o.id) : undefined;
+    if (cached && canShareLabelFile(cached)) {
+      setError('');
+      setBusy('print');
+      try {
+        await shareWarmedLabel(cached);
+        return;
+      } catch (e) {
+        if (shareWasCancelled(e)) return;
+      } finally {
+        setBusy('');
+      }
+    }
     setError('');
     setBusy(download ? 'save-label' : 'print');
     try {

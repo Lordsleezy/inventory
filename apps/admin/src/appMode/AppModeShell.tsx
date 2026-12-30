@@ -227,6 +227,10 @@ export function AppModeShell({
   const homeDesk = true;
   const opsHome = paulUi && (fullAccess || ownerAccess);
   const [tab, setTab] = useState<AppTab>(() => {
+    let printReturn = '';
+    try { printReturn = sessionStorage.getItem('floor-print-return') || ''; } catch { /* private mode */ }
+    const backFromPrint = new URLSearchParams(location.search).get('page') === 'orders' || printReturn === 'toShip';
+    if (backFromPrint) return 'orders';
     if (ordersOnly) return 'orders';
     if (homeDesk) return 'home';
     if (!fullAccess && !ownerAccess) return 'inventory';
