@@ -2,7 +2,7 @@ import { ReceiveGroupRow, type GroupedInventory } from './ReceiveGroupRow';
 import { useEffect, useRef, useState } from 'react';
 import { displayProductTitle } from '@floor/store';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { GatedReceivePanel } from './GatedReceivePanel';
+import { AppReceive } from './appMode/AppReceive';
 import { ATTENTION_SECTIONS, NeedsAttentionPanel, useAttentionCounts } from './NeedsAttentionPanel';
 import { UnitEditDrawer } from './UnitEditDrawer';
 import { LookupTestPage } from './LookupTestPage';
@@ -222,11 +222,8 @@ export function InventoryPage({
     return () => { active = false; };
   }, [client, selected, detailKey, associateBrowseOnly]);
 
-  if (staffTabs && tab === 'receive') {
-    return <>
-      <header><div><div className="eyebrow">RECEIVE</div><h1>Receive</h1><p>Scan a UPC to look up product data, then receive with a real photo.</p></div></header>
-      <GatedReceivePanel client={client} storeId={storeId} accessToken={accessToken} staffMode onSaved={() => setRefresh(n => n + 1)} paulUi={paulUi} />
-    </>;
+  if (tab === 'receive') {
+    return <AppReceive client={client} storeId={storeId} accessToken={accessToken} staffMode={staffTabs} storePhone seeReceivedToday={!staffTabs} onSaved={() => setRefresh(n => n + 1)} paulUi={paulUi} />;
   }
 
   const change = (set: () => void) => { set(); setOffset(0); setList(null); };
@@ -241,15 +238,6 @@ export function InventoryPage({
   };
   const total = list?.totals.row_count ?? list?.totals.unit_count ?? 0;
   const selectedRow = list?.items.find((u) => u.sku === selected) || null;
-  const lede = listId === 'sold'
-    ? (associateBrowseOnly ? 'Sold units by SKU. Search also finds them from In stock.' : 'Sold units, sale price, cost, and margin.')
-    : listId === 'defective'
-      ? 'Not-for-sale units and anything graded Defective.'
-      : query.trim()
-        ? 'Search found a unit. Sold units stay marked sold.'
-        : readiness !== 'any'
-          ? `In stock, filtered to ${inventoryReadinessLabel(readiness).toLowerCase()}.`
-          : 'Sellable units on hand. Sold units stay on Sold, and a sold SKU still shows in search.';
 
   const exportRows = () => {
     const rows = list?.items || [];
@@ -280,7 +268,7 @@ export function InventoryPage({
     : toolTab === 'lookup-test' ? <LookupTestPage accessToken={accessToken} />
     : toolTab === 'products' ? <FloorProductsPage client={client} />
     : toolTab === 'measure-mat' ? <MarkerMatPage />
-    : toolTab === 'receive' ? <GatedReceivePanel client={client} storeId={storeId} accessToken={accessToken} staffMode={staffTabs} onSaved={() => setRefresh(n => n + 1)} paulUi={paulUi} />
+    : toolTab === 'receive' ? <AppReceive client={client} storeId={storeId} accessToken={accessToken} staffMode={staffTabs} storePhone seeReceivedToday={!staffTabs} onSaved={() => setRefresh(n => n + 1)} paulUi={paulUi} />
     : null;
 
   const inStockCount = stockCount;
@@ -292,9 +280,8 @@ export function InventoryPage({
   return <div className="inv-board">
     <header className="inv-board-head">
       <div>
-        <div className="eyebrow">FLOOR INVENTORY</div>
         <h1>Inventory</h1>
-        <p>{toolTab ? TOOL_TABS.find(([id]) => id === toolTab)?.[1] : lede}</p>
+        <p>{toolTab ? TOOL_TABS.find(([id]) => id === toolTab)?.[1] : listId === 'sold' ? 'Sold units' : listId === 'defective' ? 'Defective units' : 'In stock on the floor'}</p>
       </div>
       <div className="inv-board-actions">
         {!staffTabs && <button type="button" className="btn" onClick={() => setToolsOpen((open) => !open)}>Tools</button>}

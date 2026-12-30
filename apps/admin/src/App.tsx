@@ -370,8 +370,8 @@ export function App() {
   /** Slate redesign is the Floor look for every login, including the sign-in screen. */
   const paulUi = true;
   useEffect(() => {
-    document.documentElement.classList.add('paul-ui');
-    return () => document.documentElement.classList.remove('paul-ui');
+    document.documentElement.classList.add('paul-ui', 'floor-retail');
+    return () => document.documentElement.classList.remove('paul-ui', 'floor-retail');
   }, []);
   const ordersOnly = viewerIsOrdersOnly(session?.user.email);
   const deskOpts = { safeCash: safeCashOnly, ordersOnly };

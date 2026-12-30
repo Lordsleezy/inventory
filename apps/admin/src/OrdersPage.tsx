@@ -136,10 +136,10 @@ type StatusFilter = 'all' | 'paid' | 'canceled' | 'refunded';
 
 const VIEW_LABEL: Record<OrderView, string> = {
   all: 'All orders',
-  verifyWeight: 'Verify weight',
-  needsLabel: 'Needs label',
-  toShip: 'To ship',
-  packaged: 'Packaged',
+  verifyWeight: 'Weigh',
+  needsLabel: 'Label',
+  toShip: 'Pack',
+  packaged: 'Ship',
   shipped: 'Shipped',
   delivered: 'Delivered',
   canceled: 'Cancelled / refunded',
@@ -1217,7 +1217,7 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
   }
 
   return <>
-    <header><div><div className="eyebrow">WEBSITE AND MARKETPLACES</div><h1>Orders</h1><p>{packOnly ? 'Verify weight, package, and scan out. No money or Needs label.' : 'Every online order since day one. Returns, refunds, and replacements are on the Returns tab. No customer emails. Refreshes every 30 seconds.'}</p></div>
+    <header><div><h1>Orders</h1><p>{packOnly ? 'Weigh, pack, and ship.' : 'Weigh, pack, and ship. Returns stay on the Returns tab.'}</p></div>
       <div className="actions">
         <button className="secondary" onClick={() => void load()}>Refresh</button>
         {!packOnly && <button className="secondary" disabled={resyncing} onClick={() => {

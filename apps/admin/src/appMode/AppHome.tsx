@@ -4,7 +4,7 @@ import type { DeskPulse } from '../deskPulse';
 import { orderStage, type StageOrder } from '../orderStage';
 import { loadPortalWebOrders } from '../webOrders';
 import { displayOrderTitle } from '../orderDisplay';
-import { firstName } from '../homeGreeting';
+import { dayPart, firstName } from '../homeGreeting';
 
 type ShipPreview = {
   id: string;
@@ -21,11 +21,24 @@ type Props = {
   email: string | null;
   money: (cents: number) => string;
   pulse: DeskPulse;
+  storePhone?: boolean;
   onOpenOrders: () => void;
   onOpenTickets: () => void;
   onOpenMissingCost: () => void;
   onOpenLiveSales: () => void;
 };
+
+function helloNow() {
+  const hour = Number(new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    hourCycle: 'h23',
+    timeZone: 'America/Los_Angeles',
+  }).format(new Date()));
+  const part = dayPart(hour);
+  if (part === 'morning') return 'Good morning';
+  if (part === 'afternoon') return 'Good afternoon';
+  return 'Good evening';
+}
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -41,6 +54,7 @@ export function AppHome({
   email,
   money,
   pulse,
+  storePhone = false,
   onOpenOrders,
   onOpenTickets,
   onOpenMissingCost,
@@ -126,12 +140,24 @@ export function AppHome({
     <div className="paul-home">
       <header className="paul-home-top">
         <div>
-          <p className="paul-home-brand">Floor</p>
-          <p className="paul-home-who">{name}</p>
+          {storePhone ? (
+            <>
+              <p className="paul-home-hello">{helloNow()}</p>
+              <strong className="paul-home-name">{name}</strong>
+            </>
+          ) : (
+            <>
+              <p className="paul-home-brand">Floor</p>
+              <p className="paul-home-who">{name}</p>
+            </>
+          )}
         </div>
-        <button type="button" className="paul-home-refresh" onClick={() => setHomeKey((n) => n + 1)} aria-label="Refresh home">
-          Refresh
-        </button>
+        <div className="paul-home-top-actions">
+          {storePhone ? <span className="app-clerk-home-avatar" aria-hidden>{initials(name)}</span> : null}
+          <button type="button" className="paul-home-refresh" onClick={() => setHomeKey((n) => n + 1)} aria-label="Refresh home">
+            Refresh
+          </button>
+        </div>
       </header>
 
       <section className="paul-home-section">

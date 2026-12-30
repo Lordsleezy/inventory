@@ -8,7 +8,6 @@ import { AppItemDetail } from './AppItemDetail';
 import { ReceiveWorkStatus } from '../ReceiveWorkStatus';
 import { ReceiveRulesGate, isReceiveRulesSkippedToday, type ReceiveEntryMethod } from '../ReceiveRulesGate';
 import { useHideClerkGuides } from '../clerkGuideVisibility';
-import { isAndroid, isStandaloneApp } from './isAppMode';
 
 type Props = {
   client: SupabaseClient;
@@ -25,9 +24,8 @@ type Gate = 'rules' | 'choose' | null;
 
 /** Native Receive home; opens the shared ReceivePanel form after scan / camera / manual. */
 export function AppReceive({ client, storeId, accessToken, staffMode = false, storePhone = false, seeReceivedToday = false, onSaved, paulUi = false }: Props) {
-  // Scope this layout to the store phone: an installed Android PWA signed in as
-  // an active clerk. iPhone and desktop/admin Receive keep their current UI.
-  const storePhoneMode = staffMode && isAndroid() && isStandaloneApp();
+  // Phone Receive uses the compact store-phone form for every account.
+  const storePhoneMode = storePhone;
   const hideGuides = useHideClerkGuides();
   const [gate, setGate] = useState<Gate>(() => (isReceiveRulesSkippedToday() ? 'choose' : 'rules'));
   const [phase, setPhase] = useState<'home' | 'form' | 'bundle'>('home');
