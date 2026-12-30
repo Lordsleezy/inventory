@@ -12,11 +12,13 @@ test('hand-entered Depop and Mercari sales end the eBay listing immediately', ()
   assert.match(sale, /if \(!res\.ok\) failed\.push\(sku\)/);
 });
 
-test('hourly eBay sync ends open delist tasks before the order poll and stays hourly', () => {
+test('eBay sync ends open delist tasks before the order poll and runs at 10 AM and 10 PM Pacific', () => {
   const sync = readFileSync(new URL('../../../netlify/functions/ebay-sync.mjs', import.meta.url), 'utf8');
   const toml = readFileSync(new URL('../../../netlify.toml', import.meta.url), 'utf8');
   const withdrawAt = sync.indexOf('await withdrawOpenEbayTasks()');
   const pollAt = sync.indexOf('await pollAllStores()');
   assert.ok(withdrawAt > 0 && pollAt > withdrawAt);
-  assert.match(toml, /\[functions\."ebay-sync"\]\n {2}schedule = "0 \* \* \* \*"\n {2}timeout = 60/);
+  assert.match(sync, /isEbaySyncWindow/);
+  assert.match(sync, /outside 10 AM and 10 PM Pacific/);
+  assert.match(toml, /\[functions\."ebay-sync"\]\n {2}schedule = "0 5,6,17,18 \* \* \*"\n {2}timeout = 60/);
 });

@@ -26,7 +26,7 @@ export function isNetlifyScheduleEvent(event) {
  * Most schedules are paused so Netlify compute stays inside the monthly credit budget.
  * Order sync and unfinished website payments stay on. */
 export const SCHEDULED_JOBS = [
-  { source: "ebay-sync", everyMin: 60, cron: "0 * * * *", label: "eBay orders + withdraw" },
+  { source: "ebay-sync", everyMin: 720, cron: "0 5,6,17,18 * * *", label: "eBay orders + withdraw (10 AM and 10 PM Pacific)" },
   { source: "amazon-sync", everyMin: 60, cron: "15 * * * *", label: "Amazon orders + qty" },
   { source: "inventory-reconcile", everyMin: 1440, cron: "20 14 * * *", label: "Sold-but-listed check (daily)" },
   { source: "channel-fee-sync", everyMin: 1440, cron: "40 14 * * *", label: "eBay/Square fee reconcile (daily)" },
