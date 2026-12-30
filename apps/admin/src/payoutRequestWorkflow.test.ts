@@ -29,21 +29,28 @@ test('Paul payout request queue stays visible when empty', () => {
   assert.match(src, /No open requests yet/);
   assert.match(src, /Request payout/);
   assert.match(src, /Confirm paid/);
-  assert.match(src, /You confirm it was paid and the amount/);
+  assert.match(src, /You confirm the amount. They confirm paid/);
   assert.doesNotMatch(src, /Approve \(tell Steve\)/);
   assert.doesNotMatch(src, /Waiting for them to confirm/);
 });
 
-test('staff do not confirm paid back to Paul', () => {
+test('staff wait on confirmation, then confirm paid after admin confirms', () => {
   const src = readFileSync(new URL('./StaffPayoutActions.tsx', import.meta.url), 'utf8');
-  assert.match(src, /Waiting for Paul to confirm it was paid/);
+  assert.match(src, /Waiting on confirmation/);
+  assert.match(src, /Confirm paid/);
+  assert.match(src, />\s*Confirm\s*</);
+  assert.doesNotMatch(src, /Waiting for Paul/);
   assert.doesNotMatch(src, /Confirm I got paid/);
 });
 
-test('Paul can mark a request paid without a staff confirm step', () => {
+test('admin confirm waits for staff before the payout is recorded', () => {
   const sql = readFileSync(
-    new URL('../../../supabase/migrations/20261231177000_payout_paul_confirm_only.sql', import.meta.url),
+    new URL('../../../supabase/migrations/20261231360000_payout_staff_confirm_after_admin.sql', import.meta.url),
     'utf8',
   );
-  assert.match(sql, /status not in \('requested', 'approved', 'held', 'staff_confirmed'\)/);
+  assert.match(sql, /status not in \('requested', 'held'\)/);
+  assert.match(sql, /status = 'approved'/);
+  assert.match(sql, /portal_payout_request_staff_confirm/);
+  assert.match(sql, /insert into public.portal_payout_payments/);
+  assert.match(sql, /status is distinct from 'approved'/);
 });
