@@ -13,7 +13,7 @@ import { errText } from './errText';
 import { fileToBase64, labelFileUrl, orderAdmin } from './orderLabel';
 import { openShippingLabel } from './labelPrint';
 import {
-  canBuyLabel, hasLabel, onFileWeightLb, orderCanStepBack, orderChip, orderHasClearableLabel,
+  canBuyLabel, hasLabel, orderCanStepBack, orderChip, orderHasClearableLabel,
   orderNeedsLabel, orderQueue, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale, shipmentQueue, shippedStale,
   weightChanged,
 } from './orderStage';
@@ -278,10 +278,9 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   async function verifyWeight(o: WebOrder, confirmed = false, overrideLb?: number) {
-    const onFile = onFileWeightLb(o);
     const lb = overrideLb != null
       ? Number(overrideLb)
-      : Number(String(weightDrafts[o.id] ?? (onFile != null ? String(onFile) : '')).trim());
+      : Number(String(weightDrafts[o.id] ?? '').trim());
     if (!Number.isFinite(lb) || lb <= 0 || lb >= 200) {
       setError('Enter the unpacked item weight in pounds (greater than 0, under 200).');
       return;
@@ -828,8 +827,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
     const labeled = hasLabel(o);
     const buy = canBuyLabel(o.channel);
     const cardStatus = inReview ? 'Needs review' : chip.text;
-    const onFileLb = onFileWeightLb(o);
-    const weightValue = weightDrafts[o.id] ?? (onFileLb != null ? String(onFileLb) : '');
+    const weightValue = weightDrafts[o.id] ?? '';
     const changed = weightChanged(o);
     const displayTitle = bundleShip
       ? `${bundleShip.itemCount} items · ${orderBuyerLabel(o) || 'Buyer'}`
@@ -868,8 +866,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
               const rowPhoto = listThumbPhoto(photoMap[row.sku] || []);
               const where = locations[row.sku]?.[0] || 'In store';
               const expanded = row.id === openLineId;
-              const rowOnFile = onFileWeightLb(row);
-              const rowWeight = weightDrafts[row.id] ?? (rowOnFile != null ? String(rowOnFile) : '');
+              const rowWeight = weightDrafts[row.id] ?? '';
               const ready = !!row.weight_verified_at;
               return (
                 <div key={row.id} className={`desk-bundle-line${expanded ? ' is-open' : ''}`}>
@@ -975,16 +972,10 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
                 onChange={(e) => setWeightDrafts((prev) => ({ ...prev, [o.id]: e.target.value }))}
               />
             </label>
-            {onFileLb != null && <span className="hint">On file: {onFileLb} lb</span>}
             <div className="actions">
-              <button type="button" className="primary desk-wide" disabled={!!busy} onClick={() => void verifyWeight(o, false)}>
+              <button type="button" className="primary desk-wide" disabled={!!busy || !(Number(String(weightValue || '').trim()) > 0)} onClick={() => void verifyWeight(o, false)}>
                 {busy === o.id + 'weight' ? 'Saving…' : 'Save weight'}
               </button>
-              {onFileLb != null && (
-                <button type="button" className="secondary" disabled={!!busy} onClick={() => void verifyWeight(o, true, onFileLb)}>
-                  Confirm on file
-                </button>
-              )}
             </div>
           </>
         )}
@@ -1010,7 +1001,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
             <button
               type="button"
               className="primary"
-              disabled={!!busy || !openLineId}
+              disabled={!!busy || !openLineId || !(Number(String(weightDrafts[openLineId] || '').trim()) > 0)}
               onClick={() => {
                 const row = sheetLines.find((item) => item.id === openLineId);
                 if (row) void verifyWeight(row, false);

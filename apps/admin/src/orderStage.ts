@@ -98,16 +98,6 @@ export function weightChanged(o: StageOrder) {
   return Math.abs(Number(o.weight_on_file_lb) - Number(o.weight_verified_lb)) > 0.01;
 }
 
-/** On-file item weight before / without verify (product first, then package). */
-export function onFileWeightLb(o: StageOrder) {
-  const product = o.package?.product_weight_lb;
-  if (product != null && Number(product) > 0) return Number(product);
-  const pack = o.package?.weight_lb;
-  if (pack != null && Number(pack) > 0) return Number(pack);
-  if (o.weight_on_file_lb != null && Number(o.weight_on_file_lb) > 0) return Number(o.weight_on_file_lb);
-  return null;
-}
-
 /**
  * Uploaded / manual label that an admin can clear with step-back.
  * Carrier-bought labels use Void label (refund) instead.

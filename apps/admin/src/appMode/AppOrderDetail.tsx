@@ -8,7 +8,7 @@ import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
-  canBuyLabel, hasLabel, onFileWeightLb, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel,
+  canBuyLabel, hasLabel, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel,
   orderNeedsLabel, orderStepBackActionLabel,
   orderStage, shipmentQueue, weightChanged, carrierTrackUrl, type OrderStage,
 } from '../orderStage';
@@ -114,11 +114,10 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
 
   const [photosOpen, setPhotosOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const onFileLb = onFileWeightLb(order);
-  const [weightDraft, setWeightDraft] = useState(() => (onFileLb != null ? String(onFileLb) : ''));
+  const [weightDraft, setWeightDraft] = useState('');
   useEffect(() => {
-    setWeightDraft(onFileLb != null ? String(onFileLb) : '');
-  }, [order.id, onFileLb]);
+    setWeightDraft('');
+  }, [order.id]);
   const stage = orderStage(order);
   const reviewLines = props.reviewPeers || [order];
   const inReview = isAdmin && shipmentQueue(reviewLines) === 'needsReview';
@@ -282,23 +281,6 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                 onChange={(e) => setWeightDraft(e.target.value)}
               />
             </label>
-            {onFileLb != null && (
-              <p className="app-order-status-sub" style={{ marginTop: 10 }}>
-                On file: {onFileLb} lb
-                {' · '}
-                <button
-                  type="button"
-                  className="app-order-text-link"
-                  disabled={!!busy}
-                  onClick={() => {
-                    setWeightDraft(String(onFileLb));
-                    onVerifyWeight(onFileLb, true);
-                  }}
-                >
-                  {storePhone && onFileLb != null ? `Use ${onFileLb} lb on file` : 'Confirm on file'}
-                </button>
-              </p>
-            )}
           </section>
         )}
 
@@ -500,7 +482,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           <button
             type="button"
             className="app-order-dock-v2-btn"
-            disabled={!!busy || dock.primary.startsWith('…')}
+            disabled={!!busy || dock.primary.startsWith('…') || (stage === 'verifyWeight' && !(Number(String(weightDraft || '').trim()) > 0))}
             onClick={() => {
               if (dock.primary === 'Buy label') onLabelOpen();
               else dock.action();

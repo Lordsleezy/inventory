@@ -26,6 +26,7 @@ test('store phone Orders and Inventory use the retail weigh pack ship screens', 
   assert.match(orders, /orderSoldConditionLabel/);
   assert.match(orders, /shipmentSoldConditionLabel/);
   assert.match(detail, /Weigh item/);
+  assert.doesNotMatch(detail, /on file|Confirm on file|Use \$\{/);
   assert.match(detail, /Mark packed/);
   assert.match(detail, /orderSoldConditionLabel/);
   assert.match(detail, /captureOnly/);
