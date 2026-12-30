@@ -13,10 +13,11 @@ test('open payout statuses', () => {
   assert.equal(isOpenPayoutRequest('rejected'), false);
 });
 
-test('status labels keep Paul as the one who confirms paid', () => {
-  assert.match(payoutRequestStatusLabel('requested'), /Waiting for Paul to confirm paid/i);
-  assert.match(payoutRequestStatusLabel('approved', 'paul'), /Confirm paid/i);
-  assert.doesNotMatch(payoutRequestStatusLabel('approved', 'paul'), /Steve|confirm paid paid/i);
+test('status labels wait on confirmation, then ask staff to confirm paid', () => {
+  assert.match(payoutRequestStatusLabel('requested'), /Waiting on confirmation/i);
+  assert.doesNotMatch(payoutRequestStatusLabel('requested'), /Paul/i);
+  assert.match(payoutRequestStatusLabel('approved'), /Confirm paid/i);
+  assert.match(payoutRequestStatusLabel('approved', 'paul'), /Waiting on confirmation/i);
 });
 
 test('Friday–Sunday nudge window', () => {

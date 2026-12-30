@@ -5,7 +5,7 @@ import {
   isOpenPayoutRequest,
   isPayoutRequestNudgeDay,
   loadMyPayoutRequests,
-  payoutRequestStatusLabel,
+  staffConfirmPayoutRequest,
   type PayoutRequest,
 } from './payoutRequests';
 
@@ -17,7 +17,7 @@ type Props = {
   onChanged?: () => void;
 };
 
-/** Jacob / Brooke: request payout + confirm got paid. Paul always marks paid. */
+/** Jacob / Brooke: request payout, wait for confirmation, then confirm paid. */
 export function StaffPayoutActions({ client, money, dueCents, compact, onChanged }: Props) {
   const [rows, setRows] = useState<PayoutRequest[]>([]);
   const [busy, setBusy] = useState(false);
@@ -63,6 +63,21 @@ export function StaffPayoutActions({ client, money, dueCents, compact, onChanged
     }
   }
 
+  async function confirmPaid() {
+    if (!open) return;
+    setBusy(true);
+    setError('');
+    try {
+      await staffConfirmPayoutRequest(client, open.id);
+      await reload();
+      onChanged?.();
+    } catch (err) {
+      setError(String((err as Error).message || err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!ready) return null;
 
   return (
@@ -70,14 +85,19 @@ export function StaffPayoutActions({ client, money, dueCents, compact, onChanged
       {nudge && (
         <p className="staff-payout-nudge">Friday payout window — request when you&apos;re ready.</p>
       )}
-      {open ? (
+      {open?.status === 'approved' ? (
         <>
           <p className="staff-payout-status">
-            <strong>{payoutRequestStatusLabel(open.status)}</strong>
-            <span> · {money(open.amount_cents)} requested</span>
+            <strong>Confirm paid {money(open.paid_amount_cents || open.amount_cents)}</strong>
           </p>
-          <p className="desk-quiet">Waiting for Paul to confirm it was paid.</p>
+          <button type="button" disabled={busy} onClick={() => void confirmPaid()}>
+            Confirm
+          </button>
         </>
+      ) : open ? (
+        <p className="staff-payout-status">
+          <strong>Waiting on confirmation</strong>
+        </p>
       ) : (
         <button
           type="button"

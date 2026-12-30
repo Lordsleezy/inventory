@@ -46,8 +46,11 @@ export function payoutRequestStatusLabel(
   status: PayoutRequestStatus,
   viewer: 'staff' | 'paul' = 'staff',
 ): string {
-  if (status === 'requested' || status === 'approved' || status === 'held' || status === 'staff_confirmed') {
-    return viewer === 'paul' ? 'Confirm paid' : 'Waiting for Paul to confirm paid';
+  if (status === 'approved') {
+    return viewer === 'paul' ? 'Waiting on confirmation' : 'Confirm paid';
+  }
+  if (status === 'requested' || status === 'held' || status === 'staff_confirmed') {
+    return viewer === 'paul' ? 'Confirm paid' : 'Waiting on confirmation';
   }
   if (status === 'rejected') return 'Rejected';
   if (status === 'paid') return 'Paid';

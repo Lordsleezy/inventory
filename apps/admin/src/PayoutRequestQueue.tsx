@@ -17,7 +17,7 @@ type Props = {
   onChanged?: () => void;
 };
 
-/** Paul: staff request a payout. Paul confirms it was paid and the amount. */
+/** Admin: staff request a payout. Admin confirms the amount, then staff confirm paid. */
 export function PayoutRequestQueue({ client, money, personName, onChanged }: Props) {
   const [rows, setRows] = useState<PayoutRequest[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
         <h2>Payout requests</h2>
         <button type="button" className="desk-text" onClick={() => void reload()}>Refresh</button>
       </div>
-      <p className="desk-quiet">They request a payout. You confirm it was paid and the amount.</p>
+      <p className="desk-quiet">They request a payout. You confirm the amount. They confirm paid.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {!rows.length && !error && (
         <p className="desk-quiet">No open requests yet. Jacob or Brooke tap <strong>Request payout</strong> on their Payout tab — then it shows up here.</p>
@@ -103,33 +103,37 @@ export function PayoutRequestQueue({ client, money, personName, onChanged }: Pro
             <small>
               Requested {new Date(row.requested_at).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })}
             </small>
-            <form
-              className="payout-request-pay"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void markPaid(row);
-              }}
-            >
-              <input
-                aria-label={`Amount paid to ${who}`}
-                inputMode="decimal"
-                value={draft.amount}
-                onChange={(e) => {
-                  if (moneyEntry.test(e.target.value)) {
-                    setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, amount: e.target.value } }));
-                  }
+            {row.status === 'approved' ? (
+              <p className="desk-quiet">Waiting on confirmation · {money(row.paid_amount_cents || row.amount_cents)}</p>
+            ) : (
+              <form
+                className="payout-request-pay"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void markPaid(row);
                 }}
-                required
-              />
-              <input
-                aria-label={`Paid date for ${who}`}
-                type="date"
-                value={draft.date}
-                onChange={(e) => setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, date: e.target.value } }))}
-                required
-              />
-              <button type="submit" disabled={busy}>Confirm paid</button>
-            </form>
+              >
+                <input
+                  aria-label={`Amount paid to ${who}`}
+                  inputMode="decimal"
+                  value={draft.amount}
+                  onChange={(e) => {
+                    if (moneyEntry.test(e.target.value)) {
+                      setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, amount: e.target.value } }));
+                    }
+                  }}
+                  required
+                />
+                <input
+                  aria-label={`Paid date for ${who}`}
+                  type="date"
+                  value={draft.date}
+                  onChange={(e) => setPayDraft((cur) => ({ ...cur, [row.id]: { ...draft, date: e.target.value } }))}
+                  required
+                />
+                <button type="submit" disabled={busy}>Confirm paid</button>
+              </form>
+            )}
             <button type="button" className="desk-text" disabled={busy} onClick={() => void reject(row.id)}>Reject</button>
           </div>
         );
