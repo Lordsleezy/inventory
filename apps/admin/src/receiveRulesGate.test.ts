@@ -32,7 +32,8 @@ test('receive rules gate covers the clerk checklist and entry chooser', async ()
   assert.match(app, /ReceiveRulesGate/);
   assert.match(app, /isReceiveRulesSkippedToday/);
   assert.match(app, /pickMethod/);
-  assert.match(app, /setGate\('choose'\)/);
+  assert.match(app, /setGate\(storePhone \? null : 'choose'\)/);
+  assert.match(app, /skipChoose=\{storePhone\}/);
 
   const desk = await readFile(new URL('./GatedReceivePanel.tsx', import.meta.url), 'utf8');
   assert.match(desk, /ReceiveRulesGate/);

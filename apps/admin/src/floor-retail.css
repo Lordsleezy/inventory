@@ -552,3 +552,182 @@ html.floor-store-phone.paul-ui.app-mode .orders-retail-viewfinder b {
   height: 2px;
   background: #ff2a2a;
 }
+
+html.floor-store-phone.paul-ui.app-mode .receive-home.receive-retail {
+  display: grid;
+  gap: 10px;
+  padding: 18px 16px 28px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-head h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-head p,
+html.floor-store-phone.paul-ui.app-mode .receive-retail-hero small,
+html.floor-store-phone.paul-ui.app-mode .receive-retail-row small {
+  margin: 4px 0 0;
+  color: var(--retail-muted);
+  font-size: 13px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-hero,
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-row,
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-pair button,
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-type,
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .app-group {
+  background: var(--retail-surface) !important;
+  background-color: var(--retail-surface) !important;
+  color: var(--retail-ink) !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--retail-shadow) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-hero,
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px !important;
+  text-align: left;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-hero span:nth-child(2),
+html.floor-store-phone.paul-ui.app-mode .receive-retail-row span:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--retail-accent);
+  position: relative;
+  flex: 0 0 56px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:before,
+html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:before {
+  top: 12px;
+  left: 12px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-mark:after {
+  right: 12px;
+  bottom: 12px;
+  border-left: 0;
+  border-top: 0;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-pair button {
+  min-height: 48px;
+  font-weight: 700;
+  text-align: center;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-retail-type {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .app-mode-root .receive-home.receive-retail .receive-retail-type button {
+  background: var(--retail-accent) !important;
+  color: #fff !important;
+  text-align: center;
+  font-weight: 700;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-steps,
+html.floor-store-phone.paul-ui.app-mode .receive-step-top,
+html.floor-store-phone.paul-ui.app-mode .receive-step-nav {
+  background: var(--retail-bg) !important;
+  background-color: var(--retail-bg) !important;
+  color: var(--retail-ink) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-steps p,
+html.floor-store-phone.paul-ui.app-mode .receive-steps label,
+html.floor-store-phone.paul-ui.app-mode .receive-step h2,
+html.floor-store-phone.paul-ui.app-mode .receive-step-q {
+  color: var(--retail-ink) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-step {
+  padding: 16px;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-step-main,
+html.floor-store-phone.paul-ui.app-mode .receive-step > h2,
+html.floor-store-phone.paul-ui.app-mode .receive-step > .receive-step-choice,
+html.floor-store-phone.paul-ui.app-mode .receive-step > input,
+html.floor-store-phone.paul-ui.app-mode .receive-step > label {
+  background: transparent;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-steps button,
+html.floor-store-phone.paul-ui.app-mode .receive-step-top button,
+html.floor-store-phone.paul-ui.app-mode .receive-steps input:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+html.floor-store-phone.paul-ui.app-mode .receive-steps textarea {
+  background: var(--retail-surface) !important;
+  background-color: var(--retail-surface) !important;
+  color: var(--retail-ink) !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: var(--retail-shadow) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-step-nav {
+  gap: 10px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--retail-line);
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-step-nav button:last-child,
+html.floor-store-phone.paul-ui.app-mode .receive-steps .receive-step-picks button.is-on {
+  background: var(--retail-accent) !important;
+  background-color: var(--retail-accent) !important;
+  color: #fff !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-steps .receive-step-picks button {
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  background: var(--retail-surface) !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-steps .receive-review-row {
+  background: var(--retail-surface) !important;
+  border-bottom: 1px solid var(--retail-line) !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+html.floor-store-phone.paul-ui.app-mode .receive-stock,
+html.floor-store-phone.paul-ui.app-mode .receive-stock-wrap img {
+  border-radius: 16px;
+}
