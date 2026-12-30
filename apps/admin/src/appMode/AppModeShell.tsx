@@ -236,6 +236,7 @@ export function AppModeShell({
     return 'inventory';
   });
   const [invAttention, setInvAttention] = useState<string | null>(null);
+  const [focusOrderId, setFocusOrderId] = useState<string | null>(null);
   const [itemSku, setItemSku] = useState<string | null>(null);
   const [itemMissing, setItemMissing] = useState<string[]>([]);
   const [morePage, setMorePage] = useState<MoreId | null>(() => moneyAccess && ['reports', 'payouts', 'books', 'withdrawals', 'manifests'].includes(parseNavFromLocation().page) ? parseNavFromLocation().page as MoreId : null);
@@ -423,6 +424,7 @@ export function AppModeShell({
     setMoreReturnTo(null);
     setChannel(null);
     if (next !== 'inventory') setInvAttention(null);
+    setFocusOrderId(null);
     requestAnimationFrame(() => {
       const el = document.querySelector(`.app-tab-panel[data-tab="${next}"]`) as HTMLElement | null;
       if (el) el.scrollTop = scrollPos.current[next] || 0;
@@ -590,6 +592,8 @@ export function AppModeShell({
               seeTracking={fullAccess || ownerAccess}
               refreshKey={ordersKey}
               onPullReady={ordersPull.ready}
+              focusOrderId={focusOrderId}
+              onFocusHandled={() => setFocusOrderId(null)}
               paulUi={paulUi}
               storePhone={storePhone}
               ordersOnly={ordersOnly}
@@ -845,6 +849,8 @@ export function AppModeShell({
               backLabel="More"
               requireGuide
               canManageQueue={fullAccess}
+              storeId={storeId}
+              onOpenOrder={tabs.some((t) => t.id === 'orders') ? (id) => { switchTab('orders'); setFocusOrderId(id); } : undefined}
             />
           </div>
         )}

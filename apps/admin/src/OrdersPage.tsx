@@ -113,6 +113,9 @@ type Props = {
   onCommissionChanged: (ticketKey: string, next: CommissionOverride | null) => void;
   /** Staff desk: Verify weight, To ship, Packaged. Mark packaged, print a label, scan out. */
   packOnly?: boolean;
+  /** Open this order once the list loads (from a ticket). */
+  focusOrderId?: string | null;
+  onFocusHandled?: () => void;
 };
 
 function timeLeft(deadline: string | null, now: number) {
@@ -174,7 +177,7 @@ function breakdown(rows: WebOrder[]) {
   };
 }
 
-export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false }: Props) {
+export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false }: Props) {
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
   const [resyncing, setResyncing] = useState(!!0);
   const [resyncNote, setResyncNote] = useState('');
@@ -251,6 +254,20 @@ export function OrdersPage({ client, accessToken, storeId, money, stamp, rules, 
     if (packOnly && view !== 'verifyWeight' && view !== 'toShip' && view !== 'packaged') setView('verifyWeight');
   }, [packOnly, view]);
   useVisibleInterval(load, 60_000);
+  useEffect(() => {
+    if (!focusOrderId || !orders) return;
+    const hit = orders.find((o) => o.id === focusOrderId);
+    if (hit) {
+      const stage = orderStage(hit);
+      if (packOnly) {
+        if (stage === 'verifyWeight' || stage === 'toShip' || stage === 'packaged') { setView(stage); setOpenId(hit.id); }
+      } else {
+        setView(stage === 'verifyWeight' || stage === 'needsLabel' || stage === 'toShip' || stage === 'packaged' ? stage : 'all');
+        setOpenId(hit.id);
+      }
+    }
+    onFocusHandled?.();
+  }, [focusOrderId, onFocusHandled, orders, packOnly]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   async function verifyWeight(o: WebOrder, confirmed = false, overrideLb?: number) {
