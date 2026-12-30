@@ -184,7 +184,7 @@ export function viewerIsOrdersOnly(email?: string | null): boolean {
 
 export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean; ordersOnly?: boolean }): string[] {
   void opts?.paulUi;
-  if (opts?.ordersOnly) return ['home', 'orders', 'settings'];
+  if (opts?.ordersOnly) return ['home', 'orders', 'tickets', 'settings'];
   const tabs: string[] = [...PHONE_DOCK_TABS[access]];
   // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
   if (access === 'staff' && opts?.commission) tabs.splice(tabs.length - 1, 0, 'commission');
@@ -212,6 +212,7 @@ export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean; o
       label: 'Your desk',
       links: [
         { page: 'orders', label: 'Orders', hint: 'Ship & track' },
+        { page: 'tickets', label: 'Tickets', hint: 'Submit and track' },
         { page: 'settings', label: 'Settings', hint: 'Your account' },
       ],
     }];
@@ -228,7 +229,7 @@ export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean; o
 }
 
 export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean; ordersOnly?: boolean }): MainPage[] | null {
-  if (opts?.ordersOnly) return ['home', 'orders', 'settings'];
+  if (opts?.ordersOnly) return ['home', 'orders', 'tickets', 'settings'];
   if (access === 'admin') return null;
   if (access === 'owner') {
     return ['home', 'register', 'inventory', 'orders', 'shipping-labels', 'locations', 'audit', 'tickets', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];

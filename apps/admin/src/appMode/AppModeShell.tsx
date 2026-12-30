@@ -45,7 +45,7 @@ import { TraciHome } from '../TraciHome';
 import type { TraciQueue } from '../traciHome';
 import type { DeskPulse } from '../deskPulse';
 
-export type AppTab = 'home' | 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
+export type AppTab = 'home' | 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission' | 'tickets';
 
 type Props = {
   client: SupabaseClient;
@@ -150,6 +150,15 @@ const TABS: { id: AppTab; label: string; icon: React.ReactNode; adminOnly?: bool
     icon: (
       <svg viewBox="0 0 24 24" fill="currentColor">
         <circle cx="6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="18" cy="12" r="1.6" />
+      </svg>
+    ),
+  },
+  {
+    id: 'tickets',
+    label: 'Tickets',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M5 5h14v11H9l-4 3V5z" />
       </svg>
     ),
   },
@@ -874,6 +883,19 @@ export function AppModeShell({
               storeId={storeId}
               onOpenOrder={tabs.some((t) => t.id === 'orders') ? (id) => { switchTab('orders'); setFocusOrderId(id); } : undefined}
             />
+          </div>
+        )}
+        {ordersOnly && (
+          <div className="app-tab-panel" data-tab="tickets" hidden={tab !== 'tickets'}>
+            {tab === 'tickets' && (
+              <TicketsPage
+                client={client}
+                variant="app"
+                canManageQueue={false}
+                storeId={storeId}
+                onOpenOrder={(id) => { switchTab('orders'); setFocusOrderId(id); }}
+              />
+            )}
           </div>
         )}
         {ordersOnly && (
