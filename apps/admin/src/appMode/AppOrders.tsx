@@ -12,7 +12,6 @@ import { PRINT_PAPER, canShareLabelFile, currentLabelPrintKind, loadPrintableLab
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shipmentQueue, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { dropInflightWebOrders, loadOrderConditions, loadPortalWebOrders } from '../webOrders';
-import { ScanOutPanel } from '../ScanOutPanel';
 import { SEG_SHORT, STORE_PHONE_SEG, orderSoldConditionLabel, shipmentSoldConditionLabel } from '../orderDisplay';
 import { AppOrderDetail } from './AppOrderDetail';
 import { AppOrderRow } from './AppOrderRow';
@@ -100,7 +99,6 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
   const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
-  const [scanOut, setScanOut] = useState(false);
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState<WebOrder | null>(null);
@@ -1226,14 +1224,6 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
 
   const stale = buckets.packaged.filter((o) => packagedStale(o)).length;
   const late = buckets.shipped.filter((o) => shippedStale(o)).length;
-  if (scanOut) {
-    return (
-      <>
-        <ScanOutPanel client={client} storeId={storeId} stamp={stamp} appMode onClose={() => setScanOut(false)} />
-        {labelCostModal}
-      </>
-    );
-  }
   if (replacementOpen && isAdmin) {
     return (
       <AppOrdersReplacement
@@ -1259,7 +1249,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       : seg === 'toShip'
         ? (retailCount === 1 ? '1 order ready to pack' : `${retailCount} orders ready to pack`)
         : seg === 'packaged'
-          ? 'Scan a packed label to ship'
+          ? 'Mark packed orders shipped'
           : SEG_SHORT[seg];
 
   return (
@@ -1363,12 +1353,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         ))}
       </div>
       </div>
-      {seg === 'packaged' && (
-        <>
-          {stale > 0 ? <p className="app-flag">{stale} packaged over 2 days and not marked shipped.</p> : null}
-          <button type="button" className={`secondary orders-scan-out${storePhone ? ' orders-retail-scan' : ''}`} onClick={() => setScanOut(true)}>Scan out</button>
-        </>
-      )}
+      {seg === 'packaged' && stale > 0 ? <p className="app-flag">{stale} packaged over 2 days and not marked shipped.</p> : null}
       {seg === 'shipped' && late > 0 && (
         <p className="app-flag">{late} shipped over 10 days and not marked delivered.</p>
       )}
@@ -1393,8 +1378,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
           storePhone && seg === 'packaged' && !orderQuery.trim() ? (
             <div className="orders-retail-empty">
               <strong>No packed orders waiting</strong>
-              <p>Packed boxes show up here until the label is scanned.</p>
-              <button type="button" className="orders-retail-scan" onClick={() => setScanOut(true)}>Scan a label</button>
+              <p>Packed boxes show up here until they are marked shipped.</p>
             </div>
           ) : (
             <div className="app-empty-row">

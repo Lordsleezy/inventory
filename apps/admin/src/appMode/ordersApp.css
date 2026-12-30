@@ -298,12 +298,6 @@ html.app-mode .app-order-loc {
 
 html.app-mode .app-order-loc.missing { color: #FF453A; }
 
-html.app-mode .orders-scan-out {
-  display: block;
-  margin: 0 16px 12px;
-  width: calc(100% - 32px);
-  box-sizing: border-box;
-}
 html.app-mode .app-order-row-actions {
   display: flex;
   flex-wrap: wrap;

@@ -16,6 +16,7 @@ test('phone Mark shipped does not open the scan sheet', async () => {
   assert.match(orders, /onMarkShipped=\{\(\) => \{ void markShipped\(o\); \}\}/);
   assert.match(detail, /void onMarkShipped\(\)/);
   assert.match(shipment, /void onMarkShipped\(\)/);
+  assert.doesNotMatch(orders, /Scan out|Scan a label|ScanOutPanel/);
 });
 
 test('admin ship override has a Mark shipped button after the reason', async () => {
