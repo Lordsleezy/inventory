@@ -3,7 +3,7 @@ import { wrapHandler, floorLog, asNetlifyFunction } from "../lib/floor-log.mjs";
 import { withLock } from "../lib/bg-guard.mjs";
 import { isNetlifyScheduleEvent } from "../lib/schedule.mjs";
 import { sendInternalAlert, gmailConfigured, filterDeliverableEmails } from "../lib/mail.mjs";
-import { reconcileAlertText, reconcileFindings, staleEbayListed } from "../lib/inventory-reconcile.mjs";
+import { activeListLooksComplete, liveEbayListingsToAdopt, reconcileAlertText, reconcileFindings, staleEbayListed } from "../lib/inventory-reconcile.mjs";
 import { withdrawSku } from "../lib/ebay.mjs";
 import { loadEbayAccount, userTokenForAccount } from "../lib/ebay-accounts.mjs";
 import { getMyEbaySellingActive } from "../lib/ebay-trading.mjs";
@@ -70,14 +70,52 @@ async function run(sb) {
   ]);
   const findings = reconcileFindings({ units, sales, orders, listings });
   findings.staleEbayListed = [];
-  const storeIds = [...new Set((listings || []).filter((row) => row.channel === "ebay").map((row) => row.store_id).filter(Boolean))];
+  findings.adoptedEbayListed = [];
+  const { data: sellingAccounts } = await sb.from("ebay_accounts").select("store_id").eq("role", "selling").eq("status", "connected");
+  const storeIds = [...new Set([
+    ...(listings || []).filter((row) => row.channel === "ebay").map((row) => row.store_id),
+    ...(sellingAccounts || []).map((row) => row.store_id),
+  ].filter(Boolean))];
   for (const storeId of storeIds) {
     try {
       const account = await loadEbayAccount(storeId, { role: "selling", requireConnected: true /* pragma: allowlist secret */ });
       const token = await userTokenForAccount(account);
       const active = await getMyEbaySellingActive(token, { entriesPerPage: 200, maxPages: 50 });
+      const storeListings = (listings || []).filter((row) => row.store_id === storeId);
+      if (!activeListLooksComplete(active.length, storeListings.length)) {
+        findings.staleEbayListed.push({
+          sku: "_store_",
+          listing_id: storeId,
+          channel: "ebay",
+          error: `ActiveList looked incomplete (${active.length} live, ${storeListings.length} listed)`,
+        });
+        continue;
+      }
+      const ebayRows = await loadAll(sb, "listings", "sku,channel,status,listing_id", [
+        (q) => q.eq("store_id", storeId).eq("channel", "ebay"),
+      ]);
+      const adopt = liveEbayListingsToAdopt({
+        active,
+        units: (units || []).filter((unit) => unit.store_id === storeId),
+        listings: ebayRows || [],
+      });
+      const nowAdopt = new Date().toISOString();
+      for (const row of adopt) {
+        const { error } = await sb.from("listings").upsert({
+          store_id: storeId,
+          sku: row.sku,
+          channel: "ebay",
+          status: "listed",
+          listing_id: row.listing_id,
+          ebay_account_id: account.id,
+          listed_at: nowAdopt,
+          delisted_at: null,
+        }, { onConflict: "store_id,sku,channel" });
+        if (error) throw error;
+        findings.adoptedEbayListed.push(row.sku);
+      }
       const stale = staleEbayListed({
-        listings: (listings || []).filter((row) => row.store_id === storeId),
+        listings: storeListings,
         activeItemIds: active.map((row) => row.itemId),
       });
       findings.staleEbayListed.push(...stale);
@@ -162,6 +200,7 @@ async function run(sb) {
     stale_ebay_listed: findings.staleEbayListed,
     ebay_ended: ended,
     ebay_cleared_stale: cleared,
+    ebay_adopted_live: findings.adoptedEbayListed || [],
     delist_reminders: reminded,
     mailed,
     errors,

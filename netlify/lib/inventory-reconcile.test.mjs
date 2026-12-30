@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { reconcileAlertText, reconcileFindings, staleEbayListed } from "./inventory-reconcile.mjs";
+import { activeListLooksComplete, liveEbayListingsToAdopt, reconcileAlertText, reconcileFindings, staleEbayListed } from "./inventory-reconcile.mjs";
 
 const findings = reconcileFindings({
   units: [
@@ -44,5 +44,36 @@ const stale = staleEbayListed({
   activeItemIds: ["820298837636"],
 });
 assert.deepEqual(stale.map((row) => row.sku), ["12501", "12614"]);
+assert.deepEqual(staleEbayListed({
+  listings: [{ sku: "12614", channel: "ebay", status: "listed", listing_id: "820439331115" }],
+  activeItemIds: [],
+}), []);
+assert.equal(activeListLooksComplete(0, 700), false);
+assert.equal(activeListLooksComplete(10, 700), false);
+assert.equal(activeListLooksComplete(722, 3), true);
+
+const adopt = liveEbayListingsToAdopt({
+  active: [
+    { sku: "89011", itemId: "820510938331", listingStatus: "Active", quantity: 1, quantitySold: 0 },
+    { sku: "11539", itemId: "820510976485", listingStatus: "Active", quantity: 1, quantitySold: 0 },
+    { sku: "11539", itemId: "820511020911", listingStatus: "Active", quantity: 1, quantitySold: 0 },
+    { sku: "11326", itemId: "820510900001", listingStatus: "Active", quantity: 1, quantitySold: 0 },
+    { sku: "89033", itemId: "820523412452", listingStatus: "Active", quantity: 86, quantitySold: 0 },
+  ],
+  units: [
+    { sku: "89011", state: "available", qty_on_hand: 1 },
+    { sku: "11539", state: "available", qty_on_hand: 1 },
+    { sku: "11326", state: "sold", qty_on_hand: 0 },
+    { sku: "89033", state: "available", qty_on_hand: 86 },
+  ],
+  listings: [
+    { sku: "89011", channel: "ebay", status: "delisted", listing_id: "820503232955" },
+    { sku: "89033", channel: "ebay", status: "listed", listing_id: "820523412452" },
+  ],
+});
+assert.deepEqual(adopt, [
+  { sku: "11539", listing_id: "820511020911" },
+  { sku: "89011", listing_id: "820510938331" },
+]);
 
 console.log("inventory-reconcile.test.mjs ok");
