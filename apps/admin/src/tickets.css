@@ -66,3 +66,5 @@
 #floor-tickets .tk-error{padding:10px 12px!important;border-radius:10px!important;background-color:#fbe7e7!important;color:#9b2c2c!important;font-size:14px!important}
 #floor-tickets .tk-notice{padding:10px 12px!important;border-radius:10px!important;background-color:#dff2e6!important;color:#1d6b3d!important;font-size:14px!important;font-weight:600!important}
 @media (max-width:360px){#floor-tickets .tk-tabs button{padding:0 4px!important;font-size:13px!important;gap:3px!important}}
+#floor-tickets:not(.tk-phone) .tk-fact-wide{grid-column:auto!important}
+@media (max-width:640px){#floor-tickets:not(.tk-phone) .tk-kinds,#floor-tickets:not(.tk-phone) .tk-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}#floor-tickets:not(.tk-phone) .tk-fact-wide{grid-column:1 / -1!important}}

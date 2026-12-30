@@ -80,6 +80,7 @@ type TrackEvent = { status?: string; status_detail?: string | null; location?: s
 export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false }: Props) {
   const [seg, setSeg] = useState<Seg>('verifyWeight');
   const [bundlesLoaded, setBundlesLoaded] = useState(!!0);
+  const focusOpened = useRef<string | null>(null);
   const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
@@ -278,19 +279,30 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     }
     return null;
   }, [openShipmentId, shipmentBuckets]);
+  // Open a ticket's order right away, then switch to its bundle once bundle links arrive.
   useEffect(() => {
-    if (!focusOrderId || !orders || !bundlesLoaded) return;
+    if (!focusOrderId || !orders) return;
+    const alreadyOpen = focusOpened.current === focusOrderId;
+    if (alreadyOpen && (!bundlesLoaded || open?.id !== focusOrderId)) {
+      if (open?.id !== focusOrderId) onFocusHandled?.();
+      return;
+    }
     for (const key of Object.keys(shipmentBuckets) as Seg[]) {
       const ship = shipmentBuckets[key].find((row) => row.items.some((item) => item.id === focusOrderId));
       if (!ship) continue;
       if (!isAdmin && key !== 'verifyWeight' && key !== 'toShip' && key !== 'packaged') break;
       setSeg(key);
-      if (ship.bundled) setOpenShipmentId(ship.id);
-      else setOpen(ship.lead);
+      if (ship.bundled) {
+        setOpen(null);
+        setOpenShipmentId(ship.id);
+      } else if (!alreadyOpen) {
+        setOpen(ship.lead);
+      }
       break;
     }
-    onFocusHandled?.();
-  }, [focusOrderId, onFocusHandled, orders, bundlesLoaded, shipmentBuckets, isAdmin]);
+    focusOpened.current = focusOrderId;
+    if (bundlesLoaded) onFocusHandled?.();
+  }, [focusOrderId, onFocusHandled, orders, bundlesLoaded, shipmentBuckets, isAdmin, open?.id]);
   useEffect(() => {
     if (openShipmentId && !openShipment) setOpenShipmentId(null);
   }, [openShipmentId, openShipment]);

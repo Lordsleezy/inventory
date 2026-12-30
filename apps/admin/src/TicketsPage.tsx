@@ -373,7 +373,7 @@ export function TicketsPage({
 
   return (
     <div id="floor-tickets" className={`tk-page${phone ? ' tk-phone' : ''}`}>
-      <header className="tk-header">
+      <div className="tk-header">
         {phone && onBack ? (
           <button type="button" className="tk-back" onClick={onBack}>‹ {backLabel}</button>
         ) : null}
@@ -386,7 +386,7 @@ export function TicketsPage({
             <button type="button" className={`tk-btn${clerkView ? ' tk-btn-main' : ''}`} onClick={() => toggleCompose(!!1)}>+ New ticket</button>
           ) : null}
         </div>
-      </header>
+      </div>
 
       {composing ? (
         <section className="tk-card tk-compose" aria-label="New ticket">
