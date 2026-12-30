@@ -176,8 +176,15 @@ const PHONE_DOCK_TABS: Record<DeskAccess, readonly string[]> = {
   staff: ['home', 'receive', 'register', 'orders', 'more'],
 };
 
-export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean }): string[] {
+/** Clock login 2222 is an orders-only desk. */
+export function viewerIsOrdersOnly(email?: string | null): boolean {
+  const local = String(email || '').trim().toLowerCase().split('@')[0];
+  return local === '2222';
+}
+
+export function phoneTabIds(access: DeskAccess, opts?: { safeCash?: boolean; commission?: boolean; paulUi?: boolean; ordersOnly?: boolean }): string[] {
   void opts?.paulUi;
+  if (opts?.ordersOnly) return ['orders', 'more'];
   const tabs: string[] = [...PHONE_DOCK_TABS[access]];
   // Jacob / Brooke phone: Payout owed + request / confirm. Not for admin/owner.
   if (access === 'staff' && opts?.commission) tabs.splice(tabs.length - 1, 0, 'commission');
@@ -199,7 +206,16 @@ export function resolveDeskAccess(staffRole: string | null | undefined, portalAd
   return 'staff';
 }
 
-export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean }): DeskGroup[] {
+export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean; ordersOnly?: boolean }): DeskGroup[] {
+  if (opts?.ordersOnly) {
+    return [{
+      label: 'Your desk',
+      links: [
+        { page: 'orders', label: 'Orders', hint: 'Ship & track' },
+        { page: 'settings', label: 'Settings', hint: 'Your account' },
+      ],
+    }];
+  }
   if (access === 'admin') return DESK_GROUPS;
   if (access === 'owner') return OWNER_DESK_GROUPS;
   if (!opts?.safeCash) return [{ label: 'Your desk', links: ASSOCIATE_LINKS }];
@@ -211,7 +227,8 @@ export function deskNavGroups(access: DeskAccess, opts?: { safeCash?: boolean })
   return [{ label: 'Your desk', links }];
 }
 
-export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean }): MainPage[] | null {
+export function deskAllowedPages(access: DeskAccess, opts?: { safeCash?: boolean; ordersOnly?: boolean }): MainPage[] | null {
+  if (opts?.ordersOnly) return ['orders', 'settings'];
   if (access === 'admin') return null;
   if (access === 'owner') {
     return ['home', 'register', 'inventory', 'orders', 'shipping-labels', 'locations', 'audit', 'tickets', 'settings', 'reports', 'withdrawals', 'manifests', 'books', 'cameras'];

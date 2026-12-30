@@ -56,6 +56,8 @@ type Props = {
   safeCash?: boolean;
   /** Brooke phone only: Commission tab with owed amount. */
   commissionTab?: boolean;
+  /** Clock login 2222: Orders only. */
+  ordersOnly?: boolean;
   /** Paul's ops dashboard UI. Other people keep the current screens. */
   paulUi?: boolean;
   /** Desk pulse for Paul Home (to ship, verify weight, sales today). */
@@ -190,6 +192,7 @@ export function AppModeShell({
   ownerAccess = false,
   safeCash = false,
   commissionTab = !!0,
+  ordersOnly = !!0,
   paulUi = !!0,
   pulse,
   staffSession,
@@ -222,6 +225,7 @@ export function AppModeShell({
   const homeDesk = true;
   const opsHome = paulUi && (fullAccess || ownerAccess);
   const [tab, setTab] = useState<AppTab>(() => {
+    if (ordersOnly) return 'orders';
     if (homeDesk) return 'home';
     if (!fullAccess && !ownerAccess) return 'inventory';
     const page = parseNavFromLocation().page;
@@ -406,10 +410,10 @@ export function AppModeShell({
   const deskKind = fullAccess ? 'admin' : ownerAccess ? 'owner' : 'staff';
 
   function switchTab(next: AppTab) {
-    const allowed = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi });
+    const allowed = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi, ordersOnly });
     // Paul can still open Inventory from Home/More even though it is off the tab bar.
     if (!allowed.includes(next) && !(homeDesk && next === 'inventory')) {
-      next = homeDesk ? 'home' : 'inventory';
+      next = ordersOnly ? 'orders' : homeDesk ? 'home' : 'inventory';
     }
     const panel = document.querySelector('.app-tab-panel:not([hidden])') as HTMLElement | null;
     if (panel && tab) scrollPos.current[tab] = panel.scrollTop;
@@ -436,7 +440,7 @@ export function AppModeShell({
     setChannel(null);
   };
 
-  const tabs = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
+  const tabs = phoneTabIds(deskKind, { safeCash: cashTab, commission: showCommission, paulUi, ordersOnly }).map((id) => TABS.find((t) => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
   const stackOpen = !!(itemSku || morePage || channel);
 
   return (
@@ -609,6 +613,7 @@ export function AppModeShell({
               money={money}
               safeCash={cashTab}
               paulUi={paulUi}
+              ordersOnly={ordersOnly}
               onOpenInventory={() => switchTab('inventory')}
               setPage={(p) => {
                 if (p === 'shipping-labels') return;

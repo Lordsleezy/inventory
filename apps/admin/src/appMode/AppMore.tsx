@@ -149,8 +149,8 @@ function OwnerMoreHome({
 }
 
 export function AppMoreHome({
-  client, fullAccess, ownerAccess = false, staffSession, session, storeId, money, setPage, onOpenChannel, safeCash = false, paulUi = false, onOpenInventory,
-}: Pick<Props, 'client' | 'fullAccess' | 'ownerAccess' | 'staffSession' | 'session' | 'storeId' | 'money' | 'setPage' | 'onOpenChannel'> & { safeCash?: boolean; paulUi?: boolean; onOpenInventory?: () => void }) {
+  client, fullAccess, ownerAccess = false, staffSession, session, storeId, money, setPage, onOpenChannel, safeCash = false, paulUi = false, ordersOnly = false, onOpenInventory,
+}: Pick<Props, 'client' | 'fullAccess' | 'ownerAccess' | 'staffSession' | 'session' | 'storeId' | 'money' | 'setPage' | 'onOpenChannel'> & { safeCash?: boolean; paulUi?: boolean; ordersOnly?: boolean; onOpenInventory?: () => void }) {
   void onOpenChannel;
   void money;
   const [salesToday, setSalesToday] = useState<number | null>(null);
@@ -275,6 +275,13 @@ export function AppMoreHome({
           setPage={setPage}
           onOpenInventory={onOpenInventory}
         />
+      ) : staffSession && ordersOnly ? (
+        <div className="app-group">
+          <button type="button" className="app-more-link" onClick={() => setPage('settings')}>
+            <span className="app-more-left"><Icon tone="#8e8e93" />Settings</span>
+            <span className="app-chevron">›</span>
+          </button>
+        </div>
       ) : staffSession ? (
         <div className="app-group">
           {onOpenInventory ? (
