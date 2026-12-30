@@ -24,6 +24,13 @@ begin
   insert into public.sku_ledger (sku, issued_at, store_id) values ('97022', now(), v_store);
   insert into public.units (sku, brand, title, ask_cents, acquisition_cost_cents, state, store_id, received_at, updated_at)
     values ('97022', 'ACHIM', 'second curtain', 1190, 400, 'available', v_store, now(), now());
+
+  insert into public.store_bays (store_id, bay_no, row_bins, name)
+    values (v_store, 90, array[0], 'In Store');
+  insert into public.store_locations (store_id, code, bay_no, row_no, bin_no)
+    values (v_store, '90-1', 90, 1, null);
+  insert into public.unit_location_stock (store_id, sku, location_code, quantity)
+    select v_store, sku, '90-1', 1 from unnest(array['97022']) as sku;
   perform set_config('test.paul', v_paul::text, true);
   perform set_config('test.jacob', v_jacob::text, true);
 end $$;
