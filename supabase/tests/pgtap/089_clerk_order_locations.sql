@@ -1,5 +1,5 @@
--- Traci sees bay and bin orders. Jacob and Brooke see In Store orders.
--- Owners still see both. An order with no location stays off the clerk lists.
+-- Traci sees bay and bin orders. Jacob and Brooke see every open order.
+-- Owners still see both. An order with no location stays off Traci's list.
 begin;
 select plan(15);
 
@@ -85,13 +85,13 @@ select is(
   (select string_agg(o->>'order_no', ',' order by o->>'order_no')
      from jsonb_array_elements(public.portal_web_orders(30)) o
     where o->>'order_no' like 'LOC-%'),
-  'LOC-STORE',
-  'Jacob sees only the In Store order'
+  'LOC-BAY,LOC-BOTH,LOC-NONE,LOC-STORE',
+  'Jacob sees every open order'
 );
 select is(
   (public.portal_scan_out_lookup('98101')->>'error'),
-  'not_found',
-  'Jacob cannot scan a bay order'
+  null,
+  'Jacob can scan a bay order'
 );
 
 select set_config('request.jwt.claim.sub', current_setting('test.brooke'), true);
@@ -99,8 +99,8 @@ select is(
   (select string_agg(o->>'order_no', ',' order by o->>'order_no')
      from jsonb_array_elements(public.portal_web_orders(30)) o
     where o->>'order_no' like 'LOC-%'),
-  'LOC-STORE',
-  'Brooke sees only the In Store order'
+  'LOC-BAY,LOC-BOTH,LOC-NONE,LOC-STORE',
+  'Brooke sees every open order'
 );
 
 select set_config('request.jwt.claim.sub', current_setting('test.other'), true);
@@ -134,11 +134,11 @@ select ok(
 );
 select set_config('request.jwt.claim.sub', current_setting('test.jacob'), true);
 select ok(
-  not exists (
+  exists (
     select 1 from jsonb_array_elements(public.portal_web_orders(30)) o
     where o->>'order_no' = 'LOC-BOTH'
   ),
-  'Jacob does not see an order that still picks from a bin'
+  'Jacob still sees an order that picks from a bin'
 );
 
 select set_config('request.jwt.claim.sub', current_setting('test.traci'), true);
@@ -153,27 +153,27 @@ select is(
   (select string_agg(o->>'order_no', ',' order by o->>'order_no')
      from jsonb_array_elements(public.portal_scan_out_packaged_open()) o
     where o->>'order_no' like 'LOC-%'),
-  'LOC-STORE',
-  'Jacob scan-out list is the In Store order'
+  'LOC-BAY,LOC-BOTH,LOC-NONE,LOC-STORE',
+  'Jacob scan-out list is every packaged order'
 );
 
 select set_config('request.jwt.claim.sub', current_setting('test.brooke'), true);
 select is(
-  (public.portal_scan_out_commit('98101', 'ship')->>'error'),
-  'not_found',
-  'Brooke cannot ship a bay order by scanning it'
+  (public.portal_scan_out_lookup('98101')->>'error'),
+  null,
+  'Brooke can scan a bay order'
 );
 select is(
   (select shipped_at is null from public.web_orders where order_no = 'LOC-BAY')::text,
   'true',
-  'a refused bay scan leaves the order unshipped'
+  'looking up a bay order does not ship it'
 );
 
 select set_config('request.jwt.claim.sub', current_setting('test.jacob'), true);
 select is(
   (public.portal_scan_out_lookup('98104')->>'error'),
-  'not_found',
-  'Jacob cannot scan an order with no location'
+  null,
+  'Jacob can scan an order with no location'
 );
 select set_config('request.jwt.claim.sub', current_setting('test.traci'), true);
 select is(
