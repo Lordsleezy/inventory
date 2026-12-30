@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ticketChannel, ticketOrderNumber, ticketView, ticketWhen } from './ticketView.ts';
+import { weightTicketBody } from './weightOrderTicket.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -84,4 +86,52 @@ test('Tickets is a desk page and lives under phone More, not the tab bar', async
   assert.doesNotMatch(more, /setPage\('shipping-labels'\)/);
   // Phone tickets scroll inside the stack (body scroll is locked in app mode).
   assert.match(shell, /morePage === 'tickets'[\s\S]*?app-stack[\s\S]*?TicketsPage/m);
+});
+
+test('weight tickets read as a headline, item, and note', () => {
+  const orderId = '99abb6d8-eb2d-41d4-ad51-ace3903909de';
+  const body = weightTicketBody({ reason: 'condition', orderId, sku: '90991', title: 'Desk lamp', note: 'Cracked base\nBox is fine' });
+  for (const known of [undefined, 'Desk lamp']) {
+    assert.deepEqual(ticketView(body, '90991', known), {
+      headline: 'Condition doesn’t match the listing',
+      source: 'Verify weight',
+      note: 'Cracked base\nBox is fine',
+      itemTitle: 'Desk lamp',
+      sku: '90991',
+      orderId,
+      fromWeight: !!1,
+    });
+  }
+  const missing = ticketView(weightTicketBody({ reason: 'missing', orderId, sku: 'UNMATCHED', title: 'Lamp' }), 'UNMATCHED');
+  assert.equal(missing.headline, 'Can’t find the item');
+  assert.equal(missing.sku, '');
+  assert.equal(missing.note, '');
+});
+
+test('typed tickets keep their text as written', () => {
+  const view = ticketView('Printer is jammed\nOrder 12', ' 11123 ');
+  assert.equal(view.fromWeight, !!0);
+  assert.equal(view.note, 'Printer is jammed\nOrder 12');
+  assert.equal(view.sku, '11123');
+  assert.equal(view.orderId, '');
+});
+
+test('tickets show readable order numbers, channels, and times', () => {
+  const id = '99abb6d8-eb2d-41d4-ad51-ace3903909de';
+  assert.equal(ticketOrderNumber('', id), '');
+  assert.equal(ticketOrderNumber('12-345', id), '12-345');
+  assert.equal(ticketChannel('ebay'), 'eBay');
+  assert.equal(ticketChannel(null), 'Website');
+  const now = new Date('2026-12-30T07:50:00Z');
+  assert.match(ticketWhen('2026-12-30T07:44:00Z', now), /^Today, 11:44\sPM$/);
+  assert.match(ticketWhen('2026-12-28T17:05:00Z', now), /^Yesterday, 9:05\sAM$/);
+  assert.match(ticketWhen('2026-12-20T17:05:00Z', now), /^Dec 20, 9:05\sAM$/);
+});
+
+test('tickets can open their order on phone and desktop', async () => {
+  for (const file of ['App.tsx', path.join('appMode', 'AppModeShell.tsx')]) {
+    const src = await readFile(path.join(root, file), 'utf8');
+    assert.match(src, /onOpenOrder=/);
+    assert.match(src, /focusOrderId=\{focusOrderId\}/);
+  }
 });

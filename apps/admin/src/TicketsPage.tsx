@@ -126,7 +126,7 @@ function normalizeTicket(row: DeskTicket): DeskTicket {
   };
 }
 
-type TicketOrder = StageOrder & { id: string; order_no?: string | null; marketplace_title?: string | null; payment_env?: string | null };
+type TicketOrder = StageOrder & { id: string; order_no?: string | null; marketplace_title?: string | null; payment_env?: string | null; condition?: string | null };
 
 /** Clerks only work these order queues. */
 const CLERK_STAGES = ['verifyWeight', 'toShip', 'packaged'];
@@ -383,7 +383,7 @@ export function TicketsPage({
             <p className="tk-muted">{summary}</p>
           </div>
           {!composing ? (
-            <button type="button" className="tk-btn tk-btn-main" onClick={() => toggleCompose(!!1)}>+ New ticket</button>
+            <button type="button" className={`tk-btn${clerkView ? ' tk-btn-main' : ''}`} onClick={() => toggleCompose(!!1)}>+ New ticket</button>
           ) : null}
         </div>
       </header>
@@ -481,7 +481,8 @@ export function TicketsPage({
               const facts: [string, string][] = [];
               if (itemSku) facts.push(['SKU', itemSku]);
               if (row.upc) facts.push(['UPC', row.upc]);
-              if (itemSku && context.conditions[itemSku]) facts.push(['Listed condition', context.conditions[itemSku]]);
+              const condition = (itemSku && context.conditions[itemSku]) || String(order?.condition || '').trim();
+              if (condition) facts.push(['Listed condition', condition]);
               if (itemSku && context.locations[itemSku]) facts.push(['Location', context.locations[itemSku]]);
               if (order) facts.push(['Sold on', ticketChannel(order.channel)]);
               if (stage) facts.push(['Order stage', SEG_SHORT[stage] || 'Pickup']);
@@ -492,7 +493,7 @@ export function TicketsPage({
                 <li key={row.id} className="tk-card tk-item">
                   <div className="tk-item-top">
                     <span className={`tk-status tk-${row.status}`}>{statusLabel(row.status, clerkView)}</span>
-                    <span className="tk-type">{view.fromWeight ? `Order issue · ${view.source}` : kindLabel(row.kind)}</span>
+                    <span className="tk-type">{view.fromWeight ? `From ${view.source}` : kindLabel(row.kind)}</span>
                   </div>
 
                   {view.headline ? <h3 className="tk-headline">{view.headline}</h3> : <p className="tk-body tk-lead">{view.note}</p>}

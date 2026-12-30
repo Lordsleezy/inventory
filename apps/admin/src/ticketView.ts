@@ -61,10 +61,15 @@ export function ticketView(body: string, sku?: string | null, knownTitle?: strin
   }
   const known = String(knownTitle || '').trim();
   let itemTitle = '';
-  if (rest.length && (!known || rest[0] === known)) {
+  const knownLines = known ? known.split(/\r?\n/).map((line) => line.trim()) : [];
+  if (knownLines.length && knownLines.every((line, i) => rest[i] === line)) {
+    itemTitle = known;
+    rest = rest.slice(knownLines.length);
+  } else if (rest.length) {
+    // Nearly every order has a title, so the first line stays the title even if the order was renamed since.
     itemTitle = rest[0];
     rest = rest.slice(1);
-  } else if (known) {
+  } else {
     itemTitle = known;
   }
   return {
