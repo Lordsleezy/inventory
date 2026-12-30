@@ -1,0 +1,749 @@
+{
+  "at": "2026-12-09T01:54:06.968Z",
+  "running": 123,
+  "conflicting": [
+    "Floor 35 percent off",
+    "Floor 25 percent off",
+    "45% off ends Dec 15, 2026"
+  ],
+  "indexResults": [
+    {
+      "ok": 1,
+      "id": "1218048943701@EBAY_US",
+      "n": 116,
+      "name": "Floor 35 percent off"
+    },
+    {
+      "ok": 1,
+      "id": "1218048943101@EBAY_US",
+      "n": 142,
+      "name": "Floor 25 percent off"
+    },
+    {
+      "ok": 1,
+      "id": "1217927740001@EBAY_US",
+      "n": 2,
+      "name": "45% off ends Dec 15, 2026"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371601@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 48"
+    },
+    {
+      "ok": 1,
+      "id": "1218146369101@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 23"
+    },
+    {
+      "ok": 1,
+      "id": "1218146373201@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 64"
+    },
+    {
+      "ok": 1,
+      "id": "1218146391501@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 106 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146391001@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 101 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146390901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 100 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146390501@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 91 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146390001@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 89 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146389701@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 85 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146389401@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 81 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146389201@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 80 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146388801@EBAY_US",
+      "n": 5,
+      "name": "Floor MSRP sheet sale 77 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146387901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 66 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146387301@EBAY_US",
+      "n": 7,
+      "name": "Floor MSRP sheet sale 65 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146386701@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 63 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146386601@EBAY_US",
+      "n": 5,
+      "name": "Floor MSRP sheet sale 62 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146386201@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 59 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146386101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 57 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146386001@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 51 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146385801@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 45 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146385601@EBAY_US",
+      "n": 9,
+      "name": "Floor MSRP sheet sale 41 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146385101@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 40 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146384901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 39 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146384501@EBAY_US",
+      "n": 8,
+      "name": "Floor MSRP sheet sale 26 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146384001@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 1 snap"
+    },
+    {
+      "ok": 1,
+      "id": "1218146379101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 112"
+    },
+    {
+      "ok": 1,
+      "id": "1218146379001@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 111"
+    },
+    {
+      "ok": 1,
+      "id": "1218146378701@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 110"
+    },
+    {
+      "ok": 1,
+      "id": "1218146378501@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 109"
+    },
+    {
+      "ok": 1,
+      "id": "1218146378401@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 108"
+    },
+    {
+      "ok": 1,
+      "id": "1218146378301@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 107"
+    },
+    {
+      "ok": 1,
+      "id": "1218146378201@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 105"
+    },
+    {
+      "ok": 1,
+      "id": "1218146378101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 104"
+    },
+    {
+      "ok": 1,
+      "id": "1218146377901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 103"
+    },
+    {
+      "ok": 1,
+      "id": "1218146377701@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 102"
+    },
+    {
+      "ok": 1,
+      "id": "1218146377401@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 99"
+    },
+    {
+      "ok": 1,
+      "id": "1218146377301@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 98"
+    },
+    {
+      "ok": 1,
+      "id": "1218146377201@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 97"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 95"
+    },
+    {
+      "ok": 1,
+      "id": "1218146377101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 96"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376801@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 94"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376601@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 93"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376501@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 92"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376301@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 90"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 87"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376201@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 88"
+    },
+    {
+      "ok": 1,
+      "id": "1218146376001@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 86"
+    },
+    {
+      "ok": 1,
+      "id": "1218146375801@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 84"
+    },
+    {
+      "ok": 1,
+      "id": "1218146375701@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 83"
+    },
+    {
+      "ok": 1,
+      "id": "1218146375601@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 82"
+    },
+    {
+      "ok": 1,
+      "id": "1218146375301@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 79"
+    },
+    {
+      "ok": 1,
+      "id": "1218146375201@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 78"
+    },
+    {
+      "ok": 1,
+      "id": "1218146374901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 76"
+    },
+    {
+      "ok": 1,
+      "id": "1218146374801@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 75"
+    },
+    {
+      "ok": 1,
+      "id": "1218146374401@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 74"
+    },
+    {
+      "ok": 1,
+      "id": "1218146374301@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 73"
+    },
+    {
+      "ok": 1,
+      "id": "1218146374101@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 72"
+    },
+    {
+      "ok": 1,
+      "id": "1218146373901@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 71"
+    },
+    {
+      "ok": 1,
+      "id": "1218146373701@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 70"
+    },
+    {
+      "ok": 1,
+      "id": "1218146373601@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 69"
+    },
+    {
+      "ok": 1,
+      "id": "1218146373501@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 68"
+    },
+    {
+      "ok": 1,
+      "id": "1218146373401@EBAY_US",
+      "n": 8,
+      "name": "Floor MSRP sheet sale 67"
+    },
+    {
+      "ok": 1,
+      "id": "1218146373001@EBAY_US",
+      "n": 12,
+      "name": "Floor MSRP sheet sale 61"
+    },
+    {
+      "ok": 1,
+      "id": "1218146372901@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 60"
+    },
+    {
+      "ok": 1,
+      "id": "1218146372801@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 58"
+    },
+    {
+      "ok": 1,
+      "id": "1218146372701@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 56"
+    },
+    {
+      "ok": 1,
+      "id": "1218146372501@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 54"
+    },
+    {
+      "ok": 1,
+      "id": "1218146372601@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 55"
+    },
+    {
+      "ok": 1,
+      "id": "1218146372201@EBAY_US",
+      "n": 10,
+      "name": "Floor MSRP sheet sale 53"
+    },
+    {
+      "ok": 1,
+      "id": "1218146372101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 52"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371901@EBAY_US",
+      "n": 6,
+      "name": "Floor MSRP sheet sale 50"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371801@EBAY_US",
+      "n": 7,
+      "name": "Floor MSRP sheet sale 49"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371501@EBAY_US",
+      "n": 6,
+      "name": "Floor MSRP sheet sale 47"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371401@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 46"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371301@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 44"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371201@EBAY_US",
+      "n": 7,
+      "name": "Floor MSRP sheet sale 43"
+    },
+    {
+      "ok": 1,
+      "id": "1218146371101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 42"
+    },
+    {
+      "ok": 1,
+      "id": "1218146370801@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 38"
+    },
+    {
+      "ok": 1,
+      "id": "1218146370701@EBAY_US",
+      "n": 8,
+      "name": "Floor MSRP sheet sale 37"
+    },
+    {
+      "ok": 1,
+      "id": "1218146370601@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 36"
+    },
+    {
+      "ok": 1,
+      "id": "1218146370401@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 35"
+    },
+    {
+      "ok": 1,
+      "id": "1218146370301@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 34"
+    },
+    {
+      "ok": 1,
+      "id": "1218146370201@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 33"
+    },
+    {
+      "ok": 1,
+      "id": "1218146370001@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 31"
+    },
+    {
+      "ok": 1,
+      "id": "1218146369901@EBAY_US",
+      "n": 7,
+      "name": "Floor MSRP sheet sale 30"
+    },
+    {
+      "ok": 1,
+      "id": "1218146369701@EBAY_US",
+      "n": 7,
+      "name": "Floor MSRP sheet sale 29"
+    },
+    {
+      "ok": 1,
+      "id": "1218146369601@EBAY_US",
+      "n": 7,
+      "name": "Floor MSRP sheet sale 28"
+    },
+    {
+      "ok": 1,
+      "id": "1218146369501@EBAY_US",
+      "n": 8,
+      "name": "Floor MSRP sheet sale 27"
+    },
+    {
+      "ok": 1,
+      "id": "1218146369401@EBAY_US",
+      "n": 11,
+      "name": "Floor MSRP sheet sale 25"
+    },
+    {
+      "ok": 1,
+      "id": "1218146369301@EBAY_US",
+      "n": 5,
+      "name": "Floor MSRP sheet sale 24"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 22"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368801@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 21"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368701@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 20"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368601@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 19"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368401@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 18"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368301@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 17"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368201@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 16"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368101@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 15"
+    },
+    {
+      "ok": 1,
+      "id": "1218146368001@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 14"
+    },
+    {
+      "ok": 1,
+      "id": "1218146367701@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 13"
+    },
+    {
+      "ok": 1,
+      "id": "1218146367601@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 12"
+    },
+    {
+      "ok": 1,
+      "id": "1218146367401@EBAY_US",
+      "n": 6,
+      "name": "Floor MSRP sheet sale 11"
+    },
+    {
+      "ok": 1,
+      "id": "1218146367301@EBAY_US",
+      "n": 5,
+      "name": "Floor MSRP sheet sale 10"
+    },
+    {
+      "ok": 1,
+      "id": "1218146367201@EBAY_US",
+      "n": 13,
+      "name": "Floor MSRP sheet sale 9"
+    },
+    {
+      "ok": 1,
+      "id": "1218146366801@EBAY_US",
+      "n": 7,
+      "name": "Floor MSRP sheet sale 8"
+    },
+    {
+      "ok": 1,
+      "id": "1218146366701@EBAY_US",
+      "n": 14,
+      "name": "Floor MSRP sheet sale 7"
+    },
+    {
+      "ok": 1,
+      "id": "1218146366601@EBAY_US",
+      "n": 4,
+      "name": "Floor MSRP sheet sale 6"
+    },
+    {
+      "ok": 1,
+      "id": "1218146366501@EBAY_US",
+      "n": 114,
+      "name": "Floor MSRP sheet sale 5"
+    },
+    {
+      "ok": 1,
+      "id": "1218146366201@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sheet sale 4"
+    },
+    {
+      "ok": 1,
+      "id": "1218146366101@EBAY_US",
+      "n": 3,
+      "name": "Floor MSRP sheet sale 3"
+    },
+    {
+      "ok": 1,
+      "id": "1218146365901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sheet sale 2"
+    },
+    {
+      "ok": 1,
+      "id": "1217927687901@EBAY_US",
+      "n": 2,
+      "name": "Sale event ending Dec 15, 2026"
+    },
+    {
+      "ok": 1,
+      "id": "1218146118201@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sale test5 4"
+    },
+    {
+      "ok": 1,
+      "id": "1218146118101@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sale test5 3"
+    },
+    {
+      "ok": 1,
+      "id": "1218146117901@EBAY_US",
+      "n": 1,
+      "name": "Floor MSRP sale test5 2"
+    },
+    {
+      "ok": 1,
+      "id": "1218146117801@EBAY_US",
+      "n": 2,
+      "name": "Floor MSRP sale test5 1"
+    },
+    {
+      "ok": 1,
+      "id": "1217927688601@EBAY_US",
+      "n": 4,
+      "name": "Sale event ending Dec 15, 2026"
+    },
+    {
+      "ok": 1,
+      "id": "1217927686401@EBAY_US",
+      "n": 3,
+      "name": "Sale event ending Dec 15, 2026"
+    },
+    {
+      "ok": 1,
+      "id": "1217927687301@EBAY_US",
+      "n": 1,
+      "name": "Sale event ending Dec 15, 2026"
+    },
+    {
+      "ok": 1,
+      "id": "1217927689601@EBAY_US",
+      "n": 1,
+      "name": "Sale event ending Dec 15, 2026"
+    }
+  ]
+}

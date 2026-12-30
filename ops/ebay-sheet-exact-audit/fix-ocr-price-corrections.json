@@ -1,0 +1,145 @@
+{
+  "at": "2026-12-09T04:33:07.080Z",
+  "results": [
+    {
+      "sku": "11336",
+      "expected": 11699,
+      "listingId": "820244220492",
+      "before": 9399,
+      "inv": {
+        "offerId": "320876075011",
+        "bulk": {
+          "responses": [
+            {
+              "statusCode": 200,
+              "sku": "11336"
+            },
+            {
+              "statusCode": 200,
+              "sku": "11336",
+              "offerId": "320876075011"
+            }
+          ]
+        }
+      },
+      "action": "bulk_inventory",
+      "after": 11699,
+      "ok": 1
+    },
+    {
+      "sku": "99704",
+      "expected": 8199,
+      "listingId": "820253032680",
+      "before": 4099,
+      "inv": {
+        "offerId": "317013966011",
+        "bulk": {
+          "responses": [
+            {
+              "statusCode": 200,
+              "sku": "99704"
+            },
+            {
+              "statusCode": 200,
+              "sku": "99704",
+              "offerId": "317013966011"
+            }
+          ]
+        }
+      },
+      "action": "bulk_inventory",
+      "after": 8199,
+      "ok": 1
+    },
+    {
+      "sku": "12379",
+      "expected": 2399,
+      "listingId": "820373941081",
+      "before": 999,
+      "inv": {
+        "offerId": "365328954011",
+        "bulk": {
+          "responses": [
+            {
+              "statusCode": 200,
+              "sku": "12379"
+            },
+            {
+              "statusCode": 200,
+              "sku": "12379",
+              "offerId": "365328954011"
+            }
+          ]
+        }
+      },
+      "action": "bulk_inventory",
+      "after": 2399,
+      "ok": 1
+    },
+    {
+      "sku": "12392",
+      "expected": 2999,
+      "listingId": "820373933833",
+      "before": 3599,
+      "inv": {
+        "offerId": "365325622011",
+        "bulk": {
+          "responses": [
+            {
+              "statusCode": 200,
+              "sku": "12392"
+            },
+            {
+              "statusCode": 200,
+              "sku": "12392",
+              "offerId": "365325622011"
+            }
+          ]
+        }
+      },
+      "action": "bulk_inventory",
+      "after": 2999,
+      "ok": 1
+    },
+    {
+      "sku": "11256",
+      "expected": 7735,
+      "listingId": "820244216752",
+      "before": 11900,
+      "action": "fail",
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached.",
+      "after": 11900,
+      "ok": 0
+    },
+    {
+      "sku": "11275",
+      "expected": 15794,
+      "listingId": "820244199713",
+      "before": 10000,
+      "action": "fail",
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached.",
+      "after": 10000,
+      "ok": 0
+    },
+    {
+      "sku": "11288",
+      "expected": 2224,
+      "listingId": "820244167912",
+      "before": 8099,
+      "action": "fail",
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached.",
+      "after": 8099,
+      "ok": 0
+    },
+    {
+      "sku": "99094",
+      "expected": 7599,
+      "listingId": "820244210449",
+      "before": 4399,
+      "action": "fail",
+      "error": "Your application has exceeded usage limit on this call, please make call to GetAPIAccessRules to check your call usage. Call usage limit has been reached.",
+      "after": 4399,
+      "ok": 0
+    }
+  ]
+}

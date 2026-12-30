@@ -1,0 +1,40 @@
+{
+  "at": "2026-12-09T05:20:30Z",
+  "method": "bulk_migrate_listing + bulk_update_price_quantity; 11275 required ending Sale event 35pct markdown",
+  "results": [
+    {
+      "sku": "11256",
+      "expected": 7735,
+      "after": 7735,
+      "ok": 1,
+      "action": "migrate+bulk"
+    },
+    {
+      "sku": "11275",
+      "expected": 15794,
+      "after": 15794,
+      "ok": 1,
+      "action": "migrate+end_sale+bulk",
+      "ended_promo": "1217927688601@EBAY_US",
+      "also_removed_from_sale": [
+        "820357069561",
+        "820357073537",
+        "820357072776"
+      ]
+    },
+    {
+      "sku": "11288",
+      "expected": 2224,
+      "after": 2224,
+      "ok": 1,
+      "action": "migrate+bulk"
+    },
+    {
+      "sku": "99094",
+      "expected": 7599,
+      "after": 7599,
+      "ok": 1,
+      "action": "migrate+bulk"
+    }
+  ]
+}
