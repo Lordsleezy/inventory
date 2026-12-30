@@ -93,17 +93,56 @@ html.paul-ui.floor-retail .app-mode-root .app-clerk-home h1 {
   color: var(--retail-ink) !important;
 }
 
+html.paul-ui.floor-retail .app-mode-root .app-home-account {
+  position: relative;
+  flex: 0 0 auto;
+}
+
 html.paul-ui.floor-retail .app-mode-root .app-clerk-home-avatar {
   width: 40px;
   height: 40px;
+  border: 0 !important;
   border-radius: 999px;
   display: grid;
   place-items: center;
+  padding: 0 !important;
   background: var(--retail-accent) !important;
   background-color: var(--retail-accent) !important;
   color: #fff !important;
   font-size: 13px;
   font-weight: 700;
+}
+
+html.paul-ui.floor-retail .app-mode-root .app-home-account-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 148px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fff !important;
+  background-color: #fff !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16) !important;
+}
+
+html.paul-ui.floor-retail .app-mode-root .app-clerk-home .app-home-account-menu {
+  left: auto;
+  right: 0;
+}
+
+html.paul-ui.floor-retail .app-mode-root .app-home-account-menu button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  border: 0 !important;
+  border-radius: 8px !important;
+  padding: 0 12px !important;
+  background: transparent !important;
+  color: var(--retail-ink) !important;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
 }
 
 html.paul-ui.floor-retail .app-mode-root .app-clerk-payout {

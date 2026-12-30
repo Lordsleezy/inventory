@@ -4,6 +4,7 @@ import type { DeskPulse } from '../deskPulse';
 import { dayPart, firstName } from '../homeGreeting';
 import { loadMyPayoutDue, viewerIsBrooke, viewerIsJacob } from '../homeDesk';
 import { formatPayoutDue } from '../homePayoutDue';
+import { HomeAccountMenu } from './HomeAccountMenu';
 
 type Props = {
   client: SupabaseClient;
@@ -16,6 +17,7 @@ type Props = {
   onOpenRegister: () => void;
   onOpenInventory: () => void;
   onOpenPayout?: () => void;
+  onOpenSettings: () => void;
 };
 
 function helloNow() {
@@ -49,6 +51,7 @@ export function AppClerkHome({
   onOpenRegister,
   onOpenInventory,
   onOpenPayout,
+  onOpenSettings,
 }: Props) {
   const name = firstName(displayName, email);
   const showsOwnPayout = viewerIsJacob(displayName, email) || viewerIsBrooke(displayName, email);
@@ -74,7 +77,7 @@ export function AppClerkHome({
           <p className="app-clerk-home-hello">{hello}</p>
           <h1>{name}</h1>
         </div>
-        <span className="app-clerk-home-avatar" aria-hidden>{initials(name)}</span>
+        <HomeAccountMenu initials={initials(name)} client={client} onOpenSettings={onOpenSettings} />
       </header>
 
       {showsOwnPayout && (

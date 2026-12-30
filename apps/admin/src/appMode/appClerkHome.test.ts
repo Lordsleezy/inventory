@@ -23,6 +23,15 @@ test('clerk phone Home shows current payout only for Jacob and Brooke', async ()
   assert.match(shell, /Find a unit, receive stock, or open an order/);
   assert.doesNotMatch(home, /onOpenLocations/);
   assert.doesNotMatch(home, /Bays and shelves/);
+  assert.match(home, /HomeAccountMenu/);
+  assert.match(shell, /onOpenSettings=\{\(\) => openMorePage\('settings'\)\}/);
+});
+
+test('home initials open a menu with Settings and Sign out', async () => {
+  const menu = await readFile(path.join(root, 'HomeAccountMenu.tsx'), 'utf8');
+  assert.match(menu, /Settings/);
+  assert.match(menu, /Sign out/);
+  assert.match(menu, /signOut\(\{ scope: 'local' \}\)/);
 });
 
 test('Receive barcode scanner uses a rectangle with four corners and a red line', async () => {
