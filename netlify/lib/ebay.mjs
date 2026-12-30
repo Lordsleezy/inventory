@@ -29,7 +29,7 @@ import { ebayModelValue, parseMeasure, specInches } from "./ebay-aspects.mjs";
 import { listingMeasures, prepareUnitAspects, prepareUnitCondition } from "./ebay-catalog.mjs";
 import { floorLog, redact, setTrace } from "./floor-log.mjs";
 import { ebayBuyerFillPatch, ebayFeeCents, ebayOrderAmounts, ebayOrderIsLocalPickup, ebayShipTo } from "./ebay-price.mjs";
-import { ebayLineRepair, orderRefundAmountCents, planEbayOrderLines, refundScope } from "../../shared/ebay-order-lines.mjs";
+import { ebayLineRepair, ebayLotSkus, orderRefundAmountCents, planEbayOrderLines, refundScope } from "../../shared/ebay-order-lines.mjs";
 import { fulfillmentPath, ordersWithShipment, trackingPatch } from "./ebay-shipment.mjs";
 import { compactTracking } from "./tracking-extract.mjs";
 import { isDropshipSku } from "./dropship/types.mjs";
@@ -1559,6 +1559,25 @@ async function ingestMultiEbayOrder(storeId, order, seller = {}) {
   };
 }
 
+/** Record an unmatched lot order as sales of its items. A failure leaves the order unmatched. */
+async function recordEbayLotSale(sb, storeId, orderId, sku) {
+  if (!ebayLotSkus(sku).length) return null;
+  const { data, error } = await sb.rpc("floor_record_ebay_lot_sale", { p_store: storeId, p_order: String(orderId) });
+  if (error) {
+    console.log("ebay_lot_sale", JSON.stringify({ orderId, sku, error: error.message }));
+    return null;
+  }
+  if (!data?.recorded) return null;
+  for (const part of data.sold_out || []) {
+    await sb.from("ebay_drafts").delete().eq("store_id", storeId).eq("sku", part);
+    // A failed end stays queued in delist_tasks for the next sync.
+    await withdrawSku(storeId, part).catch((err) => {
+      console.log("ebay_lot_withdraw", JSON.stringify({ orderId, sku: part, error: err instanceof Error ? err.message : String(err) }));
+    });
+  }
+  return data;
+}
+
 export async function ingestEbayOrder(storeId, order, seller = {}) {
   const orderId = order?.orderId;
   if (!orderId) return { skipped: true, reason: "missing_order_id" };
@@ -1576,6 +1595,8 @@ export async function ingestEbayOrder(storeId, order, seller = {}) {
   if (seen.error) throw new Error(seen.error.message);
   if (seen.data?.length) {
     await repairEbayBuyerFields(sb, storeId, order);
+    const lot = await recordEbayLotSale(sb, storeId, orderId, rawSku);
+    if (lot) return { sku, orderId, saleId: lot.sale_id, matchStatus: "matched", lotSkus: lot.skus };
     return { skipped: true, sku, orderId };
   }
 
@@ -1764,6 +1785,15 @@ export async function ingestEbayOrder(storeId, order, seller = {}) {
       : {}),
   });
   if (orderError) console.log("ebay_packing_order", orderError.message);
+  if (!orderError && matchStatus === "unmatched") {
+    const lot = await recordEbayLotSale(sb, storeId, orderId, rawSku);
+    if (lot) {
+      return {
+        sku, orderId, saleId: lot.sale_id, matchStatus: "matched", lotSkus: lot.skus,
+        fulfillment: isPickup ? "pickup" : "ship",
+      };
+    }
+  }
 
   if (isPickup && matchStatus === "matched" && rawSku) {
     const { data: alert } = await sb

@@ -4,6 +4,7 @@ import { loadPortalWebOrders } from './webOrders';
 import { orderStage, type StageOrder } from './orderStage';
 import { isReplacementReturn, type ReturnRow } from './returns/returnsShared';
 import { countShipments } from './orderShipments';
+import { loadUnmatchedSales } from './liveSalesUnmatched';
 
 export type DeskPulse = {
   toShip: number | null;
@@ -47,7 +48,7 @@ export async function loadDeskPulse(
   salesTo: string,
 ): Promise<DeskPulse> {
   const pulse = emptyPulse();
-  const [orders, returns, issues, sales, counts, drop] = await Promise.allSettled([
+  const [orders, returns, issues, sales, counts, drop, unmatched] = await Promise.allSettled([
     loadPortalWebOrders(client),
     client.rpc('portal_return_desk', { p_filter: 'open', p_query: null, p_from: null, p_to: laDate() }),
     client.rpc('portal_listing_issues', { p_limit: 200 }),
@@ -58,6 +59,7 @@ export async function loadDeskPulse(
       headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'desk' }),
     }).then(async (res) => (res.ok ? res.json() : null)),
+    loadUnmatchedSales(client, salesFrom, salesTo),
   ]);
 
   if (orders.status === 'fulfilled' && !orders.value.error && Array.isArray(orders.value.data)) {
@@ -77,7 +79,8 @@ export async function loadDeskPulse(
     pulse.listingIssues = issues.value.data.length;
   }
   if (sales.status === 'fulfilled' && !sales.value.error && Array.isArray(sales.value.data)) {
-    const lines = sales.value.data as { ticket_key?: string; title?: string; channel?: string; price_cents?: number; sold_at?: string }[];
+    type PulseLine = { ticket_key?: string | null; title?: string | null; channel?: string | null; price_cents?: number | null; sold_at?: string };
+    const lines: PulseLine[] = [...(sales.value.data as PulseLine[]), ...(unmatched.status === 'fulfilled' ? unmatched.value : [])];
     const tickets = new Map<string, { at: string; title: string; channel: string; price_cents: number }>();
     for (const line of lines) {
       const key = line.ticket_key || '';
