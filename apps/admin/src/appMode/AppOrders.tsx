@@ -69,6 +69,9 @@ type Props = {
   storePhone?: boolean;
   /** Clock login 2222 skips the orders guideline. */
   ordersOnly?: boolean;
+  /** Home row opens this queue. */
+  focusQueue?: 'verifyWeight' | 'toShip' | 'packaged' | null;
+  onFocusQueueHandled?: () => void;
   /** Open this order once the list loads (from a ticket). */
   focusOrderId?: string | null;
   onFocusHandled?: () => void;
@@ -76,7 +79,7 @@ type Props = {
 
 type TrackEvent = { status?: string; status_detail?: string | null; location?: string | null; occurred_at?: string | null };
 
-export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false }: Props) {
+export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, accessToken, money, stamp, isAdmin = false, seeTracking = false, refreshKey = 0, onPullReady, paulUi = !!0, storePhone = false , ordersOnly = false , focusQueue = null, onFocusQueueHandled }: Props) { // pragma: allowlist secret
   const [seg, setSeg] = useState<Seg>(() => {
     const tab = new URLSearchParams(location.search).get('ordersTab');
     let fromPrint = '';
@@ -87,6 +90,11 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     }
     return 'verifyWeight';
   });
+  useEffect(() => {
+    if (!focusQueue) return;
+    setSeg(focusQueue);
+    onFocusQueueHandled?.();
+  }, [focusQueue, onFocusQueueHandled]);
   const [bundlesLoaded, setBundlesLoaded] = useState(!!0);
   const focusOpened = useRef<string | null>(null);
   const hideGuides = useHideClerkGuides();

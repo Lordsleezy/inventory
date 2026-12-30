@@ -25,7 +25,7 @@ export function DeskSidebar({ page, inventoryTab, deskAccess, pulse, name, role,
         <div className="product">Floor <b>Admin</b></div>
       </div>
       <nav id="admin-nav-list" aria-label="Main">
-        {!ordersOnly && <button type="button" className={page === 'home' ? 'active' : ''} onClick={() => onOpen({ page: 'home' })}>Home</button>}
+        <button type="button" className={page === 'home' ? 'active' : ''} onClick={() => onOpen({ page: 'home' })}>Home</button>
         {groups.map((group) => (
           <div className="desk-nav-group" key={group.label}>
             <p>{group.label}</p>
