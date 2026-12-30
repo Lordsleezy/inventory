@@ -404,7 +404,7 @@ sync-now, listing-check, listing-manager, video-scan, video-scan-enrich. `ebay-d
 
 ## 10. Deploy and migration rules
 
-**Production** publishes from the `release` branch once a day at 6:00 Pacific, or when Paul runs the Release now workflow. Merging to `master` does not deploy and does not migrate live. See `AGENTS.md`.
+The live site publishes from the `release` branch when someone runs the Release now workflow. The daily 6:00 Pacific schedule is paused. Merging to `master` does not deploy and does not migrate live. See `AGENTS.md`.
 
 **Functions site (inventoryobi)** — `scripts/DEPLOY.md`. Manual `scripts/deploy-prod-netlify.mjs` is emergency-only and stays behind `FLOOR_EMERGENCY_DEPLOY=yes-paul-approved`. It runs the deploy guard `scripts/lib/deploy-guard.mjs`, builds, and checks env var *names*. `--confirm-prod` publishes. Rollback of a single Netlify deploy: `scripts/rollback-prod-netlify.mjs` (same emergency flag). The normal rollback is the Roll back release workflow.
 3. The guard fails on: a function missing from `scripts/function-manifest.json` (or vice versa), schedule

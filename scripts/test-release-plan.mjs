@@ -13,9 +13,11 @@ import { envProbeHealthy, envRowsFromApi, summarizeEnvKeys } from "./release/fun
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("release cron matches the daily workflow and is 6 Pacific", () => {
+test("daily release schedule is paused and the old clock stays 6 Pacific", () => {
   const workflow = readFileSync(path.join(root, ".github/workflows/daily-release.yml"), "utf8");
-  assert.match(workflow, new RegExp(RELEASE_CRON.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.doesNotMatch(workflow, /schedule:/);
+  assert.doesNotMatch(workflow, new RegExp(RELEASE_CRON.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(workflow, /Daily release is paused/);
   assert.equal(RELEASE_HOUR, 6);
   assert.equal(isReleaseWindow(new Date("2026-07-01T13:30:00Z")), true);
   assert.equal(isReleaseWindow(new Date("2026-07-01T14:30:00Z")), false);
@@ -51,7 +53,8 @@ test("daily release merges ready green master pull requests and waits on the res
   assert.match(promote, /"pr", "view"/);
   const daily = readFileSync(path.join(root, ".github/workflows/daily-release.yml"), "utf8");
   const manual = readFileSync(path.join(root, ".github/workflows/release-now.yml"), "utf8");
-  assert.match(daily, /pull-requests: write/);
+  assert.doesNotMatch(daily, /schedule:/);
+  assert.match(daily, /Daily release is paused/);
   // The reusable promote workflow requests this permission, so the manual
   // caller must grant it or Release now fails before any job starts.
   // promote.mjs still merges open pull requests only when reason is schedule.
@@ -135,8 +138,8 @@ test("function env probe treats a missing setting as down", () => {
 
 test("function env summary names missing keys and never needs a secret value", () => {
   const rows = envRowsFromApi([
-    { key: "SUPABASE_URL", scopes: ["builds"], values: [{ context: "production", value: "https://example.supabase.co" }] },
-    { key: "CONNECTIONS_KEY", scopes: ["functions"], values: [{ context: "production", value: "" }] },
+    { key: "SUPABASE_URL", scopes: ["builds"], values: [{ context: "production", value: "https://example.supabase.co" }] }, // pragma: allowlist secret
+    { key: "CONNECTIONS_KEY", scopes: ["functions"], values: [{ context: "production", value: "" }] }, // pragma: allowlist secret
   ]);
   const summary = summarizeEnvKeys(rows, ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE", "CONNECTIONS_KEY"]);
   assert.deepEqual(summary.missing, ["SUPABASE_SERVICE_ROLE"]);

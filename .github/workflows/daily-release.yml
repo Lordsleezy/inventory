@@ -1,24 +1,15 @@
 name: Daily release
 
-# Release clock lives in scripts/release/schedule.mjs (6:00 America/Los_Angeles).
-# GitHub cron is UTC, so this wakes at 13:00 UTC (PDT) and 14:00 UTC (PST).
-# The job exits immediately unless local Pacific time is in the 6:00 hour.
+# Paused. Floor ships only when someone runs Release now.
+# This workflow no longer wakes on a schedule.
 on:
-  schedule:
-    - cron: "0 13,14 * * *"
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  checks: read
-  pull-requests: write
-
-concurrency:
-  group: floor-production-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  promote:
-    uses: ./.github/workflows/promote-release.yml
-    secrets: inherit
-    with:
-      reason: schedule
+  paused:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Daily release is paused. Run Release now to ship master."
