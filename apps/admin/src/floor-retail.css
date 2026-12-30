@@ -809,14 +809,42 @@ html.paul-ui.floor-retail.desk .inventory-tabs button {
 .admin-return-banner button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #fff;background:#fff;color:#111}
 .weight-order-ticket{margin:18px 0 8px;padding-top:8px;padding-bottom:12px}
 .weight-order-ticket-open,.weight-order-ticket-actions button{min-height:44px;width:100%;border-radius:10px;border:1px solid #d0d5dd;background:#fff;color:#111;font:inherit}
-.weight-order-ticket-form{display:grid;gap:10px;padding:12px;border:1px solid #333;border-radius:12px}
+.weight-order-ticket-form{display:grid;gap:10px;padding:12px;border:1px solid #d0d5dd;border-radius:12px;background:#fff}
 .weight-order-ticket-form h3,.weight-order-ticket-form p{margin:0}
 .weight-order-ticket-reasons{display:grid;gap:8px}
-.weight-order-ticket-reasons button{min-height:44px;border-radius:10px;border:1px solid #d0d5dd;background:#1a1a1a;color:#fff;font:inherit}
-.weight-order-ticket-reasons button.active{background:#fff;color:#111}
-.weight-order-ticket-form textarea{width:100%;min-height:72px;border-radius:8px;border:1px solid #d0d5dd;padding:8px;font:inherit}
+.weight-order-ticket-reasons button{min-height:44px;border-radius:10px;border:1px solid #d0d5dd;background:#fff;color:#14202b;font:inherit;font-weight:650}
+.weight-order-ticket-reasons button.active{background:#1f4e79;color:#fff;border-color:#1f4e79}
+.weight-order-ticket-form textarea{width:100%;min-height:72px;border-radius:8px;border:1px solid #d0d5dd;padding:8px;font:inherit;background:#fff;color:#14202b}
 .weight-order-ticket-actions{display:grid;gap:8px}
 .weight-order-ticket-done{margin:0 0 8px}
+/* The phone theme paints every node transparent. Ticket choices have to stay visibly selected. */
+html.paul-ui.floor-retail.app-mode .app-mode-root .weight-order-ticket-form,
+html.paul-ui.floor-retail.app-mode .app-mode-root .weight-order-ticket-form textarea{
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#14202b!important;
+  border-color:#d0d5dd!important;
+}
+html.paul-ui.floor-retail.app-mode .app-mode-root .weight-order-ticket-open,
+html.paul-ui.floor-retail.app-mode .app-mode-root .weight-order-ticket-actions button:not(.secondary){
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#14202b!important;
+  border:1px solid #d0d5dd!important;
+}
+html.paul-ui.floor-retail.app-mode .app-mode-root .weight-order-ticket-reasons button{
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#14202b!important;
+  border:1px solid #c5d0da!important;
+  font-weight:650;
+}
+html.paul-ui.floor-retail.app-mode .app-mode-root .weight-order-ticket-reasons button.active{
+  background:#1f4e79!important;
+  background-color:#1f4e79!important;
+  color:#fff!important;
+  border-color:#1f4e79!important;
+}
 
 /* Need-weight dock sits just above the tab bar. The sheet already clears the menu. */
 html.paul-ui.floor-retail.app-mode .app-tab-panel .app-order-detail-stack.app-order-detail-v2 {

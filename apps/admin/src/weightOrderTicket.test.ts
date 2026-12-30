@@ -39,3 +39,10 @@ test('clerks get the need-weight ticket button and admins do not', async () => {
   assert.match(orders, /packOnly && isVerify/);
   assert.match(orders, /WeightOrderTicket/);
 });
+
+test('need-weight ticket choices stay visibly selected on the phone', async () => {
+  const css = await readFile(path.join(root, 'floor-retail.css'), 'utf8');
+  assert.match(css, /weight-order-ticket-reasons button\{[^}]*background:#fff!important/);
+  assert.match(css, /weight-order-ticket-reasons button\.active\{[^}]*background:#1f4e79!important/);
+  assert.match(css, /weight-order-ticket-reasons button\.active\{[^}]*color:#fff!important/);
+});
