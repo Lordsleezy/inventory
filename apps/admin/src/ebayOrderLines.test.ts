@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { groupOpenOrders } from '../../../shared/bundle-shipping.mjs';
 import {
   ebayLineRepair,
+  ebayLotSkus,
   orderRefundAmountCents,
   planEbayOrderLines,
   refundScope,
@@ -142,4 +143,12 @@ test('a dollar partial on lineItems.refunds is amount scope, not a line void', (
     }),
     { scope: 'lines', skus: ['12547'] },
   );
+});
+
+test('ebayLotSkus reads combined lot SKUs only', () => {
+  assert.deepEqual(ebayLotSkus('11869-11863'), ['11869', '11863']);
+  assert.deepEqual(ebayLotSkus('11869'), []);
+  assert.deepEqual(ebayLotSkus('11869-11869'), []);
+  assert.deepEqual(ebayLotSkus('DS-00001-Black-10'), []);
+  assert.deepEqual(ebayLotSkus(null), []);
 });

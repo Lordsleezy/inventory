@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { liveSalesBreakdown } from './liveSalesBreakdown.ts';
+import { liveSalesBreakdown, unmatchedSalesLines } from './liveSalesBreakdown.ts';
 
 {
   const summary = liveSalesBreakdown(
@@ -148,6 +148,26 @@ import { liveSalesBreakdown } from './liveSalesBreakdown.ts';
   // 12414 + 1300 - 1800 cost - 1826 fees - 5152 label. Depop label estimate is not deducted.
   assert.equal(summary.estProfitAfterLabels, 12414 + 1300 - 1800 - 1826 - 5152);
   assert.equal(summary.estCombinedProfitAfterShipping, summary.estProfitAfterLabels);
+}
+
+{
+  const extra = unmatchedSalesLines([
+    { id: 'o1', ticket_key: 'unmatched:o1', sku: 'LOT-A', channel: 'ebay', at: '2026-12-30T03:01:25+00:00', price_cents: 5000, fee_cents: 650, match_status: 'unmatched' },
+    { id: 'o2', sku: '11925', channel: 'ebay', at: '2026-12-30T01:00:00+00:00', price_cents: 2199, match_status: 'already_sold' },
+    { id: 'o3', sku: 'DS-00001-Black-10', channel: 'ebay', at: '2026-12-30T01:00:00+00:00', price_cents: 299, match_status: 'unmatched' },
+  ]);
+  assert.equal(extra.length, 1);
+  assert.deepEqual(unmatchedSalesLines(null), []);
+  const summary = liveSalesBreakdown([
+    { ticket_key: 'sale:1', sold_at: '2026-12-29T17:01:35+00:00', channel: 'ebay', price_cents: 1699, cost_cents: 500, profit_cents: 900, channel_fee_cents: 221 },
+    ...extra,
+  ]);
+  assert.equal(summary.orders, 2);
+  assert.equal(summary.sales, 6699);
+  assert.equal(summary.marketplaceFees, 871);
+  assert.equal(summary.list[0].key, 'unmatched:o1');
+  assert.equal(summary.list[0].needsMatch, !!1);
+  assert.equal(summary.list[1].needsMatch, !!0);
 }
 
 console.log('liveSalesBreakdown.test.ts: ok');

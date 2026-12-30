@@ -15,6 +15,7 @@ import { BuildStamp } from '../BuildStamp';
 import { loadOwnerHome } from '../ownerHome';
 import { formatLabelWithPending } from '../shipCostSource';
 import { liveSalesBreakdown, type LiveSalesBreakdownLine } from '../liveSalesBreakdown';
+import { loadUnmatchedSales } from '../liveSalesUnmatched';
 import type { ShipEstimateSettings, ShipPackage } from '../cheapestShipEstimate';
 import { loadShipEstimateSettings, loadShipPackagesForSkus, skusNeedingShipEstimate } from '../liveSalesShipPackages';
 import { dayPart, firstName } from '../homeGreeting';
@@ -162,13 +163,16 @@ export function AppMoreHome({
     let alive = true;
     void (async () => {
       const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-      const salesP = Promise.resolve(
-        client.rpc('portal_sales', { p_from: laMidnight(day), p_to: laMidnight(addDays(day, 1)) }),
-      ).then(({ data, error }) => {
+      const from = laMidnight(day);
+      const to = laMidnight(addDays(day, 1));
+      const salesP = Promise.all([
+        client.rpc('portal_sales', { p_from: from, p_to: to }),
+        loadUnmatchedSales(client, from, to),
+      ]).then(([{ data, error }, unmatched]) => {
         if (error) throw error;
         return Array.isArray(data)
-          ? new Set((data as { ticket_key?: string }[]).map((r) => r.ticket_key).filter(Boolean)).size
-          : 0;
+          ? new Set((data as { ticket_key?: string }[]).map((r) => r.ticket_key).filter(Boolean)).size + unmatched.length
+          : unmatched.length;
       }).catch(() => 0);
       const payoutsP = Promise.resolve(loadOpenPayoutRequests(client))
         .then((rows) => rows.length)
@@ -457,13 +461,15 @@ export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
       try {
         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
         const { start, endExclusive } = liveSalesWindow(range, today);
-        const { data, error: e } = await client.rpc('portal_sales', {
-          p_from: laMidnight(start),
-          p_to: laMidnight(endExclusive),
-        });
+        const from = laMidnight(start);
+        const to = laMidnight(endExclusive);
+        const [{ data, error: e }, unmatched] = await Promise.all([
+          client.rpc('portal_sales', { p_from: from, p_to: to }),
+          loadUnmatchedSales(client, from, to),
+        ]);
         if (e) throw e;
         if (!alive) return;
-        const nextRows = (data || []) as LiveSalesBreakdownLine[];
+        const nextRows = [...((data || []) as LiveSalesBreakdownLine[]), ...unmatched];
         setRows(nextRows);
         const skus = skusNeedingShipEstimate(nextRows);
         const [pkgs, settings] = await Promise.all([
@@ -537,7 +543,7 @@ export function AppLiveSales({ client, storeId, money, stamp, onBack }: {
             <span className="app-row-text">
               <strong>{money(t.total)} · {liveChannelLabel(t.channel)}</strong>
               <small>{stamp(t.at)}{t.who ? ` · ${t.who}` : ''}</small>
-              <small className="live">Pulled everywhere</small>
+              {t.needsMatch ? <small>Needs SKU match</small> : <small className="live">Pulled everywhere</small>}
             </span>
           </div>
         ))}

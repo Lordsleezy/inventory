@@ -27,7 +27,46 @@ export type LiveSalesBreakdownLine = {
   ship_cost_source?: string | null;
   shipping_cents?: number | null;
   tax_collected_cents?: number | null;
+  needs_match?: boolean;
 };
+
+/** One row from `portal_unmatched_orders`: a paid marketplace order with no Floor sale yet. */
+export type UnmatchedSalesOrder = {
+  id: string;
+  ticket_key?: string | null;
+  sku?: string | null;
+  title?: string | null;
+  channel?: string | null;
+  at: string;
+  price_cents?: number | null;
+  tax_cents?: number | null;
+  shipping_cents?: number | null;
+  fee_cents?: number | null;
+  match_status?: string | null;
+};
+
+/** Unmatched paid orders as Live sales lines. Dropship orders are tracked on the dropship desk. */
+export function unmatchedSalesLines(rows: unknown): LiveSalesBreakdownLine[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as UnmatchedSalesOrder[])
+    .filter((o) => o && o.at && o.match_status !== 'already_sold' && !/^DS-\d+/i.test(String(o.sku || '')))
+    .map((o) => ({
+      ticket_key: o.ticket_key || `unmatched:${o.id}`,
+      sku: o.sku || null,
+      sold_at: o.at,
+      channel: o.channel || 'online',
+      title: o.title || '',
+      actor_name: 'Online',
+      price_cents: o.price_cents ?? 0,
+      tax_cents: o.tax_cents ?? 0,
+      tax_collected_cents: o.tax_cents ?? 0,
+      shipping_cents: o.shipping_cents ?? 0,
+      channel_fee_cents: o.fee_cents ?? 0,
+      cost_cents: null,
+      profit_cents: null,
+      needs_match: !!1, // pragma: allowlist secret
+    }));
+}
 
 export type LiveSalesTicketRow = {
   key: string;
@@ -38,6 +77,7 @@ export type LiveSalesTicketRow = {
   at: string;
   who: string;
   title: string;
+  needsMatch: boolean;
 };
 
 export type LiveSalesBreakdown = {
@@ -94,6 +134,7 @@ export function liveSalesBreakdown(
         at: r.sold_at,
         who: r.actor_name || '',
         title: r.title || '',
+        needsMatch: !!r.needs_match,
       });
     } else {
       existing.total += lineSales;

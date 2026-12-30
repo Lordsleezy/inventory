@@ -182,3 +182,11 @@ export function trackingUploads(rows) {
   }
   return out;
 }
+
+/** Floor SKUs joined in one eBay lot SKU, such as "11869-11863". Empty when it is not a lot. */
+export function ebayLotSkus(sku) {
+  const raw = String(sku || "").trim();
+  if (!/^\d{4,8}(-\d{4,8})+$/.test(raw)) return [];
+  const parts = raw.split("-");
+  return new Set(parts).size === parts.length ? parts : [];
+}
