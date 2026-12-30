@@ -126,7 +126,6 @@ export function TraciHome({ client, displayName, email, desktop = false, onOpenO
           </div>
           {countError ? <p className="traci-error" role="alert">{countError}</p> : null}
           <button type="button" className="traci-submit" onClick={() => { setNotice(''); setComposing(true); }}>Submit ticket</button>{/* pragma: allowlist secret */}
-          <p className="traci-hint">A general note, not only an order problem.</p>
           {notice ? <p className="traci-notice" role="status">{notice}</p> : null}
         </>
       )}

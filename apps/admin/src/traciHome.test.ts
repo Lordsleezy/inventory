@@ -40,7 +40,7 @@ test('clock login 2222 lands on Home and can file a ticket', async () => {
   assert.match(shell, /if \(ordersOnly\) return 'home'/);
   assert.match(shell, /data-tab="settings"/);
   assert.match(home, /Submit ticket/);
-  assert.match(home, /A general note, not only an order problem/);
+  assert.doesNotMatch(home, /A general note, not only an order problem/);
   assert.doesNotMatch(home, /Receive/);
   assert.doesNotMatch(home, /Register/);
 });
