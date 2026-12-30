@@ -13,16 +13,23 @@
     img { display: block; width: 100%; height: auto; background: #fff; }
     /* Android keeps the current full-width letter page and opens print on load. */
     html.android img { width: 100%; height: auto; }
-    /* iPhone: keep Print and Back below the status bar, and fit the letter page on screen. */
+    /* iPhone: Print and Back sit at the bottom, above the home indicator. */
+    html.ios body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
     html.ios .bar {
-      padding-top: max(59px, env(safe-area-inset-top, 0px));
+      position: fixed;
+      top: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 12px max(16px, env(safe-area-inset-bottom, 0px));
       padding-left: max(12px, env(safe-area-inset-left, 0px));
       padding-right: max(12px, env(safe-area-inset-right, 0px));
+      box-shadow: 0 -1px 0 #ddd;
     }
     html.ios img {
       width: auto;
       max-width: 100%;
-      max-height: calc(100dvh - 148px - env(safe-area-inset-top, 0px));
+      max-height: calc(100dvh - 160px - env(safe-area-inset-bottom, 0px));
       height: auto;
       aspect-ratio: var(--page-aspect, 612 / 792);
       object-fit: contain;
