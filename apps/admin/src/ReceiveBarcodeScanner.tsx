@@ -363,9 +363,14 @@ export function ReceiveBarcodeScanner({ onDetect, onClose, mode = 'barcode', onP
       <div className="receive-scanner-shade" />
       {mode === 'barcode' && (
         <div className="receive-scanner-frame" aria-hidden={!!1}>
+          <i className="receive-scanner-corner is-tl" />
+          <i className="receive-scanner-corner is-tr" />
+          <i className="receive-scanner-corner is-bl" />
+          <i className="receive-scanner-corner is-br" />
           <span className="receive-scanner-line" />
         </div>
       )}
+      {mode === 'barcode' && <p className="receive-scanner-hint">Align the barcode in the frame</p>}
       <div className="receive-scanner-bar">
         <button type="button" onClick={dismissScanner}>Close</button>
         {torchOk ? (

@@ -1,0 +1,539 @@
+/* Shared black-and-white system. Loaded last. Dark only.
+   Palette: #000, #fff, #9a9a9a, #2a2a2a, #4a4a4a, #FF453A. */
+
+html.dark,
+html.app-mode {
+  --bw-bg: #000;
+  --bw-ink: #fff;
+  --bw-muted: #9a9a9a;
+  --bw-line: #2a2a2a;
+  --bw-field: #4a4a4a;
+  --bw-danger: #FF453A;
+  --btn-bg: transparent;
+  --btn-bg-hover: #111;
+  --btn-bg-active: #000;
+  --btn-text: #fff;
+  --btn-border: #fff;
+  --btn-border-strong: #fff;
+  --focus: #4a4a4a;
+  color-scheme: dark;
+}
+
+html.dark,
+html.dark body,
+html.dark .app,
+html.dark aside,
+html.dark .content,
+html.dark .panel,
+html.dark .stat,
+html.dark .login,
+html.dark .inventory-detail,
+html.dark .cart-panel,
+html.dark .checkout-bar,
+html.dark .modal .card,
+html.dark .search-results,
+html.dark .customer-dropdown,
+html.app-mode,
+html.app-mode body,
+html.app-mode .app-mode-root,
+html.app-mode .app-mode-main,
+html.app-mode .app-tab-panel {
+  background: #000 !important;
+  color: #fff;
+}
+
+html.dark p,
+html.dark .hint,
+html.dark .muted,
+html.dark small,
+html.dark .eyebrow,
+html.dark .account small,
+html.app-mode .hint,
+html.app-mode .app-footer-count,
+html.app-mode .app-row-text .meta,
+html.app-mode .app-item-head .meta {
+  color: #9a9a9a;
+}
+
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark strong,
+html.app-mode .app-large-title h1 {
+  color: #fff;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea,
+html.app-mode input,
+html.app-mode select,
+html.app-mode textarea,
+html.app-mode .app-search {
+  background: #000;
+  color: #fff;
+  border: 1px solid #4a4a4a;
+  border-radius: 10px;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+html.dark .panel,
+html.dark .stat,
+html.dark .ticket,
+html.dark .report-row,
+html.dark .inventory-row,
+html.dark .app > aside,
+html.app-mode .app-row {
+  border-color: #2a2a2a !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+html.dark button.primary,
+html.app-mode button.primary,
+html.app-mode .app-actions button.primary {
+  background: #fff !important;
+  color: #000 !important;
+  border: 1px solid #fff !important;
+  border-radius: 10px;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+html.dark .actions button.secondary,
+html.dark button.secondary,
+html.app-mode .order-actions button:not(.primary),
+html.app-mode .app-actions button:not(.primary),
+html.app-mode .actions button:not(.primary) {
+  background: transparent !important;
+  color: #fff !important;
+  border: 1px solid #fff !important;
+  border-radius: 10px;
+  min-height: 44px;
+  font-weight: 400;
+}
+
+html.dark .inventory-row,
+html.dark .report-row,
+html.app-mode .app-row,
+html.app-mode .app-more-link,
+html.app-mode .app-tabbar button,
+html.app-mode .app-nav button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  min-height: 44px;
+  box-shadow: none;
+}
+
+html.app-mode .app-row + .app-row,
+html.app-mode .app-more-link + .app-more-link,
+html.dark .inventory-row + .inventory-row {
+  border-top: 1px solid #2a2a2a !important;
+}
+
+html.dark .text-button.danger,
+html.dark button.danger,
+html.app-mode .danger,
+html.app-mode .app-inline-error {
+  color: #FF453A !important;
+}
+
+html.dark .badge,
+html.dark .badge-warn,
+html.dark .notice,
+html.app-mode .app-chip,
+html.app-mode .app-pill,
+html.app-mode .app-pill.live,
+html.app-mode .app-pill.warn,
+html.app-mode .app-pill.ok,
+html.app-mode .app-pill.muted {
+  background: transparent !important;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  color: #fff;
+  font-weight: 700;
+}
+
+html.app-mode .app-chip.warn,
+html.app-mode .app-pill.warn,
+html.dark .badge-warn,
+html.dark .bad-text,
+html.dark .error,
+html.app-mode .app-row-text .warn {
+  color: #FF453A !important;
+}
+
+html.app-mode .app-chip.muted,
+html.app-mode .app-pill.muted {
+  color: #9a9a9a !important;
+  font-weight: 400;
+}
+
+html.app-mode .app-more-icon { display: none !important; }
+
+html.app-mode .app-tabbar button.active {
+  color: #fff !important;
+  box-shadow: inset 0 2px 0 #fff;
+  background: transparent !important;
+}
+
+html.dark nav button.active,
+html.dark .inventory-tabs button.active,
+html.dark .report-tabs button.active {
+  color: #fff !important;
+  box-shadow: inset 0 -2px 0 #fff;
+  background: transparent !important;
+}
+
+html.app-mode .app-total,
+html.dark .stat {
+  background: transparent !important;
+  border: 0;
+  box-shadow: none;
+}
+
+html.app-mode .app-large-title h1 { font-size: 30px; }
+
+html.dark .alert {
+  background: rgba(255, 69, 58, 0.12);
+  border: 1px solid #FF453A;
+  color: #fff;
+}
+
+.inv-pair-desk { display: grid; grid-template-columns: 1fr 1fr; max-width: 520px; margin: 0 0 16px; }
+.inv-pair-desk.inv-pair-one { grid-template-columns: max-content; }
+
+.associate-settings { max-width: 420px; }
+.associate-password {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+.associate-password label {
+  display: grid;
+  gap: 6px;
+  color: #9a9a9a;
+  font-size: 0.85rem;
+}
+.associate-password input { width: 100%; box-sizing: border-box; }
+.associate-password button { justify-self: start; min-height: 44px; }
+.associate-settings .error,
+.associate-settings .hint { margin-top: 14px; }
+.inv-pair-desk > div { display: grid; gap: 2px; padding: 8px 16px; }
+.inv-pair-desk > div + div { border-left: 1px solid #2a2a2a; }
+.inv-pair-desk span { color: #9a9a9a; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.inv-pair-desk strong { font-size: 32px; color: #fff; }
+.inv-pair-desk small { color: #9a9a9a; }
+.inv-pair-alert { color: #FF453A; }
+
+html.dark .theme-toggle { display: none !important; }
+
+html.dark .money-card,
+html.dark .withdrawal-card,
+html.dark .money-page .panel {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+html.dark .money-in,
+html.dark .money-out,
+html.app-mode .money-in,
+html.app-mode .money-out {
+  color: #fff !important;
+}
+
+html.dark .money-add,
+html.dark .money-take,
+html.dark .money-go {
+  background: transparent !important;
+  color: #fff !important;
+  border: 1px solid #fff !important;
+}
+
+.receive-panel.receive-v2 .receive-v2-req,
+.receive-panel.receive-v2 .receive-v2-msg,
+.receive-panel.receive-v2 .receive-v2-invalid {
+  --receive-danger: #FF453A;
+}
+
+.receive-panel.receive-v2 .receive-v2-req,
+.receive-panel.receive-v2 .receive-v2-msg { color: #FF453A; }
+.receive-panel.receive-v2 .receive-v2-invalid { outline-color: #FF453A; background: rgba(255, 69, 58, 0.08); }
+.receive-panel.receive-v2 .receive-v2-banner { border-color: #FF453A; background: rgba(255, 69, 58, 0.12); }
+
+.scan-out-panel { background: #000; color: #fff; }
+.scan-out-panel .scan-out-ok { color: #fff; border: 1px solid #2a2a2a; }
+.scan-out-panel .scan-out-err { color: #FF453A; }
+
+html.dark a,
+html.dark .text-button,
+html.dark .loc-desk-nav button,
+html.dark .unit-description-sheet header button {
+  color: #fff;
+}
+html.dark .actions button.primary,
+html.dark .unit-quantity-actions button:not(.secondary) {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+html.dark .order-stepper li.current { color: #fff; }
+html.dark .order-stepper li.current span { background: #fff; color: #000; }
+html.dark .unit-edit-segmented button.is-active { border-color: #fff; color: #fff; background: transparent; }
+html.dark .depop-label-drop { background: transparent; color: #fff; border-color: #4a4a4a; }
+
+/* Phone rows and the Receive form. Later than app-mode so the flat mockup wins. */
+html.app-mode .app-row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 16px;
+}
+html.app-mode .app-sku-line { display: block; color: #9a9a9a; font-size: 13px; }
+html.app-mode .app-sku-line .lbl { color: #9a9a9a; font-weight: 500; margin-right: 4px; }
+html.app-mode .app-sku-line strong { color: #fff; font-weight: 700; }
+html.app-mode .app-row-cond, html.app-mode .app-row-when, html.app-mode .app-day-head {
+  color: #9a9a9a; font-size: 13px;
+}
+html.app-mode .app-day-head {
+  margin: 14px 16px 4px; font-size: 12px; letter-spacing: 0.02em;
+}
+html.app-mode .app-row-when { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html.app-mode .rcv-ready { margin: 0 16px 8px; color: #9a9a9a; font-size: 13px; }
+html.app-mode .rcv-home-scan {
+  display: flex; align-items: center; gap: 8px; margin: 0 16px 12px;
+  border: 1px solid #4a4a4a; border-radius: 10px; min-height: 48px; padding: 0 8px 0 12px;
+  min-width: 0; max-width: 100%; box-sizing: border-box;
+}
+html.app-mode .rcv-home-scan input {
+  flex: 1; min-width: 0; border: 0; background: transparent; min-height: 44px; padding: 0;
+}
+html.app-mode .rcv-home-scan button {
+  border: 0; background: transparent; color: #fff; font-weight: 700; min-height: 44px; padding: 0 8px;
+}
+html.app-mode .rcv-home-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 16px 12px;
+}
+html.app-mode .rcv-bundle { margin: 0 16px 8px; }
+html.app-mode .receive-panel.receive-v2,
+html.app-mode .receive-panel.receive-v2 .receive-v2-grid,
+html.app-mode .receive-panel.receive-v2 .unit-edit-grid {
+  display: block; min-width: 0; max-width: 100%; overflow-x: hidden;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-sec {
+  border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  box-shadow: none !important; margin: 0 !important; padding: 0 !important;
+  border-bottom: 1px solid #2a2a2a !important;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-sec-btn {
+  border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  box-shadow: none !important; min-height: 48px; padding: 12px 0 !important;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; width: 100%;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-sec-btn strong { font-size: 17px; white-space: nowrap; overflow: visible; }
+html.app-mode .receive-panel.receive-v2 .rcv-status {
+  font-size: 14px; font-style: normal; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-width: 0; text-align: right;
+}
+html.app-mode .receive-panel.receive-v2 .receive-v2-label,
+html.app-mode .receive-panel.receive-v2 .rcv-sec-body label { font-size: 13px !important; color: #9a9a9a; }
+html.app-mode .receive-panel.receive-v2 .rcv-sec-body input[type=checkbox] { width: 22px; height: 22px; flex: 0 0 22px; }
+html.app-mode .receive-panel.receive-v2 .rcv-check { display: flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; }
+html.app-mode .receive-panel.receive-v2 .rcv-cat {
+  display: grid; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #2a2a2a;
+  color: #fff; padding: 10px 0; border-radius: 0; box-shadow: none;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-cat strong { font-size: 16px; font-weight: 700; }
+html.app-mode .receive-panel.receive-v2 .rcv-cat small { display: block; color: #9a9a9a; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.app-mode .receive-panel.receive-v2 .rcv-stock { display: flex; gap: 10px; align-items: center; }
+html.app-mode .receive-panel.receive-v2 .rcv-stock img,
+html.app-mode .receive-panel.receive-v2 .rcv-stock-miss { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: #1c1c1e; color: #9a9a9a; font-size: 11px; display: grid; place-items: center; text-align: center; }
+html.app-mode .receive-panel.receive-v2 .rcv-stock figcaption { display: grid; gap: 2px; }
+html.app-mode .receive-panel.receive-v2 .rcv-stock figcaption strong { font-size: 14px; }
+html.app-mode .receive-panel.receive-v2 .rcv-stock figcaption small,
+html.app-mode .receive-panel.receive-v2 .rcv-note { color: #9a9a9a; font-size: 12px; }
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin {
+  position: sticky; bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  z-index: 25; background: #000; padding: 8px 0 12px;
+}
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button.receive-v2-save:disabled,
+html.app-mode .receive-panel.receive-v2 .receive-v2-save.is-dim {
+  opacity: 1; background: transparent; color: #9a9a9a; border: 1px solid #4a4a4a;
+}
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button.rcv-scan-next:disabled,
+html.app-mode .receive-panel.receive-v2 .rcv-scan-next.is-dim {
+  opacity: 1; color: #9a9a9a; border-color: #4a4a4a;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-note,
+html.app-mode .receive-panel.receive-v2 .quantity-picker > small { font-size: 12px; color: #9a9a9a; }
+html.app-mode .receive-panel.receive-v2 .rcv-needed {
+  border: 0 !important; background: none !important; box-shadow: none !important;
+  border-radius: 0 !important; color: #FF453A !important; font-size: 13px; text-align: center;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-upc-field,
+html.app-mode .receive-panel.receive-v2 .rcv-found,
+html.app-mode .receive-panel.receive-v2 .rcv-miss { min-width: 0; }
+html.app-mode .receive-panel.receive-v2 .rcv-upc-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border: 1px solid #4a4a4a; border-radius: 10px; min-height: 44px; padding: 0 12px; margin-bottom: 8px;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-found strong,
+html.app-mode .receive-panel.receive-v2 .rcv-miss strong {
+  display: block; font-size: 17px; white-space: normal; overflow-wrap: anywhere;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-found small,
+html.app-mode .receive-panel.receive-v2 .rcv-miss small { color: #9a9a9a; font-size: 13px; }
+html.app-mode .receive-panel.receive-v2 .rcv-miss-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+html.app-mode .receive-panel.receive-v2 .receive-v2-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+html.app-mode .receive-store-phone .receive-advanced { display: block !important; }
+html.app-mode .loc-new-bay { margin: 0 16px 12px; width: calc(100% - 32px); }
+
+html.app-mode .nr-cashier-chip { background: transparent; border-radius: 0; padding: 0; font-size: 17px; }
+html.app-mode .nr-search {
+  background: transparent; border: 1px solid #4a4a4a; border-radius: 10px; margin: 0 16px 12px;
+}
+html.app-mode .nr-search input { min-width: 0; }
+html.app-mode .nr-scan-btn { background: transparent; color: #fff; font-size: 15px; font-weight: 700; }
+html.app-mode .nr-line { background: transparent; }
+html.app-mode .nr-line-main { background: transparent; }
+html.app-mode .nr-line-text strong {
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+html.app-mode .nr-cash, html.app-mode .nr-card {
+  min-height: 56px; border-radius: 10px; display: grid; place-items: center; justify-items: center;
+}
+html.app-mode .nr-cash { background: #fff !important; color: #000 !important; }
+html.app-mode .nr-card { background: transparent !important; color: #fff !important; border: 1px solid #fff !important; }
+html.app-mode .nr-cash:disabled, html.app-mode .nr-card:disabled { opacity: 0.45; }
+html.app-mode .nr-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+html.app-mode .nr-links button {
+  border: 0; background: transparent; color: #fff; font-size: 15px; min-height: 44px; padding: 0;
+}
+html.app-mode .nr-empty { padding: 18px 0; text-align: left; }
+
+/* Phone item edit and phone receive only. Desktop has no html.app-mode. */
+html.app-mode .receive-panel.receive-v2 {
+  padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+}
+html.app-mode .app-edit-section-chips button,
+html.app-mode .app-edit-section-chips button.is-active {
+  background: transparent !important;
+  color: #9a9a9a !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html.app-mode .app-edit-section-chips button.is-active {
+  color: #fff !important;
+  border-bottom: 2px solid #fff !important;
+}
+html.app-mode .app-unit-edit .unit-edit-grid:not(.unit-edit-price-pair) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  background: transparent !important;
+}
+html.app-mode .app-unit-edit .unit-edit-grid > label {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  justify-content: stretch !important;
+  align-items: stretch !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+html.app-mode .app-unit-edit .unit-edit-grid label input,
+html.app-mode .app-unit-edit .unit-edit-grid label textarea,
+html.app-mode .app-unit-edit .unit-edit-upc-fields input {
+  width: 100% !important;
+  max-width: 100% !important;
+  text-align: left !important;
+  color: #fff !important;
+}
+html.app-mode .app-unit-edit .unit-edit-cost-empty input { border-color: #4a4a4a !important; }
+html.app-mode .app-unit-edit .unit-stock-stepper,
+html.app-mode .app-unit-edit .unit-stock-stepper button,
+html.app-mode .app-unit-edit .unit-edit-quantity-display {
+  color: #fff !important;
+  background: transparent !important;
+  border-color: #fff;
+}
+html.app-mode .aspect-suggested { display: none !important; }
+html.app-mode .app-unit-edit .unit-edit-chevron-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+html.app-mode .unit-edit-chevron-row select {
+  width: auto !important;
+  max-width: 60% !important;
+  text-align: right !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: #fff !important;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-sec-btn {
+  grid-template-columns: minmax(0, 1fr) auto auto !important;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-sec-btn strong { white-space: normal !important; }
+html.app-mode .receive-panel.receive-v2 .rcv-status {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin {
+  position: static !important;
+  display: block;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  z-index: auto;
+}
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button,
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button.receive-v2-save,
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button.rcv-scan-next {
+  border-radius: 0 !important;
+  border: 1px solid #fff !important;
+  background: #000 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-needed { grid-column: 1 / -1; margin: 0; }
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button.receive-v2-save,
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button.rcv-scan-next {
+  width: 100%;
+  margin: 0;
+  min-height: 44px;
+}
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button:disabled,
+html.app-mode .receive-panel.receive-v2 .receive-v2-pin button.is-dim {
+  background: transparent !important;
+  color: #9a9a9a !important;
+  border: 1px solid #4a4a4a !important;
+  opacity: 1 !important;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-dnl,
+html.app-mode .receive-panel.receive-v2 .rcv-dnl label {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-dnl input {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 48px !important;
+  color: #fff !important;
+  background: #000 !important;
+}
+html.app-mode .receive-panel.receive-v2 .rcv-cat.is-on .rcv-radio {
+  background: #fff;
+  border-color: #fff;
+}

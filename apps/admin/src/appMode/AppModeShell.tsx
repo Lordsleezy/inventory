@@ -41,6 +41,7 @@ import { removeStorePhoneCornerControls } from './storePhoneFloaters';
 import { GuidedClerkPage } from '../GuidedClerkPage';
 import { INVENTORY_GUIDE, REGISTER_GUIDE } from '../clerkGuides';
 import { AppHome } from './AppHome';
+import { AppClerkHome } from './AppClerkHome';
 import type { DeskPulse } from '../deskPulse';
 
 export type AppTab = 'home' | 'inventory' | 'receive' | 'register' | 'orders' | 'returns' | 'more' | 'settings' | 'locations' | 'commission';
@@ -218,6 +219,7 @@ export function AppModeShell({
   const moneyAccess = fullAccess || ownerAccess;
   const cashTab = safeCash && !moneyAccess;
   const showCommission = commissionTab && !moneyAccess;
+  const storePhone = isAndroid() && isStandaloneApp();
   const homeDesk = true;
   const opsHome = paulUi && (fullAccess || ownerAccess);
   const [tab, setTab] = useState<AppTab>(() => {
@@ -460,7 +462,22 @@ export function AppModeShell({
                 onOpenLiveSales={() => openMorePage('sales')}
               />
             )}
-            {tab === 'home' && !opsHome && (
+            {tab === 'home' && !opsHome && storePhone && (
+              <AppClerkHome
+                client={client}
+                displayName={staffSession?.displayName || null}
+                email={session.user.email || null}
+                money={money}
+                pulse={pulse}
+                onOpenOrders={() => switchTab('orders')}
+                onOpenReceive={() => switchTab('receive')}
+                onOpenRegister={() => switchTab('register')}
+                onOpenInventory={() => switchTab('inventory')}
+                onOpenLocations={() => switchTab('locations')}
+                onOpenPayout={showCommission ? () => switchTab('commission') : undefined}
+              />
+            )}
+            {tab === 'home' && !opsHome && !storePhone && (
               <div className="app-clerk-home">
                 <p className="eyebrow">FLOOR</p>
                 <h1>Home</h1>
@@ -844,7 +861,8 @@ export function AppModeShell({
             className={tab === t.id || (t.id === 'more' && tab === 'inventory') ? 'active' : ''}
             onClick={() => switchTab(t.id)}
           >
-            {t.label}
+            {t.icon}
+            <span>{t.label}</span>
           </button>
         ))}
       </nav>

@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+
+test('clerk phone Home shows current payout only for Jacob and Brooke', async () => {
+  const home = await readFile(path.join(root, 'AppClerkHome.tsx'), 'utf8');
+  const shell = await readFile(path.join(root, 'AppModeShell.tsx'), 'utf8');
+
+  assert.match(home, /viewerIsJacob/);
+  assert.match(home, /viewerIsBrooke/);
+  assert.match(home, /showsOwnPayout/);
+  assert.match(home, /loadMyPayoutDue/);
+  assert.match(home, /Current payout due/);
+  assert.match(home, /formatPayoutDue/);
+  assert.match(shell, /AppClerkHome/);
+  assert.match(shell, /storePhone &&/);
+  assert.match(shell, /!storePhone &&/);
+  assert.match(shell, /Find a unit, receive stock, or open an order/);
+});
+
+test('Receive barcode scanner uses a rectangle with four corners and a red line', async () => {
+  const scanner = await readFile(path.join(root, '..', 'ReceiveBarcodeScanner.tsx'), 'utf8');
+  const css = await readFile(path.join(root, '..', 'style.css'), 'utf8');
+
+  assert.match(scanner, /receive-scanner-corner is-tl/);
+  assert.match(scanner, /receive-scanner-corner is-tr/);
+  assert.match(scanner, /receive-scanner-corner is-bl/);
+  assert.match(scanner, /receive-scanner-corner is-br/);
+  assert.match(scanner, /receive-scanner-line/);
+  assert.match(css, /html\.floor-store-phone \.receive-scanner-corner/);
+  assert.match(css, /background:#e10600/);
+  const retail = await readFile(path.join(root, '..', 'floor-retail.css'), 'utf8');
+  assert.match(retail, /html\.floor-store-phone\.paul-ui\.app-mode/);
+  assert.doesNotMatch(retail, /(^|[,\n])html\.paul-ui/m);
+});
