@@ -18,7 +18,6 @@ import { AppOrderDetail } from './AppOrderDetail';
 import { AppOrderRow } from './AppOrderRow';
 import { AppShipmentCard, type ShipmentView } from './AppShipmentCard';
 import { AppShipmentDetail } from './AppShipmentDetail';
-import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { floorFunctionUrl } from '../floorApi';
 import { shipBundleRest } from '../bundleShip';
 import { labelUploadUi, type LabelUploadResponse, type LabelUploadUi } from '../labelUploadFeedback';
@@ -93,7 +92,6 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
   const hideGuides = useHideClerkGuides();
   const [showGuide, setShowGuide] = useState(() => !isClerkGuideSkippedToday('orders'));
   const [packPrepReady, setPackPrepReady] = useState(false);
-  const [shipTarget, setShipTarget] = useState<WebOrder | null>(null);
   const [scanOut, setScanOut] = useState(false);
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
   const [error, setError] = useState('');
@@ -423,13 +421,14 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     });
   }
 
-  async function markShipped(o: WebOrder, barcode: string, overrideReason?: string) {
+  async function markShipped(o: WebOrder) {
     let ok = false;
+    const barcode = String(o.tracking_number || o.marketplace_tracking_number || '').trim();
     await runAction('shipped', async () => {
       const { error: e } = await client.rpc('portal_mark_order_shipped', {
         p_order: o.id,
-        p_barcode: barcode.trim() || null,
-        p_override_reason: overrideReason || null,
+        p_barcode: barcode || null,
+        p_override_reason: null,
       });
       if (e) {
         const msg = e.message === 'order_not_packaged'
@@ -1110,7 +1109,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         onSetLocation={(order, code) => void setPickLocation(order, code)}
         onPrintLabel={(dl) => void printLabel(lead, dl)}
         onMarkPackaged={() => requestMarkShipmentPackaged(openShipment)}
-        onMarkShipped={(barcode, reason) => markShipped(lead, barcode, reason)}
+        onMarkShipped={() => markShipped(lead)}
         onMarkDelivered={() => void markShipmentDelivered(openShipment)}
         onStepBack={() => void stepBackShipment(openShipment)}
         onSaveTracking={() => void saveTracking(lead)}
@@ -1180,7 +1179,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         onPrintLabel={(dl) => void printLabel(open, dl)}
         onMarkPackaged={() => requestMarkPackaged(open)}
         onVerifyWeight={(lb, confirmed) => void verifyOrderWeight(open, lb, confirmed)}
-        onMarkShipped={(barcode, reason) => markShipped(open, barcode, reason)}
+        onMarkShipped={() => markShipped(open)}
         showTracking={seeTracking}
         onMarkDelivered={() => void markDelivered(open)}
         onStepBack={() => void stepBack(open)}
@@ -1436,7 +1435,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
                 onWorkingVideoError={(message) => setError(message)}
                 videoBusy={busy === 'videos'}
                 showMarkShipped={seg === 'packaged'}
-                onMarkShipped={() => { setError(''); setShipTarget(lead); }}
+                onMarkShipped={() => { void markShipped(lead); }}
                 storePhone={storePhone}
                 showUnbundle={isAdmin && unbundleOk}
                 onUnbundle={() => void unbundleShipment(shipment)}
@@ -1481,7 +1480,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
               onWorkingVideoError={(message) => setError(message)}
               videoBusy={busy === 'videos'}
               showMarkShipped={seg === 'packaged'}
-              onMarkShipped={() => { setError(''); setShipTarget(o); }}
+              onMarkShipped={() => { void markShipped(o); }}
               storePhone={storePhone}
               selectMode={selectMode}
               selected={selectedIds.includes(o.id)}
@@ -1520,19 +1519,6 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
             <p className="orders-bundle-hint">{bundleReady.message}</p>
           )}
         </div>
-      )}
-      {shipTarget && (
-        <AppOrderShipVerifySheet
-          order={shipTarget}
-          isAdmin={isAdmin}
-          busy={busy === 'shipped'}
-          error={error}
-          onClose={() => { setShipTarget(null); setError(''); }}
-          onConfirm={async (barcode, reason) => {
-            const ok = await markShipped(shipTarget, barcode, reason);
-            if (ok) setShipTarget(null);
-          }}
-        />
       )}
       {packagedInitialsModal}
       {labelCostModal}

@@ -17,7 +17,6 @@ import { LabelTrackingPicker, LabelTrackingResult } from '../LabelTrackingResult
 import { LabelTrackingProblem } from '../LabelTrackingProblem';
 import { formatTrackingDisplay } from '../trackingNormalize';
 import { AppOrderStageLine } from './AppOrderStageLine';
-import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { PackOrderPhotos } from '../packOrderPhotos';
 import { WeightOrderTicket } from '../WeightOrderTicket';
 import { OrderReviewCard } from '../OrderReviewCard';
@@ -59,7 +58,7 @@ export type AppShipmentDetailProps = {
   onSetLocation: (order: WebOrder, code: string) => void;
   onPrintLabel: (download?: boolean) => void;
   onMarkPackaged: () => void;
-  onMarkShipped: (barcode: string, overrideReason?: string) => void | Promise<boolean>;
+  onMarkShipped: () => void | Promise<boolean>;
   onMarkDelivered: () => void;
   onStepBack: () => void;
   onSaveTracking: () => void;
@@ -98,7 +97,6 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
     onUnbundle, unbundleBusy, showUnbundle, onVerifyWeight, storePhone = false,
   } = props;
 
-  const [verifyShip, setVerifyShip] = useState(false);
   const [weightDraft, setWeightDraft] = useState('');
   const lead = shipment.lead;
   const stage = orderStage(lead);
@@ -148,7 +146,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
       return { kicker: storePhone ? 'Next' : 'Next step', label: storePhone ? 'Box is sealed' : 'Pack it up', action: onMarkPackaged, primary: busy === 'packaged' ? '…' : storePhone ? 'Mark packed' : 'Mark packaged' };
     }
     if (stage === 'packaged') {
-      return { kicker: 'Next step', label: 'Hand to carrier', action: () => setVerifyShip(true), primary: 'Mark shipped' };
+      return { kicker: 'Next step', label: 'Hand to carrier', action: () => { void onMarkShipped(); }, primary: 'Mark shipped' };
     }
     if (stage === 'shipped' && isAdmin) {
       return { kicker: 'Next step', label: 'Confirm delivery', action: onMarkDelivered, primary: busy === 'delivered' ? '…' : 'Mark delivered' };
@@ -443,20 +441,6 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
         </div>
       )}
 
-      {verifyShip && (
-        <AppOrderShipVerifySheet
-          order={lead}
-          isAdmin={isAdmin}
-          busy={busy === 'shipped'}
-          error={error}
-          storePhone={storePhone}
-          onClose={() => setVerifyShip(false)}
-          onConfirm={async (barcode, reason) => {
-            const ok = await onMarkShipped(barcode, reason);
-            if (ok) setVerifyShip(false);
-          }}
-        />
-      )}
 
       <input
         ref={labelInputRef}

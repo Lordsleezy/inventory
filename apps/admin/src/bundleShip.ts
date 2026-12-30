@@ -5,7 +5,7 @@ type PeerResult = { ok?: boolean; shipped?: number; skus?: string[]; left_unpack
 /** After one verified scan, ship the rest of the box. The tracking number is not shown. */
 export async function shipBundleRest(client: SupabaseClient, leadId: string, barcode: string): Promise<string> {
   const code = barcode.trim();
-  if (!leadId || !code) return '';
+  if (!leadId) return '';
   const { data, error } = await client.rpc('portal_bundle_ship_peers', { p_order: leadId, p_barcode: code });
   if (error) return '';
   const body = (data || {}) as PeerResult;

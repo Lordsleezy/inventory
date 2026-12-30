@@ -18,7 +18,6 @@ import { LabelTrackingPicker, LabelTrackingResult } from '../LabelTrackingResult
 import { LabelTrackingProblem } from '../LabelTrackingProblem';
 import { formatTrackingDisplay } from '../trackingNormalize';
 import { AppOrderStageLine } from './AppOrderStageLine';
-import { AppOrderShipVerifySheet } from './AppOrderShipVerifySheet';
 import { PackOrderPhotos } from '../packOrderPhotos';
 import { WeightOrderTicket } from '../WeightOrderTicket';
 import { OrderReviewCard } from '../OrderReviewCard';
@@ -66,7 +65,7 @@ export type AppOrderDetailProps = {
   onPrintLabel: (download?: boolean) => void;
   onMarkPackaged: () => void;
   onVerifyWeight: (weightLb: number, confirmed?: boolean) => void;
-  onMarkShipped: (barcode: string, overrideReason?: string) => void | Promise<boolean>;
+  onMarkShipped: () => void | Promise<boolean>;
   onMarkDelivered: () => void;
   onStepBack: () => void;
   onFloorCancel: () => void;
@@ -114,7 +113,6 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
 
   const [photosOpen, setPhotosOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [verifyShip, setVerifyShip] = useState(false);
   const onFileLb = onFileWeightLb(order);
   const [weightDraft, setWeightDraft] = useState(() => (onFileLb != null ? String(onFileLb) : ''));
   useEffect(() => {
@@ -188,7 +186,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
       return { kicker: storePhone ? 'Next' : 'Next step', label: storePhone ? 'Box is sealed' : 'Pack it up', action: onMarkPackaged, primary: busy === 'packaged' ? '…' : storePhone ? 'Mark packed' : 'Mark packaged' };
     }
     if (stage === 'packaged') {
-      return { kicker: storePhone ? 'Next' : 'Next step', label: 'Hand to carrier', action: () => setVerifyShip(true), primary: 'Mark shipped' };
+      return { kicker: storePhone ? 'Next' : 'Next step', label: 'Hand to carrier', action: () => { void onMarkShipped(); }, primary: 'Mark shipped' };
     }
     if (stage === 'shipped' && isAdmin) {
       return { kicker: 'Next step', label: 'Confirm delivery', action: onMarkDelivered, primary: busy === 'delivered' ? '…' : 'Mark delivered' };
@@ -512,20 +510,6 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
         </div>
       )}
 
-      {verifyShip && (
-        <AppOrderShipVerifySheet
-          order={order}
-          isAdmin={isAdmin}
-          busy={busy === 'shipped'}
-          error={error}
-          storePhone={storePhone}
-          onClose={() => setVerifyShip(false)}
-          onConfirm={async (barcode, reason) => {
-            const ok = await onMarkShipped(barcode, reason);
-            if (ok) setVerifyShip(false);
-          }}
-        />
-      )}
 
       {photosOpen && (
         <div className="app-order-photo-sheet" role="dialog" aria-modal="true">
