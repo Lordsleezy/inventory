@@ -1,0 +1,77 @@
+{
+  "at": "2026-12-08T19:53:56.243Z",
+  "free": [
+    {
+      "itemId": "820244277949",
+      "sku": "11487",
+      "price": 19.99,
+      "shipProfileId": "268001552017",
+      "shipProfileName": "OBI Free Shipping Copy",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    },
+    {
+      "itemId": "820256277606",
+      "sku": "11333",
+      "price": 6.99,
+      "shipProfileId": "267799660017",
+      "shipProfileName": "OBI Free Shipping",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    },
+    {
+      "itemId": "820256281039",
+      "sku": "11493",
+      "price": 10.99,
+      "shipProfileId": "268001552017",
+      "shipProfileName": "OBI Free Shipping Copy",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    },
+    {
+      "itemId": "820373935202",
+      "sku": "12386",
+      "price": 15.99,
+      "shipProfileId": "268001552017",
+      "shipProfileName": "OBI Free Shipping Copy",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    },
+    {
+      "itemId": "820439327339",
+      "sku": "11757",
+      "price": 7.99,
+      "shipProfileId": "267799660017",
+      "shipProfileName": "OBI Free Shipping",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    },
+    {
+      "itemId": "820450141492",
+      "sku": "99744",
+      "price": 7.99,
+      "shipProfileId": "267799660017",
+      "shipProfileName": "OBI Free Shipping",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    },
+    {
+      "itemId": "820450146211",
+      "sku": "99749",
+      "price": 7.99,
+      "shipProfileId": "267799660017",
+      "shipProfileName": "OBI Free Shipping",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    },
+    {
+      "itemId": "820450147933",
+      "sku": "99750",
+      "price": 7.99,
+      "shipProfileId": "267799660017",
+      "shipProfileName": "OBI Free Shipping",
+      "paymentProfileId": "267755794017",
+      "returnProfileId": "267755795017"
+    }
+  ]
+}
