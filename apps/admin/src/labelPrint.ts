@@ -225,7 +225,7 @@ export async function showPhoneLabel(bytes: Uint8Array) {
   const { pngs, width, height } = await labelPngs(bytes);
   document.getElementById(PHONE_LABEL_VIEW_ID)?.remove();
   const urls = pngs.map((png) => URL.createObjectURL(png));
-  const kind = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
+  const kind = currentLabelPrintKind();
   const aspect = phonePrintAspect(kind);
   const platform = aspect?.platform === 'ios' ? 'ios' : 'android';
   const root = document.createElement('div');
@@ -245,13 +245,7 @@ export async function showPhoneLabel(bytes: Uint8Array) {
   const hint = document.createElement('p');
   hint.className = 'floor-phone-label-hint';
   bar.appendChild(closeBtn);
-  const printLink = document.createElement('a');
-  printLink.className = 'floor-phone-label-print';
-  printLink.textContent = 'Preparing…';
-  printLink.setAttribute('aria-disabled', 'true');
-  bar.appendChild(printLink);
   root.appendChild(bar);
-  hint.textContent = 'Preparing the label for printing.';
   root.appendChild(hint);
   for (const url of urls) {
     const img = document.createElement('img');
@@ -260,8 +254,37 @@ export async function showPhoneLabel(bytes: Uint8Array) {
     root.appendChild(img);
   }
   document.body.appendChild(root);
+
+  if (platform === 'ios') {
+    const file = labelPdfFile(bytes);
+    const printBtn = document.createElement('button');
+    printBtn.type = 'button';
+    printBtn.className = 'floor-phone-label-print';
+    printBtn.textContent = 'Print';
+    hint.textContent = 'Tap Print to open Share, then choose Print.';
+    printBtn.onclick = () => {
+      if (canShareLabelFile(file)) {
+        void shareLabelFile(file).catch((error) => {
+          if (shareWasCancelled(error)) return;
+          window.print();
+        });
+        return;
+      }
+      window.print();
+    };
+    bar.appendChild(printBtn);
+    void preparePhoneLabelPrint(bytes, 'ios-phone-label').catch(() => undefined);
+    return;
+  }
+
+  const printLink = document.createElement('a');
+  printLink.className = 'floor-phone-label-print';
+  printLink.textContent = 'Preparing…';
+  printLink.setAttribute('aria-disabled', 'true');
+  bar.appendChild(printLink);
+  hint.textContent = 'Preparing the label for printing.';
   try {
-    printLink.href = await publishPhonePrintPage(pngs, width, height, platform);
+    printLink.href = await publishPhonePrintPage(pngs, width, height, 'android');
     printLink.target = '_blank';
     printLink.rel = 'noopener';
     printLink.textContent = 'Print';
@@ -299,9 +322,22 @@ export function shareLabelFile(file: File) {
   return navigator.share(data).then(() => undefined);
 }
 
+export function currentLabelPrintKind() {
+  return labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
+}
+
 export function phoneLabelPrint() {
-  const kind = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
+  const kind = currentLabelPrintKind();
   return kind === 'ios' || kind === 'android';
+}
+
+export function shareWasCancelled(error: unknown) {
+  return error instanceof Error && error.name === 'AbortError';
+}
+
+/** iPhone share must start in the tap. The sheet includes Print. */
+export function shareWarmedLabel(file: File) {
+  return shareLabelFile(file);
 }
 
 /** Open the PDF itself. The page is letter with a 4×6 label, so the printer does not scale it up. */
@@ -309,7 +345,7 @@ export async function printPdfBytes(
   bytes: Uint8Array,
   host?: { client?: SupabaseClient; paper?: LabelPaper },
 ) {
-  const kind = labelPrintKind(navigator.userAgent || '', navigator.maxTouchPoints || 0, navigator.platform || '');
+  const kind = currentLabelPrintKind();
   if (kind === 'ios' || kind === 'android') {
     await printOnAndroid(bytes);
     return;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WebOrder } from './OrdersPage';
 import { errText } from './errText';
-import { PRINT_PAPER, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, showPhoneLabel } from './labelPrint';
+import { PRINT_PAPER, canShareLabelFile, currentLabelPrintKind, loadPrintableLabel, openShippingLabel, phoneLabelPrint, preparePhoneLabelPrint, shareWasCancelled, shareWarmedLabel, showPhoneLabel } from './labelPrint';
 import { floorFunctionUrl } from './floorApi';
 
 type Rate = {
@@ -139,6 +139,15 @@ export function LabelDialog({ order, accessToken, money, onClose, onDone, onPurc
   async function printBoughtLabel() {
     if (!boughtUrl) return;
     setError('');
+    const cached = currentLabelPrintKind() === 'ios' ? warmedLabel.current : null;
+    if (cached && canShareLabelFile(cached)) {
+      try {
+        await shareWarmedLabel(cached);
+        return;
+      } catch (e) {
+        if (shareWasCancelled(e)) return;
+      }
+    }
     if (phoneLabelPrint()) {
       try {
         const blob = await loadPrintableLabel(boughtUrl, PRINT_PAPER);
