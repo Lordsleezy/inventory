@@ -486,6 +486,7 @@ export function AppModeShell({
                   switchTab('inventory');
                 }}
                 onOpenLiveSales={() => openMorePage('sales')}
+                onOpenSettings={() => openMorePage('settings')}
               />
             )}
             {tab === 'home' && !ordersOnly && !opsHome && storePhone && (
@@ -500,6 +501,7 @@ export function AppModeShell({
                 onOpenRegister={() => switchTab('register')}
                 onOpenInventory={() => switchTab('inventory')}
                 onOpenPayout={showCommission ? () => switchTab('commission') : undefined}
+                onOpenSettings={() => openMorePage('settings')}
               />
             )}
             {tab === 'home' && !ordersOnly && !opsHome && !storePhone && (

@@ -5,6 +5,7 @@ import { orderStage, type StageOrder } from '../orderStage';
 import { loadPortalWebOrders } from '../webOrders';
 import { displayOrderTitle } from '../orderDisplay';
 import { dayPart, firstName } from '../homeGreeting';
+import { HomeAccountMenu } from './HomeAccountMenu';
 
 type ShipPreview = {
   id: string;
@@ -26,6 +27,7 @@ type Props = {
   onOpenTickets: () => void;
   onOpenMissingCost: () => void;
   onOpenLiveSales: () => void;
+  onOpenSettings: () => void;
 };
 
 function helloNow() {
@@ -59,6 +61,7 @@ export function AppHome({
   onOpenTickets,
   onOpenMissingCost,
   onOpenLiveSales,
+  onOpenSettings,
 }: Props) {
   const name = firstName(displayName, email);
   const [tickets, setTickets] = useState<number | null>(null);
@@ -153,7 +156,7 @@ export function AppHome({
           )}
         </div>
         <div className="paul-home-top-actions">
-          {storePhone ? <span className="app-clerk-home-avatar" aria-hidden>{initials(name)}</span> : null}
+          {storePhone ? <HomeAccountMenu initials={initials(name)} client={client} onOpenSettings={onOpenSettings} /> : null}
           <button type="button" className="paul-home-refresh" onClick={() => setHomeKey((n) => n + 1)} aria-label="Refresh home">
             Refresh
           </button>
