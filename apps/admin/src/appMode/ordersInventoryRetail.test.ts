@@ -35,4 +35,6 @@ test('store phone Orders and Inventory use the retail weigh pack ship screens', 
   assert.match(css, /orders-retail-viewfinder/);
   assert.match(css, /app-order-detail-stack\.app-order-detail-v2[\s\S]*padding-bottom:\s*0\s*!important/);
   assert.match(css, /app-order-detail-v2 \.app-order-dock-v2[\s\S]*padding:\s*10px 16px 12px/);
+  assert.match(css, /orders-retail \.orders-sticky-head[\s\S]*background-color:\s*var\(--retail-bg\)\s*!important/);
+  assert.match(css, /orders-retail > \.app-group[\s\S]*overflow:\s*auto/);
 });
