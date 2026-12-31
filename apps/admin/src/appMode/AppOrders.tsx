@@ -1294,7 +1294,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       : seg === 'packaged' ? shipmentBuckets.packaged.length
         : 0;
   const showClerkLabels = clerkLabels && seg === 'needsLabel';
-  const shipSelect = (isAdmin || ordersOnly) && seg === 'packaged';
+  const shipSelect = seg === 'packaged';
   const clerkLabelCount = shipmentBuckets.needsLabel.length;
   const retailSub = !storePhone ? ''
     : showClerkLabels
