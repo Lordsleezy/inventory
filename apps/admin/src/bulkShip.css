@@ -16,3 +16,6 @@
 .bulk-ship-bar .bulk-ship-go:disabled { opacity: 0.45 !important; cursor: default; }
 .bulk-ship-cell { width: 36px; }
 html.app-mode .bulk-ship-row .app-order-row-mainline > .app-order-open-v2 { flex: 1 1 auto; min-width: 0; }
+html.paul-ui.desk input.bulk-ship-check, html.paul-ui.desk .bulk-ship-all input { color-scheme: light !important; }
+html.paul-ui.desk .bulk-ship-bar { position: sticky; top: 0; z-index: 5; padding: 8px 0 8px 30px; margin: 0; background: var(--retail-bg, #f4f6f8) !important; }
+html.app-mode .bulk-ship-row .app-order-check input { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; }
