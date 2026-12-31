@@ -36,6 +36,9 @@ export type StageOrder = {
   weight_on_file_lb?: number | null;
   weight_verified_by_name?: string | null;
   weight_reviews?: WeightReview[] | null;
+  /** Clock login 2222 got the label outside Floor and tapped Next. */
+  clerk_label_done_at?: string | null;
+  clerk_label_done_by_name?: string | null;
   package?: {
     length_in?: number | null;
     width_in?: number | null;
@@ -69,7 +72,14 @@ export function orderNeedsLabel(o: StageOrder) {
   if (o.fulfillment && o.fulfillment !== 'ship') return false;
   if (o.packaged_at || o.shipped_at || o.delivered_at) return false;
   if (String(o.ebay_seller_username || '').toLowerCase() === '[REDACTED]') return false;
+  if (o.clerk_label_done_at && !o.label_tracking_mismatch) return !!0;
   return !labelReady(o);
+}
+
+/** The label was made outside Floor, so there is no file here to print. */
+export function clerkMadeLabel(o: StageOrder) {
+  return !!o.clerk_label_done_at && !o.label_storage_path && !o.label_uploaded_at && !o.label_url
+    && o.label_origin !== 'upload' && o.label_origin !== 'bought';
 }
 
 /** A label or tracking number means the box is already closed. */
@@ -105,6 +115,7 @@ export function weightChanged(o: StageOrder) {
 export function orderHasClearableLabel(o: StageOrder) {
   if (o.packaged_at || o.shipped_at || o.delivered_at) return false;
   if (o.label_origin === 'bought') return false;
+  if (o.clerk_label_done_at) return !!1;
   return !!(
     o.label_storage_path
     || o.label_uploaded_at
@@ -183,6 +194,8 @@ export function orderQueue(o: StageOrder): OrderQueue {
 }
 
 export function hasLabel(o: StageOrder) {
+  // A cost recorded later stamps label_purchased_at without a file.
+  if (clerkMadeLabel(o)) return !!0;
   return !!(o.label_url || o.label_storage_path || o.label_uploaded_at || o.label_purchased_at);
 }
 
@@ -265,6 +278,7 @@ export function orderChip(o: StageOrder, now = Date.now()): { text: string; tone
     return { text: t ? `Packaged ${t}` : 'Packaged', tone: 'blue' };
   }
   if (hasLabel(o)) return { text: 'Label ready · Print', tone: 'ok' };
+  if (clerkMadeLabel(o)) return { text: 'Label done', tone: 'ok' };
   if (canBuyLabel(o.channel)) return { text: 'Buy label', tone: 'warn' };
   return { text: 'Add label', tone: 'warn' };
 }
@@ -285,6 +299,13 @@ export function orderTimeline(o: StageOrder & {
       title: 'Weight verified',
       detail: [lb, o.weight_verified_by_name ? `by ${o.weight_verified_by_name}` : ''].filter(Boolean).join(' · '),
       at: o.weight_verified_at,
+    });
+  }
+  if (o.clerk_label_done_at) {
+    rows.push({
+      title: 'Label done',
+      detail: ['Made outside Floor', o.clerk_label_done_by_name ? `by ${o.clerk_label_done_by_name}` : ''].filter(Boolean).join(' · '),
+      at: o.clerk_label_done_at,
     });
   }
   if (o.label_purchased_at && o.label_origin !== 'upload') {

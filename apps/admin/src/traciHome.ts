@@ -1,14 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { clerkLabelShipment } from './clerkLabel.ts';
 import { dayPart, firstName } from './homeGreeting.ts';
 import { listShipments, dedupeOrders } from './orderShipments.ts';
 import { shipmentQueue, type StageOrder } from './orderStage.ts';
 import { loadPortalWebOrders } from './webOrders.ts';
 export type TraciTicketKind = 'other' | 'cant_scan' | 'technical' | 'order_issue';
 
-export type TraciQueue = 'verifyWeight' | 'toShip' | 'packaged';
+export type TraciQueue = 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged';
 
 export type TraciOrderCounts = {
   verifyWeight: number;
+  needsLabel: number;
   toShip: number;
   packaged: number;
 };
@@ -68,10 +70,11 @@ export function traciOrderCounts(rows: TraciOrderRow[], bundles: TraciBundleStat
     splitIds: bundles.splits || [],
     rates: bundles.rates || [],
   }) as { items: TraciOrderRow[] }[];
-  const counts: TraciOrderCounts = { verifyWeight: 0, toShip: 0, packaged: 0 };
+  const counts: TraciOrderCounts = { verifyWeight: 0, needsLabel: 0, toShip: 0, packaged: 0 };
   for (const ship of ships) {
     const key = shipmentQueue(ship.items);
     if (key === 'verifyWeight' || key === 'toShip' || key === 'packaged') counts[key] += 1;
+    if (key === 'needsLabel' && clerkLabelShipment(ship.items)) counts.needsLabel += 1;
   }
   return counts;
 }

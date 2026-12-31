@@ -40,6 +40,7 @@ import { AssociateSettings } from './AssociateSettings';
 import { type MainPage, type NavState, defaultNavState, desktopLanding, parseNavFromLocation, writeNavToLocation } from './navigation';
 import { HomePage } from './HomePage';
 import { TraciHome } from './TraciHome';
+import type { TraciQueue } from './traciHome';
 import { DeskSidebar } from './DeskSidebar';
 import { emptyPulse, loadDeskPulse } from './deskPulse';
 import { firstName } from './homeGreeting';
@@ -383,6 +384,7 @@ export function App() {
   const page = nav.page;
   const go = (patch: Partial<NavState>) => setNav(n => ({ ...n, ...patch }));
   const [focusOrderId, setFocusOrderId] = useState<string | null>(null);
+  const [focusOrdersView, setFocusOrdersView] = useState<TraciQueue | null>(null);
   const [selectedDay, setSelectedDay] = useState(today());
   const [salesScope, setSalesScope] = useState<'all' | 'instore' | 'online' | 'voided'>('all');
   const [live, setLive] = useState<Ticket[]>([]);
@@ -942,7 +944,7 @@ export function App() {
     />
   </aside>
   <main className="content">{error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
-  {page === 'home' && ordersOnly && <TraciHome client={sb} displayName={staffSession?.displayName || null} email={session.user.email || null} desktop onOpenOrders={() => goNav({ page: 'orders' })} />}
+  {page === 'home' && ordersOnly && <TraciHome client={sb} displayName={staffSession?.displayName || null} email={session.user.email || null} desktop onOpenOrders={(queue) => { setFocusOrdersView(queue); goNav({ page: 'orders' }); }} />}
   {page === 'home' && !ordersOnly && <HomePage displayName={staffSession?.displayName || null} email={session.user.email || null} deskAccess={deskAccess} pulse={pulse} client={sb} accessToken={session.access_token} storeId={store || ''} money={money} onOpen={goNav} />}
   {page === 'register' && (staffSession
     ? <RegisterPage staffSession={staffSession} onNeedFullReload={() => { void loadSales(); }} />
@@ -1056,7 +1058,7 @@ export function App() {
       {liveShown.length === 0 ? <Empty>No {salesScope === 'all' ? '' : salesScope === 'instore' ? 'in-store ' : 'online '}sales for {selectedDay === today() ? 'today' : selectedDay}. Use the date control above to check another day.</Empty> : <div className="ticket-list">{liveShown.map(t => { const rate = frozenOnlineRates.get(t.key); const shown = rate ? { ...t, frozenOnline: rate } : t; return <LiveTicket key={t.key} t={shown} money={money} stamp={stamp} rules={activeRules} cfg={onlineCfg} frozen={frozen} personName={personName} busy={busy} onCommissionChanged={setTicketOverride} onMatchSku={t.needsMatch ? () => void matchLiveSku(t) : undefined} />; })}</div>}
     </section></>;
   })()}
-  {(fullAccess || registerOnly) && page === 'orders' && store && <OrdersPage client={sb} accessToken={session.access_token} storeId={store} money={money} stamp={stamp} rules={activeRules} cfg={onlineCfg} commissionOverrides={commissionOverrides} frozen={frozen} frozenOnlineRates={frozenOnlineRates} personName={personName} busy={busy} onCommissionChanged={setTicketOverride} packOnly={registerOnly} ordersOnly={ordersOnly} focusOrderId={focusOrderId} onFocusHandled={() => setFocusOrderId(null)} />}
+  {(fullAccess || registerOnly) && page === 'orders' && store && <OrdersPage client={sb} accessToken={session.access_token} storeId={store} money={money} stamp={stamp} rules={activeRules} cfg={onlineCfg} commissionOverrides={commissionOverrides} frozen={frozen} frozenOnlineRates={frozenOnlineRates} personName={personName} busy={busy} onCommissionChanged={setTicketOverride} packOnly={registerOnly} ordersOnly={ordersOnly} focusOrderId={focusOrderId} onFocusHandled={() => setFocusOrderId(null)} focusView={focusOrdersView} onFocusViewHandled={() => setFocusOrdersView(null)} />}
   {fullAccess && page === 'returns' && store && <ReturnsPage client={sb} storeId={store} money={money} stamp={stamp} accessToken={session.access_token} />}
   {fullAccess && page === 'claims' && store && <ClaimsPage client={sb} storeId={store} money={money} stamp={stamp} variant="desktop" />}
   {(fullAccess || registerOnly) && page === 'shipping-labels' && store && session && <PackingLabelsPage client={sb} accessToken={session.access_token} money={money} admin={fullAccess} variant="desktop" />}

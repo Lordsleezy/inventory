@@ -1,0 +1,55 @@
+/* Clock login 2222's Label tab. Extra selectors beat the phone theme rule that clears every background. */
+html.paul-ui.floor-retail .orders-retail-rail.has-clerk-label { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.clerk-label-card {
+  box-sizing: border-box;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e2e7ec;
+  border-radius: 16px;
+  text-align: left;
+}
+.clerk-label-copy { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.clerk-label-buyer { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.clerk-label-line { display: grid; gap: 1px; }
+.clerk-label-item { font-size: 14px; line-height: 1.35; color: #5b6775; }
+.clerk-label-sku { font-size: 13px; font-weight: 600; line-height: 1.35; color: #5b6775; }
+.clerk-label-card .clerk-label-next {
+  flex: 0 0 auto;
+  width: auto !important;
+  min-width: 84px;
+  min-height: 44px;
+  margin: 0 !important;
+  padding: 0 18px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: #1f4e79 !important;
+  background-color: #1f4e79 !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.clerk-label-card .clerk-label-next:disabled { opacity: 0.55 !important; cursor: default; }
+.orders-retail .clerk-label-card { border: 0; }
+html.paul-ui.floor-retail .orders-retail .clerk-label-card,
+html.paul-ui.floor-retail.app-mode .app-mode-root .orders-retail .clerk-label-card {
+  background: var(--retail-surface, #fff) !important;
+  background-color: var(--retail-surface, #fff) !important;
+  box-shadow: var(--retail-shadow, none) !important;
+  color: var(--retail-ink, #14202b) !important;
+}
+html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-buyer { color: var(--retail-ink, #14202b) !important; }
+html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-item,
+html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-sku { color: var(--retail-muted, #5c6b78) !important; }
+html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-next,
+html.paul-ui.desk .clerk-label-card .clerk-label-next {
+  background: #1f4e79 !important;
+  background-color: #1f4e79 !important;
+  color: #fff !important;
+}
+.clerk-label-list { display: grid; gap: 10px; margin-top: 12px; max-width: 760px; }
+html.paul-ui.desk .clerk-label-list .clerk-label-card { background: #fff !important; background-color: #fff !important; }

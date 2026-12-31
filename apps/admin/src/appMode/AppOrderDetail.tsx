@@ -9,7 +9,7 @@ import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
   canBuyLabel, hasLabel, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel,
-  orderNeedsLabel, orderStepBackActionLabel,
+  clerkMadeLabel, orderNeedsLabel, orderStepBackActionLabel,
   orderStage, shipmentQueue, weightChanged, carrierTrackUrl, type OrderStage,
 } from '../orderStage';
 import { listThumbPhoto, type UnitPhoto } from '../unitPhotos';
@@ -361,6 +361,9 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
                 </li>
               )}
             </ol>
+            {isAdmin && clerkMadeLabel(order) && (
+              <p className="app-order-label-meta">Label made outside Floor{order.clerk_label_done_by_name ? ` by ${order.clerk_label_done_by_name}` : ''}</p>
+            )}
             {isAdmin && orderHasClearableLabel(order) && (
               <button type="button" className="app-order-text-back" disabled={!!busy} onClick={onStepBack}>
                 {orderStepBackActionLabel(order)}

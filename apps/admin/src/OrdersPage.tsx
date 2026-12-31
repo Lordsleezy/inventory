@@ -13,7 +13,7 @@ import { errText } from './errText';
 import { fileToBase64, labelFileUrl, orderAdmin } from './orderLabel';
 import { openShippingLabel } from './labelPrint';
 import {
-  canBuyLabel, hasLabel, orderCanStepBack, orderChip, orderHasClearableLabel,
+  canBuyLabel, clerkMadeLabel, hasLabel, orderCanStepBack, orderChip, orderHasClearableLabel,
   orderNeedsLabel, orderQueue, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale, shipmentQueue, shippedStale,
   weightChanged,
 } from './orderStage';
@@ -41,6 +41,8 @@ import { OrderQtyBadge } from './OrderQtyBadge';
 import { WeightOrderTicket } from './WeightOrderTicket';
 import { OrderReviewCard } from './OrderReviewCard';
 import type { WeightReview } from './weightOrderTicket';
+import { clerkLabelIds, clerkLabelShipments, markClerkLabelDone } from './clerkLabel';
+import { ClerkLabelCard } from './ClerkLabelCard';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -86,6 +88,8 @@ export type WebOrder = {
   };
   weight_verified_at?: string | null;
   weight_reviews?: WeightReview[] | null;
+  clerk_label_done_at?: string | null;
+  clerk_label_done_by_name?: string | null;
   weight_verified_by?: string | null;
   weight_verified_by_name?: string | null;
   weight_on_file_lb?: number | null;
@@ -116,11 +120,14 @@ type Props = {
   onCommissionChanged: (ticketKey: string, next: CommissionOverride | null) => void;
   /** Staff desk: Verify weight, To ship, Packaged. Mark packaged, print a label, scan out. */
   packOnly?: boolean;
-  /** Clock login 2222 packs with a photo only. */
+  /** Clock login 2222 packs with a photo only and gets her own Label tab. */
   ordersOnly?: boolean;
   /** Open this order once the list loads (from a ticket). */
   focusOrderId?: string | null;
   onFocusHandled?: () => void;
+  /** Home row opens this tab. */
+  focusView?: 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | null;
+  onFocusViewHandled?: () => void;
 };
 
 function timeLeft(deadline: string | null, now: number) {
@@ -183,7 +190,7 @@ function breakdown(rows: WebOrder[]) {
   };
 }
 
-export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false, ordersOnly = false }: Props) {
+export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onFocusViewHandled, client, accessToken, storeId, money, stamp, rules, cfg, commissionOverrides, frozen, frozenOnlineRates, personName, busy: parentBusy, onCommissionChanged, packOnly = false, ordersOnly = false }: Props) {
   const [orders, setOrders] = useState<WebOrder[] | null>(null);
   const [resyncing, setResyncing] = useState(!!0);
   const [resyncNote, setResyncNote] = useState('');
@@ -212,6 +219,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
   const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [ticketSent, setTicketSent] = useState(!!0);
+  const [labelMoved, setLabelMoved] = useState(!!0);
+  const clerkLabels = packOnly && ordersOnly;
   const [deskLineId, setDeskLineId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -260,8 +269,14 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
   }, [client, storeId]);
   const sign = useCallback((paths: string[]) => signPhotoUrls(client, paths), [client]);
   useEffect(() => {
+    if (clerkLabels && view === 'needsLabel') return;
     if (packOnly && view !== 'verifyWeight' && view !== 'toShip' && view !== 'packaged') setView('verifyWeight');
-  }, [packOnly, view]);
+  }, [packOnly, clerkLabels, view]);
+  useEffect(() => {
+    if (!focusView) return;
+    setView(focusView);
+    onFocusViewHandled?.();
+  }, [focusView, onFocusViewHandled]);
   useVisibleInterval(load, 60_000);
   useEffect(() => {
     if (!focusOrderId || !orders) return;
@@ -270,13 +285,14 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
       const stage = orderQueue(hit);
       if (packOnly) {
         if (stage === 'verifyWeight' || stage === 'toShip' || stage === 'packaged') { setView(stage); setOpenId(hit.id); }
+        if (clerkLabels && stage === 'needsLabel') setView(stage);
       } else {
         setView(stage === 'verifyWeight' || stage === 'needsReview' || stage === 'needsLabel' || stage === 'toShip' || stage === 'packaged' ? stage : 'all');
         setOpenId(hit.id);
       }
     }
     onFocusHandled?.();
-  }, [focusOrderId, onFocusHandled, orders, packOnly]);
+  }, [focusOrderId, onFocusHandled, orders, packOnly, clerkLabels]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   async function verifyWeight(o: WebOrder, confirmed = false, overrideLb?: number) {
@@ -338,6 +354,22 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
       await load();
     }
     setBusy(null);
+  }
+
+  async function moveClerkLabel(ship: { id: string; items: WebOrder[] }) {
+    if (busy) return;
+    const ids = clerkLabelIds(ship.items);
+    setBusy(`clerk-label:${ship.id}`); setError(''); setLabelMoved(!!0);
+    try {
+      const at = await markClerkLabelDone(client, ids);
+      setOrders((prev) => (prev || []).map((o) => (ids.includes(o.id) ? { ...o, clerk_label_done_at: at } : o)));
+      setLabelMoved(!!1);
+    } catch (e) {
+      setError(errText(e));
+    }
+    setBusy(null);
+    dropInflightWebOrders();
+    await load();
   }
 
   function requestMarkPackaged(o: WebOrder) {
@@ -522,7 +554,15 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
     if (!step) { setError('There is no completed fulfillment step to undo.'); return; }
     if (!window.confirm(`Are you sure? Move this order back one step (${step}). The sale and money stay unchanged.`)) return;
     setBusy(o.id + 'step-back'); setError('');
-    const { error: e } = await client.rpc('portal_order_step_back', { p_order: o.id });
+    // Undo Next for every line in the box.
+    const undoIds = o.clerk_label_done_at && orderStage(o) === 'toShip'
+      ? (activeShipments.find((ship) => ship.items.some((row) => row.id === o.id))?.items || [o]).filter((row) => row.clerk_label_done_at).map((row) => row.id)
+      : [o.id];
+    let e: { message: string } | null = null;
+    for (const id of undoIds) {
+      ({ error: e } = await client.rpc('portal_order_step_back', { p_order: id }));
+      if (e) break;
+    }
     if (e) {
       setError(e.message === 'void_label_first'
         ? 'Void the bought label first, then this order returns to Needs label.'
@@ -634,7 +674,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
     finally { setBusy(null); }
   }
   async function recordLabelCost(o: WebOrder) {
-    if (o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at) {
+    if (o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at && !o.clerk_label_done_at) {
       setError('Confirm the item matches the listing before recording a label cost.');
       return;
     }
@@ -677,7 +717,9 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
       all: byStatus,
       verifyWeight: byStatus.filter(o => orderStage(o) === 'verifyWeight' && !held.has(o.id)),
       needsReview: packOnly ? [] : byStatus.filter(o => held.has(o.id)),
-      needsLabel: byStatus.filter(o => orderStage(o) === 'needsLabel' && !held.has(o.id)),
+      needsLabel: clerkLabels
+        ? clerkLabelShipments(byStatus, opts).flatMap(ship => ship.items)
+        : byStatus.filter(o => orderStage(o) === 'needsLabel' && !held.has(o.id)),
       toShip: byStatus.filter(o => orderStage(o) === 'toShip' && !held.has(o.id)),
       packaged: byStatus.filter(o => orderStage(o) === 'packaged'),
       shipped: byStatus.filter(o => orderStage(o) === 'shipped'),
@@ -699,7 +741,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
         canceled: next.canceled.length,
       } as Record<OrderView, number>,
     };
-  }, [orders, statusFilter, bundleLinks, bundleSplits, packOnly]);
+  }, [orders, statusFilter, bundleLinks, bundleSplits, packOnly, clerkLabels]);
 
   type DeskShipment = { id: string; bundled: boolean; itemCount: number; items: WebOrder[]; lead: WebOrder };
   const activeShipments = useMemo((): DeskShipment[] => {
@@ -722,7 +764,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
 
   const active = activeShipments.flatMap((ship: DeskShipment) => ship.items);
   const summary = useMemo(() => breakdown(groups[view]), [groups, view]);
-  const selectMode = view === 'needsLabel' || view === 'toShip';
+  const showClerkLabels = clerkLabels && view === 'needsLabel';
+  const selectMode = !showClerkLabels && (view === 'needsLabel' || view === 'toShip');
   const selectedOrders = useMemo(() => {
     const ids = new Set(selectedIds);
     return (orders || []).filter((o) => ids.has(o.id));
@@ -811,6 +854,9 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
   function selectView(next: OrderView) {
     setView(next);
     setTicketSent(!!0);
+    setLabelMoved(!!0);
+    // A weighed order's closed sheet must not reopen later in Pack.
+    if (clerkLabels) { setOpenId(null); setDeskLineId(null); }
   }
 
   const renderTicket = (o: WebOrder) => {
@@ -827,6 +873,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
     const isPickup = stage === 'pickup';
     const isDone = stage === 'delivered';
     const labeled = hasLabel(o);
+    const madeOutside = clerkMadeLabel(o);
+    const skipPrint = packOnly && madeOutside;
     const buy = canBuyLabel(o.channel);
     const cardStatus = inReview ? 'Needs review' : chip.text;
     const weightValue = weightDrafts[o.id] ?? '';
@@ -836,7 +884,9 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
       : o.match_status === 'matched' || (!!o.sku && o.sku !== 'UNMATCHED' && !!o.sale_id)
         ? (o.title || o.marketplace_title || 'Item') : (o.marketplace_title || o.title || 'Marketplace sale');
     const thumbPhoto = listThumbPhoto(photoMap[o.sku] || []);
-    const labelText = o.label_origin === 'upload'
+    const labelText = madeOutside
+      ? `Made outside Floor${o.label_cost_cents != null ? ` · ${money(o.label_cost_cents)}` : ''}`
+      : o.label_origin === 'upload'
       ? `Uploaded · ${channelLabel(o.channel)}`
       : o.label_origin === 'bought' || o.label_purchased_at
         ? `Bought${o.label_cost_cents != null ? ` · ${money(o.label_cost_cents)}` : ''}`
@@ -1034,15 +1084,16 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
             {o.weight_verified_lb != null ? <p className="hint">Weight {o.weight_verified_lb} lb{changed && o.weight_on_file_lb != null ? ` · was ${o.weight_on_file_lb} lb` : ''}</p> : null}
             {(o.channel || '').toLowerCase() === 'ebay' && o.ebay_weight_synced_at && o.ebay_weight_sync_ok === false ? <p className="hint">eBay weight was not updated.</p> : null}
             {o.refund_requested_at && !packOnly ? <p className="hint">Cancel & refund in progress…</p> : <>
-            <div className="desk-pack-step">
-              <h4>1. Print the label</h4>
+            {!skipPrint && <div className="desk-pack-step">
+              <h4>{madeOutside ? '1. Label' : '1. Print the label'}</h4>
+              {madeOutside && <p className="hint">Made outside Floor{o.clerk_label_done_by_name ? ` by ${o.clerk_label_done_by_name}` : ''}.</p>}
               <div className="actions">
-                <button type="button" className="primary desk-wide" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
+                {!madeOutside && <button type="button" className="primary desk-wide" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>}
                 {!packOnly && !labeled && buy && <button type="button" disabled={!!busy || o.pack_condition === 'not_as_listed'} onClick={() => setLabelOrder(o)}>Buy label</button>}
                 {!packOnly && !labeled && !buy && <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-label-${o.id}`)?.click()}>{busy === o.id + 'upload' ? 'Uploading…' : 'Add label'}</button>}
                 {!packOnly && !labeled && !buy && <input id={`order-label-${o.id}`} type="file" accept="application/pdf,image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadOrderLabel(o, f); }} />}
               </div>
-            </div>
+            </div>}
             {!packOnly && (
               <div className="desk-pack-step">
                 <h4>2. Check the item</h4>
@@ -1055,7 +1106,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
               </div>
             )}
             <div className="desk-pack-step">
-              <h4>{ordersOnly ? (packOnly ? '2. Photo' : '3. Photo') : packOnly ? '2. Photos and video' : '3. Photos and video'}</h4>
+              <h4>{skipPrint ? (ordersOnly ? '1. Photo' : '1. Photos and video') : ordersOnly ? (packOnly ? '2. Photo' : '3. Photo') : packOnly ? '2. Photos and video' : '3. Photos and video'}</h4>
               {((o.channel || '').toLowerCase() === 'amazon' || (o.channel || '').toLowerCase() === 'tiktok') && (
                 <div className="actions">
                   <button type="button" className="secondary" disabled={!!busy} onClick={() => document.getElementById(`order-proof-${o.id}`)?.click()}>
@@ -1087,7 +1138,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
               </div>
             </div>
             <div className="desk-pack-step">
-              <h4>{packOnly ? '3. Mark packaged' : '4. Scan and mark packaged'}</h4>
+              <h4>{skipPrint ? '2. Mark packaged' : packOnly ? '3. Mark packaged' : '4. Scan and mark packaged'}</h4>
               {!packOnly && labeled && <PackLabelScan client={client} disabled={!!busy} onDone={() => void load()} />}
               <div className="actions">
                 <button className="primary desk-wide" disabled={!!busy} onClick={() => requestMarkPackaged(o)}>{busy === o.id + 'packaged' ? 'Saving…' : 'Packaged'}</button>
@@ -1100,7 +1151,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
                     {busy === o.id + 'step-back' ? 'Saving…' : orderStepBackActionLabel(o)}
                   </button>
                 )}
-                {(o.channel || '').toLowerCase() !== 'depop' && <button className="secondary" disabled={!!busy || (o.label_cost_cents == null && o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at)} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
+                {(o.channel || '').toLowerCase() !== 'depop' && <button className="secondary" disabled={!!busy || (o.label_cost_cents == null && o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at && !o.clerk_label_done_at)} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
                 {(!o.channel || o.channel === 'website') && <button className="text-button danger" disabled={!!busy} onClick={() => void cancel(o)}>Cancel & refund</button>}
                 <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
               </div>
@@ -1112,7 +1163,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
           <>
             <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}{o.packaged_initials ? ` · ${o.packaged_initials}` : ''}</small>
             <div className="actions">
-              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
+              {!madeOutside && <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>}
               <CaptureFileButton
                 label={busy === o.id + 'photos' ? 'Saving…' : ordersOnly ? 'Take photo' : 'Take photos'}
                 className="secondary"
@@ -1139,8 +1190,9 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
           <>
             <small>Packaged {o.packaged_at ? stamp(o.packaged_at) : ''}{o.packaged_by_name ? ` · ${o.packaged_by_name}` : ''}{o.packaged_initials ? ` · ${o.packaged_initials}` : ''}{packagedStale(o) ? ' · not marked shipped for 2 days' : ''}</small>
             <div className="actions">
-              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
+              {!madeOutside && <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>}
               <button type="button" className="primary" disabled={!!busy} onClick={() => void markShipped(o)}>{busy === o.id + 'shipped' ? 'Saving…' : 'Mark shipped'}</button>
+              {o.clerk_label_done_at && <button type="button" className="secondary" disabled={!!busy} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
               <CaptureFileButton
                 label={busy === o.id + 'photos' ? 'Saving…' : 'Take photos'}
                 className="secondary"
@@ -1251,7 +1303,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
             {o.refund_requested_at ? <p className="hint">Cancel & refund in progress…</p> : <div className="actions">
               <button type="button" className="primary" disabled={!!busy} onClick={() => void markDelivered(o)}>{busy === o.id + 'delivered' ? 'Saving…' : 'Mark delivered'}</button>
               <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>{busy === o.id + 'step-back' ? 'Saving…' : 'Move back one step'}</button>
-              <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
+              {!madeOutside && <button type="button" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>}
+              {o.clerk_label_done_at && <button type="button" className="secondary" disabled={!!busy} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
               {(!o.channel || o.channel === 'website') && <button className="text-button danger" disabled={!!busy} onClick={() => void cancel(o)}>Cancel & refund</button>}
               <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
             </div>}
@@ -1272,6 +1325,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
             <small>{o.picked_up_at ? `Picked up ${stamp(o.picked_up_at)} · ${o.picked_up_by || ''}` : `Delivered ${stamp(o.delivered_at!)}${o.delivered_by_name ? ` · ${o.delivered_by_name}` : ''}${o.shipped_at ? ` · shipped ${stamp(o.shipped_at)}` : ''}`}</small>
             <div className="actions">
               <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>{busy === o.id + 'step-back' ? 'Saving…' : 'Move back one step'}</button>
+              {o.clerk_label_done_at && <button type="button" className="secondary" disabled={!!busy} onClick={() => void recordLabelCost(o)}>{busy === o.id + 'label' ? 'Saving…' : o.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}</button>}
               <button className="text-button danger" disabled={!!busy} onClick={() => void deleteOrder(o)}>{busy === o.id + 'delete' ? 'Deleting…' : 'Delete'}</button>
             </div>
           </>
@@ -1299,7 +1353,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
   }
 
   return <>
-    <header><div><h1>Orders</h1><p>{packOnly ? 'Weigh, pack, and ship.' : 'Weigh, pack, and ship. Returns stay on the Returns tab.'}</p></div>
+    <header><div><h1>Orders</h1><p>{clerkLabels ? 'Weigh, label, pack, and ship.' : packOnly ? 'Weigh, pack, and ship.' : 'Weigh, pack, and ship. Returns stay on the Returns tab.'}</p></div>
       <div className="actions">
         <button className="secondary" onClick={() => void load()}>Refresh</button>
         {!packOnly && <button className="secondary" disabled={resyncing} onClick={() => {
@@ -1313,9 +1367,15 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
       </div></header>
     {resyncNote && <p className="hint">{resyncNote}</p>}
     {ticketSent && <p className="order-ticket-sent" role="status">Ticket submitted</p>}
+    {labelMoved && showClerkLabels && <p className="order-ticket-sent" role="status">Moved to Pack</p>}
     {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>Dismiss</button></div>}
     <div className="inventory-tabs" role="tablist" aria-label="Order status">
-      {(packOnly ? [
+      {(clerkLabels ? [
+        ['verifyWeight', shipmentCounts.verifyWeight],
+        ['needsLabel', shipmentCounts.needsLabel],
+        ['toShip', shipmentCounts.toShip],
+        ['packaged', shipmentCounts.packaged],
+      ] as const : packOnly ? [
         ['verifyWeight', shipmentCounts.verifyWeight],
         ['toShip', shipmentCounts.toShip],
         ['packaged', shipmentCounts.packaged],
@@ -1382,6 +1442,11 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
 
       {activeShipments.length === 0
         ? <div className="empty">{view === 'all' ? 'No orders match this filter.' : view === 'verifyWeight' ? 'No orders are waiting on a weight check.' : view === 'needsReview' ? 'No orders need review.' : view === 'needsLabel' ? 'No orders are waiting on a label.' : view === 'toShip' ? 'Nothing to ship.' : view === 'packaged' ? 'Nothing is waiting on a carrier scan.' : view === 'shipped' ? 'None in transit.' : view === 'delivered' ? 'No delivered orders yet.' : 'None.'}</div>
+        : showClerkLabels ? (
+          <div className="clerk-label-list">
+            {activeShipments.map((ship) => <ClerkLabelCard key={ship.id} shipment={ship} busy={!!busy} moving={busy === `clerk-label:${ship.id}`} onNext={() => void moveClerkLabel(ship)} />)}
+          </div>
+        )
         : <table className="desk-table">
             <thead><tr>{selectMode ? <th aria-label="Select" /> : null}<th>SKU</th><th>Item</th>{packOnly ? null : <th>Channel</th>}<th>Status</th>{packOnly ? null : <th>Total</th>}</tr></thead>
             <tbody>
@@ -1531,7 +1596,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, client, accessToken, 
             : null}
         </div>
       )}
-      {openId && active.some((o) => o.id === openId) && createPortal(
+      {openId && !showClerkLabels && active.some((o) => o.id === openId) && createPortal(
         <>
           <button type="button" className="desk-drawer-scrim" aria-label="Close order" onClick={() => setOpenId(null)} />
           <div className="desk-drawer" role="dialog" aria-modal="true" aria-label="Order details">
