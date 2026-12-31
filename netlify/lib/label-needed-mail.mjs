@@ -14,6 +14,7 @@ export function orderStillNeedsLabel(order) {
   if (order.packaged_at || order.shipped_at || order.delivered_at) return false;
   if (String(order.ebay_seller_username || "").toLowerCase() === "pgg124-5") return false;
   if (order.label_tracking_mismatch) return true;
+  if (order.clerk_label_done_at) return !!0;
   if (order.label_storage_path) return false;
   if (order.label_origin === "upload" || order.label_origin === "bought") return false;
   if (order.label_url) return false;
@@ -32,7 +33,7 @@ export async function sendLabelNeededDigest(sb, deps = {}) {
 
   const { data: orders, error: orderError } = await sb
     .from("web_orders")
-    .select("id,store_id,sku,marketplace_title,channel,item_cents,order_no,label_storage_path,label_origin,label_url,label_tracking_mismatch,packaged_at,shipped_at,delivered_at,status,fulfillment,ebay_seller_username")
+    .select("id,store_id,sku,marketplace_title,channel,item_cents,order_no,label_storage_path,label_origin,label_url,label_tracking_mismatch,packaged_at,shipped_at,delivered_at,status,fulfillment,ebay_seller_username,clerk_label_done_at")
     .in("id", notes.map((n) => n.order_id));
   if (orderError) return { ok: false, error: orderError.message };
 

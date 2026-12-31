@@ -22,7 +22,7 @@ test('Traci home counts the same order queues she can open', () => {
     { id: 'p1', status: 'paid', fulfillment: 'ship', channel: 'website', order_no: '3', weight_verified_at: '2026-12-30T18:00:00Z', packaged_at: '2026-12-30T19:00:00Z' },
     { id: 'sand', status: 'paid', fulfillment: 'ship', channel: 'ebay', order_no: 'sandbox-1' },
   ]);
-  assert.deepEqual(counts, { verifyWeight: 1, toShip: 1, packaged: 1 });
+  assert.deepEqual(counts, { verifyWeight: 1, needsLabel: 0, toShip: 1, packaged: 1 });
 });
 
 test('general ticket files as the existing other kind', () => {

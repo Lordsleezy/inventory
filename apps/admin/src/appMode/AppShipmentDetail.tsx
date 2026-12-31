@@ -5,7 +5,7 @@ import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
-  hasLabel, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel, orderNeedsLabel,
+  clerkMadeLabel, hasLabel, orderCanMarkPackaged, orderCanStepBack, orderHasClearableLabel, orderNeedsLabel,
   orderNeedsWeightVerify, orderStage, orderStepBackActionLabel,
   carrierTrackUrl, type OrderStage,
 } from '../orderStage';
@@ -83,6 +83,7 @@ export type AppShipmentDetailProps = {
   onReload?: () => void;
   storePhone?: boolean;
   ordersOnly?: boolean;
+  onRecordLabelCost?: () => void;
 };
 
 /** Full shipment page for a manual bundle — same black/white flow as a single order. */
@@ -283,6 +284,20 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
             })}
           </ul>
         </section>
+
+        {isAdmin && clerkMadeLabel(lead) && (
+          <section className="app-order-ready">
+            <h3 className="app-order-ready-head">Label</h3>
+            <p className="app-order-label-meta">Made outside Floor{lead.clerk_label_done_by_name ? ` by ${lead.clerk_label_done_by_name}` : ''}</p>
+            {props.onRecordLabelCost && (
+              <div className="app-order-label-btns">
+                <button type="button" className="app-order-outline-btn" disabled={!!busy} onClick={props.onRecordLabelCost}>
+                  {lead.label_cost_cents != null ? 'Edit label cost' : 'Record label cost'}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
 
         {labeled && (
           <section className="app-order-ready">

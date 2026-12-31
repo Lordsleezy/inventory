@@ -44,6 +44,8 @@ import { ClerkGuideGate } from '../ClerkGuideGate';
 import { isClerkGuideSkippedToday, ORDERS_GUIDE } from '../clerkGuides';
 import { OrderPackPrepGate, orderPackPrepDone } from '../OrderPackPrepGate';
 import { resyncOrders } from '../orderResync';
+import { clerkLabelIds, clerkLabelShipment, markClerkLabelDone } from '../clerkLabel';
+import { ClerkLabelCard } from '../ClerkLabelCard';
 
 type Seg = 'verifyWeight' | 'needsReview' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
@@ -66,10 +68,10 @@ type Props = {
   paulUi?: boolean;
   /** Phone app uses the Weigh / Pack / Ship retail queues. */
   storePhone?: boolean;
-  /** Clock login 2222 skips the orders guideline. */
+  /** Clock login 2222 skips the orders guideline and gets her own Label tab. */
   ordersOnly?: boolean;
   /** Home row opens this queue. */
-  focusQueue?: 'verifyWeight' | 'toShip' | 'packaged' | null;
+  focusQueue?: 'verifyWeight' | 'needsLabel' | 'toShip' | 'packaged' | null;
   onFocusQueueHandled?: () => void;
   /** Open this order once the list loads (from a ticket). */
   focusOrderId?: string | null;
@@ -143,6 +145,8 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
   const [resyncing, setResyncing] = useState(!!0);
   const [resyncNote, setResyncNote] = useState('');
   const [ticketSent, setTicketSent] = useState(!!0);
+  const [labelMoved, setLabelMoved] = useState(!!0);
+  const clerkLabels = ordersOnly && !isAdmin;
   const packProofInput = useRef<HTMLInputElement>(null);
   const [photoTick, setPhotoTick] = useState(0);
   const labelInput = useRef<HTMLInputElement>(null);
@@ -262,6 +266,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         continue;
       }
       if (!groupSegs.includes(key)) continue;
+      if (clerkLabels && key === 'needsLabel' && !clerkLabelShipment(ship.items)) continue;
       out[key].push(ship);
     }
     for (const key of [...groupSegs, 'needsReview' as Seg]) {
@@ -284,7 +289,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       }));
     }
     return out;
-  }, [buckets, bundleOpts, isAdmin, locations, locationOptions]);
+  }, [buckets, bundleOpts, isAdmin, clerkLabels, locations, locationOptions]);
 
   const shipments = useMemo(() => {
     const list = shipmentBuckets[seg] || [];
@@ -320,6 +325,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     for (const key of Object.keys(shipmentBuckets) as Seg[]) {
       const ship = shipmentBuckets[key].find((row) => row.items.some((item) => item.id === focusOrderId));
       if (!ship) continue;
+      if (clerkLabels && key === 'needsLabel') { setSeg(key); break; }
       if (!isAdmin && key !== 'verifyWeight' && key !== 'toShip' && key !== 'packaged') break;
       setSeg(key);
       if (ship.bundled) {
@@ -332,7 +338,12 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     }
     focusOpened.current = focusOrderId;
     if (bundlesLoaded) onFocusHandled?.();
-  }, [focusOrderId, onFocusHandled, orders, bundlesLoaded, shipmentBuckets, isAdmin, open?.id]);
+  }, [focusOrderId, onFocusHandled, orders, bundlesLoaded, shipmentBuckets, isAdmin, clerkLabels, open?.id]);
+  // Once weighed, 2222's eBay orders show only on the Label tab.
+  const openAwaitsClerkLabel = clerkLabels && !!open && shipmentBuckets.needsLabel.some((row) => row.items.some((item) => item.id === open.id));
+  useEffect(() => {
+    if (openAwaitsClerkLabel) setOpen(null);
+  }, [openAwaitsClerkLabel]);
   useEffect(() => {
     if (openShipmentId && !openShipment) setOpenShipmentId(null);
   }, [openShipmentId, openShipment]);
@@ -501,6 +512,25 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     } finally {
       setBusy('');
       await load();
+    }
+  }
+
+  async function moveClerkLabel(shipment: ShipmentView) {
+    if (busy) return;
+    const ids = clerkLabelIds(shipment.items);
+    setBusy(`clerk-label:${shipment.id}`);
+    setError('');
+    setLabelMoved(!!0);
+    try {
+      const at = await markClerkLabelDone(client, ids);
+      setOrders((prev) => (prev || []).map((o) => (ids.includes(o.id) ? { ...o, clerk_label_done_at: at } : o)));
+      setLabelMoved(!!1);
+    } catch (e) {
+      setError(shortError(errText(e)));
+    } finally {
+      setBusy('');
+      dropInflightWebOrders();
+      void load();
     }
   }
 
@@ -1018,7 +1048,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
   }
 
   async function recordLabelCost(o: WebOrder) {
-    if (o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at) {
+    if (o.pack_condition !== 'ok' && o.label_origin !== 'upload' && !o.label_uploaded_at && !o.clerk_label_done_at) {
       setError('Confirm the item matches the listing before recording a label cost.');
       return;
     }
@@ -1118,6 +1148,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         onMarkShipped={() => markShipped(lead)}
         onMarkDelivered={() => void markShipmentDelivered(openShipment)}
         onStepBack={() => void stepBackShipment(openShipment)}
+        onRecordLabelCost={isAdmin && lead.clerk_label_done_at ? () => void recordLabelCost(lead) : undefined}
         onSaveTracking={() => void saveTracking(lead)}
         onUploadLabel={() => labelInput.current?.click()}
         onVoidLabel={() => void voidLabel(lead)}
@@ -1147,7 +1178,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     );
   }
 
-  if (open) {
+  if (open && !openAwaitsClerkLabel) {
     if (!labelCostAsk && orderStage(open) === 'toShip' && !packPrepReady && !hideGuides) {
       return (
         <>
@@ -1243,7 +1274,11 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     : seg === 'toShip' ? shipmentBuckets.toShip.length
       : seg === 'packaged' ? shipmentBuckets.packaged.length
         : 0;
+  const showClerkLabels = clerkLabels && seg === 'needsLabel';
+  const clerkLabelCount = shipmentBuckets.needsLabel.length;
   const retailSub = !storePhone ? ''
+    : showClerkLabels
+      ? (clerkLabelCount === 1 ? '1 order needs a label' : `${clerkLabelCount} orders need a label`)
     : seg === 'needsReview'
       ? (shipmentBuckets.needsReview.length === 1 ? '1 order needs review' : `${shipmentBuckets.needsReview.length} orders need review`)
     : seg === 'verifyWeight'
@@ -1327,8 +1362,13 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         )}
       </div>
       {resyncNote && <p className="hint">{resyncNote}</p>}
-      <div className={`app-segment app-segment-scroll orders-segment${storePhone ? ` orders-retail-rail${isAdmin ? ' is-admin' : ''}` : ''}`} role="tablist" ref={tabRowRef}>
-        {((isAdmin ? [
+      <div className={`app-segment app-segment-scroll orders-segment${storePhone ? ` orders-retail-rail${isAdmin ? ' is-admin' : ''}` : ''}${clerkLabels ? ' has-clerk-label' : ''}`} role="tablist" ref={tabRowRef}>
+        {((clerkLabels ? [
+          ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
+          ['needsLabel', 'Label', clerkLabelCount],
+          ['toShip', 'To ship', shipmentBuckets.toShip.length],
+          ['packaged', 'Packaged', shipmentBuckets.packaged.length],
+        ] : isAdmin ? [
           ['verifyWeight', 'Verify weight', shipmentBuckets.verifyWeight.length],
           ['needsReview', 'Needs review', shipmentBuckets.needsReview.length],
           ['needsLabel', 'Needs label', shipmentBuckets.needsLabel.length],
@@ -1348,7 +1388,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
             role="tab"
             aria-selected={seg === id}
             className={seg === id ? 'active' : ''}
-            onClick={() => { setSeg(id); setTicketSent(!!0); setSelectedIds([]); setBundlePickMode(false); }}
+            onClick={() => { setSeg(id); setTicketSent(!!0); setLabelMoved(!!0); setSelectedIds([]); setBundlePickMode(false); }}
           >
             {storePhone ? <><b>{n}</b><span>{STORE_PHONE_SEG[id] || label}</span></> : <>{label} {n}</>}
           </button>
@@ -1372,6 +1412,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
         </div>
       )}
       {ticketSent && <p className="order-ticket-sent" role="status">Ticket submitted</p>}
+      {labelMoved && showClerkLabels && <p className="order-ticket-sent" role="status">Moved to Pack</p>}
       {error && <p className="app-inline-error">{error}</p>}
       {bundleNote && <p className="app-flag">{bundleNote}</p>}
       <div className={`app-group${selectMode && selectedIds.length >= 2 ? ' has-bundle-bar' : ''}${selectMode && selectedIds.length >= 2 && bundleReady.reason === 'missing_address' ? ' has-ship-to' : ''}`}>
@@ -1389,6 +1430,9 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
           )
         )}
         {shipments.map((shipment) => {
+          if (showClerkLabels) {
+            return <ClerkLabelCard key={shipment.id} shipment={shipment} busy={!!busy} moving={busy === `clerk-label:${shipment.id}`} onNext={() => void moveClerkLabel(shipment)} />;
+          }
           const lead = shipment.lead;
           const chName = storePhone
             ? shipmentSoldConditionLabel(shipment.items)

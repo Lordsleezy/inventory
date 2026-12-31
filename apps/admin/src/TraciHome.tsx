@@ -19,6 +19,7 @@ type Props = {
 
 const ROWS: { id: TraciQueue; title: string; hint: string }[] = [
   { id: 'verifyWeight', title: 'Need weighing', hint: 'Confirm the unpacked item weight' },
+  { id: 'needsLabel', title: 'Need a label', hint: 'Get the label, then tap Next' },
   { id: 'toShip', title: 'Ready to ship', hint: 'Weight is saved, not packaged yet' },
   { id: 'packaged', title: 'Packaged', hint: 'Waiting to be marked shipped' },
 ];
