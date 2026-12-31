@@ -21,3 +21,10 @@ test('bulk ship keeps failed orders selected', async () => {
   assert.deepEqual(res.failedIds, ['c']);
   assert.match(res.error, /SKU 3: it is not packaged/);
 });
+
+test('admins and clock login 2222 get bulk ship on desktop and mobile', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(read('./OrdersPage.tsx'), /shipSelect = \(!packOnly \|\| ordersOnly\) && view === 'packaged'/);
+  assert.match(read('./appMode/AppOrders.tsx'), /shipSelect = \(isAdmin \|\| ordersOnly\) && seg === 'packaged'/);
+});
