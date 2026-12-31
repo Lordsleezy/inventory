@@ -44,6 +44,7 @@ type Props = {
   showMarkShipped?: boolean;
   onMarkShipped?: () => void;
   selectMode?: boolean;
+  bulkShip?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
   suggestHint?: string;
@@ -55,7 +56,7 @@ export function AppOrderRow({
   onOpen, onPrint, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   hideMoney = false, showStepBack, onStepBack,
   showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy, showWorkingVideo, onWorkingVideoFile, onWorkingVideoError, videoBusy, showMarkShipped, onMarkShipped,
-  selectMode = false, selected = false, onToggleSelect, suggestHint, storePhone = false,
+  selectMode = false, selected = false, onToggleSelect, bulkShip = !!0, suggestHint, storePhone = false,
 }: Props) {
   const locLine = orderLocationLine(locationCode, locationOptions);
   const chip = orderChip(order);
@@ -85,7 +86,7 @@ export function AppOrderRow({
   const problemText = inReview ? 'Needs review' : needsWeight ? 'Verify weight' : needsLabel ? 'Needs label' : chip.text;
 
   return (
-    <div className={`app-row app-order-row-v2${needsLabel || needsWeight ? ' needs-label' : ''}${selected ? ' selected' : ''}`}>
+    <div className={`app-row app-order-row-v2${needsLabel || needsWeight ? ' needs-label' : ''}${selected ? ' selected' : ''}${bulkShip ? ' bulk-ship-row' : ''}`}>
       <div className="app-order-row-mainline">
         {selectMode && (
           <label className="app-order-check">

@@ -28,3 +28,4 @@ import './floor-retail.css';
 import './tickets.css';
 import './traciHome.css';
 import './clerkLabel.css';
+import './bulkShip.css';

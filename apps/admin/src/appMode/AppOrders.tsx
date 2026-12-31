@@ -46,6 +46,8 @@ import { OrderPackPrepGate, orderPackPrepDone } from '../OrderPackPrepGate';
 import { resyncOrders } from '../orderResync';
 import { clerkLabelIds, clerkLabelShipment, markClerkLabelDone } from '../clerkLabel';
 import { ClerkLabelCard } from '../ClerkLabelCard';
+import { bulkShipSelected, bulkShippable, markRowsShipped, toggleBulkShip } from '../bulkShip';
+import { BulkShipBar } from '../BulkShipBar';
 
 type Seg = 'verifyWeight' | 'needsReview' | 'needsLabel' | 'toShip' | 'packaged' | 'shipped' | 'delivered' | 'canceled';
 
@@ -146,6 +148,8 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
   const [resyncNote, setResyncNote] = useState('');
   const [ticketSent, setTicketSent] = useState(!!0);
   const [labelMoved, setLabelMoved] = useState(!!0);
+  const [shipIds, setShipIds] = useState<string[]>([]);
+  const [shipNote, setShipNote] = useState('');
   const clerkLabels = ordersOnly && !isAdmin;
   const packProofInput = useRef<HTMLInputElement>(null);
   const [photoTick, setPhotoTick] = useState(0);
@@ -466,6 +470,21 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       if (extra) setBundleNote(extra);
     });
     return ok;
+  }
+
+  async function markSelectedShipped() {
+    const rows = bulkShipSelected(shipments, shipIds);
+    if (busy || !rows.length) return;
+    setBusy('bulk-ship');
+    setError('');
+    setShipNote('');
+    const res = await markRowsShipped(client, rows);
+    setShipIds(res.failedIds);
+    setShipNote(res.note);
+    setError(res.error);
+    dropInflightWebOrders();
+    await load();
+    setBusy('');
   }
 
   async function markDelivered(o: WebOrder) {
@@ -1275,6 +1294,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       : seg === 'packaged' ? shipmentBuckets.packaged.length
         : 0;
   const showClerkLabels = clerkLabels && seg === 'needsLabel';
+  const shipSelect = isAdmin && seg === 'packaged';
   const clerkLabelCount = shipmentBuckets.needsLabel.length;
   const retailSub = !storePhone ? ''
     : showClerkLabels
@@ -1388,7 +1408,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
             role="tab"
             aria-selected={seg === id}
             className={seg === id ? 'active' : ''}
-            onClick={() => { setSeg(id); setTicketSent(!!0); setLabelMoved(!!0); setSelectedIds([]); setBundlePickMode(false); }}
+            onClick={() => { setSeg(id); setTicketSent(!!0); setLabelMoved(!!0); setShipIds([]); setShipNote(''); setSelectedIds([]); setBundlePickMode(false); }}
           >
             {storePhone ? <><b>{n}</b><span>{STORE_PHONE_SEG[id] || label}</span></> : <>{label} {n}</>}
           </button>
@@ -1411,6 +1431,8 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
           />
         </div>
       )}
+      {shipSelect && <BulkShipBar rows={shipments} ids={shipIds} busy={busy === 'bulk-ship'} onChange={setShipIds} onShip={() => void markSelectedShipped()} />}
+      {shipSelect && shipNote && <p className="order-ticket-sent" role="status">{shipNote}</p>}
       {ticketSent && <p className="order-ticket-sent" role="status">Ticket submitted</p>}
       {labelMoved && showClerkLabels && <p className="order-ticket-sent" role="status">Moved to Pack</p>}
       {error && <p className="app-inline-error">{error}</p>}
@@ -1438,6 +1460,9 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
             ? shipmentSoldConditionLabel(shipment.items)
             : CHANNEL[(lead.channel || 'website').toLowerCase()] || lead.channel || 'Website';
           const tail = seeTracking && !orderNeedsLabel(lead) ? trackingTail(lead) : '';
+          const pick = shipSelect && bulkShippable(shipment)
+            ? { selected: shipment.items.every((row) => shipIds.includes(row.id)), onToggle: () => { if (busy !== 'bulk-ship') setShipIds((prev) => toggleBulkShip(prev, shipment)); } }
+            : undefined;
           if (shipment.bundled) {
             const rowPackaged = seg === 'toShip' && shipment.items.every((o) => orderCanMarkPackaged(o) || o.packaged_at);
             const unbundleOk = canUnbundle(shipment.items).ok;
@@ -1445,6 +1470,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
               <AppShipmentCard
                 key={shipment.id}
                 shipment={shipment}
+                bulkShip={pick}
                 client={client}
                 photoMap={photoMap}
                 photoUrls={photoUrls}
@@ -1520,9 +1546,10 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
               showMarkShipped={seg === 'packaged'}
               onMarkShipped={() => { void markShipped(o); }}
               storePhone={storePhone}
-              selectMode={selectMode}
-              selected={selectedIds.includes(o.id)}
-              onToggleSelect={() => toggleSelectOrder(o)}
+              selectMode={selectMode || !!pick}
+              bulkShip={!!pick}
+              selected={pick ? pick.selected : selectedIds.includes(o.id)}
+              onToggleSelect={pick ? pick.onToggle : () => toggleSelectOrder(o)}
               suggestHint={suggestById.get(o.id)}
             />
           );

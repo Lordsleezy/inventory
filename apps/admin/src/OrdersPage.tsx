@@ -43,6 +43,8 @@ import { OrderReviewCard } from './OrderReviewCard';
 import type { WeightReview } from './weightOrderTicket';
 import { clerkLabelIds, clerkLabelShipments, markClerkLabelDone } from './clerkLabel';
 import { ClerkLabelCard } from './ClerkLabelCard';
+import { bulkShipSelected, bulkShippable, markRowsShipped, toggleBulkShip } from './bulkShip';
+import { BulkShipBar } from './BulkShipBar';
 
 const CHANNEL_LABEL: Record<string, string> = {
   website: 'Website',
@@ -220,6 +222,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
   const [openId, setOpenId] = useState<string | null>(null);
   const [ticketSent, setTicketSent] = useState(!!0);
   const [labelMoved, setLabelMoved] = useState(!!0);
+  const [shipIds, setShipIds] = useState<string[]>([]);
+  const [shipNote, setShipNote] = useState('');
   const clerkLabels = packOnly && ordersOnly;
   const [deskLineId, setDeskLineId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
@@ -401,6 +405,16 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
     setBusy(o.id + 'shipped'); setError('');
     const { error: e } = await client.rpc('portal_mark_order_shipped', { p_order: o.id });
     if (e) setError(e.message === 'order_not_packaged' ? 'Tap Packaged before marking it shipped.' : e.message);
+    await load(); setBusy(null);
+  }
+
+  async function markSelectedShipped() {
+    const rows = bulkShipSelected(activeShipments, shipIds);
+    if (busy || !rows.length) return;
+    setBusy('bulk-ship'); setError(''); setShipNote('');
+    const res = await markRowsShipped(client, rows);
+    setShipIds(res.failedIds); setShipNote(res.note); setError(res.error);
+    dropInflightWebOrders();
     await load(); setBusy(null);
   }
 
@@ -765,6 +779,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
   const active = activeShipments.flatMap((ship: DeskShipment) => ship.items);
   const summary = useMemo(() => breakdown(groups[view]), [groups, view]);
   const showClerkLabels = clerkLabels && view === 'needsLabel';
+  const shipSelect = !packOnly && view === 'packaged';
   const selectMode = !showClerkLabels && (view === 'needsLabel' || view === 'toShip');
   const selectedOrders = useMemo(() => {
     const ids = new Set(selectedIds);
@@ -855,6 +870,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
     setView(next);
     setTicketSent(!!0);
     setLabelMoved(!!0);
+    setShipIds([]);
+    setShipNote('');
     // A weighed order's closed sheet must not reopen later in Pack.
     if (clerkLabels) { setOpenId(null); setDeskLineId(null); }
   }
@@ -1425,6 +1442,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
         <button type="button" className="secondary" onClick={() => setScanOut(true)}>Scan out pickup</button>
       </div>
     )}
+    {shipSelect && <BulkShipBar rows={activeShipments} ids={shipIds} busy={busy === 'bulk-ship'} onChange={setShipIds} onShip={() => void markSelectedShipped()} />}
+    {shipSelect && shipNote && <p className="order-ticket-sent" role="status">{shipNote}</p>}
     {view==='toShip' && <button type="button" className="desktop-pick-list" disabled={!active.length} onClick={()=>document.querySelector('.ticket.order')?.scrollIntoView({behavior:'smooth',block:'start'})}>
       <span><strong>Pick list</strong><small>sorted by bay · row · bin</small></span><b>Start ›</b>
     </button>}
@@ -1448,7 +1467,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
           </div>
         )
         : <table className="desk-table">
-            <thead><tr>{selectMode ? <th aria-label="Select" /> : null}<th>SKU</th><th>Item</th>{packOnly ? null : <th>Channel</th>}<th>Status</th>{packOnly ? null : <th>Total</th>}</tr></thead>
+            <thead><tr>{shipSelect ? <th className="bulk-ship-cell" aria-label="Select" /> : null}{selectMode ? <th aria-label="Select" /> : null}<th>SKU</th><th>Item</th>{packOnly ? null : <th>Channel</th>}<th>Status</th>{packOnly ? null : <th>Total</th>}</tr></thead>
             <tbody>
               {activeShipments.map((ship) => {
                 const o = ship.lead;
@@ -1459,6 +1478,11 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
                 const selected = ship.items.every((row) => selectedIds.includes(row.id));
                 const unbundleOk = ship.bundled && canUnbundle(ship.items).ok;
                 return <tr key={ship.id}>
+                  {shipSelect ? (
+                    <td className="bulk-ship-cell">
+                      <input type="checkbox" className="bulk-ship-check" aria-label={`Select SKU ${o.sku}`} disabled={busy === 'bulk-ship' || !bulkShippable(ship)} checked={ship.items.every((row) => shipIds.includes(row.id))} onChange={() => setShipIds((prev) => toggleBulkShip(prev, ship))} />
+                    </td>
+                  ) : null}
                   {selectMode ? (
                     <td>
                       <input

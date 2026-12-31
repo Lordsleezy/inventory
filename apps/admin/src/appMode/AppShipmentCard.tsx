@@ -59,16 +59,17 @@ type Props = {
   onToggleExpand: () => void;
   hideMoney?: boolean;
   storePhone?: boolean;
+  bulkShip?: { selected: boolean; onToggle: () => void };
 };
 
-/** Compact card for a manually bundled shipment only. No checkboxes. */
+/** Compact card for a manually bundled shipment. Only the Ship tab adds a checkbox. */
 export function AppShipmentCard({
   shipment, client, photoMap, photoUrls, locations, locationOptions = [], money, channelName, trackingTail,
   onOpen, onOpenShipment, onUrl, showUpload, onUpload, showAddWeight, onAddWeight,
   onPrint, showPackaged, onPackaged, packagedBusy, showTakePhotos, onTakePhotoFiles, photosBusy,
   showWorkingVideo, onWorkingVideoFile, onWorkingVideoError, videoBusy,
   showMarkShipped, onMarkShipped, showUnbundle, onUnbundle, unbundleBusy,
-  expanded, onToggleExpand, hideMoney = false, storePhone = false,
+  expanded, onToggleExpand, bulkShip, hideMoney = false, storePhone = false,
 }: Props) {
   const lead = shipment.lead;
   const needsLabel = orderNeedsLabel(lead);
@@ -96,8 +97,7 @@ export function AppShipmentCard({
     || (showUnbundle && onUnbundle),
   );
 
-  return (
-    <div className={`app-row app-shipment-card compact${needsLabel || needsWeight ? ' needs-label' : ''}`}>
+  const head = (
       <button
         type="button"
         className="app-order-open-v2"
@@ -150,6 +150,18 @@ export function AppShipmentCard({
           )}
         </span>
       </button>
+  );
+
+  return (
+    <div className={`app-row app-shipment-card compact${needsLabel || needsWeight ? ' needs-label' : ''}${bulkShip ? ' bulk-ship-row' : ''}`}>
+      {bulkShip ? (
+        <div className="app-order-row-mainline">
+          <label className="app-order-check">
+            <input type="checkbox" checked={bulkShip.selected} onChange={bulkShip.onToggle} aria-label={`Select SKU ${lead.sku}`} />
+          </label>
+          {head}
+        </div>
+      ) : head}
       <div className="app-shipment-lines compact" data-open={expanded ? 'true' : 'true'}>
           {shipment.items.map((order) => {
             const lineLocLine = orderLocationLine(locations[order.sku]?.[0], locationOptions);

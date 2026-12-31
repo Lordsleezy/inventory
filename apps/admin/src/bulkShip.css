@@ -1,0 +1,18 @@
+.bulk-ship-bar { flex: 0 0 auto; display: flex !important; flex-direction: row !important; align-items: center; gap: 16px; margin: 0 0 12px; }
+.orders-retail > .bulk-ship-bar { justify-content: space-between; margin: 0 16px 10px; }
+.bulk-ship-bar .bulk-ship-all { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 10px; margin: 0 !important; font-weight: 600; cursor: pointer; }
+.bulk-ship-all input, .bulk-ship-check, .bulk-ship-row .app-order-check input {
+  -webkit-appearance: checkbox !important; appearance: auto !important;
+  width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important;
+  margin: 0 !important; padding: 0 !important; flex: 0 0 auto; accent-color: #1f4e79 !important; cursor: pointer; opacity: 1 !important;
+}
+.bulk-ship-bar .bulk-ship-go {
+  width: auto !important; min-width: 120px; min-height: 42px; margin: 0 !important; padding: 0 18px !important;
+  border: 0 !important; border-radius: 12px !important; font-size: 15px !important; font-weight: 700 !important; cursor: pointer;
+}
+.bulk-ship-bar .bulk-ship-go, html.paul-ui.desk .bulk-ship-bar .bulk-ship-go, html.paul-ui.floor-retail.app-mode .app-mode-root .bulk-ship-bar .bulk-ship-go {
+  background: #1f4e79 !important; background-color: #1f4e79 !important; color: #fff !important;
+}
+.bulk-ship-bar .bulk-ship-go:disabled { opacity: 0.45 !important; cursor: default; }
+.bulk-ship-cell { width: 36px; }
+html.app-mode .bulk-ship-row .app-order-row-mainline > .app-order-open-v2 { flex: 1 1 auto; min-width: 0; }
