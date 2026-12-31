@@ -127,11 +127,12 @@ export function orderHasClearableLabel(o: StageOrder) {
   );
 }
 
-/** Admin-only undo: fulfillment timestamp, or clearable to_ship label → Needs label. */
+/** Admin-only undo: fulfillment timestamp, a clearable label, or a saved weight. */
 export function orderCanStepBack(o: StageOrder) {
   if (o.status && o.status !== 'paid') return false;
   if (o.delivered_at || o.shipped_at || o.packaged_at || o.picked_up_at) return true;
   if (o.fulfillment === 'ship' && orderHasClearableLabel(o)) return true;
+  if (o.fulfillment === 'ship' && o.weight_verified_at) return true; // pragma: allowlist secret
   return false;
 }
 
@@ -146,7 +147,22 @@ export function orderStepBackActionLabel(o: StageOrder) {
     if (ch === 'ebay' || ch === 'depop') return 'Move back to Needs label';
     return 'Clear label';
   }
+  if (o.weight_verified_at) return 'Move back to Verify weight';
   return 'Step back one step';
+}
+
+/** Confirm text for moving an order back one step. Empty when nothing can be undone. */
+export function orderStepBackConfirm(o: StageOrder) {
+  if (o.delivered_at) return 'Delivered → Shipped';
+  if (o.shipped_at) return o.packaged_at ? 'Shipped → Packaged' : 'Shipped → To ship';
+  if (o.packaged_at) return 'Packaged → To ship';
+  if (o.picked_up_at) return 'Picked up → Awaiting pickup';
+  if (orderHasClearableLabel(o)) return 'To ship → Needs label';
+  if (o.weight_verified_at) {
+    const ch = (o.channel || '').toLowerCase();
+    return ch === 'ebay' || ch === 'depop' ? 'Needs label → Verify weight' : 'To ship → Verify weight';
+  }
+  return '';
 }
 
 export function orderStage(o: StageOrder): OrderStage {

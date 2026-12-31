@@ -9,7 +9,7 @@ import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from '.
 import { sortLocationChoices, type LocationChoice } from '../locationPlace';
 import { fileToBase64, labelFileUrl, orderAdmin } from '../orderLabel';
 import { PRINT_PAPER, canShareLabelFile, currentLabelPrintKind, loadPrintableLabel, openShippingLabel, phoneLabelPrint, shareWasCancelled, shareWarmedLabel, showPhoneLabel } from '../labelPrint';
-import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, packagedStale, shipmentListStage, shipmentQueue, shippedStale, trackingTail, type OrderStage } from '../orderStage';
+import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, orderStepBackConfirm, packagedStale, shipmentListStage, shipmentQueue, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { dropInflightWebOrders, loadOrderConditions, loadPortalWebOrders } from '../webOrders';
 import { SEG_SHORT, STORE_PHONE_SEG, orderSoldConditionLabel, shipmentSoldConditionLabel } from '../orderDisplay';
@@ -747,11 +747,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
 
   async function stepBack(o: WebOrder) {
     if (!isAdmin) return;
-    const step = o.delivered_at ? 'Delivered → Shipped'
-      : o.shipped_at ? (o.packaged_at ? 'Shipped → Packaged' : 'Shipped → To ship')
-        : o.packaged_at ? 'Packaged → To ship'
-          : o.picked_up_at ? 'Picked up → Awaiting pickup'
-            : orderHasClearableLabel(o) ? 'To ship → Needs label' : '';
+    const step = orderStepBackConfirm(o);
     if (!step) { setError('There is no completed fulfillment step to undo.'); return; }
     if (!window.confirm(`Are you sure? Move this order back one step (${step}). The sale and money stay unchanged.`)) return;
     await runAction('step-back', async () => {
@@ -767,10 +763,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
   async function stepBackShipment(shipment: ShipmentView) {
     if (!isAdmin) return;
     const lead = shipment.lead;
-    const step = lead.delivered_at ? 'Delivered → Shipped'
-      : lead.shipped_at ? (lead.packaged_at ? 'Shipped → Packaged' : 'Shipped → To ship')
-        : lead.packaged_at ? 'Packaged → To ship'
-          : orderHasClearableLabel(lead) ? 'To ship → Needs label' : '';
+    const step = orderStepBackConfirm(lead);
     if (!step) { setError('There is no completed fulfillment step to undo.'); return; }
     if (!window.confirm(`Are you sure? Move this whole shipment back one step (${step}). The sale and money stay unchanged.`)) return;
     await runAction('step-back', async () => {

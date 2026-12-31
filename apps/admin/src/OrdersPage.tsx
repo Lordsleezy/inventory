@@ -14,7 +14,7 @@ import { fileToBase64, labelFileUrl, orderAdmin } from './orderLabel';
 import { openShippingLabel } from './labelPrint';
 import {
   canBuyLabel, clerkMadeLabel, hasLabel, orderCanStepBack, orderChip, orderHasClearableLabel,
-  orderNeedsLabel, orderQueue, orderStage, orderStepBackActionLabel, orderTimeline, packagedStale, shipmentQueue, shippedStale,
+  orderNeedsLabel, orderQueue, orderStage, orderStepBackActionLabel, orderStepBackConfirm, orderTimeline, packagedStale, shipmentQueue, shippedStale,
   weightChanged,
 } from './orderStage';
 import { loadLocationChoices, loadOrderLocations, orderLocationCompare } from './locationOrder';
@@ -560,11 +560,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
     }
   }
   async function stepBack(o: WebOrder) {
-    const step = o.delivered_at ? 'Delivered → Shipped'
-      : o.shipped_at ? (o.packaged_at ? 'Shipped → Packaged' : 'Shipped → To ship')
-        : o.packaged_at ? 'Packaged → To ship'
-          : o.picked_up_at ? 'Picked up → Awaiting pickup'
-            : orderHasClearableLabel(o) ? 'To ship → Needs label' : '';
+    const step = orderStepBackConfirm(o);
     if (!step) { setError('There is no completed fulfillment step to undo.'); return; }
     if (!window.confirm(`Are you sure? Move this order back one step (${step}). The sale and money stay unchanged.`)) return;
     setBusy(o.id + 'step-back'); setError('');
@@ -1241,6 +1237,11 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
             <button type="button" className="primary" disabled={!!busy || !labeled} onClick={() => void printOrderLabel(o)}>Print label</button>
             {o.label_tracking_mismatch && <span className="hint">This PDF does not match the tracking number on eBay.</span>}
             {o.marketplace_tracking_number && !o.label_storage_path && <span className="hint">eBay already has tracking {o.marketplace_tracking_number}. Upload the PDF.</span>}
+            {orderCanStepBack(o) && (
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => void stepBack(o)}>
+                {busy === o.id + 'step-back' ? 'Saving…' : 'Move back one step'}
+              </button>
+            )}
           </div>
         )}
         </section>
