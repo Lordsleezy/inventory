@@ -49,3 +49,4 @@ html.paul-ui.desk .clerk-label-card .clerk-label-next {
   color: #fff !important;
 }
 .clerk-label-list { display: grid; gap: 10px; margin-top: 12px; max-width: 760px; }
+html.paul-ui.desk .clerk-label-list .clerk-label-card { background: #fff !important; background-color: #fff !important; }

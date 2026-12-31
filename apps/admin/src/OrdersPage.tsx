@@ -554,7 +554,15 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
     if (!step) { setError('There is no completed fulfillment step to undo.'); return; }
     if (!window.confirm(`Are you sure? Move this order back one step (${step}). The sale and money stay unchanged.`)) return;
     setBusy(o.id + 'step-back'); setError('');
-    const { error: e } = await client.rpc('portal_order_step_back', { p_order: o.id });
+    // Undo Next for every line in the box.
+    const undoIds = o.clerk_label_done_at && orderStage(o) === 'toShip'
+      ? (activeShipments.find((ship) => ship.items.some((row) => row.id === o.id))?.items || [o]).filter((row) => row.clerk_label_done_at).map((row) => row.id)
+      : [o.id];
+    let e: { message: string } | null = null;
+    for (const id of undoIds) {
+      ({ error: e } = await client.rpc('portal_order_step_back', { p_order: id }));
+      if (e) break;
+    }
     if (e) {
       setError(e.message === 'void_label_first'
         ? 'Void the bought label first, then this order returns to Needs label.'
@@ -847,6 +855,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
     setView(next);
     setTicketSent(!!0);
     setLabelMoved(!!0);
+    // A weighed order's closed sheet must not reopen later in Pack.
+    if (clerkLabels) { setOpenId(null); setDeskLineId(null); }
   }
 
   const renderTicket = (o: WebOrder) => {
