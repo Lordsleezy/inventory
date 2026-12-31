@@ -28,6 +28,19 @@ html.paul-ui.floor-retail .app-pull-sheet {
   padding-bottom: calc(72px + var(--floor-tab-safe, env(safe-area-inset-bottom, 0px))) !important;
 }
 
+html.paul-ui.floor-retail .app-mode-root .app-order-step-back {
+  display: block !important;
+  width: calc(100% - 32px) !important;
+  margin: 8px 16px 12px !important;
+  min-height: 48px !important;
+  border: 1px solid #d0d7df !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a2330 !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+}
 html.paul-ui.floor-retail .app-mode-root .app-tabbar {
   background: var(--retail-surface) !important;
   background-color: var(--retail-surface) !important;

@@ -1147,6 +1147,18 @@ html.app-mode .app-order-weight-old {
   font-weight: 600;
 }
 
+html.app-mode .app-order-step-back {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 8px 16px 12px;
+  min-height: 48px;
+  border: 1px solid #d0d7df;
+  border-radius: 14px;
+  background: #fff;
+  color: #1a2330;
+  font-size: 16px;
+  font-weight: 700;
+}
 html.app-mode .app-order-text-back {
   display: block;
   margin: 0 16px 24px;

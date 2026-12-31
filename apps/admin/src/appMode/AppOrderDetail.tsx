@@ -473,6 +473,11 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           />
         )}
 
+        {isAdmin && orderCanStepBack(order) && (
+          <button type="button" className="app-order-step-back" disabled={!!busy} onClick={onStepBack}>
+            {busy === 'step-back' ? 'Saving…' : 'Move back one step'}
+          </button>
+        )}
         {isAdmin && !order.delivered_at && !order.picked_up_at && paid && (
           <button type="button" className="app-order-cancel" disabled={!!busy} onClick={onFloorCancel}>Cancel order</button>
         )}

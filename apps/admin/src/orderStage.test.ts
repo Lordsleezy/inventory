@@ -34,6 +34,12 @@ test('orderCanStepBack on paid fulfillment timestamps or a clearable to-ship lab
   assert.equal(orderStepBackActionLabel({
     status: 'paid', fulfillment: 'ship', packaged_at: day,
   }), 'Move back to To ship');
+  assert.equal(orderCanStepBack({
+    status: 'paid', fulfillment: 'ship', channel: 'ebay', weight_verified_at: day,
+  }), true); // pragma: allowlist secret
+  assert.equal(orderStepBackActionLabel({
+    status: 'paid', fulfillment: 'ship', channel: 'ebay', weight_verified_at: day,
+  }), 'Move back to Verify weight');
 });
 
 test('verify weight comes before needs label and package', () => {

@@ -430,6 +430,11 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
         )}
 
         {error && <p className="app-inline-error">{error}</p>}
+        {isAdmin && orderCanStepBack(lead) && (
+          <button type="button" className="app-order-step-back" disabled={!!busy} onClick={onStepBack}>
+            {busy === 'step-back' ? 'Saving…' : 'Move back one step'}
+          </button>
+        )}
         {!isAdmin && needsWeight && (
           <WeightOrderTicket
             client={client}
