@@ -779,7 +779,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
   const active = activeShipments.flatMap((ship: DeskShipment) => ship.items);
   const summary = useMemo(() => breakdown(groups[view]), [groups, view]);
   const showClerkLabels = clerkLabels && view === 'needsLabel';
-  const shipSelect = (!packOnly || ordersOnly) && view === 'packaged';
+  const shipSelect = view === 'packaged';
   const selectMode = !showClerkLabels && (view === 'needsLabel' || view === 'toShip');
   const selectedOrders = useMemo(() => {
     const ids = new Set(selectedIds);
