@@ -11,9 +11,11 @@ html.paul-ui.floor-retail .orders-retail-rail.has-clerk-label { grid-template-co
   border-radius: 16px;
   text-align: left;
 }
-.clerk-label-copy { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.clerk-label-copy { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .clerk-label-buyer { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.clerk-label-line { display: grid; gap: 1px; }
 .clerk-label-item { font-size: 14px; line-height: 1.35; color: #5b6775; }
+.clerk-label-sku { font-size: 13px; font-weight: 600; line-height: 1.35; color: #5b6775; }
 .clerk-label-card .clerk-label-next {
   flex: 0 0 auto;
   width: auto !important;
@@ -41,7 +43,8 @@ html.paul-ui.floor-retail.app-mode .app-mode-root .orders-retail .clerk-label-ca
   color: var(--retail-ink, #14202b) !important;
 }
 html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-buyer { color: var(--retail-ink, #14202b) !important; }
-html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-item { color: var(--retail-muted, #5c6b78) !important; }
+html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-item,
+html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-sku { color: var(--retail-muted, #5c6b78) !important; }
 html.paul-ui.floor-retail.app-mode .app-mode-root .clerk-label-card .clerk-label-next,
 html.paul-ui.desk .clerk-label-card .clerk-label-next {
   background: #1f4e79 !important;

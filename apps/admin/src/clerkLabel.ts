@@ -3,7 +3,7 @@ import { displayOrderTitle } from './orderDisplay.ts';
 import { listShipments } from './orderShipments.ts';
 import { orderStage, shipmentQueue, type StageOrder } from './orderStage.ts';
 
-/** Clock login 2222's Label tab: buyer, item, and a Next button. */
+/** Clock login 2222's Label tab: buyer, item, SKU, and a Next button. */
 
 export type ClerkLabelOrder = StageOrder & {
   id?: string | null;
@@ -52,6 +52,11 @@ export function clerkLabelBuyer(items: ClerkLabelOrder[]) {
 
 export function clerkLabelItem(o: ClerkLabelOrder) {
   return displayOrderTitle(o.title || o.marketplace_title);
+}
+
+export function clerkLabelSku(o: ClerkLabelOrder) {
+  const sku = String(o.sku || '').trim();
+  return sku && sku !== 'UNMATCHED' ? `SKU ${sku}` : '';
 }
 
 export function clerkLabelIds(items: ClerkLabelOrder[]) {

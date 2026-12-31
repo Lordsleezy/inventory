@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { clerkLabelBuyer, clerkLabelError, clerkLabelIds, clerkLabelItem, clerkLabelShipments, type ClerkLabelOrder } from './clerkLabel.ts';
+import { clerkLabelBuyer, clerkLabelError, clerkLabelIds, clerkLabelItem, clerkLabelShipments, clerkLabelSku, type ClerkLabelOrder } from './clerkLabel.ts';
 import { clerkMadeLabel, hasLabel, orderCanMarkPackaged, orderCanStepBack, orderChip, orderStage, orderTimeline } from './orderStage.ts';
 import { traciOrderCounts } from './traciHome.ts';
 
@@ -34,7 +34,9 @@ test('a bundle waits for every weight and moves together', () => {
   assert.deepEqual(clerkLabelIds(ships[0].items).sort(), ['1', '2']);
 });
 
-test('card text is the buyer name and item name', () => {
+test('card text is the buyer name, item name, and SKU', () => {
+  assert.equal(clerkLabelSku(ebay('12515')), 'SKU 12515');
+  assert.equal(clerkLabelSku(ebay('UNMATCHED')), '');
   assert.equal(clerkLabelBuyer([ebay('1')]), 'Pat Buyer');
   assert.equal(clerkLabelBuyer([ebay('1', { buyer_name: ' ' })]), 'pat_99');
   assert.equal(clerkLabelBuyer([{}]), 'No buyer name');
