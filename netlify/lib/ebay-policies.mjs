@@ -1,7 +1,7 @@
 /**
  * Business policies for the store selling account.
  * Required: Calculated Shipping – Buyer Pays (no free shipping, no local pickup),
- * 30-day returns with the buyer paying return shipping, and a payment policy.
+ * no returns on the listing, and a payment policy.
  */
 import { assertEbaySellerWrite, ebayFetchAccount, markAccountPolicies } from "./ebay-accounts.mjs";
 import { marketplaceIdFromEnv } from "./ebay-env.mjs";
@@ -9,25 +9,29 @@ import { ensureNoAutoApproveReturns } from "./ebay-returns.mjs";
 
 const POLICY_NAMES = {
   payment: "OBI Payments",
-  returnP: "OBI Returns – 30 Day Buyer Pays",
-  /** Previous name. Updated in place so listings already on this policy pick up the new terms. */
-  returnPLegacy: "OBI No Returns – As Is",
+  returnP: "OBI No Returns",
+  /** Previous names. Updated in place so listings already on this policy pick up the new terms. */
+  returnPLegacy: "OBI Returns – 30 Day Buyer Pays",
+  returnPLegacyAsIs: "OBI No Returns – As Is",
   fulfillment: "OBI Calculated Shipping – Buyer Pays",
   /** Separate from calculated shipping — used only for local-pickup listings. */
   localPickup: "OBI Local Pickup Only",
 };
 
-/** Returns accepted, 30 days, buyer pays the return label. Original outbound shipping is not part of this policy. */
-export function buyerPaysReturnPolicyBody(market) {
+/** Listings do not offer returns. eBay Money Back Guarantee claims can still be opened. */
+export function noReturnsPolicyBody(market) {
   return {
     name: POLICY_NAMES.returnP,
     marketplaceId: market,
     categoryTypes: [{ name: "ALL_EXCLUDING_MOTORS_VEHICLES", default: true }],
-    returnsAccepted: true,
-    returnPeriod: { value: 30, unit: "DAY" },
-    returnShippingCostPayer: "BUYER",
-    refundMethod: "MONEY_BACK",
+    returnsAccepted: false,
+    internationalOverride: { returnsAccepted: false },
   };
+}
+
+/** Older callers still write the no-returns policy. */
+export function buyerPaysReturnPolicyBody(market) {
+  return noReturnsPolicyBody(market);
 }
 
 function policyIdOf(row, kind) {
@@ -92,10 +96,11 @@ async function ensureBuyerPaysReturns(account, market, existing) {
   const named =
     findNamed(existing, "return", POLICY_NAMES.returnP) ||
     findNamed(existing, "return", POLICY_NAMES.returnPLegacy) ||
+    findNamed(existing, "return", POLICY_NAMES.returnPLegacyAsIs) ||
     (existing || []).find((row) => String(row?.returnPolicyId || row?.policyId || "") === String(account.return_policy_id || "")) ||
     null;
   const id = policyIdOf(named, "return");
-  const body = buyerPaysReturnPolicyBody(market);
+  const body = noReturnsPolicyBody(market);
   if (id) {
     const updated = await ebayFetchAccount(account, "PUT", `/sell/account/v1/return_policy/${id}`, body);
     return String(updated.returnPolicyId || updated.id || id);
@@ -253,7 +258,7 @@ export async function ensureLocalPickupFulfillmentPolicy(account) {
 }
 
 /**
- * Reuse existing payment + buyer-pays return policies and attach the pickup fulfillment policy.
+ * Reuse existing payment + no-returns policies and attach the pickup fulfillment policy.
  * Never creates duplicate payment/return policies.
  */
 export async function policiesForLocalPickup(account) {
@@ -274,7 +279,7 @@ export async function policiesForLocalPickup(account) {
   };
 }
 
-/** Update or create the buyer-pays return policy. Does not touch payment or shipping policies. */
+/** Update or create the no-returns policy. Does not touch payment or shipping policies. */
 export async function applyBuyerPaysReturnPolicy(account) {
   if (!account) throw new Error("eBay account required");
   assertEbaySellerWrite(account);

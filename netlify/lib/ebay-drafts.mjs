@@ -1041,10 +1041,7 @@ export async function resolveBusinessPolicies(storeId, { force = false } = {}) {
           name: "Floor returns",
           marketplaceId: process.env.EBAY_MARKETPLACE_ID || "EBAY_US",
           categoryTypes: [{ name: "ALL_EXCLUDING_MOTORS_VEHICLES", default: true }],
-          returnsAccepted: true,
-          returnPeriod: { value: 30, unit: "DAY" },
-          refundMethod: "MONEY_BACK",
-          returnShippingCostPayer: "BUYER",
+          returnsAccepted: false,
         });
       }
       if (!free || !calculated) await createSandboxPolicies(storeId);

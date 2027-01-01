@@ -1,5 +1,5 @@
 /**
- * Create or update the 30-day buyer-pays return policy on each connected eBay
+ * Create or update the no-returns policy on each connected eBay
  * account and store that id. Does not revise listings, prices, or shipping.
  * Description updates are scripts/ebay-return-description-apply.mjs.
  */

@@ -7,7 +7,7 @@
 import { gtinIssue } from "./gtin.mjs";
 
 export const CLEARANCE_FOOTER_TEXT =
-  "Open-box clearance item. Item may show signs of use or handling, although it shouldn't. Returns are accepted within 30 days. On a change-of-mind return, the buyer pays return shipping. If anything isn't as described, contact us and we'll make it right.";
+  "Open-box clearance item. Item may show signs of use or handling, although it shouldn't. No returns. If anything isn't as described, contact us and we'll make it right.";
 
 export const CLEARANCE_FOOTER_MARK = "Open-box clearance item. Item may show signs of use or handling";
 
@@ -76,11 +76,11 @@ export function appendClearanceFooter(description) {
   return `${trimmed}\n${html}`;
 }
 
-/** Drop old "no returns" sentences, then put the current returns footer on the description. */
+/** Drop the old 30-day returns footer, then put the no-returns footer on the description. */
 export function descriptionWithReturns(description) {
   const cleaned = stripClearanceFooter(description)
-    .replace(/\n*\s*Sold as-is\.\s*No returns\.\s*/gi, "\n")
-    .replace(/\bNo returns(?:\s+accepted)?\b\.?/gi, "")
+    .replace(/\n*\s*Returns are accepted within 30 days\.\s*/gi, "\n")
+    .replace(/\n*\s*On a change-of-mind return, the buyer pays return shipping\.\s*/gi, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return appendClearanceFooter(cleaned);
