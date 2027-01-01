@@ -555,7 +555,7 @@ async function ensurePolicies(storeId, accountHint = {}) {
 
   let returnP = policyIdOf(returns[0], "return");
   const payment = await ensurePaymentPolicy(storeId, market, payments[0]);
-  if (returnP && returns[0]?.returnsAccepted === false) {
+  if (returnP && returns[0]?.returnsAccepted === true) {
     const updated = await ebayFetch(storeId, "PUT", `/sell/account/v1/return_policy/${returnP}`, buyerPaysReturnPolicyBody(market));
     returnP = updated.returnPolicyId || updated.id || returnP;
   }
@@ -564,10 +564,7 @@ async function ensurePolicies(storeId, accountHint = {}) {
       name: "Floor returns",
       marketplaceId: market,
       categoryTypes: [{ name: "ALL_EXCLUDING_MOTORS_VEHICLES", default: true }],
-      returnsAccepted: true,
-      returnPeriod: { value: 30, unit: "DAY" },
-      refundMethod: "MONEY_BACK",
-      returnShippingCostPayer: "BUYER",
+      returnsAccepted: false,
     });
     returnP = created.returnPolicyId || created.id;
   }

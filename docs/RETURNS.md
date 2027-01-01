@@ -29,7 +29,7 @@ Full setup (redirect URL, Manage API scopes, env list): **[docs/TIKTOK_SHOP.md](
 
 ### eBay (ikonikdeals2026)
 
-Listings use the business policy **OBI Returns – 30 Day Buyer Pays**: returns accepted, 30 days, buyer pays return shipping. The desk follows the return reason.
+Listings use the business policy **OBI No Returns**. The listing does not offer returns, which is what stops eBay from automatically accepting a return. A buyer can still open an eBay Money Back Guarantee claim for an item that is not as described, and the desk follows that claim.
 
 **No auto-approve.** When returns are offered and an eBay label is available, eBay often fires `EBAY_RULE_AUTO_APPROVE` (buyer gets a label in seconds) unless the seller requires an RMA. Floor keeps Post-Order preference `rmaRequired: true` on every **Check eBay** sync and whenever business policies are ensured. That forces a manual seller response before the buyer gets a label. Do not turn RMA off in Seller Hub → Return preferences.
 
