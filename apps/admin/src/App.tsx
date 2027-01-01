@@ -838,7 +838,7 @@ export function App() {
   ) : null;
 
   if (phoneAppShell) {
-    return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff'}>
+    return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff' || ordersOnly}>
       {adminReturnBanner}
       <ClientErrorReporter token={session.access_token} />
       <AppModeShell
@@ -919,7 +919,7 @@ export function App() {
     logs: 'Logs',
     settings: 'Settings',
   } as const)[page]);
-  return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff'}><div className={`app${menuOpen ? ' menu-open' : ''}${page === 'register' ? ' register-mode' : ''} dark`}><ClientErrorReporter token={session.access_token} />
+  return <HideClerkGuidesContext.Provider value={deskAccess !== 'staff' || ordersOnly}><div className={`app${menuOpen ? ' menu-open' : ''}${page === 'register' ? ' register-mode' : ''} dark`}><ClientErrorReporter token={session.access_token} />
   {adminReturnBanner}
   <header className="mobile-top">
     <button type="button" className="hamburger" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(o => !o)}>
