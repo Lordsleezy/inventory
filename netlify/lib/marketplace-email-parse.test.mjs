@@ -45,6 +45,11 @@ const depop = parseMail({
 assert.equal(depop.sale, true);
 assert.equal(depop.marketplace, "depop");
 assert.equal(depop.sku, "11410");
+assert.equal(parseMail({
+  subject: "You've made a sale: Eye wipes",
+  text: "You've made a sale!\nSKU: 89032-3\nItem price $19.99",
+  from: { address: "sold@alerts.depop.com" },
+}).sku, "89032-3");
 assert.equal(depop.price, 2200);
 assert.equal(depop.order_number, "DEP-ABC123");
 

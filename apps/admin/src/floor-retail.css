@@ -503,6 +503,45 @@ html.paul-ui.floor-retail .orders-retail .app-order-title {
   color: var(--retail-ink) !important;
 }
 
+html.paul-ui.floor-retail .orders-retail .app-order-grab {
+  display: block;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  line-height: 1.15;
+  color: var(--retail-ink) !important;
+}
+
+html.paul-ui.floor-retail .orders-retail .app-order-pack-sku {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #1f4e79 !important;
+}
+
+html.paul-ui.floor-retail .orders-retail-detail .app-order-pack-banner,
+html.paul-ui.floor-retail .orders-retail-detail .app-order-pack-banner p {
+  background: #14202b !important;
+  background-color: #14202b !important;
+  color: #fff !important;
+}
+
+html.paul-ui.floor-retail .orders-retail-detail .app-order-pack-banner {
+  margin: 4px 16px 10px;
+  padding: 12px 14px 14px;
+  border-radius: 16px;
+}
+
+html.paul-ui.floor-retail .orders-retail-detail .app-order-pack-kicker {
+  color: #ffb020 !important;
+}
+
+html.paul-ui.floor-retail .orders-retail-detail .app-order-pack-check {
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  color: var(--retail-ink) !important;
+}
+
 html.paul-ui.floor-retail .orders-retail .app-order-row-actions {
   justify-content: flex-end;
   gap: 8px;

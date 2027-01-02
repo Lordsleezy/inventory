@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { depopItemTitle, depopProductIds, emailPhotoUrls, matchDepopListing } from './depop-email-match.mjs';
+import { resolveFloorSku } from './floor-sku.mjs';
 
 /**
  * Shared marketplace sale-email parsing + ingest.
@@ -194,11 +195,12 @@ export function parseMail(mail, channels = defaultChannels) {
   const marketplace = marketplaceOf(`${sender} ${mail.subject} ${text.slice(0, 2000)}`, channels);
   const sale = looksLikeSaleNotice(mail.subject, text);
   const sku =
+    text.match(/\bSKU\s*[:#-]?\s*(\d{5}-\d{1,3})\b/i)?.[1] ||
     text.match(/\bSKU\s*[:#-]?\s*(\d{5})\b/i)?.[1] ||
-    // Vendoo / internal subjects often end with (11412)
-    String(mail.subject || '').match(/\((\d{5})\)\s*$/)?.[1] ||
+    // Vendoo / internal subjects often end with (11412) or (89032-3)
+    String(mail.subject || '').match(/\((\d{5}(?:-\d{1,3})?)\)\s*$/)?.[1] ||
     // Depop/Mercari listing bodies sometimes bury "SKU 11412" without a colon.
-    text.match(/\bSKU\s+(\d{5})\b/i)?.[1] ||
+    text.match(/\bSKU\s+(\d{5}(?:-\d{1,3})?)\b/i)?.[1] ||
     null;
   // Depop's "What you'll receive" is a payout, not the item's sale price.
   // Never take the next dollar amount after "You've made a sale" as a price.
@@ -537,7 +539,7 @@ export async function ingestMarketplaceMail(sb, { store, channels, parsed, raw }
   ) {
     try {
       const hints = await geminiEmailHints(p.text);
-      const hintSku = String(hints.sku || '').match(/\b(\d{5})\b/)?.[1];
+      const hintSku = String(hints.sku || '').match(/\b(\d{5}-\d{1,3}|\d{5})\b/)?.[1];
       p.sku = p.sku || hintSku || null;
       p.item_title = hints.item_title || p.item_title;
       p.order_number = p.order_number || hints.order_number;
@@ -683,16 +685,17 @@ export async function ingestMarketplaceMail(sb, { store, channels, parsed, raw }
   const orderKey = orderKeyEarly;
 
   if (p.sku && p.price) {
+    const floorSku = await resolveFloorSku(sb, p.sku);
     const { data: unit } = await sb
       .from('units')
       .select('sku,title,state')
       .eq('store_id', store.id)
-      .eq('sku', p.sku)
+      .eq('sku', floorSku)
       .maybeSingle();
     if (unit?.state === 'available') {
       const r = await sb.rpc('marketplace_ingest_sale', {
         p_store: store.id,
-        p_sku: p.sku,
+        p_sku: floorSku,
         p_channel: p.marketplace,
         p_price_cents: p.price,
         p_order_number: orderKey,

@@ -25,15 +25,21 @@ export function orderPackPick(order: PackPickOrder): { parentSku: string; packSk
 /** Warehouse line. Pack orders lead with the parent SKU Jacob wrote on the bin. */
 export function orderSkuLine(order: PackPickOrder): string {
   const pick = orderPackPick(order);
-  if (pick) return `Pull ${pick.pull} of SKU ${pick.parentSku}`;
+  if (pick) return `Grab ${pick.pull} of SKU ${pick.parentSku}`;
   const sku = String(order.sku || '').trim();
   return sku ? `SKU ${sku}` : 'SKU —';
 }
 
-/** Pack SKU stays visible under the pull line. Empty when the order is not a pack. */
+/** Renamed pack SKU, such as 89032-3. Empty when the order is not a pack. */
 export function orderPackSkuLine(order: PackPickOrder): string {
   const pick = orderPackPick(order);
-  return pick ? `Pack SKU ${pick.packSku}` : '';
+  return pick ? pick.packSku : '';
+}
+
+/** Pack size label for the compact order meta line. */
+export function orderPackOfLine(order: PackPickOrder): string {
+  const pick = orderPackPick(order);
+  return pick ? `Pack of ${pick.packOf}` : '';
 }
 
 /** Multi-unit packing qty from web_orders.line_qty, or null when 1 / missing. */

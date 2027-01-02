@@ -14,11 +14,11 @@ test('displayOrderTitle leaves titles without suffix unchanged', () => {
 });
 
 test('pack orders tell the warehouse to pull singles of the parent SKU', () => {
-  const pack = { sku: '90023', line_qty: 1, pack_parent_sku: '89032', pack_of: 3 };
-  assert.deepEqual(orderPackPick(pack), { parentSku: '89032', packSku: '90023', packOf: 3, pull: 3 });
-  assert.equal(orderSkuLine(pack), 'Pull 3 of SKU 89032');
-  assert.equal(orderPackSkuLine(pack), 'Pack SKU 90023');
-  assert.equal(orderSkuLine({ sku: '90023', line_qty: 2, pack_parent_sku: '89032', pack_of: 3 }), 'Pull 6 of SKU 89032');
+  const pack = { sku: '89032-3', line_qty: 1, pack_parent_sku: '89032', pack_of: 3 };
+  assert.deepEqual(orderPackPick(pack), { parentSku: '89032', packSku: '89032-3', packOf: 3, pull: 3 });
+  assert.equal(orderSkuLine(pack), 'Grab 3 of SKU 89032');
+  assert.equal(orderPackSkuLine(pack), '89032-3');
+  assert.equal(orderSkuLine({ sku: '89032-3', line_qty: 2, pack_parent_sku: '89032', pack_of: 3 }), 'Grab 6 of SKU 89032');
   assert.equal(orderSkuLine({ sku: '89032', line_qty: 1 }), 'SKU 89032');
   assert.equal(orderPackSkuLine({ sku: '89032' }), '');
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { displayProductTitle } from '@floor/store';
+import { skuSortKey } from './skuSort';
 import bwipjs from 'bwip-js/browser';
 export type GroupMember = { sku: string; title: string; state: string; condition: string | null; ask_cents: number | null; sold_price_cents?: number | null; missing?: string[]; defective?: boolean; not_for_sale?: boolean };
 export type GroupedInventory = { group_id?: string | null; group_total?: number; group_in_stock?: number; group_skus?: string[]; group_members?: GroupMember[] };
@@ -62,7 +63,7 @@ export function ReceiveGroupRow({item,client,admin,money,onOpen,onChanged,search
     if(e){setError(e.message);return}setPatch({});setEditing(false);onChanged();
   }
   async function runGroupAction(){
-    const eligible=members.filter(m=>['available','reserved','repair'].includes(m.state)).sort((a,b)=>Number(a.sku)-Number(b.sku)).slice(0,quantity);
+    const eligible=members.filter(m=>['available','reserved','repair'].includes(m.state)).sort((a,b)=>skuSortKey(a.sku)-skuSortKey(b.sku)).slice(0,quantity);
     if(eligible.length!==quantity){setError('Some group units could not be loaded. Expand again after refreshing and retry.');return;}
     if(groupAction==='giveaway'&&!givenTo.trim())return;
     if(!window.confirm(groupAction==='giveaway'?`Give away ${eligible.length} of ${item.group_in_stock} units to ${givenTo.trim()}? Lowest in-stock SKUs: ${eligible.map(m=>m.sku).join(', ')}.`:`Mark ${eligible.length} of ${item.group_in_stock} units defective? Lowest in-stock SKUs: ${eligible.map(m=>m.sku).join(', ')}.`))return;

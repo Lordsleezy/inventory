@@ -150,5 +150,6 @@ test('ebayLotSkus reads combined lot SKUs only', () => {
   assert.deepEqual(ebayLotSkus('11869'), []);
   assert.deepEqual(ebayLotSkus('11869-11869'), []);
   assert.deepEqual(ebayLotSkus('DS-00001-Black-10'), []);
+  assert.deepEqual(ebayLotSkus('89032-3'), []);
   assert.deepEqual(ebayLotSkus(null), []);
 });

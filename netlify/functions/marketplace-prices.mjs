@@ -1,4 +1,5 @@
 import { corsHeaders, json, serviceClient } from '../lib/server.mjs';
+import { isFloorSku, resolveFloorSku } from '../lib/floor-sku.mjs';
 import { connectionAdminFromEvent } from '../lib/server.mjs';
 import { calcListPrice, estimateLabelCost, getFeeConfig } from '../lib/marketplace-pricing.mjs';
 import { wrapHandler, asNetlifyFunction } from '../lib/floor-log.mjs';
@@ -20,8 +21,8 @@ async function handle(event) {
       return json(200, { packing_markup_cents: Number.isFinite(globalMarkup) ? globalMarkup : DEFAULT_MARKUP_CENTS,
         fee_config_updated_at: getFeeConfig().updatedAt });
     }
-    const sku = String(event.queryStringParameters?.sku || '').trim();
-    if (!/^\d{5}$/.test(sku)) return json(400, { error: 'invalid_sku' });
+    const sku = await resolveFloorSku(sb, String(event.queryStringParameters?.sku || '').trim());
+    if (!isFloorSku(sku)) return json(400, { error: 'invalid_sku' });
     const { data: unit, error } = await sb.from('units')
       .select('sku,title,brand,model,category,ask_cents,package_weight_lb,package_weight_oz,package_length_in,package_width_in,package_height_in,listing_specs')
       .eq('store_id', staff.store_id).eq('sku', sku).maybeSingle();

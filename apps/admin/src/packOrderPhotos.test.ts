@@ -41,6 +41,7 @@ import { PACK_WORKING_VIDEO_MAX_SECONDS } from './packWorkingVideo.ts';
 
 assert.equal(orderPhotoSku('11466'), '11466');
 assert.equal(orderPhotoSku('99898'), '99898');
+assert.equal(orderPhotoSku('89032-3'), '89032-3');
 assert.throws(() => orderPhotoSku('UNMATCHED'), /no SKU/);
 assert.throws(() => orderPhotoSku(''), /no SKU/);
 assert.equal(PACK_WORKING_VIDEO_MAX_SECONDS, 30);
