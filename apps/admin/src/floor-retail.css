@@ -1011,16 +1011,16 @@ html.paul-ui.floor-retail.app-mode .app-order-photo-sheet .app-order-photo-grid-
 }
 
 /* Phone theme paints every node transparent. The pack grab count has to stay orange. */
-html.paul-ui.app-mode .app-mode-root .pack-grab-badge,
-html.paul-ui.dark .app .pack-grab-badge,
-html.paul-ui.desk .pack-grab-badge {
+html.paul-ui.floor-retail.app-mode .app-mode-root .pack-grab-badge,
+html.paul-ui.floor-retail.dark .app .pack-grab-badge,
+html.paul-ui.floor-retail.desk .pack-grab-badge {
   background: #ff9f0a !important;
   background-color: #ff9f0a !important;
   color: #1a1000 !important;
 }
-html.paul-ui.app-mode .app-mode-root .pack-grab-badge *,
-html.paul-ui.dark .app .pack-grab-badge *,
-html.paul-ui.desk .pack-grab-badge * {
+html.paul-ui.floor-retail.app-mode .app-mode-root .pack-grab-badge *,
+html.paul-ui.floor-retail.dark .app .pack-grab-badge *,
+html.paul-ui.floor-retail.desk .pack-grab-badge * {
   background: transparent !important;
   background-color: transparent !important;
   color: #1a1000 !important;
