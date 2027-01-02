@@ -38,6 +38,7 @@ import { orderLineQty, orderPackSkuLine, orderSkuLine } from './orderDisplay';
 import { orderBuyerLabel } from './orderBuyer';
 import { resyncOrders } from './orderResync';
 import { OrderQtyBadge } from './OrderQtyBadge';
+import { PackGrabBadge } from './PackGrabBadge';
 import { WeightOrderTicket } from './WeightOrderTicket';
 import { OrderReviewCard } from './OrderReviewCard';
 import type { WeightReview } from './weightOrderTicket';
@@ -832,8 +833,8 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
     const multiQty = orderLineQty(o.line_qty);
     return <div className="ticket-items">
     {multiQty ? <OrderQtyBadge qty={o.line_qty} /> : null}
-    <small>{skuLabel}</small>
-    {packSkuLabel ? <small>{packSkuLabel}</small> : null}
+    <PackGrabBadge order={o} />
+    {packSkuLabel ? <small>{packSkuLabel}</small> : <small>{skuLabel}</small>}
     <small>{orderBuyerLabel(o) || 'Buyer'}</small>
     {(o.buyer_email || o.buyer_phone) && (revealed.has(o.id)
       ? <small>{[o.buyer_email, o.buyer_phone].filter(Boolean).join(' · ')}</small>
@@ -1252,7 +1253,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
         {!packOnly ? <details className="desk-order-more">
           <summary>Order details</summary>
           {head(o)}{item(o)}
-          <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : orderSkuLine(o)}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
+          <div className="order-card-summary">{thumbPhoto && <UnitListThumb client={client} photoPath={thumbPhoto.path} urls={photoUrls} onUrl={(path, url) => mergePhotoUrls({ [path]: url })} className="app-order-thumb" placeholder={null} />}<div className="order-card-info"><small>{channelLabel(o.channel)} · {money(bundleShip ? bundleShip.items.reduce((n, row) => n + Number(row.total_cents || 0), 0) : o.item_cents)} · {bundleShip ? `${bundleShip.itemCount} items` : orderSkuLine(o)}</small>{!bundleShip ? <OrderQtyBadge qty={o.line_qty} className="compact" /> : null}{!bundleShip ? <PackGrabBadge order={o} /> : null}<div className="order-card-tags"><b className={chip.tone === 'warn' ? 'badge-warn' : ''}>{cardStatus}</b></div></div></div>
           {o.fulfillment === 'ship' && !isCanceled && <OrderStepper stage={stage} />}
         </details> : null}
         {!packOnly && labelHit?.orderId === o.id && <LabelTrackingResult hit={labelHit} onDismiss={() => setLabelHit(null)} />}
@@ -1535,6 +1536,7 @@ export function OrdersPage({ focusOrderId, onFocusHandled, focusView = null, onF
                             />
                             <div>
                               <OrderQtyBadge qty={row.line_qty} className="compact" />
+                              <PackGrabBadge order={row} />
                               {lineTitle}
                               <br />
                               <small>{ship.bundled ? `${orderSkuLine(row)} · ` : ''}{orderPackSkuLine(row) ? `${orderPackSkuLine(row)} · ` : ''}{lineWhere}</small>

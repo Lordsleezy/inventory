@@ -25,7 +25,7 @@ export function orderPackPick(order: PackPickOrder): { parentSku: string; packSk
 /** Warehouse line. Pack orders lead with the parent SKU Jacob wrote on the bin. */
 export function orderSkuLine(order: PackPickOrder): string {
   const pick = orderPackPick(order);
-  if (pick) return `Pull ${pick.pull} of SKU ${pick.parentSku}`;
+  if (pick) return `Grab ${pick.pull} of SKU ${pick.parentSku}`;
   const sku = String(order.sku || '').trim();
   return sku ? `SKU ${sku}` : 'SKU —';
 }

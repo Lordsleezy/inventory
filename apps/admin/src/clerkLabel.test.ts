@@ -36,7 +36,7 @@ test('a bundle waits for every weight and moves together', () => {
 
 test('card text is the buyer name, item name, and SKU', () => {
   assert.equal(clerkLabelSku(ebay('12515')), 'SKU 12515');
-  assert.equal(clerkLabelSku(ebay('90023', { pack_parent_sku: '89032', pack_of: 3, line_qty: 1 })), 'Pull 3 of SKU 89032');
+  assert.equal(clerkLabelSku(ebay('90023', { pack_parent_sku: '89032', pack_of: 3, line_qty: 1 })), 'Grab 3 of SKU 89032');
   assert.equal(clerkLabelSku(ebay('UNMATCHED')), '');
   assert.equal(clerkLabelBuyer([ebay('1')]), 'Pat Buyer');
   assert.equal(clerkLabelBuyer([ebay('1', { buyer_name: ' ' })]), 'pat_99');

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from '../OrdersPage';
 import { displayOrderTitle, orderPackSkuLine, orderSkuLine } from '../orderDisplay';
 import { OrderQtyBadge } from '../OrderQtyBadge';
+import { PackGrabBadge } from '../PackGrabBadge';
 import { orderLocationLine } from '../locationOrder';
 import type { LocationChoice } from '../locationPlace';
 import { hasLabel, orderNeedsLabel, orderNeedsWeightVerify, orderChip } from '../orderStage';
@@ -99,6 +100,8 @@ export function AppOrderRow({
           </label>
         )}
         <button type="button" className="app-order-open-v2" onClick={onOpen}>
+          <PackGrabBadge order={order} />
+          <span className="app-order-open-body">
           <UnitListThumb
             client={client}
             photoPath={thumbPath}
@@ -113,7 +116,7 @@ export function AppOrderRow({
                 <OrderQtyBadge qty={order.line_qty} />
                 <span className="app-order-title">{title}</span>
                 <span className="app-order-meta">
-                  {[channelName, orderSkuLine(order), orderPackSkuLine(order), locLine || 'In store', !needsWeight && order.weight_verified_lb != null ? `${order.weight_verified_lb} lb` : '']
+                  {[channelName, orderPackSkuLine(order) || orderSkuLine(order), locLine || 'In store', !needsWeight && order.weight_verified_lb != null ? `${order.weight_verified_lb} lb` : '']
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -124,8 +127,9 @@ export function AppOrderRow({
             <span className={`app-order-buyer${buyerName ? '' : ' missing'}`}>{buyerName || orderBuyerMissingLabel(order)}</span>
             <OrderQtyBadge qty={order.line_qty} />
             <span className="app-order-title">{title}</span>
-            <span className="app-order-sku-line"><span className="lbl">{orderPackSkuLine(order) ? 'Pull' : 'SKU'}</span> <strong>{orderPackSkuLine(order) ? orderSkuLine(order).replace(/^Pull /, '') : (order.sku || '—')}</strong></span>
-            {orderPackSkuLine(order) ? <span className="app-order-sku-line"><span className="lbl">Pack SKU</span> <strong>{order.sku}</strong></span> : null}
+            {orderPackSkuLine(order)
+              ? <span className="app-order-sku-line"><span className="lbl">Pack SKU</span> <strong>{order.sku}</strong></span>
+              : <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku || '—'}</strong></span>}
             <span className="app-order-meta">{meta}</span>
             <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'IN STORE'}</span>
             {suggestHint && <span className="app-order-suggest">{suggestHint}</span>}
@@ -143,6 +147,7 @@ export function AppOrderRow({
             {!needsWeight && (order.channel || '').toLowerCase() === 'ebay' && order.ebay_weight_synced_at && order.ebay_weight_sync_ok === false && (
               <span className="app-order-meta bad-text">{order.ebay_weight_sync_error || 'eBay weight sync failed'}</span>
             )}
+          </span>
           </span>
         </button>
       </div>

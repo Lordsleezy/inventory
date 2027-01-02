@@ -64,7 +64,7 @@ export function clerkLabelSku(o: ClerkLabelOrder) {
   const packOf = Math.trunc(Number(o.pack_of));
   if (parent && Number.isInteger(packOf) && packOf >= 2) {
     const packs = Math.max(1, Math.trunc(Number(o.line_qty) || 1));
-    return `Pull ${packOf * packs} of SKU ${parent}`;
+    return `Grab ${packOf * packs} of SKU ${parent}`;
   }
   return `SKU ${sku}`;
 }
