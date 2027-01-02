@@ -5,6 +5,37 @@ export function displayOrderTitle(title: string | null | undefined): string {
   return stripped || raw || 'Item';
 }
 
+export type PackPickOrder = {
+  sku?: string | null;
+  line_qty?: number | null;
+  pack_parent_sku?: string | null;
+  pack_of?: number | null;
+};
+
+/** Pack order pull: parent SKU and how many singles to take off that bin. */
+export function orderPackPick(order: PackPickOrder): { parentSku: string; packSku: string; packOf: number; pull: number } | null {
+  const parentSku = String(order.pack_parent_sku || '').trim();
+  const packSku = String(order.sku || '').trim();
+  const packOf = Math.trunc(Number(order.pack_of));
+  if (!parentSku || !packSku || packSku === 'UNMATCHED' || !Number.isInteger(packOf) || packOf < 2) return null;
+  const packs = Math.max(1, Math.trunc(Number(order.line_qty) || 1));
+  return { parentSku, packSku, packOf, pull: packOf * packs };
+}
+
+/** Warehouse line. Pack orders lead with the parent SKU Jacob wrote on the bin. */
+export function orderSkuLine(order: PackPickOrder): string {
+  const pick = orderPackPick(order);
+  if (pick) return `Pull ${pick.pull} of SKU ${pick.parentSku}`;
+  const sku = String(order.sku || '').trim();
+  return sku ? `SKU ${sku}` : 'SKU —';
+}
+
+/** Pack SKU stays visible under the pull line. Empty when the order is not a pack. */
+export function orderPackSkuLine(order: PackPickOrder): string {
+  const pick = orderPackPick(order);
+  return pick ? `Pack SKU ${pick.packSku}` : '';
+}
+
 /** Multi-unit packing qty from web_orders.line_qty, or null when 1 / missing. */
 export function orderLineQty(qty: number | null | undefined): number | null {
   const n = Math.trunc(Number(qty));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { WebOrder } from '../OrdersPage';
-import { displayOrderTitle } from '../orderDisplay';
+import { displayOrderTitle, orderSkuLine } from '../orderDisplay';
 import { OrderQtyBadge } from '../OrderQtyBadge';
 import { decodeBarcodeFile } from '../ReceivePanel';
 
@@ -44,7 +44,7 @@ export function AppOrderShipVerifySheet({ order, isAdmin, busy, error, onClose, 
           </div>
         ) : null}
         <OrderQtyBadge qty={order.line_qty} verb="Pack" className="hero" />
-        <p className="app-order-verify-sub">{storePhone ? 'Line the label barcode up in the box' : `${title} · SKU ${order.sku || '—'}`}</p>
+        <p className="app-order-verify-sub">{storePhone ? 'Line the label barcode up in the box' : `${title} · ${orderSkuLine(order)}`}</p>
         <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <input
             ref={inputRef}

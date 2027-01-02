@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { displayOrderTitle, orderLineQty, orderLineQtyCallout, orderLineQtyLabel, orderSoldConditionLabel, shipmentSoldConditionLabel, STORE_PHONE_SEG } from './orderDisplay.ts';
+import { displayOrderTitle, orderLineQty, orderLineQtyCallout, orderLineQtyLabel, orderPackPick, orderPackSkuLine, orderSkuLine, orderSoldConditionLabel, shipmentSoldConditionLabel, STORE_PHONE_SEG } from './orderDisplay.ts';
 
 test('displayOrderTitle strips trailing pipe SKU suffix', () => {
   assert.equal(displayOrderTitle('Pura 5 Diffuser | SKU 99876'), 'Pura 5 Diffuser');
@@ -11,6 +11,16 @@ test('displayOrderTitle strips trailing pipe SKU suffix', () => {
 test('displayOrderTitle leaves titles without suffix unchanged', () => {
   assert.equal(displayOrderTitle('ACHIM Buffalo Check Window Curtain Panel'), 'ACHIM Buffalo Check Window Curtain Panel');
   assert.equal(displayOrderTitle(''), 'Item');
+});
+
+test('pack orders tell the warehouse to pull singles of the parent SKU', () => {
+  const pack = { sku: '90023', line_qty: 1, pack_parent_sku: '89032', pack_of: 3 };
+  assert.deepEqual(orderPackPick(pack), { parentSku: '89032', packSku: '90023', packOf: 3, pull: 3 });
+  assert.equal(orderSkuLine(pack), 'Pull 3 of SKU 89032');
+  assert.equal(orderPackSkuLine(pack), 'Pack SKU 90023');
+  assert.equal(orderSkuLine({ sku: '90023', line_qty: 2, pack_parent_sku: '89032', pack_of: 3 }), 'Pull 6 of SKU 89032');
+  assert.equal(orderSkuLine({ sku: '89032', line_qty: 1 }), 'SKU 89032');
+  assert.equal(orderPackSkuLine({ sku: '89032' }), '');
 });
 
 test('orderLineQty shows only multi-qty', () => {
