@@ -12,7 +12,7 @@ import { PRINT_PAPER, canShareLabelFile, currentLabelPrintKind, loadPrintableLab
 import { hasLabel, orderCanMarkPackaged, orderHasClearableLabel, orderNeedsLabel, orderNeedsWeightVerify, orderStage, orderStepBackConfirm, packagedStale, shipmentListStage, shipmentQueue, shippedStale, trackingTail, type OrderStage } from '../orderStage';
 import { useVisibleInterval } from '../useVisibleInterval';
 import { dropInflightWebOrders, loadOrderConditions, loadPortalWebOrders } from '../webOrders';
-import { SEG_SHORT, STORE_PHONE_SEG, orderSoldConditionLabel, shipmentSoldConditionLabel } from '../orderDisplay';
+import { SEG_SHORT, STORE_PHONE_SEG, orderSkuLine, orderSoldConditionLabel, shipmentSoldConditionLabel } from '../orderDisplay';
 import { AppOrderDetail } from './AppOrderDetail';
 import { AppOrderRow } from './AppOrderRow';
 import { AppShipmentCard, type ShipmentView } from './AppShipmentCard';
@@ -276,8 +276,8 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
     for (const key of [...groupSegs, 'needsReview' as Seg]) {
       out[key].sort((a, b) => {
         if (isAdmin) {
-          const at = a.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
-          const bt = b.items.some((o) => o.order_no === 'TEST-SHIP-FLOW') ? -1 : 0;
+          const at = a.items.some((o) => o.order_no === 'TEST-SHIP-FLOW' || o.order_no === 'TEST-PACK-PICK') ? -1 : 0;
+          const bt = b.items.some((o) => o.order_no === 'TEST-SHIP-FLOW' || o.order_no === 'TEST-PACK-PICK') ? -1 : 0;
           if (at !== bt) return at - bt;
         }
         return orderLocationCompare(
@@ -1098,7 +1098,7 @@ export function AppOrders({ focusOrderId, onFocusHandled, client, storeId, acces
       subtitle={
         packagedConfirm.kind === 'shipment'
           ? `Box of ${packagedConfirm.shipment.items.length} · type your initials to verify everything works and is good to ship.`
-          : `SKU ${packagedConfirm.order.sku} · type your initials to verify the product works and is good to ship.`
+          : `${orderSkuLine(packagedConfirm.order)} · type your initials to verify the product works and is good to ship.`
       }
       busy={busy === 'packaged'}
       error={packagedConfirmError}

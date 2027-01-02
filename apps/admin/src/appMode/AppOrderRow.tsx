@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { WebOrder } from '../OrdersPage';
-import { displayOrderTitle } from '../orderDisplay';
+import { displayOrderTitle, orderPackSkuLine, orderSkuLine } from '../orderDisplay';
 import { OrderQtyBadge } from '../OrderQtyBadge';
 import { orderLocationLine } from '../locationOrder';
 import type { LocationChoice } from '../locationPlace';
@@ -113,7 +113,7 @@ export function AppOrderRow({
                 <OrderQtyBadge qty={order.line_qty} />
                 <span className="app-order-title">{title}</span>
                 <span className="app-order-meta">
-                  {[channelName, `SKU ${order.sku || '—'}`, locLine || 'In store', !needsWeight && order.weight_verified_lb != null ? `${order.weight_verified_lb} lb` : '']
+                  {[channelName, orderSkuLine(order), orderPackSkuLine(order), locLine || 'In store', !needsWeight && order.weight_verified_lb != null ? `${order.weight_verified_lb} lb` : '']
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -124,7 +124,8 @@ export function AppOrderRow({
             <span className={`app-order-buyer${buyerName ? '' : ' missing'}`}>{buyerName || orderBuyerMissingLabel(order)}</span>
             <OrderQtyBadge qty={order.line_qty} />
             <span className="app-order-title">{title}</span>
-            <span className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku || '—'}</strong></span>
+            <span className="app-order-sku-line"><span className="lbl">{orderPackSkuLine(order) ? 'Pull' : 'SKU'}</span> <strong>{orderPackSkuLine(order) ? orderSkuLine(order).replace(/^Pull /, '') : (order.sku || '—')}</strong></span>
+            {orderPackSkuLine(order) ? <span className="app-order-sku-line"><span className="lbl">Pack SKU</span> <strong>{order.sku}</strong></span> : null}
             <span className="app-order-meta">{meta}</span>
             <span className={`app-order-loc${locLine ? '' : ' missing'}`}>{locLine || 'IN STORE'}</span>
             {suggestHint && <span className="app-order-suggest">{suggestHint}</span>}

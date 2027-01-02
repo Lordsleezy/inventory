@@ -10,6 +10,9 @@ export type ClerkLabelOrder = StageOrder & {
   buyer_name?: string | null;
   buyer_username?: string | null;
   marketplace_title?: string | null;
+  line_qty?: number | null;
+  pack_parent_sku?: string | null;
+  pack_of?: number | null;
   canceled_at?: string | null;
   refund_requested_at?: string | null;
 };
@@ -56,7 +59,14 @@ export function clerkLabelItem(o: ClerkLabelOrder) {
 
 export function clerkLabelSku(o: ClerkLabelOrder) {
   const sku = String(o.sku || '').trim();
-  return sku && sku !== 'UNMATCHED' ? `SKU ${sku}` : '';
+  if (!sku || sku === 'UNMATCHED') return '';
+  const parent = String(o.pack_parent_sku || '').trim();
+  const packOf = Math.trunc(Number(o.pack_of));
+  if (parent && Number.isInteger(packOf) && packOf >= 2) {
+    const packs = Math.max(1, Math.trunc(Number(o.line_qty) || 1));
+    return `Pull ${packOf * packs} of SKU ${parent}`;
+  }
+  return `SKU ${sku}`;
 }
 
 export function clerkLabelIds(items: ClerkLabelOrder[]) {

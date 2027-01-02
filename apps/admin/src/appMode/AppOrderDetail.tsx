@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
-import { displayOrderTitle, orderLineQty, orderSoldConditionLabel } from '../orderDisplay';
+import { displayOrderTitle, orderLineQty, orderPackSkuLine, orderSkuLine, orderSoldConditionLabel } from '../orderDisplay';
 import { orderBuyerLabel } from '../orderBuyer';
 import { OrderQtyBadge } from '../OrderQtyBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
@@ -135,7 +135,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   const soldAs = storePhone ? orderSoldConditionLabel(order.condition) : channelName;
   const buyerName = orderBuyerLabel(order);
   const multiQty = orderLineQty(order.line_qty);
-  const metaLine = [buyerName || null, `SKU ${order.sku || '—'}`, soldAs, shortDate(order.paid_at || order.created_at)]
+  const metaLine = [buyerName || null, orderSkuLine(order), orderPackSkuLine(order) || null, soldAs, shortDate(order.paid_at || order.created_at)]
     .filter(Boolean)
     .join(' · ');
   const trackNo = showTracking ? (order.tracking_number || order.marketplace_tracking_number) : '';
@@ -251,6 +251,7 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           </button>
           <div className="app-order-hero-v2-copy">
             <OrderQtyBadge qty={order.line_qty} className="hero" />
+            {orderPackSkuLine(order) ? <p className="app-order-pack-pull">{orderSkuLine(order)}</p> : null}
             <h2 className="app-order-hero-v2-title">{displayOrderTitle(order.title || order.marketplace_title)}</h2>
             <p className="app-order-hero-v2-meta">{metaLine}</p>
           </div>
