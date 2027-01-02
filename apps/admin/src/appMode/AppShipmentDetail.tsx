@@ -257,8 +257,8 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                   <div className="app-shipment-item-copy">
                     <OrderQtyBadge qty={order.line_qty} className="compact" />
                     <p className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}</p>
-                    <p className="app-order-sku-line"><span className="lbl">{orderPackSkuLine(order) ? 'Pull' : 'SKU'}</span> <strong>{orderPackSkuLine(order) ? orderSkuLine(order).replace(/^Pull /, '') : order.sku}</strong></p>
-                    {orderPackSkuLine(order) ? <p className="app-order-sku-line"><span className="lbl">Pack SKU</span> <strong>{order.sku}</strong></p> : null}
+                    <p className="app-order-sku-line"><span className="lbl">{orderPackSkuLine(order) ? 'Grab' : 'SKU'}</span> <strong>{orderPackSkuLine(order) ? orderSkuLine(order).replace(/^Grab /, '') : order.sku}</strong></p>
+                    {orderPackSkuLine(order) ? <p className="app-order-sku-line"><span className="lbl">Pack SKU</span> <strong>{orderPackSkuLine(order)}</strong></p> : null}
                     {stage === 'toShip' && paid && ship ? (
                       <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
                         <strong>{orderLocationLine(code, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'In store')}</strong>

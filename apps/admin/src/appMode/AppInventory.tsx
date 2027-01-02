@@ -8,6 +8,7 @@ import { reviewReasonLabel } from '../inventoryReview';
 import { shortError } from './shortError';
 import { InventoryTotals } from '../InventoryTotals';
 import { inventoryMissingText } from '../inventoryMissing';
+import { skuSortKey } from '../skuSort';
 import { INVENTORY_BUCKET_LABELS, inventoryBucketStatus, type InventoryBucket, type InventoryTotalsData } from '../totalsMath';
 import { MissingCostList } from './MissingCostList';
 import { hydratePhotoUrlCache, listThumbStoragePath, persistPhotoUrlCache, signListThumbs } from '../unitPhotos';
@@ -294,7 +295,7 @@ export function AppInventory({ client, storeId, fullAccess, staffMode = !!0, mon
           if (e) throw e;
           const next = data as List;
           if (!alive) return;
-          if (filter === 'no_location') next.items.sort((a, b) => missingCostRank(a) - missingCostRank(b) || Number(b.state === 'reserved') - Number(a.state === 'reserved') || Number(b.state === 'sold') - Number(a.state === 'sold') || Number(b.sku) - Number(a.sku));
+          if (filter === 'no_location') next.items.sort((a, b) => missingCostRank(a) - missingCostRank(b) || Number(b.state === 'reserved') - Number(a.state === 'reserved') || Number(b.state === 'sold') - Number(a.state === 'sold') || skuSortKey(b.sku) - skuSortKey(a.sku));
           setList(next);
           writeCache(cacheScope, filter, query, offset, listFilters, next, readiness);
           setLoading(false);

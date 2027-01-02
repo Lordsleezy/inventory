@@ -19,7 +19,7 @@ export function orderVideoFiles(files: File[]): File[] {
 
 export function orderPhotoSku(sku: string | null | undefined): string {
   const trimmed = String(sku || '').trim();
-  if (!/^\d{4,8}$/.test(trimmed)) {
+  if (!/^\d{4,8}(?:-\d{1,3})?$/.test(trimmed)) {
     throw new Error('This order has no SKU to attach photos to.');
   }
   return trimmed;

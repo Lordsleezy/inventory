@@ -98,6 +98,7 @@ test("query parsing accepts the feed filters and rejects junk", () => {
   assert.equal(query.limit, 10);
   assert.throws(() => parseListingFeedQuery({ view: "sold" }), /invalid_view/);
   assert.throws(() => parseListingFeedQuery({ sku: "abc" }), /invalid_sku/);
+  assert.deepEqual(parseListingFeedQuery({ sku: "89032-3" }).skus, ["89032-3"]);
   assert.throws(() => parseListingFeedQuery({ since: "yesterday" }), /invalid_since/);
   assert.throws(() => parseListingFeedQuery({ limit: "500" }), /invalid_limit/);
   const check = parseListingFeedQuery({ check: "11548" });

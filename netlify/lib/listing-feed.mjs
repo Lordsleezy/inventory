@@ -75,7 +75,7 @@ function bad(status, error) {
 }
 
 function skuOk(value) {
-  return /^[0-9]{1,12}$/.test(value);
+  return /^[0-9]{1,12}(-[0-9]{1,3})?$/.test(value);
 }
 
 export function parseListingFeedQuery(params = {}) {

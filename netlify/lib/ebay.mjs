@@ -33,6 +33,7 @@ import { ebayLineRepair, ebayLotSkus, orderRefundAmountCents, planEbayOrderLines
 import { fulfillmentPath, ordersWithShipment, trackingPatch } from "./ebay-shipment.mjs";
 import { compactTracking } from "./tracking-extract.mjs";
 import { isDropshipSku } from "./dropship/types.mjs";
+import { resolveFloorSku } from "./floor-sku.mjs";
 
 export { ebayOrderIsLocalPickup };
 import {
@@ -1388,7 +1389,13 @@ async function ingestMultiEbayOrder(storeId, order, seller = {}) {
   const { data: settingRows } = await sb.from("store_settings").select("key,value").eq("store_id", storeId)
     .in("key", ["ebay_fee_pct", "ebay_per_order_cents", "pickup_hold_hours"]);
   const setting = Object.fromEntries((settingRows || []).map((row) => [row.key, row.value]));
-  const skus = (order.lineItems || []).map((line) => line?.sku).filter(Boolean).map(String);
+  const skus = [];
+  for (const line of order.lineItems || []) {
+    if (!line?.sku) continue;
+    const resolved = await resolveFloorSku(sb, String(line.sku));
+    line.sku = resolved;
+    skus.push(resolved);
+  }
   const { data: units } = skus.length
     ? await sb.from("units").select("sku,state,package_weight_lb").eq("store_id", storeId).in("sku", skus)
     : { data: [] };
@@ -1582,9 +1589,9 @@ export async function ingestEbayOrder(storeId, order, seller = {}) {
   const orderId = order?.orderId;
   if (!orderId) return { skipped: true, reason: "missing_order_id" };
   if ((order?.lineItems || []).length > 1) return ingestMultiEbayOrder(storeId, order, seller);
-  const rawSku = orderSku(order);
-  const sku = rawSku || "UNMATCHED";
   const sb = serviceClient();
+  const rawSku = orderSku(order) ? await resolveFloorSku(sb, orderSku(order)) : null;
+  const sku = rawSku || "UNMATCHED";
   const seen = await sb
     .from("channel_orders")
     .select("order_id")

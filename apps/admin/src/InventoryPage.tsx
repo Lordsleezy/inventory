@@ -14,6 +14,7 @@ import { errText } from './errText';
 import { reviewReasonLabel } from './inventoryReview';
 import { DispositionsPanel } from './DispositionDialogs';
 import { inventoryMissingText } from './inventoryMissing';
+import { skuSortKey } from './skuSort';
 import { InventoryTotals } from './InventoryTotals';
 import { ListingIssuesPanel } from './ChannelCheckboxes';
 import { ReceiveIssueLinks } from './ReceiveWorkStatus';
@@ -191,7 +192,7 @@ export function InventoryPage({
         if (e) throw e;
         const next = data as List;
         if (active) {
-          if (board.locationUnassigned) next.items.sort((a, b) => missingCostRank(a) - missingCostRank(b) || Number(b.state === 'reserved') - Number(a.state === 'reserved') || Number(b.state === 'sold') - Number(a.state === 'sold') || Number(b.sku) - Number(a.sku));
+          if (board.locationUnassigned) next.items.sort((a, b) => missingCostRank(a) - missingCostRank(b) || Number(b.state === 'reserved') - Number(a.state === 'reserved') || Number(b.state === 'sold') - Number(a.state === 'sold') || skuSortKey(b.sku) - skuSortKey(a.sku));
           setList(next);
           setLoading(false);
         }

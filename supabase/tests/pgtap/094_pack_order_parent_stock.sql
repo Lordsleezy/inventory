@@ -1,6 +1,6 @@
 -- A pack sale pulls singles off the parent SKU. Pack counts follow that pile.
 begin;
-select plan(8);
+select plan(10);
 
 do $$
 declare
@@ -29,21 +29,23 @@ end $$;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', current_setting('test.owner'), true);
 
-select is(public.channel_available_qty(current_setting('test.store')::uuid, '97002'), 4, 'pack of 3 available count is parent divided by 3');
-select is(public.channel_available_qty(current_setting('test.store')::uuid, '97003'), 2, 'pack of 6 available count is parent divided by 6');
+select is((select sku from public.units where store_id = current_setting('test.store')::uuid and listing_specs->>'pack_of' = '3'), '97001-3', 'pack of 3 is renamed to parent-pack');
+select is(public.resolve_floor_sku('97002'), '97001-3', 'old pack SKU still resolves');
+select is(public.channel_available_qty(current_setting('test.store')::uuid, '97001-3'), 4, 'pack of 3 available count is parent divided by 3');
+select is(public.channel_available_qty(current_setting('test.store')::uuid, '97001-6'), 2, 'pack of 6 available count is parent divided by 6');
 
 select lives_ok(
   $q$select public.finalize_sale_qty(
     '97002', 'ebay', 1500, 1, 'ebay', 'ebay:pack-1',
     null, null, null, null, null, 0, null
   )$q$,
-  'selling one pack of 3 succeeds'
+  'selling one pack of 3 succeeds from the old pack SKU'
 );
 
 select is((select qty_on_hand from public.units where sku = '97001' and store_id = current_setting('test.store')::uuid), 9, 'pack sale takes 3 off the parent');
-select is((select qty_on_hand from public.units where sku = '97002' and store_id = current_setting('test.store')::uuid), 3, 'pack of 3 count follows the parent');
-select is((select qty_on_hand from public.units where sku = '97003' and store_id = current_setting('test.store')::uuid), 1, 'pack of 6 count follows the same parent pile');
-select is((select sku from public.sales where store_id = current_setting('test.store')::uuid order by id desc limit 1), '97002', 'sale stays on the pack SKU');
+select is((select qty_on_hand from public.units where sku = '97001-3' and store_id = current_setting('test.store')::uuid), 3, 'pack of 3 count follows the parent');
+select is((select qty_on_hand from public.units where sku = '97001-6' and store_id = current_setting('test.store')::uuid), 1, 'pack of 6 count follows the same parent pile');
+select is((select sku from public.sales where store_id = current_setting('test.store')::uuid order by id desc limit 1), '97001-3', 'sale stays on the pack SKU');
 select is((select qty from public.sales where store_id = current_setting('test.store')::uuid order by id desc limit 1), 1, 'sale qty stays the pack count');
 
 select * from finish();
