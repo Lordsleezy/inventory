@@ -1,7 +1,8 @@
 import { useMemo, useState, type RefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { displayOrderTitle, orderPackSkuLine, orderSkuLine, shipmentSoldConditionLabel } from '../orderDisplay';
+import { displayOrderTitle, orderPackSkuLine, shipmentSoldConditionLabel } from '../orderDisplay';
 import { OrderQtyBadge } from '../OrderQtyBadge';
+import { PackGrabBadge } from '../PackGrabBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
@@ -246,6 +247,7 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
               const photo = listThumbPhoto(photoMap[order.sku] || []);
               return (
                 <li key={order.id} className="app-shipment-item-row">
+                  <PackGrabBadge order={order} />
                   <UnitListThumb
                     client={client}
                     photoPath={photo?.path || null}
@@ -257,8 +259,9 @@ export function AppShipmentDetail(props: AppShipmentDetailProps) {
                   <div className="app-shipment-item-copy">
                     <OrderQtyBadge qty={order.line_qty} className="compact" />
                     <p className="app-order-title clamp-2">{displayOrderTitle(order.title || order.marketplace_title)}</p>
-                    <p className="app-order-sku-line"><span className="lbl">{orderPackSkuLine(order) ? 'Pull' : 'SKU'}</span> <strong>{orderPackSkuLine(order) ? orderSkuLine(order).replace(/^Pull /, '') : order.sku}</strong></p>
-                    {orderPackSkuLine(order) ? <p className="app-order-sku-line"><span className="lbl">Pack SKU</span> <strong>{order.sku}</strong></p> : null}
+                    {orderPackSkuLine(order)
+                      ? <p className="app-order-sku-line"><span className="lbl">Pack SKU</span> <strong>{order.sku}</strong></p>
+                      : <p className="app-order-sku-line"><span className="lbl">SKU</span> <strong>{order.sku}</strong></p>}
                     {stage === 'toShip' && paid && ship ? (
                       <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
                         <strong>{orderLocationLine(code, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'In store')}</strong>

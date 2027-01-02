@@ -232,11 +232,78 @@ html.app-mode .app-order-sku-line {
 html.app-mode .app-order-sku-line .lbl { color: #9a9a9a; font-weight: 400; }
 html.app-mode .app-order-sku-line strong { color: #fff; font-weight: 700; }
 
-html.app-mode .app-order-pack-pull {
-  margin: 0 0 6px;
+/* Pack count has to be the first thing Jacob sees. A line of gray text is easy to miss. */
+.pack-grab-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: #ff9f0a;
+  color: #1a1000;
+  line-height: 1;
+  text-align: center;
+}
+.pack-grab-badge-verb {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.pack-grab-badge-n {
+  font-size: 64px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+.pack-grab-badge-sku {
+  font-size: 22px;
+  font-weight: 800;
+}
+.pack-grab-badge.hero {
+  width: auto;
+  margin: 4px 16px 12px;
+  padding: 14px 16px 16px;
+}
+.pack-grab-badge.hero .pack-grab-badge-verb {
   font-size: 18px;
-  font-weight: 700;
-  color: #fff;
+}
+.pack-grab-badge.hero .pack-grab-badge-n {
+  font-size: 92px;
+}
+.pack-grab-badge.hero .pack-grab-badge-sku {
+  font-size: 28px;
+}
+html.app-mode .app-order-open-v2:has(.pack-grab-badge) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+html.app-mode .app-order-open-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+  width: 100%;
+}
+html.app-mode .app-shipment-item-row:has(.pack-grab-badge) {
+  flex-wrap: wrap;
+}
+html.app-mode .app-shipment-item-row > .pack-grab-badge {
+  flex: 1 0 100%;
+}
+.pack-grab-check {
+  display: block;
+  margin-top: 4px;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: inherit;
 }
 
 /* Multi-qty must be impossible to miss — Mesa ×2 under-ships were from a tiny ×N. */

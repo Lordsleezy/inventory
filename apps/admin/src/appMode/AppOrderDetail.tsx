@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LabelDialog } from '../LabelDialog';
-import { displayOrderTitle, orderLineQty, orderPackSkuLine, orderSkuLine, orderSoldConditionLabel } from '../orderDisplay';
+import { displayOrderTitle, orderLineQty, orderPackPick, orderPackSkuLine, orderSkuLine, orderSoldConditionLabel } from '../orderDisplay';
 import { orderBuyerLabel } from '../orderBuyer';
 import { OrderQtyBadge } from '../OrderQtyBadge';
+import { PackGrabBadge } from '../PackGrabBadge';
 import { locationParts, orderLocationLine } from '../locationOrder';
 import { locationMenuLabel, type LocationChoice } from '../locationPlace';
 import {
@@ -135,7 +136,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
   const soldAs = storePhone ? orderSoldConditionLabel(order.condition) : channelName;
   const buyerName = orderBuyerLabel(order);
   const multiQty = orderLineQty(order.line_qty);
-  const metaLine = [buyerName || null, orderSkuLine(order), orderPackSkuLine(order) || null, soldAs, shortDate(order.paid_at || order.created_at)]
+  const packPick = orderPackPick(order);
+  const metaLine = [buyerName || null, packPick ? orderPackSkuLine(order) : orderSkuLine(order), soldAs, shortDate(order.paid_at || order.created_at)]
     .filter(Boolean)
     .join(' · ');
   const trackNo = showTracking ? (order.tracking_number || order.marketplace_tracking_number) : '';
@@ -237,6 +239,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           )}
         </div>
 
+        <PackGrabBadge order={order} className="hero" />
+
         <div className="app-order-hero-v2">
           <button type="button" className="app-order-hero-v2-photo" onClick={() => photos.length && setPhotosOpen(true)} aria-label={photos.length ? `View ${photos.length} photos` : 'No photos'}>
             <UnitListThumb
@@ -251,7 +255,6 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
           </button>
           <div className="app-order-hero-v2-copy">
             <OrderQtyBadge qty={order.line_qty} className="hero" />
-            {orderPackSkuLine(order) ? <p className="app-order-pack-pull">{orderSkuLine(order)}</p> : null}
             <h2 className="app-order-hero-v2-title">{displayOrderTitle(order.title || order.marketplace_title)}</h2>
             <p className="app-order-hero-v2-meta">{metaLine}</p>
           </div>
@@ -311,7 +314,8 @@ export function AppOrderDetail(props: AppOrderDetailProps) {
               <li>
                 <span className="app-order-step-num">1</span>
                 <div className="app-order-step-body">
-                  <span className="app-order-step-label">Pick from</span>
+                  <span className="app-order-step-label">{packPick ? 'Grab' : 'Pick from'}</span>
+                  {packPick && <strong className="pack-grab-check">{packPick.pull} of SKU {packPick.parentSku}</strong>}
                   <label className={`app-order-pick-loc-v2${parts ? '' : ' missing'}`}>
                     <strong>{orderLocationLine(locationCode, locationOptions) || (parts ? `Bay ${parts.bay} · ${parts.slot}` : 'In store')}</strong>
                     <select
